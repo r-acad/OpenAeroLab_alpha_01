@@ -86,6 +86,7 @@ function initialise!(st::State{T}, init) where T
             @inbounds S.rho[k, o] = rho; S.rhob[k, o] = rho
         end
     end
+    nlevels(st.mesh) > 1 && couple_initial!(st)
     st.mass0 = total_mass(st)
     st
 end

@@ -156,7 +156,7 @@
     const actual=state.job?.actual,openMode=$('geometry-handling')?.value==='two_sided_open';
     const qualityAllows=actual?.quality?.runnable!==false||(openMode&&actual?.run_blocked_by_geometry===true&&actual?.run_blocked_by_mesh_quality!==true);
     return Boolean(state.jobId&&!state.draftDirty&&!state.surfaceRefinementPending&&!modelTools?.isInteracting()&&validSettings()&&s==='mesh_ready'&&gpuFit(state.job)!==false&&
-      actual?.run_blocked_by_mesh_quality!==true&&qualityAllows&&state.job?.case?.solver!=='q19_octree');   // the CPU octree solver runs from Aero Lab at its next milestone
+      actual?.run_blocked_by_mesh_quality!==true&&qualityAllows);
   }
   function updateResultsAvailability(){
     const job=state.job,artifacts=job?.artifacts||{};
@@ -1041,7 +1041,6 @@
       const o=actual.octree,r=o.reports||{};
       lines.push(`Octree: ${fmt(o.fluid_cells_total)} fluid cells in ${fmt(o.stored_slots)} stored slots; weighted work ${Number(o.work_W).toExponential(2)}; bands ${o.band_fine}/${o.band}${Number(o.wake_length)>0?`; wake ${o.wake_length} body lengths at level ${o.wake_level}`:''}. ${fmt(r.wall_cells)} wall cells, ${fmt(r.cut_links)} cut links; unreached surface ${(100*Number(r.unreached_triangle_area_fraction||0)).toFixed(1)} %. RAM ${Number(actual.memory_gb).toFixed(2)} GB; no GPU is used.`);
       if(Number(r.leak_cells)>0){warning=true;lines.push(`${fmt(r.leak_cells)} fluid cells lie inside the surface by the parity check: the STL is open or self-intersecting there. Inspect the model before trusting the mesh.`);}
-      lines.push('Running the CPU octree solver from Aero Lab arrives with its next milestone.');
     }
     node.textContent=lines.join(' ');node.classList.toggle('warning',warning);node.hidden=false;window.LudwigAeroLayout?.refreshNotices();
   }

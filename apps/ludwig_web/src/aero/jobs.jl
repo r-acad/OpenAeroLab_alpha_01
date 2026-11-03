@@ -386,7 +386,15 @@ function _run_solver(id::String, kind::String)
                 _patch_job(id, Dict("status" => "mesh_ready", "message" => "Mesh built; inspect the domain and VRAM estimate."*note,
                                     "actual" => actual,"estimate"=>measured_state["estimate"]))
             else
-                if _pond_case(state["case"])
+                if _q19_case(state["case"])
+                    summary_path=joinpath(dir,"RESULTS","octree_run_summary.toml")
+                    isfile(summary_path) || error("The CPU octree solver exited without its run summary; inspect solver.log")
+                    summary=TOML.parsefile(summary_path)
+                    get(summary,"status","")=="completed_steps" && get(summary,"steps",-1)==state["case"]["steps"] ||
+                        error("The CPU octree solver did not finish the requested steps; inspect its run summary and solver.log")
+                    _patch_job(id,Dict("status"=>"completed","converged"=>false,"solver_summary"=>summary,
+                        "message"=>"Requested CPU octree steps completed. Development solver; convergence and validation are not established."))
+                elseif _pond_case(state["case"])
                     summary_path=joinpath(dir,"RESULTS","thermal_fv_summary.toml")
                     isfile(summary_path) || error("Thermal kinetic FV exited without its final diagnostic summary; inspect solver.log")
                     summary=TOML.parsefile(summary_path)
@@ -606,7 +614,6 @@ function start_run(id::String,req::Union{Nothing,HTTP.Request}=nothing)
     lock(JOB_LOCK) do
         state = _load_job(id)
         state["status"] == "mesh_ready" || throw(ArgumentError("Build and inspect the mesh before running"))
-        _q19_case(state["case"]) && throw(ArgumentError("Running the CPU octree solver from Aero Lab arrives with its next milestone; the mesh can be built and inspected now"))
         _apply_run_output_updates!(state,updates)
         _require_run_output_folder(state["case"])
         state["study_name"]=_study_name(get(updates,"study_name",get(state,"study_name","Aero study")))
@@ -619,23 +626,31 @@ function start_run(id::String,req::Union{Nothing,HTTP.Request}=nothing)
         end
         _assess_mesh!(actual, state["case"])
         actual["quality"]["runnable"] || throw(ArgumentError(actual["quality"]["warning"]))
-        gpu = _gpu_memory()
-        gpu["available"] || throw(ArgumentError("No NVIDIA GPU is available for this solver"))
         memory = _run_memory_estimate(state, actual)
-        target = get(state["case"], "target_vram_gb", nothing)
-        budget = target === nothing ? gpu["budget_gb"] : min(gpu["budget_gb"], Float64(target))
-        percent = get(state["case"],"target_vram_percent",nothing)
-        if percent !== nothing
-            requested=gpu["free_gb"]*Float64(percent)/100
-            budget=min(gpu["budget_gb"],requested)
-            state["case"]["target_vram_gb"]=budget
-            state["case"]["target_vram_requested_gb"]=requested
-            state["case"]["target_vram_available_gb"]=gpu["free_gb"]
+        if _q19_case(state["case"])
+            # the CPU octree solver runs in RAM: no GPU, no lock; refuse only what the machine cannot hold
+            ram_gb = Sys.total_memory() / 1e9
+            memory <= 0.8 * ram_gb || throw(ArgumentError(
+                "Estimated run memory $(round(memory,digits=2)) GB exceeds 80 % of this machine's RAM ($(round(ram_gb,digits=1)) GB); increase surface cell size or reduce domain/levels"))
+            state["estimate"]["budget_gb"]=nothing
+        else
+            gpu = _gpu_memory()
+            gpu["available"] || throw(ArgumentError("No NVIDIA GPU is available for this solver"))
+            target = get(state["case"], "target_vram_gb", nothing)
+            budget = target === nothing ? gpu["budget_gb"] : min(gpu["budget_gb"], Float64(target))
+            percent = get(state["case"],"target_vram_percent",nothing)
+            if percent !== nothing
+                requested=gpu["free_gb"]*Float64(percent)/100
+                budget=min(gpu["budget_gb"],requested)
+                state["case"]["target_vram_gb"]=budget
+                state["case"]["target_vram_requested_gb"]=requested
+                state["case"]["target_vram_available_gb"]=gpu["free_gb"]
+            end
+            state["estimate"]["budget_gb"]=budget
+            state["estimate"]["gpu"]=gpu
+            memory <= budget || throw(ArgumentError(
+                "Estimated run memory $(round(memory,digits=2)) GB exceeds the current GPU budget $(round(budget,digits=2)) GB; increase surface cell size or reduce domain/levels"))
         end
-        state["estimate"]["budget_gb"]=budget
-        state["estimate"]["gpu"]=gpu
-        memory <= budget || throw(ArgumentError(
-            "Estimated run memory $(round(memory,digits=2)) GB exceeds the current GPU budget $(round(budget,digits=2)) GB; increase surface cell size or reduce domain/levels"))
         mesh_source=_case_dir(id,"mesh")
         destination=_prepare_export_directory(id,state["case"];study_name=state["study_name"])
         mesh_dir=joinpath(destination,"native","CASES","mesh")
@@ -651,7 +666,8 @@ function start_run(id::String,req::Union{Nothing,HTTP.Request}=nothing)
         state["study_snapshot_path"]=_write_run_study_snapshot!(state,destination;request=updates)
         _save_job(state)
         _sync_exports!(id;force=true)
-        _patch_job(id, Dict("status" => "waiting_for_gpu", "message" => "Waiting for the shared GPU",
+        _patch_job(id, Dict("status" => _q19_case(state["case"]) ? "starting" : "waiting_for_gpu",
+                            "message" => _q19_case(state["case"]) ? "Starting the CPU octree solver" : "Waiting for the shared GPU",
                             "run_memory_estimate_gb" => memory))
     end
     @async _run_solver(id, "run")

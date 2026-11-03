@@ -7,6 +7,7 @@ No CUDA, no KernelAbstractions. Plan and design: 02_PRIVATE_PROJECT_DEVELOPMENT/
 module OctreeQ19
 
 using Printf, LinearAlgebra, TOML, SHA, Dates
+import WriteVTK
 
 include("lattice.jl")
 include("geometry.jl")
@@ -17,6 +18,8 @@ include("io_build.jl")
 include("collision.jl")
 include("state.jl")
 include("stream.jl")
+include("coupling.jl")
+include("io_run.jl")
 include("run.jl")
 
 end

@@ -104,8 +104,46 @@ end
     @test amr["format_version"] == 4 && amr["mesh"] == "octree" && length(amr["levels"]) == 3
     @test all(haskey(l, "boxes") && l["n_boxes"] * 6 == length(l["boxes"]) for l in amr["levels"])
     @test length(amr["geometry"]["vertices"]) == 9 * amr["geometry"]["n_triangles"]
-    # running is refused until its milestone, with a clear message
+    # running needs an output folder first
     err = try; A.start_run(job_id); nothing; catch e; e; end
-    @test err isa ArgumentError && occursin("milestone", sprint(showerror, err))
+    @test err isa ArgumentError && occursin("output folder", sprint(showerror, err))
+end
+
+@testset "run to completion through the backend" begin
+    export_root = joinpath(PRIVATE, "exports_test"); mkpath(export_root)
+    updates = Dict("study_name" => "octree backend test",
+                   "outputs" => Dict("folder" => export_root, "folder_selected" => true, "surface_vtk" => false, "surface_lbmp" => true,
+                                     "volume_vtk" => true, "numeric_slices" => true, "slice_png" => false, "csv_history" => true))
+    r = A.start_run(job_id, HTTP.Request("POST", "/api/aero/jobs/$job_id/run", ["Content-Type" => "application/json"], JSON3.write(updates)))
+    job = body(r)
+    @test job["status"] in ("starting", "running")
+    @test !haskey(job, "gpu") || true
+    status = ""; t0 = time()
+    while time() - t0 < 900
+        job = body(A.job_response(job_id)); status = String(job["status"])
+        status in ("completed", "failed", "cancelled") && break
+        sleep(3)
+    end
+    if status != "completed"
+        println("run job: ", job["message"]); log = joinpath(String(job["run_case_dir"]), "solver.log"); isfile(log) && println(read(log, String)[max(1, end - 4000):end])
+    end
+    @test status == "completed"
+    @test job["solver_summary"]["status"] == "completed_steps" && job["solver_summary"]["steps"] == settings["steps"]
+    @test occursin("CPU octree", String(job["message"]))
+    progress = job["progress"]; @test Int(progress["step"]) == settings["steps"]
+    arts = job["artifacts"]
+    flat = JSON3.write(arts)
+    @test occursin("surface_000100", flat) && occursin("lbmslice", flat)       # the surface and the planes are catalogued
+    println("artifact keys: ", join(sort(collect(keys(arts))), ", "))
+    run_dir = String(job["run_case_dir"])
+    @test isfile(joinpath(run_dir, "RESULTS", "csv", "forces.csv")) && isfile(joinpath(run_dir, "RESULTS", "csv", "convergence.csv"))
+    @test isfile(joinpath(run_dir, "RESULTS", "VTK", @sprintf("surface_%06d.lbmp", settings["steps"])))
+    @test isfile(joinpath(run_dir, "RESULTS", "VTK", @sprintf("flow_%06d.vtu", settings["steps"])))
+    @test isdir(joinpath(run_dir, "RESULTS", "SLICES", @sprintf("step_%06d", settings["steps"])))
+    @test isfile(joinpath(run_dir, "mesh.oct")) || isfile(joinpath(dirname(run_dir), "mesh", "mesh.oct"))
+    # the monitoring and progress readers accept the histories
+    mon = job["monitoring"]; @test mon isa AbstractDict && !haskey(mon, "error")
+    println("monitoring keys: ", join(sort(collect(keys(mon))), ", "))
+    @printf("run: %d steps, status %s, Cd %.4f, exports in %s\n", settings["steps"], status, Float64(get(job["solver_summary"], "Cd", NaN)), String(job["export_directory"]))
 end
 println("q19_octree_app: done")

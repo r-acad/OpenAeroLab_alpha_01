@@ -137,6 +137,9 @@ function load_case(dir::AbstractString; build_only::Union{Nothing,Bool}=nothing)
     isfile(path) || error("no config.yaml in $dir")
     bytes = read(path)
     raw = YAML.load(String(bytes); dicttype=Dict{String,Any})
+    # the config hash binds the mesh and the checkpoints to the case; the run-control keys that a continued run
+    # may change (build_only, steps, output cadences) are left out of it
+    config_text = replace(String(copy(bytes)), r"^[ \t]*(build_only|steps|output_freq|slice_output_freq|ramp_steps):[^\n]*\n?"m => "")
     q = _get(raw, "octree_q19"; default=Dict{String,Any}())
     q isa AbstractDict || (q = Dict{String,Any}())
     stl = _get(raw, "basic", "stl_file")
@@ -236,7 +239,7 @@ function load_case(dir::AbstractString; build_only::Union{Nothing,Bool}=nothing)
     moment = mc isa AbstractVector && length(mc) == 3 ? Tuple(Float64.(mc)) : (0.0, 0.0, 0.0)
     precision = lowercase(String(something(_get(q, "precision"), "f32"))) == "f64" ? Float64 : Float32
     bo = build_only === nothing ? _b(_get(raw, "basic", "simulation", "build_only"), false) : build_only
-    CaseConfig(String(dir), basename(normpath(dir)), stl_path, stl_scale, bytes2hex(sha256(read(stl_path))), bytes2hex(sha256(bytes)),
+    CaseConfig(String(dir), basename(normpath(dir)), stl_path, stl_scale, bytes2hex(sha256(read(stl_path))), bytes2hex(sha256(codeunits(config_text))),
                precision, _i(_get(q, "threads"), 0), _b(_get(q, "pin_threads"), false), flow,
                _f(_get(raw, "basic", "reference_chord"), ref_len), _f(_get(raw, "basic", "reference_area_of_full_model"), (hi[2] - lo[2]) * (hi[3] - lo[3])), ref_len, moment,
                mesh, offset, numerics, walls,

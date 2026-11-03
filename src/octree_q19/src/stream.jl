@@ -57,7 +57,7 @@ end
 One step of level `l`: read buffers A (f, u, rho), write buffers B (g, v, rhob). `uin` is the inlet velocity
 (lattice units) of this step; `collect` turns the per-triangle force accumulation on.
 """
-function step_level!(st::State{T}, l::Int; collect::Bool=false) where T
+function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1.0) where T
     Lv = st.mesh.levels[l]; S = st.levels[l]; cfg = st.cfg
     fin = S.f; fout = S.g; uin_a = S.u; vout = S.v; rho_a = S.rho; rhob = S.rhob
     onbr = Lv.onbr; kind = Lv.kind; special = Lv.special; cutidx = Lv.cutidx
@@ -119,7 +119,7 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false) where T
                         # momentum exchange on the cut links: (f_i* + f_j(t+1)) c_i per link, i toward the wall
                         for li in cut_off[ci]:cut_off[ci + 1]-1
                             i = Int(cut_dir[li]); j = OPP[i]
-                            m = Float64(fo[i] + f[j]); tr = Int(cut_tri[li])
+                            m = scale * Float64(fo[i] + f[j]); tr = Int(cut_tri[li])
                             if tr > 0
                                 acc[1, tr] += m * CX[i]; acc[2, tr] += m * CY[i]; acc[3, tr] += m * CZ[i]
                             else
