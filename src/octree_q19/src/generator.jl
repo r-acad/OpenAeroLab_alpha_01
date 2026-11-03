@@ -569,38 +569,57 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     # (1) a covered slot may carry a restricted state when it has a fluid descendant and lies within 2 cells of a
     #     same-level fluid leaf; the lists themselves are built in (3), after the ghost kinds are final
     restricted = [falses(8, levels[l].nocts) for l in 1:L]
+    depth1 = [falses(8, levels[l].nocts) for l in 1:L]           # within one cell of a same-level fluid leaf (A8)
     for l in 1:L-1
         Lv = levels[l]
         for o in 1:Lv.nocts, k in 1:8
             (Lv.kind[k, o] == K_COVERED && !covered_solid[l][k, o]) || continue
             c = slot_cell(Lv, slot_id(k, o))
-            found = false
+            found = false; near1 = false
             for dk in -2:2, dj in -2:2, di in -2:2
-                found && break
                 cc = wrap_cell((c[1] + di, c[2] + dj, c[3] + dk), Lv.n, spec.periodic)
                 (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) && continue
                 ns = find_slot(Lv, cc...)
-                ns != 0 && Lv.kind[slot_k(ns), slot_oct(ns)] == K_FLUID && (found = true)
+                if ns != 0 && Lv.kind[slot_k(ns), slot_oct(ns)] == K_FLUID
+                    found = true
+                    max(abs(di), abs(dj), abs(dk)) <= 1 && (near1 = true)
+                end
             end
-            restricted[l][k, o] = found
+            restricted[l][k, o] = found; depth1[l][k, o] = near1
+        end
+    end
+    # the inner ghosts (A8): a ghost slot within one lattice link of a fine fluid slot of its level; only these are
+    # listed, filled and admitted as donors or sources (the step reads nothing beyond one cell); the outer slots of a
+    # ghost oct keep their kind and are never read
+    listed = [falses(8, levels[l].nocts) for l in 1:L]
+    for l in 2:L
+        Lv = levels[l]
+        for o in 1:Lv.nocts, k in 1:8
+            Lv.kind[k, o] == K_GHOST || continue
+            for j in 2:Q
+                so = Lv.onbr[SRC_OFF[k, j], o]
+                if so != 0 && Lv.kind[SRC_CHILD[k, j], so] == K_FLUID
+                    listed[l][k, o] = true; break
+                end
+            end
         end
     end
     # (2) ghost donors: the 4x4x4 coarse cells around the ghost centre with cubic Lagrange weights when every node
     #     is a fluid or restricted covered cell (and, for near ghosts, not behind the surface); else the trilinear 8
     #     over the admissible subset (coarse ghosts allowed), renormalised; no admissible donor at all: solid
-    donor_slot = function (Lp, c, flags, allow_ghost, isnear, pc, st)
+    donor_slot = function (Lp, c, flags, glist, allow_ghost, isnear, pc, st)
         ci, cj, ck = wrap_cell(c, Lp.n, spec.periodic)
         (ci < 0 || cj < 0 || ck < 0) && return 0
         ds = find_slot(Lp, ci, cj, ck); ds == 0 && return 0
         kd = Lp.kind[slot_k(ds), slot_oct(ds)]
-        (kd == K_FLUID || (kd == K_COVERED && flags[slot_k(ds), slot_oct(ds)]) || (allow_ghost && kd == K_GHOST)) || return 0
+        (kd == K_FLUID || (kd == K_COVERED && flags[slot_k(ds), slot_oct(ds)]) || (allow_ghost && kd == K_GHOST && glist[slot_k(ds), slot_oct(ds)])) || return 0
         if isnear
             qd, _ = first_crossing(bvh, pc, slot_centre(Lp, ds), st)
             qd < 1.0 && return 0
         end
         ds
     end
-    set_ghost_donors! = function (Lv, Lp, gi, s, flags, st)
+    set_ghost_donors! = function (Lv, Lp, gi, s, flags, glist, st)
         pc = slot_centre(Lv, s); isnear = near[Lv.level][slot_k(s), slot_oct(s)]
         fx = pc[1] / Lp.dx - 0.5; fy = pc[2] / Lp.dx - 0.5; fz = pc[3] / Lp.dx - 0.5
         i0 = floor(Int, fx); j0 = floor(Int, fy); k0 = floor(Int, fz)
@@ -609,7 +628,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
         complete = true
         for dk in 0:3, dj in 0:3, di in 0:3
-            ds = donor_slot(Lp, (i0 - 1 + di, j0 - 1 + dj, k0 - 1 + dk), flags, false, isnear, pc, st)
+            ds = donor_slot(Lp, (i0 - 1 + di, j0 - 1 + dj, k0 - 1 + dk), flags, glist, false, isnear, pc, st)
             ds == 0 && (complete = false; break)
             n = 1 + di + 4dj + 16dk
             Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(wx[di + 1] * wy[dj + 1] * wz[dk + 1])
@@ -618,7 +637,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
         wsum = 0.0
         for dk in 0:1, dj in 0:1, di in 0:1
-            ds = donor_slot(Lp, (i0 + di, j0 + dj, k0 + dk), flags, true, isnear, pc, st)
+            ds = donor_slot(Lp, (i0 + di, j0 + dj, k0 + dk), flags, glist, true, isnear, pc, st)
             ds == 0 && continue
             w = (di == 1 ? tx : 1 - tx) * (dj == 1 ? ty : 1 - ty) * (dk == 1 ? tz : 1 - tz)
             n = 1 + (di + 1) + 4(dj + 1) + 16(dk + 1)
@@ -630,18 +649,18 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     end
     for l in 2:L
         Lv = levels[l]; Lp = levels[l - 1]
-        gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST]
+        gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST && listed[l][k, o]]
         Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 64, length(gl)); Lv.ghost_w = zeros(Float32, 64, length(gl))
         modes = fill(:none, length(gl))
         ranges = chunk_ranges(length(gl), nt)
         @threads :static for t in 1:nt
             st = stacks[t]
             for gi in ranges[t]
-                modes[gi] = set_ghost_donors!(Lv, Lp, gi, gl[gi], restricted[l - 1], st)
+                modes[gi] = set_ghost_donors!(Lv, Lp, gi, gl[gi], restricted[l - 1], listed[l - 1], st)
             end
         end
         for gi in eachindex(gl)
-            modes[gi] == :none && (Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID)
+            modes[gi] == :none && (Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID; listed[l][slot_k(gl[gi]), slot_oct(gl[gi])] = false)
         end
         keep = modes .!= :none
         Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
@@ -664,11 +683,18 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 ok = false
                 if cs != 0
                     ck = Lf.kind[slot_k(cs), slot_oct(cs)]
-                    ok = ck == K_FLUID || ck == K_GHOST || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
+                    ok = ck == K_FLUID || (ck == K_GHOST && listed[l + 1][slot_k(cs), slot_oct(cs)]) || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
                 end
                 ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs)) : (complete = false)
             end
-            cubic[ri] = complete
+            # the cubic form for the slots within one cell of the coarse fluid; a depth-2 slot feeds only the
+            # -0.039 node of the ghost stencils and averages its children (A8), listing only them as sources
+            cubic[ri] = complete && depth1[l][slot_k(s), slot_oct(s)]
+            if !cubic[ri]
+                for n in 1:64
+                    (n in STENCIL_INNER) || (src[n, ri] = Int32(0))
+                end
+            end
         end
         keep = [any(src[n, ri] != 0 for n in STENCIL_INNER) for ri in eachindex(rs)]
         for ri in eachindex(rs)
@@ -676,6 +702,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         end
         reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
         reports["restricted_cubic_level_$l"] = count(cubic[keep])
+        reports["restricted_depth1_level_$l"] = count(depth1[l][slot_k(rs[ri]), slot_oct(rs[ri])] for ri in eachindex(rs) if keep[ri])
         Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_src = src[:, keep]; Lv.restrict_cubic = cubic[keep]
     end
     # (4) a covered ghost donor must be restricted; the drop of (3) touches only slots away from the interfaces (an
@@ -689,7 +716,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 dk_ = slot_k(Int(ds)); do_ = slot_oct(Int(ds))
                 (Lp.kind[dk_, do_] == K_COVERED && !restricted[l - 1][dk_, do_]) || continue
                 rebuilt += 1
-                set_ghost_donors!(Lv, Lp, gi, Int(Lv.ghost_slot[gi]), restricted[l - 1], stacks[1]) == :none && error("generate: a ghost of level $l lost its donors to the restriction filter")
+                set_ghost_donors!(Lv, Lp, gi, Int(Lv.ghost_slot[gi]), restricted[l - 1], listed[l - 1], stacks[1]) == :none && error("generate: a ghost of level $l lost its donors to the restriction filter")
                 break
             end
         end

@@ -132,7 +132,7 @@ finest(m::OctMesh) = m.levels[end]
 
 # ---------------------------------------------------------------- mesh.oct file
 const MESH_MAGIC = "OCTQ19M\0"
-const MESH_FORMAT = 4
+const MESH_FORMAT = 5                 # 5: the inner ghosts only are listed, depth-2 restricted slots average their children (A8)
 
 # pull-source tables: slot k pulls direction i from the oct at offset SRC_OFF[k, i] (an index into the 27-entry
 # neighbour table) and the slot SRC_CHILD[k, i] of that oct

@@ -123,9 +123,12 @@ m = G.generate(tri, spec)
     rep = m.counts["reports"]
     @test rep["ghosts_trilinear_level_2"] == 0 && rep["ghosts_cubic_level_2"] > 0
     @test rep["ghosts_cubic_level_3"] > 0.8 * (rep["ghosts_cubic_level_3"] + rep["ghosts_trilinear_level_3"])
-    # depth-2 restricted slots whose fine stencil reaches past the finer level's own restriction depth (the band is
-    # exactly two cells there) average their children instead; they feed only the smallest-weight ghost node
-    @test rep["restricted_cubic_level_1"] > 0.8 * per[1]["restricted"]
+    # the depth-1 restricted slots are cubic except in the one-cell strip around a fine region's lateral edges (their
+    # stencils would need the unlisted outer ghosts); depth-2 slots average their children by design (A8)
+    @test rep["restricted_cubic_level_1"] > 0.8 * rep["restricted_depth1_level_1"]
+    @test rep["restricted_depth1_level_1"] < per[1]["restricted"]
+    # only the inner ghosts are listed: fewer than the ghost slots of the ghost octs
+    @test per[2]["ghost_listed"] < per[2]["ghost"] && per[2]["ghost_listed"] > 0.3 * per[2]["ghost"]
     @test rep["ghost_donors_rebuilt_level_2"] == 0 && rep["ghost_donors_rebuilt_level_3"] == 0
     invariants(m)
 end
