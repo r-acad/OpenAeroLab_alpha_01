@@ -34,6 +34,7 @@ Base.@kwdef struct MeshSpec
     regions::Vector{Region} = Region[]
     surface_levels::Vector{SurfaceLevel} = SurfaceLevel[]
     faces::NTuple{6,Symbol} = (:inlet, :outlet, :slip, :slip, :slip, :slip)   # -x +x -y +y -z +z
+    seal_cavities::Bool = false       # keep the fluid cells inside the surface by parity out of the flood fill (leaky models)
 end
 
 # ---------------------------------------------------------------- helpers on dense masks
@@ -376,6 +377,31 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     end
     timings["crossings"] = time() - t0
     t0 = time()
+    # ---- 4b. sealed cavities (spec.seal_cavities, off by default): every fluid slot whose centre lies inside the
+    # body's bounding box (one coarse cell of margin) and inside the surface by parity is kept out of the fill, so the
+    # interiors of a leaky model (open panels, nested shells) stay solid instead of flooding, ringing at an impulsive
+    # start and cutting the skin's triangles from inside. The parity (majority of three axis rays) is fooled only by
+    # open shells; the count is reported as `sealed_cells`. (The C212 run of 3 Nov 2026, c212/README.md.)
+    sealed = [falses(8, levels[l].nocts) for l in 1:L]
+    nsealed = 0
+    if spec.seal_cavities && !no_geometry
+        mlo = vsub(blo, (dxs[1], dxs[1], dxs[1])); mhi = vadd(bhi, (dxs[1], dxs[1], dxs[1]))
+        for l in 1:L
+            Lv = levels[l]
+            cand = [(o, k) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_FLUID && in_box(slot_centre(Lv, slot_id(k, o)), mlo, mhi)]
+            ranges = chunk_ranges(length(cand), nt); flags = falses(length(cand))
+            @threads :static for t in 1:nt
+                st = stacks[t]
+                for ci in ranges[t]
+                    o, k = cand[ci]; flags[ci] = is_inside(bvh, slot_centre(Lv, slot_id(k, o)), st)
+                end
+            end
+            for (ci, (o, k)) in enumerate(cand)
+                flags[ci] && (sealed[l][k, o] = true; nsealed += 1)
+            end
+        end
+    end
+    reports["sealed_cells"] = nsealed
     fluid_reached = [falses(8, levels[l].nocts) for l in 1:L]
     queue = Tuple{Int,Int}[]                       # (level, slot id)
     inlet_axis, inlet_side = 1, 0                  # -x face
@@ -414,19 +440,19 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
             row = nearrow[l][k, o]; rown = nearrow[l][nk, no]
             ((row != 0 && cross_q[l][i - 1, row] < 1.0f0) || (rown != 0 && cross_q[l][OPP[i] - 1, rown] < 1.0f0)) && continue
             if nkind == K_FLUID
-                if !fluid_reached[l][nk, no]
+                if !fluid_reached[l][nk, no] && !sealed[l][nk, no]
                     fluid_reached[l][nk, no] = true; push!(queue, (l, slot_id(nk, no)))
                 end
             elseif nkind == K_COVERED
                 # descend to the 4 children on the near face (recursively through covered children)
-                push_near_children!(queue, fluid_reached, levels, l, (Int(Lv.origin[1, no]) + slot_offset(nk)[1], Int(Lv.origin[2, no]) + slot_offset(nk)[2], Int(Lv.origin[3, no]) + slot_offset(nk)[3]), e)
+                push_near_children!(queue, fluid_reached, sealed, levels, l, (Int(Lv.origin[1, no]) + slot_offset(nk)[1], Int(Lv.origin[2, no]) + slot_offset(nk)[2], Int(Lv.origin[3, no]) + slot_offset(nk)[3]), e)
             elseif nkind == K_GHOST && l > 1
                 # the neighbour is a coarser leaf: its parent cell at level l-1
                 Lp = levels[l - 1]
                 ps = find_slot(Lp, nc[1] >> 1, nc[2] >> 1, nc[3] >> 1)
                 ps == 0 && continue
                 po = slot_oct(ps); pk = slot_k(ps)
-                if Lp.kind[pk, po] == K_FLUID && !fluid_reached[l - 1][pk, po]
+                if Lp.kind[pk, po] == K_FLUID && !fluid_reached[l - 1][pk, po] && !sealed[l - 1][pk, po]
                     fluid_reached[l - 1][pk, po] = true; push!(queue, (l - 1, ps))
                 end
             end
@@ -854,8 +880,8 @@ function near_surface_mask(Lv::OctLevel, bvh::BVH, stacks, diag::Float64)
     M
 end
 
-"Push the fluid children of covered cell `c` (level l) on the face toward -e (the face adjacent to the source) onto the queue."
-function push_near_children!(queue, fluid_reached, levels, l::Int, c::Tuple{Int,Int,Int}, e::Tuple{Int,Int,Int})
+"Push the fluid children of covered cell `c` (level l) on the face toward -e (the face adjacent to the source) onto the queue; sealed children stay out."
+function push_near_children!(queue, fluid_reached, sealed, levels, l::Int, c::Tuple{Int,Int,Int}, e::Tuple{Int,Int,Int})
     l < length(levels) || return
     Lf = levels[l + 1]
     for dk in 0:1, dj in 0:1, di in 0:1
@@ -868,11 +894,11 @@ function push_near_children!(queue, fluid_reached, levels, l::Int, c::Tuple{Int,
         cs == 0 && continue
         ck = Lf.kind[slot_k(cs), slot_oct(cs)]
         if ck == K_FLUID
-            if !fluid_reached[l + 1][slot_k(cs), slot_oct(cs)]
+            if !fluid_reached[l + 1][slot_k(cs), slot_oct(cs)] && !sealed[l + 1][slot_k(cs), slot_oct(cs)]
                 fluid_reached[l + 1][slot_k(cs), slot_oct(cs)] = true; push!(queue, (l + 1, cs))
             end
         elseif ck == K_COVERED
-            push_near_children!(queue, fluid_reached, levels, l + 1, cc, e)
+            push_near_children!(queue, fluid_reached, sealed, levels, l + 1, cc, e)
         end
     end
 end

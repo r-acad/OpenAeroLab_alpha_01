@@ -103,7 +103,7 @@ function write_build_summary(path, cfg::CaseConfig, mesh::OctMesh, sc::LatticeSc
         "geometry_triangles" => length(mesh.triangles),
         "octree" => Dict{String,Any}("mesh_file" => "mesh.oct", "mesh_sha256" => mesh_sha, "fluid_cells_total" => mesh.counts["fluid_total"],
             "stored_slots" => mesh.counts["stored_slots"], "work_W" => mesh.counts["work_W"], "band_fine" => cfg.mesh.band_fine, "band" => cfg.mesh.band,
-            "surface_level" => cfg.mesh.surface_level, "wake_length" => cfg.mesh.wake_length, "wake_level" => mesh.counts["wake_level"],
+            "surface_level" => cfg.mesh.surface_level, "seal_cavities" => cfg.mesh.seal_cavities, "wake_length" => cfg.mesh.wake_length, "wake_level" => mesh.counts["wake_level"],
             "periodic" => collect(mesh.periodic), "faces" => [String(f) for f in cfg.mesh.faces], "precision" => string(cfg.precision),
             "reports" => mesh.counts["reports"], "timings_s" => mesh.counts["timings_s"], "distance_queries" => mesh.counts["distance_queries"]),
     )

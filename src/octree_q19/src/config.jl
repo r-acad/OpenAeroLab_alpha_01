@@ -198,7 +198,8 @@ function load_case(dir::AbstractString; build_only::Union{Nothing,Bool}=nothing)
                     surface_level=_i(_get(q, "mesh", "surface_level"), levels),
                     band_fine=max(3, _i(_get(q, "mesh", "band_fine"), 8)), band=max(3, _i(_get(q, "mesh", "band"), 6)),
                     wake_length=_f(_get(wake, "length"), wake_default), wake_level_offset=_i(_get(wake, "level_offset"), 1), wake_margin=_f(_get(wake, "margin"), 0.1),
-                    regions=regions, surface_levels=surface_levels, faces=Tuple(faces))
+                    regions=regions, surface_levels=surface_levels, faces=Tuple(faces),
+                    seal_cavities=_b(_get(q, "mesh", "seal_cavities"), false))
     flow = FlowSpec(density=_f(_get(raw, "basic", "fluid", "density"), 1.225), nu=_f(_get(raw, "basic", "fluid", "kinematic_viscosity"), 1.5e-5),
                     sound=_f(_get(raw, "basic", "fluid", "speed_of_sound"), 343.0), velocity=_f(_get(raw, "basic", "flow", "velocity"), 30.0),
                     alpha_deg=_f(_get(raw, "basic", "alpha"), 0.0), beta_deg=_f(_get(raw, "basic", "beta"), 0.0))

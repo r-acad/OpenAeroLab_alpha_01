@@ -133,6 +133,30 @@ m = G.generate(tri, spec)
     invariants(m)
 end
 
+@testset "sealed cavities: a sphere with its top cap missing" begin
+    # the cap above z = c + 0.42 (a hole 0.54 m wide, 21 finest cells: the fill floods the interior through it)
+    tri_h = [t for t in tri if !all(v[3] > 2.42 for v in t)]
+    @test length(tri_h) < length(tri)
+    m_open = G.generate(tri_h, spec)
+    kind_at(mm, p) = (ls = G.locate_leaf(mm, p); mm.levels[ls[1]].kind[G.slot_k(ls[2]), G.slot_oct(ls[2])])
+    @test kind_at(m_open, (2.0, 2.0, 2.0)) == G.K_FLUID                 # flooded interior
+    @test m_open.counts["reports"]["leak_cells"] > 0
+    @test m_open.counts["reports"]["sealed_cells"] == 0
+    spec_s = G.MeshSpec(domain=(6.0, 4.0, 4.0), levels=3, dx_finest=0.025, band_fine=4, band=3, seal_cavities=true)
+    m_s = G.generate(tri_h, spec_s)
+    rep_s = m_s.counts["reports"]
+    @test rep_s["sealed_cells"] > 0 && rep_s["leak_cells"] == 0
+    @test kind_at(m_s, (2.0, 2.0, 2.0)) == G.K_SOLID                   # the interior stays solid
+    @test kind_at(m_s, (2.0, 2.0, 2.9)) == G.K_FLUID                   # above the hole: fluid
+    @test kind_at(m_s, (1.3, 2.0, 2.0)) == G.K_FLUID                   # beside the sphere: fluid
+    per_s = m_s.counts["per_level"]
+    @test isapprox(sum(p["solid"] * p["dx_m"]^3 for p in per_s), π / 6; rtol=0.03)   # the sealed volume is the sphere's
+    @test isapprox(sum(p["fluid"] * p["dx_m"]^3 for p in per_s), 6 * 4 * 4 - π / 6; rtol=0.01)
+    # the exterior is unchanged: the closed sphere's and the sealed open sphere's fluid counts agree to the cap's cells
+    @test abs(sum(p["fluid"] for p in per_s) - sum(p["fluid"] for p in m.counts["per_level"])) < 0.02 * sum(p["fluid"] for p in m.counts["per_level"])
+    invariants(m_s)
+end
+
 @testset "mesh file round trip" begin
     path = joinpath(tmp, "mesh.oct")
     G.write_mesh(path, m)
