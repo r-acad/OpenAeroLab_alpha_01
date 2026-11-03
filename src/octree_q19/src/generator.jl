@@ -588,10 +588,10 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
             restricted[l][k, o] = found; depth1[l][k, o] = near1
         end
     end
-    # the inner ghosts (A8): a ghost slot within one lattice link of a fine fluid slot of its level; only these are
-    # listed, filled and admitted as donors or sources (the step reads nothing beyond one cell); the outer slots of a
-    # ghost oct keep their kind and are never read
-    listed = [falses(8, levels[l].nocts) for l in 1:L]
+    # the inner ghosts (A8): a ghost slot within one lattice link of a fine fluid slot of its level; these and the
+    # outer ghosts that a cubic restriction stencil references are listed, filled and admitted as donors or sources
+    # (the step reads nothing beyond one cell); the other slots of a ghost oct keep their kind and are never read
+    inner = [falses(8, levels[l].nocts) for l in 1:L]
     for l in 2:L
         Lv = levels[l]
         for o in 1:Lv.nocts, k in 1:8
@@ -599,12 +599,61 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
             for j in 2:Q
                 so = Lv.onbr[SRC_OFF[k, j], o]
                 if so != 0 && Lv.kind[SRC_CHILD[k, j], so] == K_FLUID
-                    listed[l][k, o] = true; break
+                    inner[l][k, o] = true; break
                 end
             end
         end
     end
-    # (2) ghost donors: the 4x4x4 coarse cells around the ghost centre with cubic Lagrange weights when every node
+    # (2) restriction lists from the finest level down (a level's sources must be known to be restricted before the
+    #     coarser level admits them): the 4x4x4 fine cells around the centre with cubic weights when all are fluid,
+    #     ghost or restricted covered slots, else the admissible children averaged; a slot without an admissible
+    #     child carries no state and is dropped (its neighbours see it as solid). The ghosts a cubic stencil
+    #     references are marked for the ghost lists; a stencil whose ghost loses its donors is demoted in (4a).
+    referenced = [falses(8, levels[l].nocts) for l in 1:L]
+    for l in L-1:-1:1
+        Lv = levels[l]; Lf = levels[l + 1]
+        rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if restricted[l][k, o]]
+        src = zeros(Int32, 64, length(rs)); cubic = falses(length(rs))
+        for (ri, s) in enumerate(rs)
+            c = slot_cell(Lv, s)
+            complete = true
+            for dk in 0:3, dj in 0:3, di in 0:3
+                cc = wrap_cell((2c[1] - 1 + di, 2c[2] - 1 + dj, 2c[3] - 1 + dk), Lf.n, spec.periodic)
+                cs = (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) ? 0 : find_slot(Lf, cc...)
+                ok = false
+                if cs != 0
+                    ck = Lf.kind[slot_k(cs), slot_oct(cs)]
+                    ok = ck == K_FLUID || ck == K_GHOST || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
+                end
+                ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs)) : (complete = false)
+            end
+            # the cubic form for the slots within one cell of the coarse fluid; a depth-2 slot feeds only the
+            # -0.039 node of the ghost stencils and averages its children (A8), listing only them as sources
+            cubic[ri] = complete && depth1[l][slot_k(s), slot_oct(s)]
+            if !cubic[ri]
+                for n in 1:64
+                    (n in STENCIL_INNER) || (src[n, ri] = Int32(0))
+                end
+            end
+        end
+        keep = [any(src[n, ri] != 0 for n in STENCIL_INNER) for ri in eachindex(rs)]
+        for ri in eachindex(rs)
+            keep[ri] || (restricted[l][slot_k(rs[ri]), slot_oct(rs[ri])] = false)
+        end
+        for ri in eachindex(rs)
+            (keep[ri] && cubic[ri]) || continue
+            for n in 1:64
+                cs = src[n, ri]; cs == 0 && continue
+                Lf.kind[slot_k(Int(cs)), slot_oct(Int(cs))] == K_GHOST && (referenced[l + 1][slot_k(Int(cs)), slot_oct(Int(cs))] = true)
+            end
+        end
+        reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
+        reports["restricted_cubic_level_$l"] = count(cubic[keep])
+        reports["restricted_depth1_level_$l"] = count(depth1[l][slot_k(rs[ri]), slot_oct(rs[ri])] for ri in eachindex(rs) if keep[ri])
+        Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_src = src[:, keep]; Lv.restrict_cubic = cubic[keep]
+    end
+    listed = [inner[l] .| referenced[l] for l in 1:L]
+    # (3) ghost donors: the 4x4x4 coarse cells around the ghost centre with cubic Lagrange weights when every node
     #     is a fluid or restricted covered cell (and, for near ghosts, not behind the surface); else the trilinear 8
     #     over the admissible subset (coarse ghosts allowed), renormalised; no admissible donor at all: solid
     donor_slot = function (Lp, c, flags, glist, allow_ghost, isnear, pc, st)
@@ -666,44 +715,26 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
         reports["ghosts_cubic_level_$l"] = count(==(:cubic), modes); reports["ghosts_trilinear_level_$l"] = count(==(:trilinear), modes)
     end
-    # (3) restriction lists from the finest level down (a level's sources must be known to be restricted before the
-    #     coarser level admits them): the 4x4x4 fine cells around the centre with cubic weights when all are fluid,
-    #     ghost or restricted covered slots, else the admissible children averaged; a slot without an admissible
-    #     child carries no state and is dropped (its neighbours see it as solid)
-    for l in L-1:-1:1
-        Lv = levels[l]; Lf = levels[l + 1]
-        rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if restricted[l][k, o]]
-        src = zeros(Int32, 64, length(rs)); cubic = falses(length(rs))
-        for (ri, s) in enumerate(rs)
-            c = slot_cell(Lv, s)
-            complete = true
-            for dk in 0:3, dj in 0:3, di in 0:3
-                cc = wrap_cell((2c[1] - 1 + di, 2c[2] - 1 + dj, 2c[3] - 1 + dk), Lf.n, spec.periodic)
-                cs = (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) ? 0 : find_slot(Lf, cc...)
-                ok = false
-                if cs != 0
-                    ck = Lf.kind[slot_k(cs), slot_oct(cs)]
-                    ok = ck == K_FLUID || (ck == K_GHOST && listed[l + 1][slot_k(cs), slot_oct(cs)]) || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
-                end
-                ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs)) : (complete = false)
+    # (4a) a cubic restriction stencil whose ghost source lost its donors in (3) (solid now, unlisted) averages its
+    #      children instead
+    for l in 1:L-1
+        Lv = levels[l]; Lf = levels[l + 1]; demoted = 0
+        for ri in 1:length(Lv.restrict_slot)
+            Lv.restrict_cubic[ri] || continue
+            bad = false
+            for n in 1:64
+                cs = Lv.restrict_src[n, ri]; cs == 0 && continue
+                ck = Lf.kind[slot_k(Int(cs)), slot_oct(Int(cs))]
+                (ck == K_SOLID || (ck == K_GHOST && !listed[l + 1][slot_k(Int(cs)), slot_oct(Int(cs))])) && (bad = true; break)
             end
-            # the cubic form for the slots within one cell of the coarse fluid; a depth-2 slot feeds only the
-            # -0.039 node of the ghost stencils and averages its children (A8), listing only them as sources
-            cubic[ri] = complete && depth1[l][slot_k(s), slot_oct(s)]
-            if !cubic[ri]
-                for n in 1:64
-                    (n in STENCIL_INNER) || (src[n, ri] = Int32(0))
-                end
+            bad || continue
+            Lv.restrict_cubic[ri] = false; demoted += 1
+            for n in 1:64
+                (n in STENCIL_INNER) || (Lv.restrict_src[n, ri] = Int32(0))
             end
         end
-        keep = [any(src[n, ri] != 0 for n in STENCIL_INNER) for ri in eachindex(rs)]
-        for ri in eachindex(rs)
-            keep[ri] || (restricted[l][slot_k(rs[ri]), slot_oct(rs[ri])] = false)
-        end
-        reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
-        reports["restricted_cubic_level_$l"] = count(cubic[keep])
-        reports["restricted_depth1_level_$l"] = count(depth1[l][slot_k(rs[ri]), slot_oct(rs[ri])] for ri in eachindex(rs) if keep[ri])
-        Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_src = src[:, keep]; Lv.restrict_cubic = cubic[keep]
+        reports["restricted_demoted_level_$l"] = demoted
+        reports["restricted_cubic_level_$l"] -= demoted
     end
     # (4) a covered ghost donor must be restricted; the drop of (3) touches only slots away from the interfaces (an
     #     inner ghost's stencil ends two coarse cells inside the fine region, which the balance keeps fluid), so
