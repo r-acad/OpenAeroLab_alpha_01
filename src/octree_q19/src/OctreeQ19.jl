@@ -14,6 +14,9 @@ include("octree.jl")
 include("generator.jl")
 include("config.jl")
 include("io_build.jl")
+include("collision.jl")
+include("state.jl")
+include("stream.jl")
 include("run.jl")
 
 end

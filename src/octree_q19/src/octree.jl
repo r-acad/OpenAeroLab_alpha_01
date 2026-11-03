@@ -53,6 +53,7 @@ mutable struct OctLevel
     face::Matrix{UInt8}              # (8, nocts): face tag of K_BOUNDARY slots
     onbr::Matrix{Int32}              # (27, nocts): neighbour oct, 0 = none
     cutidx::Matrix{Int32}            # (8, nocts): 0 or the cut-cell index c of a K_FLUID slot
+    special::Matrix{UInt32}          # (8, nocts): bit (j - 1) set when direction j of the pull needs care: its source slot is a boundary slot, or the link opposite to j is cut
     cut_slot::Vector{Int32}          # (ncutcells): slot id of cut cell c
     cut_off::Vector{Int32}           # (ncutcells + 1): CSR offsets into the link arrays
     cut_dir::Vector{UInt8}           # direction i (2..19) of the cut link
@@ -68,7 +69,7 @@ mutable struct OctLevel
 end
 
 function OctLevel(level::Int, dx::Float64, n::NTuple{3,Int})
-    OctLevel(level, dx, n, 0, zeros(Int32, 3, 0), falses(0), zeros(UInt8, 8, 0), zeros(UInt8, 8, 0), zeros(Int32, 27, 0), zeros(Int32, 8, 0),
+    OctLevel(level, dx, n, 0, zeros(Int32, 3, 0), falses(0), zeros(UInt8, 8, 0), zeros(UInt8, 8, 0), zeros(Int32, 27, 0), zeros(Int32, 8, 0), zeros(UInt32, 8, 0),
              Int32[], Int32[1], UInt8[], Float32[], Int32[], Bool[], Int32[], zeros(Int32, 8, 0), zeros(Float32, 8, 0),
              Int32[], zeros(Int32, 8, 0), Dict{UInt64,Int32}())
 end
@@ -120,7 +121,29 @@ finest(m::OctMesh) = m.levels[end]
 
 # ---------------------------------------------------------------- mesh.oct file
 const MESH_MAGIC = "OCTQ19M\0"
-const MESH_FORMAT = 1
+const MESH_FORMAT = 2
+
+# pull-source tables: slot k pulls direction i from the oct at offset SRC_OFF[k, i] (an index into the 27-entry
+# neighbour table) and the slot SRC_CHILD[k, i] of that oct
+function _source_tables()
+    off = Matrix{Int8}(undef, 8, Q); child = Matrix{Int8}(undef, 8, Q)
+    for k in 1:8, i in 1:Q
+        x, y, z = slot_offset(k)
+        p = (x - CX[i], y - CY[i], z - CZ[i])
+        o = map(v -> v < 0 ? -1 : v > 1 ? 1 : 0, p)
+        off[k, i] = nbr_index(o[1], o[2], o[3])
+        child[k, i] = slot_index(p[1] - 2o[1], p[2] - 2o[2], p[3] - 2o[3])
+    end
+    off, child
+end
+const SRC_OFF, SRC_CHILD = _source_tables()
+"The (oct offset index, slot) of the same-level neighbour of slot k along (dx, dy, dz) in -1:1 per axis."
+@inline function neighbour_slot(k::Integer, dx::Integer, dy::Integer, dz::Integer)
+    x, y, z = slot_offset(k)
+    nx = x + dx; ny = y + dy; nz = z + dz
+    ox = nx < 0 ? -1 : nx > 1 ? 1 : 0; oy = ny < 0 ? -1 : ny > 1 ? 1 : 0; oz = nz < 0 ? -1 : nz > 1 ? 1 : 0
+    nbr_index(ox, oy, oz), slot_index(nx - 2ox, ny - 2oy, nz - 2oz)
+end
 
 function _write_array(io, a::AbstractArray)
     write(io, Int64(ndims(a)))
@@ -151,7 +174,7 @@ function write_mesh(path::AbstractString, m::OctMesh)
     for L in m.levels
         write(buf, Int64(L.level)); write(buf, Float64(L.dx)); for v in L.n; write(buf, Int64(v)); end
         write(buf, Int64(L.nocts))
-        _write_array(buf, L.origin); _write_array(buf, UInt8.(L.real)); _write_array(buf, L.kind); _write_array(buf, L.face); _write_array(buf, L.onbr); _write_array(buf, L.cutidx)
+        _write_array(buf, L.origin); _write_array(buf, UInt8.(L.real)); _write_array(buf, L.kind); _write_array(buf, L.face); _write_array(buf, L.onbr); _write_array(buf, L.cutidx); _write_array(buf, L.special)
         _write_array(buf, L.cut_slot); _write_array(buf, L.cut_off); _write_array(buf, L.cut_dir); _write_array(buf, L.cut_q); _write_array(buf, L.cut_tri)
         _write_array(buf, UInt8.(L.cut_partner))
         _write_array(buf, L.ghost_slot); _write_array(buf, L.ghost_donor); _write_array(buf, L.ghost_w)
@@ -184,7 +207,7 @@ function read_mesh(path::AbstractString)
         level = Int(read(io, Int64)); dx = read(io, Float64); n = ntuple(_ -> Int(read(io, Int64)), 3); nocts = Int(read(io, Int64))
         L = OctLevel(level, dx, n)
         L.nocts = nocts
-        L.origin = _read_array(io, Int32); L.real = BitVector(vec(_read_array(io, UInt8)) .!= 0); L.kind = _read_array(io, UInt8); L.face = _read_array(io, UInt8); L.onbr = _read_array(io, Int32); L.cutidx = _read_array(io, Int32)
+        L.origin = _read_array(io, Int32); L.real = BitVector(vec(_read_array(io, UInt8)) .!= 0); L.kind = _read_array(io, UInt8); L.face = _read_array(io, UInt8); L.onbr = _read_array(io, Int32); L.cutidx = _read_array(io, Int32); L.special = _read_array(io, UInt32)
         L.cut_slot = vec(_read_array(io, Int32)); L.cut_off = vec(_read_array(io, Int32)); L.cut_dir = vec(_read_array(io, UInt8)); L.cut_q = vec(_read_array(io, Float32)); L.cut_tri = vec(_read_array(io, Int32))
         L.cut_partner = vec(_read_array(io, UInt8)) .!= 0
         L.ghost_slot = vec(_read_array(io, Int32)); L.ghost_donor = _read_array(io, Int32); L.ghost_w = _read_array(io, Float32)

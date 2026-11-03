@@ -1,6 +1,23 @@
-# Command line and case dispatch.
+# Command line, case dispatch and the time loop.
 #   julia --project=src/octree_q19 src/octree_q19/main.jl --case <dir> [--build-only] [--resume]
 # The case directory holds config.yaml and the STL; outputs go to <dir>/RESULTS as for the existing solver.
+
+"Advance the state by one coarse step (single level for now; the recursive multi-level step is phase 3)."
+function advance!(st::State; collect::Bool=false)
+    nlevels(st.mesh) == 1 || error("multi-level stepping is not built yet (phase 3 of the plan)")
+    step_level!(st, 1; collect=collect)
+    swap_buffers!(st.levels[1])
+    st.step += 1
+    collect && reduce_forces!(st)
+    st
+end
+
+"Inlet ramp of the existing solver's default profile: a smooth half-cosine from 0 to the target over ramp_steps."
+function ramp_inlet!(st::State{T}) where T
+    n = st.cfg.outputs.ramp_steps
+    st.u_inlet = n <= 0 || st.step >= n ? st.u_target : st.u_target * T(0.5 * (1 - cos(pi * st.step / n)))
+    st
+end
 
 function main(args::Vector{String})
     case = ""; build_only = nothing; resume = false

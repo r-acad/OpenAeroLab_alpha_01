@@ -102,16 +102,30 @@ end
 Build the mesh. `tri` are the placed triangles (already translated by `offset`). Returns an OctMesh whose `counts`
 holds the summary, reports and timings.
 """
-function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0.0), config_sha::String="", stl_sha::String="")
+function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0.0), config_sha::String="", stl_sha::String="")
     t_start = time()
     L = spec.levels
     1 <= spec.surface_level <= L || error("surface_level must be in 1..levels")
     dxs = [spec.dx_finest * 2.0^(L - l) for l in 1:L]
+    # a case without geometry (the periodic-box tests): one triangle far outside answers every query with "far"
+    no_geometry = isempty(tri_input)
+    far = 1e6 * (1 + maximum(spec.domain))
+    tri_orig = no_geometry ? Tri[((far, far, far), (far + 1, far, far), (far, far + 1, far))] : tri_input
     # periodic axes: the surface near a periodic face is replicated across it for the queries, so that cells near
-    # the wrapped side see it; the mesh keeps the original triangles and their order, cut links map back to them
+    # the wrapped side see it; the mesh keeps the original triangles and their order, cut links map back to them.
+    # A body that spans the whole period (an extruded section) is periodic by construction: its overhang beyond
+    # the domain (end caps included) is dropped, not wrapped. A body shorter than the period (a sphere on the face)
+    # is wrapped whole.
     tri = copy(tri_orig); tri_src = collect(1:length(tri_orig))
+    overhang_dropped = 0
     for a in 1:3
         spec.periodic[a] || continue
+        blo_a = minimum(min(T[1][a], T[2][a], T[3][a]) for T in tri); bhi_a = maximum(max(T[1][a], T[2][a], T[3][a]) for T in tri)
+        if bhi_a - blo_a >= spec.domain[a] - 1e-9
+            keep = [max(T[1][a], T[2][a], T[3][a]) > 0 && min(T[1][a], T[2][a], T[3][a]) < spec.domain[a] for T in tri]
+            overhang_dropped += count(!, keep)
+            tri = tri[keep]; tri_src = tri_src[keep]
+        end
         margin = spec.band_fine * dxs[L] + sum((spec.band * dxs[m] for m in 2:L-1); init=0.0) + 4dxs[1]
         extra = Tri[]; src = Int[]
         for (t, T) in enumerate(tri)
@@ -536,6 +550,7 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
         Lv.cut_off[end] = length(links) + 1
         cut_links += length(links); wall_cells += length(slots)
     end
+    reports["periodic_overhang_triangles_dropped"] = overhang_dropped
     reports["unreached_triangles"] = count(!, triangles_hit)
     reports["unreached_triangle_area_fraction"] = sum(areas[t] for t in eachindex(tri_orig) if !triangles_hit[t]; init=0.0) / max(sum(areas), eps())
     reports["surface_orientation"] = orient
@@ -627,6 +642,30 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
     end
     timings["links"] = time() - t0
 
+    # ---- 5b. the special-direction masks of the step: boundary sources and cut links
+    for l in 1:L
+        Lv = levels[l]
+        Lv.special = zeros(UInt32, 8, Lv.nocts)
+        for o in 1:Lv.nocts
+            Lv.real[o] || continue
+            for k in 1:8
+                Lv.kind[k, o] == K_FLUID || continue
+                m = UInt32(0)
+                for j in 2:Q
+                    so = Lv.onbr[SRC_OFF[k, j], o]
+                    (so == 0 || Lv.kind[SRC_CHILD[k, j], so] == K_BOUNDARY) && (m |= UInt32(1) << (j - 1))
+                end
+                ci = Lv.cutidx[k, o]
+                if ci != 0
+                    for li in Lv.cut_off[ci]:Lv.cut_off[ci + 1]-1
+                        m |= UInt32(1) << (OPP[Int(Lv.cut_dir[li])] - 1)
+                    end
+                end
+                Lv.special[k, o] = m
+            end
+        end
+    end
+
     # ---- 6. counts
     counts = Dict{String,Any}("levels" => L, "dx" => dxs, "domain_m" => collect(domain), "requested_domain_m" => collect(spec.domain),
         "root_cells" => collect(n1), "triangles" => length(tri_orig), "triangles_with_periodic_copies" => length(tri), "band_fine" => spec.band_fine, "band" => spec.band,
@@ -643,7 +682,7 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
     counts["per_level"] = per
     counts["fluid_total"] = sum(p["fluid"] for p in per); counts["stored_slots"] = sum(8 * levels[l].nocts for l in 1:L)
     counts["work_W"] = sum(per[l]["fluid"] * 2^(l - 1) for l in 1:L)
-    OctMesh(domain, offset, spec.periodic, levels, tri_orig, config_sha, stl_sha, counts)
+    OctMesh(domain, offset, spec.periodic, levels, no_geometry ? Tri[] : tri_orig, config_sha, stl_sha, counts)
 end
 
 "Mask of the cells of level l that lie in the outermost level-1 row along a non-periodic axis."
