@@ -1,0 +1,702 @@
+# The mesh generator: DESIGN.md section 4. From placed triangles and a MeshSpec to an OctMesh.
+#   1. refinement marks per level (dense bit masks): surface bands, local surface levels, wake, regions
+#   2. balance and buffers (fine to coarse dilation by 2), domain-face margin, sibling closure
+#   3. octs per level, ghost octs around refined regions, boundary octs around the root grid, neighbour tables
+#   4. classification by a flood fill over uncut links from the inlet face; ghost slots by ray parity
+#   5. cut links (Bouzidi q and triangle id), ghost donors and weights, restriction lists
+#   6. counts, reports and checks
+using Base.Threads
+
+struct Region
+    kind::Symbol                 # :box, :sphere, :cylinder
+    level::Int
+    lo::V3; hi::V3               # box
+    centre::V3; radius::Float64  # sphere; cylinder: axis from lo to hi, radius
+end
+Region(kind::Symbol, level::Int; lo=(0.0, 0.0, 0.0), hi=(0.0, 0.0, 0.0), centre=(0.0, 0.0, 0.0), radius=0.0) = Region(kind, level, lo, hi, centre, radius)
+
+struct SurfaceLevel
+    level::Int
+    lo::V3; hi::V3
+end
+
+Base.@kwdef struct MeshSpec
+    domain::V3                        # requested size; the root grid rounds it up to even cell counts
+    periodic::NTuple{3,Bool} = (false, false, false)
+    levels::Int                       # L, the finest level of the mesh
+    dx_finest::Float64
+    surface_level::Int = levels       # level of the surface band everywhere (<= levels)
+    band_fine::Int = 8                # band of the surface level, in its cells
+    band::Int = 6                     # band of each coarser level, in its cells
+    wake_length::Float64 = 0.0        # in units of the body's x extent; 0 disables
+    wake_level_offset::Int = 1        # wake level = surface_level - offset
+    wake_margin::Float64 = 0.1        # lateral and vertical margin, in units of the body extent
+    regions::Vector{Region} = Region[]
+    surface_levels::Vector{SurfaceLevel} = SurfaceLevel[]
+    faces::NTuple{6,Symbol} = (:inlet, :outlet, :slip, :slip, :slip, :slip)   # -x +x -y +y -z +z
+end
+
+# ---------------------------------------------------------------- helpers on dense masks
+function chunk_ranges(n::Int, nt::Int)
+    r = Vector{UnitRange{Int}}(undef, nt); base, rem = divrem(n, nt); start = 1
+    for t in 1:nt
+        len = base + (t <= rem ? 1 : 0); r[t] = start:(start + len - 1); start += len
+    end
+    r
+end
+
+"Separable Chebyshev dilation by r cells (periodic axes wrap)."
+function dilate!(M::BitArray{3}, r::Int, periodic::NTuple{3,Bool})
+    nx, ny, nz = size(M)
+    for axis in 1:3
+        idx = findall(M)
+        n = (nx, ny, nz)[axis]
+        for I in idx
+            i, j, k = Tuple(I)
+            for s in -r:r
+                s == 0 && continue
+                v = (i, j, k)[axis] + s
+                if periodic[axis]
+                    v = mod1(v, n)
+                elseif v < 1 || v > n
+                    continue
+                end
+                axis == 1 ? (M[v, j, k] = true) : axis == 2 ? (M[i, v, k] = true) : (M[i, j, v] = true)
+            end
+        end
+    end
+    M
+end
+
+function parent_mask(R::BitArray{3})
+    P = falses(size(R, 1) ÷ 2, size(R, 2) ÷ 2, size(R, 3) ÷ 2)
+    for I in findall(R)
+        i, j, k = Tuple(I); P[(i + 1) ÷ 2, (j + 1) ÷ 2, (k + 1) ÷ 2] = true
+    end
+    P
+end
+"Sibling closure: every child of a refined parent."
+function children_mask(P::BitArray{3})
+    R = falses(2size(P, 1), 2size(P, 2), 2size(P, 3))
+    for I in findall(P)
+        i, j, k = Tuple(I)
+        for dk in 0:1, dj in 0:1, di in 0:1
+            R[2i - 1 + di, 2j - 1 + dj, 2k - 1 + dk] = true
+        end
+    end
+    R
+end
+
+@inline in_box(p::V3, lo::V3, hi::V3) = lo[1] <= p[1] <= hi[1] && lo[2] <= p[2] <= hi[2] && lo[3] <= p[3] <= hi[3]
+function in_region(p::V3, r::Region)
+    r.kind == :box && return in_box(p, r.lo, r.hi)
+    r.kind == :sphere && return vnorm2(vsub(p, r.centre)) <= r.radius^2
+    # cylinder: axis lo -> hi
+    a = vsub(r.hi, r.lo); l2 = vnorm2(a); l2 == 0 && return false
+    t = vdot(vsub(p, r.lo), a) / l2; (t < 0 || t > 1) && return false
+    vnorm2(vsub(vsub(p, r.lo), vmul(a, t))) <= r.radius^2
+end
+
+# ---------------------------------------------------------------- the generator
+"""
+Build the mesh. `tri` are the placed triangles (already translated by `offset`). Returns an OctMesh whose `counts`
+holds the summary, reports and timings.
+"""
+function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0.0), config_sha::String="", stl_sha::String="")
+    t_start = time()
+    L = spec.levels
+    1 <= spec.surface_level <= L || error("surface_level must be in 1..levels")
+    dxs = [spec.dx_finest * 2.0^(L - l) for l in 1:L]
+    # periodic axes: the surface near a periodic face is replicated across it for the queries, so that cells near
+    # the wrapped side see it; the mesh keeps the original triangles and their order, cut links map back to them
+    tri = copy(tri_orig); tri_src = collect(1:length(tri_orig))
+    for a in 1:3
+        spec.periodic[a] || continue
+        margin = spec.band_fine * dxs[L] + sum((spec.band * dxs[m] for m in 2:L-1); init=0.0) + 4dxs[1]
+        extra = Tri[]; src = Int[]
+        for (t, T) in enumerate(tri)
+            lo = min(T[1][a], T[2][a], T[3][a]); hi = max(T[1][a], T[2][a], T[3][a])
+            sh = ntuple(b -> b == a ? spec.domain[a] : 0.0, 3)
+            lo < margin && (push!(extra, (vadd(T[1], sh), vadd(T[2], sh), vadd(T[3], sh))); push!(src, tri_src[t]))
+            hi > spec.domain[a] - margin && (push!(extra, (vsub(T[1], sh), vsub(T[2], sh), vsub(T[3], sh))); push!(src, tri_src[t]))
+        end
+        append!(tri, extra); append!(tri_src, src)
+    end
+    bvh = build_bvh(tri)
+    blo, bhi = bounds(tri_orig)
+    normals = [tri_normal_area(t)[1] for t in tri]
+    areas = [tri_normal_area(t)[2] for t in tri_orig]
+    # surface orientation: +1 when the triangle normals point into the fluid, -1 when into the body, 0 when the
+    # surface is open (a plate: both sides fluid, no inside). Both sides of sampled triangles are probed one fine
+    # cell away: a closed surface has exactly one inside side, an open one has none.
+    orient = let st = new_stack(), n = min(length(tri_orig), 2000), step = max(1, length(tri_orig) ÷ n), pos = 0, neg = 0, open = 0
+        for t in 1:step:length(tri_orig)
+            c = vmul(vadd(vadd(tri_orig[t][1], tri_orig[t][2]), tri_orig[t][3]), 1 / 3)
+            a = is_inside(bvh, vadd(c, vmul(normals[t], spec.dx_finest)), st)
+            b = is_inside(bvh, vsub(c, vmul(normals[t], spec.dx_finest)), st)
+            if a && !b
+                neg += 1          # the normal points into the body
+            elseif b && !a
+                pos += 1          # the normal points into the fluid
+            else
+                open += 1
+            end
+        end
+        total = max(pos + neg + open, 1)
+        open / total > 0.5 ? 0 : pos >= neg ? 1 : -1
+    end
+    inner_band = 1.0        # cells of refinement kept inside the body beyond the surface (what the gather reads; the sibling closure adds up to one more)
+    # root grid, even counts; periodic axes must divide exactly
+    n1 = ntuple(3) do a
+        c = spec.domain[a] / dxs[1]
+        if spec.periodic[a]
+            round(Int, c) ≈ c && isinteger(round(Int, c) / 2) || error("periodic axis $a: the domain ($(spec.domain[a]) m) must be an even number of coarse cells ($(dxs[1]) m)")
+            round(Int, c)
+        else
+            v = ceil(Int, c - 1e-9); v + (v % 2)
+        end
+    end
+    domain = ntuple(a -> n1[a] * dxs[1], 3)
+    sizes = [ntuple(a -> n1[a] * 2^(l - 1), 3) for l in 1:L]
+    nt = nthreads()
+    stacks = [new_stack() for _ in 1:nt]
+    timings = Dict{String,Float64}()
+    reports = Dict{String,Any}()
+
+    # ---- 1. marks
+    t0 = time()
+    # band distance of level l when the local surface level is Ls: d_l = b_{Ls} dx_{Ls} + sum_{m=l}^{Ls-1} b_m dx_m
+    band_distance(l, Ls) = l > Ls ? -1.0 : spec.band_fine * dxs[Ls] + sum((spec.band * dxs[m] for m in l:Ls-1); init=0.0)
+    local_surface_level(p::V3) = max(spec.surface_level, maximum((s.level for s in spec.surface_levels if in_box(p, s.lo, s.hi)); init=0))
+    R = Vector{BitArray{3}}(undef, L)
+    R[1] = trues(sizes[1]...)
+    halfdiag = [sqrt(3) * dxs[l] / 2 for l in 1:L]
+    nquery = zeros(Int, nt)
+    ex = vsub(bhi, blo)
+    wake_level = spec.wake_length > 0 ? spec.surface_level - spec.wake_level_offset : 0
+    for l in 2:L
+        R[l] = falses(sizes[l]...)
+        cand = findall(R[l - 1]); ranges = chunk_ranges(length(cand), nt)
+        lists = [Int[] for _ in 1:nt]
+        dxp = dxs[l - 1]; dxc = dxs[l]; hdc = halfdiag[l]
+        dmax = band_distance(l, L)        # the largest band distance any local surface level can give
+        @threads :static for t in 1:nt
+            st = stacks[t]; lst = lists[t]
+            for ci in ranges[t]
+                i, j, k = Tuple(cand[ci])
+                pc = ((i - 0.5) * dxp, (j - 0.5) * dxp, (k - 0.5) * dxp)
+                dmax < 0 && continue
+                dp = nearest_distance(bvh, pc, st; bound=dmax + 2hdc + dxp); nquery[t] += 1
+                dp > dmax + 2hdc && continue
+                for ck in 0:1, cj in 0:1, cci in 0:1
+                    ii = 2i - 1 + cci; jj = 2j - 1 + cj; kk = 2k - 1 + ck
+                    cc = ((ii - 0.5) * dxc, (jj - 0.5) * dxc, (kk - 0.5) * dxc)
+                    dl = band_distance(l, local_surface_level(cc))
+                    dl < 0 && continue
+                    dc, ti, qn = nearest(bvh, cc, st; bound=dl + hdc + dxc); nquery[t] += 1
+                    dc - hdc <= dl || continue
+                    # one-sided band: deeper than `inner_band` cells inside the body, nothing is refined
+                    if orient != 0 && ti > 0
+                        side = orient * vdot(vsub(cc, qn), normals[ti])
+                        side < -(inner_band * dxc + hdc) && continue
+                    end
+                    push!(lst, LinearIndices(sizes[l])[ii, jj, kk])
+                end
+            end
+        end
+        for lst in lists, idx in lst
+            R[l][idx] = true
+        end
+        # wake box
+        if wake_level >= l
+            x0 = bhi[1]; x1 = min(domain[1], bhi[1] + spec.wake_length * ex[1])
+            y0 = max(0.0, blo[2] - spec.wake_margin * ex[2]); y1 = min(domain[2], bhi[2] + spec.wake_margin * ex[2])
+            z0 = max(0.0, blo[3] - spec.wake_margin * ex[3]); z1 = min(domain[3], bhi[3] + spec.wake_margin * ex[3])
+            for k in max(1, floor(Int, z0 / dxc) + 1):min(sizes[l][3], ceil(Int, z1 / dxc)),
+                j in max(1, floor(Int, y0 / dxc) + 1):min(sizes[l][2], ceil(Int, y1 / dxc)),
+                i in max(1, floor(Int, x0 / dxc) + 1):min(sizes[l][1], ceil(Int, x1 / dxc))
+                R[l][i, j, k] = true
+            end
+        end
+        # user regions (over their bounding boxes)
+        for r in spec.regions
+            r.level >= l || continue
+            lo = r.kind == :box ? r.lo : r.kind == :sphere ? vsub(r.centre, (r.radius, r.radius, r.radius)) : vsub(vmin(r.lo, r.hi), (r.radius, r.radius, r.radius))
+            hi = r.kind == :box ? r.hi : r.kind == :sphere ? vadd(r.centre, (r.radius, r.radius, r.radius)) : vadd(vmax(r.lo, r.hi), (r.radius, r.radius, r.radius))
+            for k in max(1, floor(Int, lo[3] / dxc) + 1):min(sizes[l][3], ceil(Int, hi[3] / dxc)),
+                j in max(1, floor(Int, lo[2] / dxc) + 1):min(sizes[l][2], ceil(Int, hi[2] / dxc)),
+                i in max(1, floor(Int, lo[1] / dxc) + 1):min(sizes[l][1], ceil(Int, hi[1] / dxc))
+                in_region(((i - 0.5) * dxc, (j - 0.5) * dxc, (k - 0.5) * dxc), r) && (R[l][i, j, k] = true)
+            end
+        end
+    end
+    timings["mark"] = time() - t0
+
+    # ---- 2. balance, buffers, domain-face margin, sibling closure
+    t0 = time()
+    for l in L:-1:2
+        # refined cells must stay one coarse cell away from non-periodic domain faces: clear the outermost level-1 row
+        R[l] .&= .!face_margin_mask(sizes[l], l, spec.periodic)
+        P = parent_mask(R[l]); dilate!(P, 2, spec.periodic)
+        P .&= .!face_margin_mask(sizes[l - 1], l - 1, spec.periodic)
+        R[l - 1] .|= P
+        R[l] = children_mask(parent_mask(R[l]))
+        R[l] .&= .!face_margin_mask(sizes[l], l, spec.periodic)
+        R[l] = children_mask(parent_mask(R[l]))
+    end
+    # (a second pass guarantees the buffer after the sibling closure and the face margin)
+    for l in L:-1:2
+        P = parent_mask(R[l]); dilate!(P, 2, spec.periodic); P .&= .!face_margin_mask(sizes[l - 1], l - 1, spec.periodic)
+        R[l - 1] .|= P
+    end
+    timings["balance"] = time() - t0
+
+    # ---- 3. octs, ghost octs, boundary octs, neighbour tables
+    t0 = time()
+    refined = Vector{BitArray{3}}(undef, L)       # refined[l]: cells of level l that are parents of level l+1 octs
+    for l in 1:L-1
+        refined[l] = parent_mask(R[l + 1])
+    end
+    refined[L] = falses(1, 1, 1)
+    levels = OctLevel[]
+    for l in 1:L
+        Lv = OctLevel(l, dxs[l], sizes[l])
+        origins = Tuple{Int,Int,Int}[]
+        if l == 1
+            for k in 0:2:sizes[1][3]-1, j in 0:2:sizes[1][2]-1, i in 0:2:sizes[1][1]-1
+                push!(origins, (i, j, k))
+            end
+        else
+            for I in findall(refined[l - 1])
+                i, j, k = Tuple(I); push!(origins, (2(i - 1), 2(j - 1), 2(k - 1)))
+            end
+        end
+        # ghost octs: neighbour positions of real octs that hold no real oct (inside the domain or wrapped)
+        real = Set{Tuple{Int,Int,Int}}(origins)
+        ghosts = Set{Tuple{Int,Int,Int}}()
+        boundaries = Set{Tuple{Int,Int,Int}}()
+        for (ox, oy, oz) in origins, dz in -1:1, dy in -1:1, dx in -1:1
+            (dx == 0 && dy == 0 && dz == 0) && continue
+            p = (ox + 2dx, oy + 2dy, oz + 2dz)
+            pw, inside = wrap_origin(p, sizes[l], spec.periodic)
+            if !inside
+                l == 1 && push!(boundaries, pw)    # padding layer (periodic axes wrapped, the others out of range)
+                continue
+            end
+            pw in real && continue
+            l == 1 && continue                     # every in-domain position of level 1 is a real oct
+            push!(ghosts, pw)
+        end
+        allorigins = vcat(origins, collect(ghosts), collect(boundaries))
+        kinds = vcat(fill(UInt8(0), length(origins)), fill(K_GHOST, length(ghosts)), fill(K_BOUNDARY, length(boundaries)))
+        order = sortperm([morton((o[1] >> 1) + 1, (o[2] >> 1) + 1, (o[3] >> 1) + 1) for o in allorigins])
+        allorigins = allorigins[order]; kinds = kinds[order]
+        nocts = length(allorigins)
+        Lv.nocts = nocts
+        Lv.real = BitVector(kinds .== 0)
+        Lv.origin = Matrix{Int32}(undef, 3, nocts); Lv.kind = Matrix{UInt8}(undef, 8, nocts); Lv.face = zeros(UInt8, 8, nocts)
+        Lv.onbr = zeros(Int32, 27, nocts); Lv.cutidx = zeros(Int32, 8, nocts)
+        for o in 1:nocts
+            Lv.origin[:, o] .= allorigins[o]
+            Lv.octmap[oct_key(allorigins[o]...)] = Int32(o)
+            if kinds[o] == K_BOUNDARY
+                Lv.kind[:, o] .= K_BOUNDARY
+                for k in 1:8
+                    c = (allorigins[o][1] + slot_offset(k)[1], allorigins[o][2] + slot_offset(k)[2], allorigins[o][3] + slot_offset(k)[3])
+                    Lv.face[k, o] = c[1] < 0 ? FACE_XMIN : c[1] >= sizes[1][1] ? FACE_XMAX : c[2] < 0 ? FACE_YMIN : c[2] >= sizes[1][2] ? FACE_YMAX : c[3] < 0 ? FACE_ZMIN : FACE_ZMAX
+                end
+            elseif kinds[o] == K_GHOST
+                Lv.kind[:, o] .= K_GHOST
+            else
+                for k in 1:8
+                    c = (allorigins[o][1] + slot_offset(k)[1], allorigins[o][2] + slot_offset(k)[2], allorigins[o][3] + slot_offset(k)[3])
+                    Lv.kind[k, o] = (l < L && refined[l][c[1] + 1, c[2] + 1, c[3] + 1]) ? K_COVERED : K_FLUID   # fluid for now; the flood fill decides
+                end
+            end
+        end
+        # neighbour tables
+        for o in 1:nocts, dz in -1:1, dy in -1:1, dx in -1:1
+            p = (Int(Lv.origin[1, o]) + 2dx, Int(Lv.origin[2, o]) + 2dy, Int(Lv.origin[3, o]) + 2dz)
+            pw, _ = wrap_origin(p, sizes[l], spec.periodic)
+            Lv.onbr[nbr_index(dx, dy, dz), o] = get(Lv.octmap, oct_key(pw...), Int32(0))
+        end
+        push!(levels, Lv)
+    end
+    timings["octs"] = time() - t0
+
+    # ---- 4. classification: flood fill over uncut face links from the inlet face
+    t0 = time()
+    near = [near_surface_mask(levels[l], bvh, stacks, 2.0) for l in 1:L]   # slots within 2 cell diagonals of the surface
+    fluid_reached = [falses(8, levels[l].nocts) for l in 1:L]
+    queue = Tuple{Int,Int}[]                       # (level, slot id)
+    inlet_axis, inlet_side = 1, 0                  # -x face
+    L1 = levels[1]
+    for o in 1:L1.nocts
+        L1.kind[1, o] == K_BOUNDARY && continue
+        Int(L1.origin[1, o]) == 0 || continue
+        for k in 1:8
+            slot_offset(k)[1] == 0 || continue
+            L1.kind[k, o] == K_FLUID || continue
+            s = slot_id(k, o)
+            if !fluid_reached[1][k, o]
+                fluid_reached[1][k, o] = true; push!(queue, (1, s))
+            end
+        end
+    end
+    isempty(queue) && error("no fluid cell on the inlet face: the geometry covers the inlet or the domain is solid")
+    st0 = stacks[1]
+    while !isempty(queue)
+        (l, s) = pop!(queue)
+        Lv = levels[l]; o = slot_oct(s); k = slot_k(s)
+        c = slot_cell(Lv, s); pc = slot_centre(Lv, s)
+        for (i, e) in ((2, (1, 0, 0)), (3, (-1, 0, 0)), (4, (0, 1, 0)), (5, (0, -1, 0)), (6, (0, 0, 1)), (7, (0, 0, -1)))
+            nc = (c[1] + e[1], c[2] + e[2], c[3] + e[3])
+            # the same-level neighbour slot through the oct table
+            off = slot_offset(k); nx = off[1] + e[1]; ny = off[2] + e[2]; nz = off[3] + e[3]
+            dxo = nx < 0 ? -1 : nx > 1 ? 1 : 0; dyo = ny < 0 ? -1 : ny > 1 ? 1 : 0; dzo = nz < 0 ? -1 : nz > 1 ? 1 : 0
+            no = Lv.onbr[nbr_index(dxo, dyo, dzo), o]
+            no == 0 && continue
+            nk = slot_index(nx - 2dxo, ny - 2dyo, nz - 2dzo)
+            nkind = Lv.kind[nk, no]
+            # a link crossing the surface is cut (tested only near the surface)
+            if near[l][k, o] || near[l][nk, no]
+                q, _ = first_crossing(bvh, pc, slot_centre(Lv, slot_id(nk, no)), st0)
+                q < 1.0 && continue
+            end
+            if nkind == K_FLUID
+                if !fluid_reached[l][nk, no]
+                    fluid_reached[l][nk, no] = true; push!(queue, (l, slot_id(nk, no)))
+                end
+            elseif nkind == K_COVERED
+                # descend to the 4 children on the near face (recursively through covered children)
+                push_near_children!(queue, fluid_reached, levels, l, (Int(Lv.origin[1, no]) + slot_offset(nk)[1], Int(Lv.origin[2, no]) + slot_offset(nk)[2], Int(Lv.origin[3, no]) + slot_offset(nk)[3]), e)
+            elseif nkind == K_GHOST && l > 1
+                # the neighbour is a coarser leaf: its parent cell at level l-1
+                Lp = levels[l - 1]
+                ps = find_slot(Lp, nc[1] >> 1, nc[2] >> 1, nc[3] >> 1)
+                ps == 0 && continue
+                po = slot_oct(ps); pk = slot_k(ps)
+                if Lp.kind[pk, po] == K_FLUID && !fluid_reached[l - 1][pk, po]
+                    fluid_reached[l - 1][pk, po] = true; push!(queue, (l - 1, ps))
+                end
+            end
+        end
+    end
+    nsolid_leaves = 0
+    for l in 1:L
+        Lv = levels[l]
+        for o in 1:Lv.nocts, k in 1:8
+            if Lv.kind[k, o] == K_FLUID && !fluid_reached[l][k, o]
+                Lv.kind[k, o] = K_SOLID; nsolid_leaves += 1
+            end
+        end
+    end
+    # ghost slots: solid when their parent leaf is solid, else by the parity of their centre (every ghost, not only
+    # the near ones: a ghost deep inside a body must not keep donors)
+    for l in 2:L
+        Lv = levels[l]; Lp = levels[l - 1]
+        gl = [(o, k) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST]
+        ranges = chunk_ranges(length(gl), nt); flags = falses(length(gl))
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for gi in ranges[t]
+                o, k = gl[gi]
+                c = slot_cell(Lv, slot_id(k, o))
+                ps = find_slot(Lp, c[1] >> 1, c[2] >> 1, c[3] >> 1)
+                if ps != 0 && Lp.kind[slot_k(ps), slot_oct(ps)] == K_SOLID
+                    flags[gi] = true
+                else
+                    flags[gi] = is_inside(bvh, slot_centre(Lv, slot_id(k, o)), st)
+                end
+            end
+        end
+        for (gi, (o, k)) in enumerate(gl)
+            flags[gi] && (Lv.kind[k, o] = K_SOLID)
+        end
+    end
+    # covered slots whose children are all solid stay covered (the kinds then partition the volume by leaves), but
+    # they carry no state: the link pass treats them as solid neighbours
+    covered_solid = [falses(8, levels[l].nocts) for l in 1:L]
+    for l in L-1:-1:1
+        Lv = levels[l]; Lf = levels[l + 1]
+        for o in 1:Lv.nocts, k in 1:8
+            Lv.kind[k, o] == K_COVERED || continue
+            c = slot_cell(Lv, slot_id(k, o))
+            allsolid = true
+            for dk in 0:1, dj in 0:1, di in 0:1
+                cs = find_slot(Lf, 2c[1] + di, 2c[2] + dj, 2c[3] + dk)
+                cs == 0 && continue
+                ck = Lf.kind[slot_k(cs), slot_oct(cs)]
+                (ck == K_SOLID || (ck == K_COVERED && covered_solid[l + 1][slot_k(cs), slot_oct(cs)])) || (allsolid = false)
+            end
+            covered_solid[l][k, o] = allsolid
+        end
+    end
+    # leak check: fluid leaves near the surface whose centre is inside by parity
+    leaks = Tuple{Int,V3}[]
+    for l in 1:L
+        Lv = levels[l]
+        cand = [(o, k) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_FLUID && near[l][k, o]]
+        ranges = chunk_ranges(length(cand), nt); flags = falses(length(cand))
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for ci in ranges[t]
+                o, k = cand[ci]; flags[ci] = is_inside(bvh, slot_centre(Lv, slot_id(k, o)), st)
+            end
+        end
+        for (ci, (o, k)) in enumerate(cand)
+            flags[ci] && length(leaks) < 1000 && push!(leaks, (l, slot_centre(Lv, slot_id(k, o))))
+        end
+    end
+    reports["leak_cells"] = length(leaks)
+    reports["leak_examples"] = [Dict("level" => l, "centre_m" => collect(p)) for (l, p) in leaks[1:min(10, length(leaks))]]
+    timings["classify"] = time() - t0
+
+    # ---- 5. cut links, ghost donors, restriction lists
+    t0 = time()
+    missing_partner = 0; cut_links = 0; wall_cells = 0; triangles_hit = falses(length(tri_orig))
+    for l in 1:L
+        Lv = levels[l]
+        cand = [(o, k) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_FLUID && near[l][k, o]]
+        ranges = chunk_ranges(length(cand), nt)
+        lists = [Tuple{Int,UInt8,Float32,Int32,Bool}[] for _ in 1:nt]     # (slot, dir, q, tri, partner_ok)
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for ci in ranges[t]
+                o, k = cand[ci]; s = slot_id(k, o); pc = slot_centre(Lv, s); off = slot_offset(k)
+                for i in 2:Q
+                    nx = off[1] + CX[i]; ny = off[2] + CY[i]; nz = off[3] + CZ[i]
+                    dxo = nx < 0 ? -1 : nx > 1 ? 1 : 0; dyo = ny < 0 ? -1 : ny > 1 ? 1 : 0; dzo = nz < 0 ? -1 : nz > 1 ? 1 : 0
+                    no = Lv.onbr[nbr_index(dxo, dyo, dzo), o]
+                    target = (pc[1] + CX[i] * Lv.dx, pc[2] + CY[i] * Lv.dx, pc[3] + CZ[i] * Lv.dx)
+                    q, ti = first_crossing(bvh, pc, target, st)
+                    cut = q < 1.0
+                    if !cut && no != 0
+                        nk = slot_index(nx - 2dxo, ny - 2dyo, nz - 2dzo)
+                        # a solid neighbour with no detected crossing (a tangent or a tessellation gap): cut at the half link
+                        (Lv.kind[nk, no] == K_SOLID || (Lv.kind[nk, no] == K_COVERED && covered_solid[l][nk, no])) && (cut = true; q = 0.5; ti = 0)
+                    elseif !cut && no == 0
+                        cut = true; q = 0.5; ti = 0        # no slot there at all: treat as a wall at the half link
+                    end
+                    cut || continue
+                    # the Bouzidi partner x - c_i
+                    px = off[1] - CX[i]; py = off[2] - CY[i]; pz = off[3] - CZ[i]
+                    pxo = px < 0 ? -1 : px > 1 ? 1 : 0; pyo = py < 0 ? -1 : py > 1 ? 1 : 0; pzo = pz < 0 ? -1 : pz > 1 ? 1 : 0
+                    po = Lv.onbr[nbr_index(pxo, pyo, pzo), o]
+                    ok = false
+                    if po != 0
+                        pk = slot_index(px - 2pxo, py - 2pyo, pz - 2pzo)
+                        pkind = Lv.kind[pk, po]
+                        if pkind == K_FLUID || pkind == K_GHOST || pkind == K_COVERED
+                            qp, _ = first_crossing(bvh, pc, slot_centre(Lv, slot_id(pk, po)), st)
+                            ok = qp >= 1.0
+                        end
+                    end
+                    push!(lists[t], (s, UInt8(i), Float32(max(q, 1e-6)), Int32(ti > 0 ? tri_src[ti] : 0), ok))
+                end
+            end
+        end
+        links = sort!(vcat(lists...); by=x -> (x[1], x[2]))
+        slots = unique(first.(links))
+        Lv.cut_slot = Int32.(slots); Lv.cut_off = zeros(Int32, length(slots) + 1)
+        Lv.cut_dir = [x[2] for x in links]; Lv.cut_q = [x[3] for x in links]; Lv.cut_tri = [x[4] for x in links]; Lv.cut_partner = [x[5] for x in links]
+        ci = 0
+        for (li, x) in enumerate(links)
+            if li == 1 || x[1] != links[li - 1][1]
+                ci += 1; Lv.cut_off[ci] = li
+                Lv.cutidx[slot_k(x[1]), slot_oct(x[1])] = Int32(ci)
+            end
+            x[4] > 0 && (triangles_hit[x[4]] = true)
+            x[5] || (missing_partner += 1)
+        end
+        Lv.cut_off[end] = length(links) + 1
+        cut_links += length(links); wall_cells += length(slots)
+    end
+    reports["unreached_triangles"] = count(!, triangles_hit)
+    reports["unreached_triangle_area_fraction"] = sum(areas[t] for t in eachindex(tri_orig) if !triangles_hit[t]; init=0.0) / max(sum(areas), eps())
+    reports["surface_orientation"] = orient
+    reports["cut_links"] = cut_links; reports["wall_cells"] = wall_cells; reports["missing_partner_links"] = missing_partner
+    # ghost donors
+    for l in 2:L
+        Lv = levels[l]; Lp = levels[l - 1]
+        gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST]
+        Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 8, length(gl)); Lv.ghost_w = zeros(Float32, 8, length(gl))
+        ranges = chunk_ranges(length(gl), nt)
+        nosolid = zeros(Int, nt)
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for gi in ranges[t]
+                s = gl[gi]; pc = slot_centre(Lv, s)
+                # the 8 coarse cells around the centre
+                fx = pc[1] / Lp.dx - 0.5; fy = pc[2] / Lp.dx - 0.5; fz = pc[3] / Lp.dx - 0.5
+                i0 = floor(Int, fx); j0 = floor(Int, fy); k0 = floor(Int, fz)
+                tx = fx - i0; ty = fy - j0; tz = fz - k0
+                wsum = 0.0
+                for dk in 0:1, dj in 0:1, di in 0:1
+                    ci = i0 + di; cj = j0 + dj; ck = k0 + dk
+                    ci, cj, ck = wrap_cell((ci, cj, ck), Lp.n, spec.periodic)
+                    w = (di == 1 ? tx : 1 - tx) * (dj == 1 ? ty : 1 - ty) * (dk == 1 ? tz : 1 - tz)
+                    ds = (ci < 0 || cj < 0 || ck < 0) ? 0 : find_slot(Lp, ci, cj, ck)
+                    ds == 0 && continue
+                    dk_ = Lp.kind[slot_k(ds), slot_oct(ds)]
+                    (dk_ == K_FLUID || dk_ == K_COVERED || dk_ == K_GHOST) || continue
+                    if near[l][slot_k(s), slot_oct(s)]
+                        qd, _ = first_crossing(bvh, pc, slot_centre(Lp, ds), st)
+                        qd < 1.0 && continue
+                    end
+                    n = 1 + di + 2dj + 4dk
+                    Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(w); wsum += w
+                end
+                if wsum > 0
+                    for n in 1:8; Lv.ghost_w[n, gi] = Float32(Lv.ghost_w[n, gi] / wsum); end
+                else
+                    nosolid[t] += 1
+                end
+            end
+        end
+        # ghosts without an admissible donor become solid
+        keep = trues(length(gl))
+        for gi in eachindex(gl)
+            if all(Lv.ghost_donor[n, gi] == 0 for n in 1:8)
+                Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID; keep[gi] = false
+            end
+        end
+        Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
+    end
+    # restriction lists: covered slots within 2 cells of a same-level leaf, plus covered ghost donors
+    for l in 1:L-1
+        Lv = levels[l]; Lf = levels[l + 1]
+        needed = falses(8, Lv.nocts)
+        for o in 1:Lv.nocts, k in 1:8
+            Lv.kind[k, o] == K_COVERED || continue
+            c = slot_cell(Lv, slot_id(k, o))
+            found = false
+            for dk in -2:2, dj in -2:2, di in -2:2
+                found && break
+                cc = wrap_cell((c[1] + di, c[2] + dj, c[3] + dk), Lv.n, spec.periodic)
+                (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) && continue
+                ns = find_slot(Lv, cc...)
+                ns == 0 && continue
+                Lv.kind[slot_k(ns), slot_oct(ns)] == K_FLUID && (found = true)
+            end
+            needed[k, o] = found
+        end
+        for gi in 1:size(Lf.ghost_donor, 2), n in 1:8
+            ds = Lf.ghost_donor[n, gi]
+            ds != 0 && Lv.kind[slot_k(Int(ds)), slot_oct(Int(ds))] == K_COVERED && (needed[slot_k(Int(ds)), slot_oct(Int(ds))] = true)
+        end
+        rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if needed[k, o]]
+        children = zeros(Int32, 8, length(rs))
+        for (ri, s) in enumerate(rs)
+            c = slot_cell(Lv, s)
+            for dk in 0:1, dj in 0:1, di in 0:1
+                cs = find_slot(Lf, 2c[1] + di, 2c[2] + dj, 2c[3] + dk)
+                cs == 0 && continue
+                ck = Lf.kind[slot_k(cs), slot_oct(cs)]
+                (ck == K_FLUID || (ck == K_COVERED && !covered_solid[l + 1][slot_k(cs), slot_oct(cs)])) && (children[1 + di + 2dj + 4dk, ri] = Int32(cs))
+            end
+        end
+        # a covered cell with no fluid descendant carries no state: it is not restricted (its neighbours see it as solid)
+        keep = [any(children[n, ri] != 0 for n in 1:8) for ri in eachindex(rs)]
+        reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
+        Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_child = children[:, keep]
+    end
+    timings["links"] = time() - t0
+
+    # ---- 6. counts
+    counts = Dict{String,Any}("levels" => L, "dx" => dxs, "domain_m" => collect(domain), "requested_domain_m" => collect(spec.domain),
+        "root_cells" => collect(n1), "triangles" => length(tri_orig), "triangles_with_periodic_copies" => length(tri), "band_fine" => spec.band_fine, "band" => spec.band,
+        "surface_level" => spec.surface_level, "wake_length" => spec.wake_length, "wake_level" => wake_level,
+        "distance_queries" => sum(nquery), "timings_s" => timings, "reports" => reports, "seconds" => time() - t_start)
+    per = Dict{String,Any}[]
+    for l in 1:L
+        kc = kind_counts(levels[l])
+        push!(per, Dict("level" => l, "dx_m" => dxs[l], "octs" => levels[l].nocts, "real_octs" => count(levels[l].real), "fluid" => kc["fluid"], "solid" => kc["solid"],
+                        "covered" => kc["covered"], "ghost" => kc["ghost"], "solid_ghost" => kc["solid_ghost"], "boundary" => kc["boundary"],
+                        "wall_cells" => length(levels[l].cut_slot), "cut_links" => length(levels[l].cut_dir),
+                        "ghost_listed" => length(levels[l].ghost_slot), "restricted" => length(levels[l].restrict_slot)))
+    end
+    counts["per_level"] = per
+    counts["fluid_total"] = sum(p["fluid"] for p in per); counts["stored_slots"] = sum(8 * levels[l].nocts for l in 1:L)
+    counts["work_W"] = sum(per[l]["fluid"] * 2^(l - 1) for l in 1:L)
+    OctMesh(domain, offset, spec.periodic, levels, tri_orig, config_sha, stl_sha, counts)
+end
+
+"Mask of the cells of level l that lie in the outermost level-1 row along a non-periodic axis."
+function face_margin_mask(size_l::NTuple{3,Int}, l::Int, periodic::NTuple{3,Bool})
+    M = falses(size_l...)
+    m = 2^(l - 1)
+    for a in 1:3
+        periodic[a] && continue
+        n = size_l[a]
+        for v in vcat(1:m, (n - m + 1):n)
+            a == 1 ? (M[v, :, :] .= true) : a == 2 ? (M[:, v, :] .= true) : (M[:, :, v] .= true)
+        end
+    end
+    M
+end
+
+"Wrap an oct origin into the level grid on periodic axes; returns (origin, inside)."
+function wrap_origin(p::Tuple{Int,Int,Int}, n::NTuple{3,Int}, periodic::NTuple{3,Bool})
+    q = [p[1], p[2], p[3]]; inside = true
+    for a in 1:3
+        if q[a] < 0 || q[a] >= n[a]
+            periodic[a] ? (q[a] = mod(q[a], n[a])) : (inside = false)
+        end
+    end
+    (q[1], q[2], q[3]), inside
+end
+"Wrap a cell on periodic axes; returns -1 components outside non-periodic faces."
+function wrap_cell(c::Tuple{Int,Int,Int}, n::NTuple{3,Int}, periodic::NTuple{3,Bool})
+    q = [c[1], c[2], c[3]]
+    for a in 1:3
+        if q[a] < 0 || q[a] >= n[a]
+            periodic[a] ? (q[a] = mod(q[a], n[a])) : (q[a] = -1)
+        end
+    end
+    (q[1], q[2], q[3])
+end
+
+"Slots whose centre is within `diag` cell diagonals of the surface (threaded)."
+function near_surface_mask(Lv::OctLevel, bvh::BVH, stacks, diag::Float64)
+    M = falses(8, Lv.nocts)
+    nt = length(stacks); ranges = chunk_ranges(Lv.nocts, nt)
+    bound = diag * sqrt(3) * Lv.dx
+    @threads :static for t in 1:nt
+        st = stacks[t]
+        for o in ranges[t]
+            # oct-level pre-test at the oct centre
+            oc = ((Lv.origin[1, o] + 1.0) * Lv.dx, (Lv.origin[2, o] + 1.0) * Lv.dx, (Lv.origin[3, o] + 1.0) * Lv.dx)
+            d = nearest_distance(bvh, oc, st; bound=bound + sqrt(3) * Lv.dx)
+            d >= bound + sqrt(3) * Lv.dx && continue
+            for k in 1:8
+                Lv.kind[k, o] == K_BOUNDARY && continue
+                M[k, o] = nearest_distance(bvh, slot_centre(Lv, slot_id(k, o)), st; bound=bound) < bound
+            end
+        end
+    end
+    M
+end
+
+"Push the fluid children of covered cell `c` (level l) on the face toward -e (the face adjacent to the source) onto the queue."
+function push_near_children!(queue, fluid_reached, levels, l::Int, c::Tuple{Int,Int,Int}, e::Tuple{Int,Int,Int})
+    l < length(levels) || return
+    Lf = levels[l + 1]
+    for dk in 0:1, dj in 0:1, di in 0:1
+        # near face: the child offset along the axis of e is 0 when e is positive (the source lies at -e), 1 when negative
+        (e[1] != 0 && di != (e[1] > 0 ? 0 : 1)) && continue
+        (e[2] != 0 && dj != (e[2] > 0 ? 0 : 1)) && continue
+        (e[3] != 0 && dk != (e[3] > 0 ? 0 : 1)) && continue
+        cc = (2c[1] + di, 2c[2] + dj, 2c[3] + dk)
+        cs = find_slot(Lf, cc...)
+        cs == 0 && continue
+        ck = Lf.kind[slot_k(cs), slot_oct(cs)]
+        if ck == K_FLUID
+            if !fluid_reached[l + 1][slot_k(cs), slot_oct(cs)]
+                fluid_reached[l + 1][slot_k(cs), slot_oct(cs)] = true; push!(queue, (l + 1, cs))
+            end
+        elseif ck == K_COVERED
+            push_near_children!(queue, fluid_reached, levels, l + 1, cc, e)
+        end
+    end
+end
