@@ -141,18 +141,21 @@ end
 
 function capabilities()
     solvers = [Dict("id" => name, "label" => label,
-                    "available" => !Sys.isapple() && isfile(joinpath(root, "src", "main.jl")),
-                    "reason" => Sys.isapple() ? "The CUDA solver is not available on macOS. Model placement and saved result viewing remain available." : name=="pond_thermal" ? "Experimental thermal finite-volume solver on the same Cartesian AMR mesh. Inviscid slip or laminar no-slip walls; no turbulence model or validated aircraft predictions." : "",
+                    "available" => name == "q19_octree" ? _q19_available() : (!Sys.isapple() && isfile(joinpath(root, "src", "main.jl"))),
+                    "reason" => name == "q19_octree" ? "CPU-only D3Q19 lattice Boltzmann on a cell-level octree mesh; no GPU is used. Athermal flow, Mach at most 0.3. Mesh creation and inspection are available; running from Aero Lab arrives with the next milestone. Development; not validated." :
+                                Sys.isapple() ? "The CUDA solver is not available on macOS. Model placement and saved result viewing remain available." : name=="pond_thermal" ? "Experimental thermal finite-volume solver on the same Cartesian AMR mesh. Inviscid slip or laminar no-slip walls; no turbulence model or validated aircraft predictions." : "",
                     "placement" => name != "lbmtau",
-                    "web_lattices" => name == "main" ? ["d3q27", "d3q39"] : ["d3q27"])
+                    "web_lattices" => name == "main" ? ["d3q27", "d3q39"] : name == "q19_octree" ? ["d3q19"] : ["d3q27"])
                for (name, label, root) in (("main", "Main LBM solver", MAIN_SOLVER),
                                             ("lbmtau", "Pinned lbmtau snapshot", PINNED_SOLVER),
-                                            ("pond_thermal", "Thermal kinetic FV (experimental)", MAIN_SOLVER))]
+                                            ("pond_thermal", "Thermal kinetic FV (experimental)", MAIN_SOLVER),
+                                            ("q19_octree", "D3Q19 CPU octree (development)", Q19_SOLVER))]
     _response(200, Dict("ok" => true, "solvers" => solvers,
                         "api_revision" => WORKBENCH_API_REVISION,
                         "repository_id" => _workbench_repository_id(PUBLIC_ROOT),
                         "features" => Dict("studies"=>true,"free_air_domain_expansion"=>true,
-                                           "volume_cuts"=>true,"max_amr_levels"=>7,"pond_thermal"=>true),
+                                           "volume_cuts"=>true,"max_amr_levels"=>7,"pond_thermal"=>true,
+                                           "q19_octree"=>_q19_available(),"max_octree_levels"=>Q19_MAX_LEVELS),
                         "web_lattices" => [Dict("lattice" => "d3q27", "collision_operator" => "cumulant", "max_levels" => 7),
                                            Dict("lattice" => "d3q39", "collision_operator" => "entropic",
                                                 "solver" => "main", "max_mach" => 1.6, "max_levels" => 7)],
@@ -167,15 +170,17 @@ function capabilities()
 end
 
 function _solver_command(state::AbstractDict, kind::String; case_dir_override=nothing)
+    q19 = _q19_case(state["case"])
     solver_root = state["case"]["solver"] == "lbmtau" ? PINNED_SOLVER : MAIN_SOLVER
     julia = joinpath(Sys.BINDIR, Base.julia_exename())
-    project = joinpath(solver_root, "src")
-    main = joinpath(project, "main.jl")
+    # the CPU octree solver is its own CUDA-free package: project and entry under src/octree_q19
+    project = q19 ? Q19_SOLVER : joinpath(solver_root, "src")
+    main = q19 ? joinpath(Q19_SOLVER, "main.jl") : joinpath(project, "main.jl")
     case_dir = case_dir_override === nothing ? _case_dir(state["job_id"], kind) : case_dir_override
-    threads = max(1, min(Threads.nthreads(), 8))
+    threads = q19 ? _q19_threads(state["case"]) : max(1, min(Threads.nthreads(), 8))
     env = Dict{String,String}(k => v for (k, v) in ENV
         if !startswith(k, "LUDWIG_") && !(k in ("JULIA_PROJECT", "JULIA_LOAD_PATH", "JULIA_NUM_THREADS")))
-    kind == "mesh" && (env["CUDA_VISIBLE_DEVICES"] = "-1")
+    (kind == "mesh" || q19) && (env["CUDA_VISIBLE_DEVICES"] = "-1")
     Cmd(`$julia --startup-file=no --project=$project -t $threads --check-bounds=no -O3 $main --case $case_dir`;
         dir=RUNTIME_ROOT, env=env)
 end
@@ -315,8 +320,9 @@ function _run_solver(id::String, kind::String)
     dir = _case_dir(id, kind)
     logpath = joinpath(dir, "solver.log")
     lock_handle = nothing
+    q19 = _q19_case(state["case"])
     try
-        if kind == "run"
+        if kind == "run" && !q19          # the CPU octree solver never takes the shared GPU lock
             mkpath(dirname(AirfoilGPULock.LOCK_DIR))
             _patch_job(id, Dict("status" => "waiting_for_gpu", "message" => "Waiting for the shared GPU"))
             deadline = time() + 180.0
@@ -340,7 +346,7 @@ function _run_solver(id::String, kind::String)
         end
         _load_job(id)["status"] == "cancelled" && return
         _patch_job(id, Dict("status" => kind == "mesh" ? "meshing" : "running",
-                            "message" => kind == "mesh" ? "Building the AMR mesh on CPU" : "Solver running on GPU"))
+                            "message" => kind == "mesh" ? (q19 ? "Building the octree mesh on CPU" : "Building the AMR mesh on CPU") : (q19 ? "Solver running on CPU" : "Solver running on GPU")))
         if kind == "mesh" && _vram_fitting(state["case"])
             _fit_mesh_to_vram!(id, state) === nothing && return
             state = _load_job(id)
@@ -452,7 +458,7 @@ function create_mesh(req::HTTP.Request)
     gpu=_gpu_memory()
     target_info=Dict{String,Any}("memory_gb"=>Inf)
     target=_resolve_vram_target!(case,target_info,gpu)
-    budget=gpu["available"] ? (target===nothing ? gpu["budget_gb"] : target) : nothing
+    budget=gpu["available"] && !_q19_case(case) ? (target===nothing ? gpu["budget_gb"] : target) : nothing   # the CPU solver has no GPU budget
     limits=_mesh_limits(case)
     if !_vram_fitting(case) && !limits["valid"]
         proposal=_mesh_proposal(case,gpu,budget)
@@ -600,6 +606,7 @@ function start_run(id::String,req::Union{Nothing,HTTP.Request}=nothing)
     lock(JOB_LOCK) do
         state = _load_job(id)
         state["status"] == "mesh_ready" || throw(ArgumentError("Build and inspect the mesh before running"))
+        _q19_case(state["case"]) && throw(ArgumentError("Running the CPU octree solver from Aero Lab arrives with its next milestone; the mesh can be built and inspected now"))
         _apply_run_output_updates!(state,updates)
         _require_run_output_folder(state["case"])
         state["study_name"]=_study_name(get(updates,"study_name",get(state,"study_name","Aero study")))

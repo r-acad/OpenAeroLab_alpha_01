@@ -105,7 +105,9 @@ function build_bvh(tri::Vector{Tri}; leaf::Int=8)
         end
         ext = vsub(chi, clo); axis = ext[1] >= ext[2] && ext[1] >= ext[3] ? 1 : ext[2] >= ext[3] ? 2 : 3
         mid = (a + b) ÷ 2
-        partialsort!(view(order, a:b), mid - a + 1; by=i -> cen[i][axis])
+        # the lower half must hold the smaller centroids: `partialsort!(v, k)` guarantees only the element at k
+        # (Julia 1.13), so the range form is used
+        partialsort!(view(order, a:b), 1:(mid - a + 1); by=i -> cen[i][axis])
         l = node!(a, mid); r = node!(mid + 1, b)
         left[id] = l; right[id] = r
         id

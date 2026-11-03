@@ -21,6 +21,7 @@ Base.@kwdef struct Numerics
     c_smagorinsky::Float64 = 0.1
     u_lattice::Float64 = 0.08
     temporal::Symbol = :linear        # :linear | :quadratic
+    body_force::NTuple{3,Float64} = (0.0, 0.0, 0.0)   # uniform force per unit volume, lattice units of the finest level (channel tests)
 end
 
 Base.@kwdef struct WallSpec
@@ -248,11 +249,12 @@ A configuration for tests and synthetic cases: the mesh spec, a lattice viscosit
 values are derived so that `lattice_scaling` returns it), numerics and walls.
 """
 function test_case_config(spec::MeshSpec; nu_lattice::Float64=0.01, u_lattice::Float64=0.08, velocity::Float64=1.0, collision::Symbol=:rr,
-                          sgs::Symbol=:none, walls::WallSpec=WallSpec(), steps::Int=100, ramp_steps::Int=0, precision::DataType=Float32, name::String="test")
+                          sgs::Symbol=:none, walls::WallSpec=WallSpec(), steps::Int=100, ramp_steps::Int=0, precision::DataType=Float32, name::String="test",
+                          body_force::NTuple{3,Float64}=(0.0, 0.0, 0.0))
     nu_phys = nu_lattice * velocity * spec.dx_finest / u_lattice
     CaseConfig(mktempdir(), name, "", 1.0, "", "", precision, 0, false,
                FlowSpec(nu=nu_phys, velocity=velocity), spec.domain[1], spec.domain[2] * spec.domain[3], spec.domain[1], (0.0, 0.0, 0.0),
-               spec, (0.0, 0.0, 0.0), Numerics(collision=collision, sgs=sgs, u_lattice=u_lattice), walls, 0.0, 0.0, false,
+               spec, (0.0, 0.0, 0.0), Numerics(collision=collision, sgs=sgs, u_lattice=u_lattice, body_force=body_force), walls, 0.0, 0.0, false,
                OutputSpec(steps=steps, ramp_steps=ramp_steps), false, Dict{String,Any}())
 end
 

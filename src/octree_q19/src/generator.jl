@@ -373,16 +373,20 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     fluid_reached = [falses(8, levels[l].nocts) for l in 1:L]
     queue = Tuple{Int,Int}[]                       # (level, slot id)
     inlet_axis, inlet_side = 1, 0                  # -x face
-    L1 = levels[1]
-    for o in 1:L1.nocts
-        L1.kind[1, o] == K_BOUNDARY && continue
-        Int(L1.origin[1, o]) == 0 || continue
-        for k in 1:8
-            slot_offset(k)[1] == 0 || continue
-            L1.kind[k, o] == K_FLUID || continue
-            s = slot_id(k, o)
-            if !fluid_reached[1][k, o]
-                fluid_reached[1][k, o] = true; push!(queue, (1, s))
+    # the fill starts from the leaves of the x = 0 plane that lie outside the geometry (parity), at any level
+    st0 = stacks[1]
+    for l in 1:L
+        Lv = levels[l]
+        for o in 1:Lv.nocts
+            Lv.real[o] || continue
+            Int(Lv.origin[1, o]) == 0 || continue
+            for k in 1:8
+                slot_offset(k)[1] == 0 || continue
+                Lv.kind[k, o] == K_FLUID || continue
+                !no_geometry && is_inside(bvh, slot_centre(Lv, slot_id(k, o)), st0) && continue   # every start cell, near or not
+                if !fluid_reached[l][k, o]
+                    fluid_reached[l][k, o] = true; push!(queue, (l, slot_id(k, o)))
+                end
             end
         end
     end

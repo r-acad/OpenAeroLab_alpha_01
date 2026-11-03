@@ -30,15 +30,31 @@ end
 
 """
 Recursive-regularised collision of shifted populations: returns the post-collision populations and (rho, u).
-`sigma` blends the measured second-order moments with `pi_fd` (HRR); sigma = 1 is plain RR.
+`sigma` blends the measured second-order moments with `pi_fd` (HRR); sigma = 1 is plain RR. `F` is a body force
+per unit volume in lattice units (Guo et al. 2002): the velocity is the force-corrected one, u = (m + F/2) / rho,
+and the forcing term (1 - omega/2) w_i [3 (c - u) . F + 9 (c . u)(c . F)] is added.
 """
-@inline function collide_rr(f::NTuple{Q,T}, omega::T, sigma::T, pi_fd::NTuple{6,T}) where {T<:AbstractFloat}
+@inline function collide_rr(f::NTuple{Q,T}, omega::T, sigma::T, pi_fd::NTuple{6,T}, F::NTuple{3,T}=(zero(T), zero(T), zero(T))) where {T<:AbstractFloat}
     rho, ux, uy, uz = macros_shifted(f)
+    forced = !(F[1] == zero(T) && F[2] == zero(T) && F[3] == zero(T))
+    if forced
+        h = T(0.5) / rho
+        ux += h * F[1]; uy += h * F[2]; uz += h * F[3]
+    end
     usq = ux * ux + uy * uy + uz * uz
     p = pi_neq_shifted(f, rho, ux, uy, uz)
     a2 = sigma == one(T) ? p : ntuple(n -> sigma * p[n] + (one(T) - sigma) * pi_fd[n], Val(6))
     keep = one(T) - omega
-    out = ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz)), Val(Q))
+    if forced
+        pre = one(T) - T(0.5) * omega
+        out = ntuple(Val(Q)) do i
+            cx = T(CX[i]); cy = T(CY[i]); cz = T(CZ[i])
+            cu = cx * ux + cy * uy + cz * uz; cF = cx * F[1] + cy * F[2] + cz * F[3]; uF = ux * F[1] + uy * F[2] + uz * F[3]
+            @inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz) + pre * T(WT[i]) * (T(3) * (cF - uF) + T(9) * cu * cF)
+        end
+    else
+        out = ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz)), Val(Q))
+    end
     out, rho, ux, uy, uz
 end
 

@@ -70,6 +70,8 @@ end
 function gpu_memory_estimate_gb(summary::AbstractDict, lattice::AbstractString="d3q27")
     levels = summary["levels"]
     isempty(levels) && throw(ArgumentError("Build summary has no mesh levels"))
+    # the CPU octree solver reports its stored slots directly: RAM, no device overhead
+    lattice == "q19_octree" && return Float64(summary["bytes_allocated_total"]) / 1e9 + 0.3
     calibrated = if length(levels) == 1
         668.0 * Float64(levels[1]["cells"]) / 1e9 + 0.7
     else
@@ -103,7 +105,8 @@ function _validate_build_summary(raw::AbstractDict)
     for key in ("total_cells","total_blocks","bytes_allocated_total","num_levels")
         require(positive_count(raw[key]),"$key must be a positive integer")
     end
-    require(raw["num_levels"] <= 7,"num_levels must be from 1 to 7")
+    octree = get(raw,"mesh","") == "octree"
+    require(raw["num_levels"] <= (octree ? Q19_MAX_LEVELS : 7),"num_levels must be from 1 to $(octree ? Q19_MAX_LEVELS : 7)")
     for key in ("domain_size_m","mesh_offset_m","coarse_grid_cells")
         values=raw[key]
         require(values isa AbstractVector && length(values)==3,"$key must have three entries")
@@ -170,7 +173,8 @@ function build_summary(id::AbstractString; lattice::AbstractString="d3q27",allow
     result["cpu_grid_gb"] = Float64(raw["bytes_allocated_total"]) / 1e9
     result["memory_gb"] = gpu_memory_estimate_gb(raw, lattice)
     result["surface_geometry_allowance_gb"]=128.0*Float64(get(raw,"geometry_triangles",0))/1e9
-    result["memory_basis"] = lattice == "pond_thermal" ?
+    result["memory_basis"] = lattice == "q19_octree" ?
+        "CPU octree solver: stored slots (8 per oct, ghost and boundary octs included) at the run precision, plus 0.3 GB; RAM of the solver process, no GPU" : lattice == "pond_thermal" ?
         "provisional thermal kinetic FV allowance: 1800 bytes per allocated Cartesian cell for leaf states, shared faces and work buffers, plus 0.7 GB overhead and surface sampling; at least the LBM build-memory estimate. Measured allocations remain subject to validation" : lattice == "d3q39" ?
         "conservative D3Q39 flow + thermal allowance: 3 x calibrated D3Q27 per-cell costs, plus 1.6 GB overhead; at least 1.15 x CPU grid bytes plus overhead; plus 128 bytes per surface sampling triangle" :
         "estimated GPU run memory from active cells and measured per-cell costs, with 0.7 GB device overhead; at least 1.15 x CPU grid bytes plus overhead; plus 128 bytes per surface sampling triangle"

@@ -67,6 +67,9 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false) where T
     sgs = cfg.numerics.sgs; cw = T(cfg.numerics.c_wale); cs = T(cfg.numerics.c_smagorinsky); cv = T(2.5 * cfg.numerics.c_smagorinsky^2)
     sigma = cfg.numerics.collision == :hrr ? T(cfg.numerics.hrr_sigma) : one(T)
     uinlet = (st.u_inlet * st.inlet_dir[1], st.u_inlet * st.inlet_dir[2], st.u_inlet * st.inlet_dir[3])
+    # a uniform body force given in finest-level lattice units scales with dt_l^2 / dx_l = 2^(L - l) on level l
+    Fs = 2.0^(nlevels(st.mesh) - l)
+    F = (T(cfg.numerics.body_force[1] * Fs), T(cfg.numerics.body_force[2] * Fs), T(cfg.numerics.body_force[3] * Fs))
     real_octs = S.real_octs; chunks = S.chunks
     wall = cfg.walls.scheme
     tri_acc = st.thread_tri
@@ -133,7 +136,7 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false) where T
                     omega = omega_of(nu + nut)
                     sigma != one(T) && (pfd = pi_fd_from_gradient(g, rho_a[k, o], one(T) / omega))
                 end
-                fo2, rho, ux, uy, uz = collide_rr(f, omega, sigma, pfd)
+                fo2, rho, ux, uy, uz = collide_rr(f, omega, sigma, pfd, F)
                 for j in 1:Q; fout[k, j, o] = fo2[j]; end
                 vout[k, 1, o] = ux; vout[k, 2, o] = uy; vout[k, 3, o] = uz; rhob[k, o] = rho
             end

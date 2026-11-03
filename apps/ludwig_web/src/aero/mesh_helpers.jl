@@ -127,6 +127,14 @@ function _mesh_progress!(state,percent,phase,detail)
 end
 
 function _mesh_log_milestone(line,levels)
+    # the CPU octree solver's build-only log
+    occursin("[BuildOnly] LUDWIG D3Q19 CPU octree",line) && return (5.,"compile","Starting the CPU octree mesh generator")
+    occursin("[BuildOnly] geometry:",line) && return (10.,"geometry","Geometry placed; refining the octree around it")
+    m=match(r"\[BuildOnly\] L(\d+): dx=",line)
+    m===nothing || return (15+70*parse(Int,m[1])/max(levels,1),"level_build","Octree level $(m[1])/$levels counted")
+    occursin("[BuildOnly] mesh built in",line) && return (88.,"export","Octree built; writing mesh.oct and the inspection data")
+    occursin("[SliceData]",line) && return (96.,"export","Level and obstacle planes written")
+    occursin("[BuildOnly] done in",line) && return (99.,"summary","Mesh counts and memory summary written")
     occursin("[BuildOnly] basic.simulation.build_only",line) && return (5.,"compile","Initializing the CPU-only native geometry builder")
     occursin("[Domain] Loading captured STL",line) && return (8.,"geometry","Loading the immutable geometry for this build")
     m=match(r"--- Level (\d+) ---",line)

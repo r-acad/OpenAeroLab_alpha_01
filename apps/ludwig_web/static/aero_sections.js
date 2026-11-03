@@ -62,7 +62,7 @@
         const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=state.levelVisibility[info.id]!==false;
         checkbox.addEventListener('change',()=>{state.levelVisibility[info.id]=checkbox.checked;sectionKey=null;queueRender();});
         const swatch=document.createElement('span');swatch.className='level-swatch';swatch.style.background=`rgb(${mesh.palette[(info.id-1)%mesh.palette.length].map(c=>Math.round(c*255)).join(',')})`;
-        const text=document.createElement('span');text.textContent=`Level ${info.id} · Δx ${info.dx.toPrecision(3)} m · ${info.count.toLocaleString()} blocks`;
+        const text=document.createElement('span');text.textContent=`Level ${info.id} · Δx ${info.dx.toPrecision(3)} m · ${info.count.toLocaleString()} ${info.octree?(info.level?.n_fluid?`boxes · ${Number(info.level.n_fluid).toLocaleString()} cells`:'boxes'):'blocks'}`;
         label.append(checkbox,swatch,text);holder.appendChild(label);
       }
     }
@@ -111,16 +111,26 @@
       if(dragging||state.meshVisible===false){$('amr-render-note').textContent=dragging?'Mesh hidden while moving the section.':'Mesh hidden. Use Show mesh to display it.';return;}
       const mode=$('amr-render').value,opacity=Number($('voxel-opacity').value)/100,faces=[];
       let displayed=0,total=0;
+      let truncated=false;
       for(const info of mesh.levelInfo(amr())){
         if(state.levelVisibility[info.id]===false||!info.count||!(info.size>0))continue;
         let points,size;
+        if(mode==='blocks'&&info.octree){
+          // octree: every fluid-leaf box as an outline scaled to its extent
+          const boxes=mesh.octreeBoxes(info);total+=info.count;displayed+=boxes.length;
+          const matrices=new Float32Array(boxes.length*16),matrix=BABYLON.Matrix.Identity();
+          boxes.forEach((box,i)=>{BABYLON.Matrix.ComposeToRef(new BABYLON.Vector3(...box.extent),BABYLON.Quaternion.Identity(),v3(...box.center),matrix);matrix.copyToArray(matrices,i*16);});
+          const lines=edgeTemplate(`Octree level ${info.id}`);lines.color=new BABYLON.Color3(...mesh.palette[(info.id-1)%mesh.palette.length]);lines.thinInstanceSetBuffer('matrix',matrices,16,true);
+          continue;
+        }
         if(mode==='blocks'){size=info.size;points=Array.from({length:info.count},(_,i)=>info.blocks.slice(i*3,i*3+3).map(v=>(v-.5)*size));total+=info.count;}
-        else{const cells=mesh.volumeCells(amr(),info);points=cells.points;size=info.dx;total+=cells.total;if(mode!=='wire_voxels')for(const face of cells.faces)faces.push(face);}
+        else{const cells=mesh.volumeCells(amr(),info);points=cells.points;size=info.dx;total+=cells.total;truncated=truncated||Boolean(cells.truncated);if(mode!=='wire_voxels')for(const face of cells.faces)faces.push(face);}
         displayed+=points.length;if(!points.length||!['blocks','wire_voxels'].includes(mode))continue;
         const lines=edgeTemplate(`AMR level ${info.id}`);lines.color=new BABYLON.Color3(...mesh.palette[(info.id-1)%mesh.palette.length]);lines.thinInstanceSetBuffer('matrix',instanceMatrices(points,size),16,true);
       }
       const oit=faces.length?renderFaces(faces,mode==='translucent_voxels',opacity):false;
-      $('amr-render-note').textContent=total?(mode==='blocks'?`${displayed.toLocaleString()} block outlines · GPU instances.`:`${displayed.toLocaleString()} boundary cells from ${total.toLocaleString()} allocated cells · exposed-cell envelope, no cell decimation · GPU instances.${mode==='translucent_voxels'?` ${oit?'Order-independent depth peeling.':'Depth-sorted transparent faces.'}`:''} Interior cell edges appear in the section.`):'No visible AMR levels.';
+      const octree=mesh.isOctree(amr());
+      $('amr-render-note').textContent=total?(mode==='blocks'?`${displayed.toLocaleString()} ${octree?'leaf-box':'block'} outlines · GPU instances.`:`${displayed.toLocaleString()} boundary cells from ${total.toLocaleString()} ${octree?'fluid':'allocated'} cells · exposed-cell envelope${truncated?' (truncated at 400,000 faces per level; hide coarse levels to see more)':', no cell decimation'} · GPU instances.${mode==='translucent_voxels'?` ${oit?'Order-independent depth peeling.':'Depth-sorted transparent faces.'}`:''} Interior cell edges appear in the section.`):'No visible AMR levels.';
     }
     function planePoints(frame,axis,position){
       const n=axes.indexOf(axis),a=[0,1,2].filter(i=>i!==n),lo=frame.domain.min,hi=frame.domain.max;

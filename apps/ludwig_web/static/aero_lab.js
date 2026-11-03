@@ -76,8 +76,12 @@
     const lattice=$('lattice').value;
     const geometryHandling=$('geometry-handling')?.value||'closed_solid';
     if(!['closed_solid','two_sided_open'].includes(geometryHandling))throw new Error('Select a solver geometry handling mode.');
-    if(!['d3q27','d3q39'].includes(lattice))throw new Error('Select D3Q27 or D3Q39.');
+    if(!['d3q27','d3q39','d3q19'].includes(lattice))throw new Error('Select D3Q27, D3Q39 or D3Q19.');
     if(lattice==='d3q39'&&solver!=='main')throw new Error('D3Q39 requires the main LUDWIG solver.');
+    const octree=solver==='q19_octree';
+    if(lattice==='d3q19'&&!octree)throw new Error('D3Q19 is the lattice of the CPU octree solver.');
+    if(octree&&lattice!=='d3q19')throw new Error('The CPU octree solver uses the D3Q19 lattice.');
+    if(octree&&$('mesh-sizing').value!=='manual')throw new Error('VRAM sizing is not available for the CPU octree solver; choose a manual surface cell size.');
     const boundary=$('boundary').value;
     if(!['free_air','ground','symmetry'].includes(boundary))throw new Error('Choose a boundary condition.');
     const sizing=$('domain-sizing')?.value||'minimum';
@@ -88,7 +92,7 @@
     if(boundary==='symmetry'&&transform.translation[1]!==0)throw new Error('Symmetry requires lateral offset Y = 0.');
     const thermal=thermalFlowSettings();
     const velocity=thermal?.velocity??inputNumber('velocity','flow speed',{min:0.01,max:1000}),soundSpeed=thermal?.speed_of_sound??inputNumber('sound-speed','sound speed',{min:1,max:100000});
-    const maxMach=thermal?1.5:lattice==='d3q39'?1.6:0.6;
+    const maxMach=thermal?1.5:octree?0.3:lattice==='d3q39'?1.6:0.6;
     if(velocity/soundSpeed>maxMach)throw new Error(`Selected backend requires Mach ≤ ${maxMach}.`);
     const alpha=inputNumber('flow-alpha','angle of attack',{min:-85,max:85}),beta=boundary==='symmetry'?0:inputNumber('flow-beta','sideslip',{min:-85,max:85});
     return {reference:referenceTools?.read(),model_id:state.modelId,geometry_handling:geometryHandling,transform,domain:{
@@ -99,7 +103,10 @@
         symmetry_center_y:boundary==='symmetry'&&Boolean($('symmetry-auto-center-y')?.checked),sizing,proportions},
       surface_dx:inputNumber('surface-dx','surface cell size',{min:0.00001,max:100}),
       surface_triangle_max_edge_m:$('surface-triangle-max-edge-mm')?inputNumber('surface-triangle-max-edge-mm','maximum surface triangle edge in millimetres',{min:.1,max:100000})/1000:.05,
-      levels:inputNumber('levels','AMR levels',{min:1,max:7,integer:true}),solver,lattice,
+      levels:inputNumber('levels','AMR levels',{min:1,max:octree?10:7,integer:true}),solver,lattice,
+      octree:octree?{band_fine:inputNumber('octree-band-fine','finest band',{min:3,max:64,integer:true}),band:inputNumber('octree-band','coarser bands',{min:3,max:64,integer:true}),
+        wake_length:inputNumber('octree-wake','wake length',{min:0,max:20}),wake_level_offset:inputNumber('octree-wake-offset','wake level offset',{min:0,max:4,integer:true}),
+        threads:inputNumber('octree-threads','CPU threads',{min:0,max:256,integer:true})}:undefined,
       mesh_sizing:$('mesh-sizing').value,
       target_vram_percent:inputNumber('target-vram','percentage of available VRAM',{min:1,max:100}),
       outputs:window.LudwigOutputControls?.read()||{},display_every:window.LudwigOutputControls?.displayEvery()||100,
@@ -149,7 +156,7 @@
     const actual=state.job?.actual,openMode=$('geometry-handling')?.value==='two_sided_open';
     const qualityAllows=actual?.quality?.runnable!==false||(openMode&&actual?.run_blocked_by_geometry===true&&actual?.run_blocked_by_mesh_quality!==true);
     return Boolean(state.jobId&&!state.draftDirty&&!state.surfaceRefinementPending&&!modelTools?.isInteracting()&&validSettings()&&s==='mesh_ready'&&gpuFit(state.job)!==false&&
-      actual?.run_blocked_by_mesh_quality!==true&&qualityAllows);
+      actual?.run_blocked_by_mesh_quality!==true&&qualityAllows&&state.job?.case?.solver!=='q19_octree');   // the CPU octree solver runs from Aero Lab at its next milestone
   }
   function updateResultsAvailability(){
     const job=state.job,artifacts=job?.artifacts||{};
@@ -350,6 +357,7 @@
     set('mesh-sizing',caseInfo.mesh_sizing??(sized?'vram':'manual'));
     const free=Number(state.capabilities?.gpu?.free_gb),legacy=free>0?Math.min(100,Math.max(1,100*Number(caseInfo.target_vram_gb)/free)):80;
     set('target-vram',caseInfo.target_vram_percent??(sized?Math.round(legacy):80));$('target-vram').disabled=false;
+    const octree=caseInfo.octree||{};set('octree-band-fine',octree.band_fine??8);set('octree-band',octree.band??6);set('octree-wake',octree.wake_length??1);set('octree-wake-offset',octree.wake_level_offset??1);set('octree-threads',octree.threads??0);
     set('lattice',caseInfo.lattice||'d3q27');set('solver',caseInfo.solver);syncSolverLattice();
     set('flow-alpha',flow.alpha||0);set('flow-beta',flow.beta||0);referenceTools?.restore(caseInfo.reference||{});syncFlowAngles();
     set('velocity',flow.velocity);set('density',flow.density);
@@ -1029,6 +1037,12 @@
     }
     if(qualityWarning){warning=true;lines.push(String(qualityWarning));}
     else if(actual.run_blocked_by_mesh_quality===true||actual.quality?.runnable===false){warning=true;lines.push('Run disabled by the mesh quality check.');}
+    if(actual.mesh==='octree'&&actual.octree){
+      const o=actual.octree,r=o.reports||{};
+      lines.push(`Octree: ${fmt(o.fluid_cells_total)} fluid cells in ${fmt(o.stored_slots)} stored slots; weighted work ${Number(o.work_W).toExponential(2)}; bands ${o.band_fine}/${o.band}${Number(o.wake_length)>0?`; wake ${o.wake_length} body lengths at level ${o.wake_level}`:''}. ${fmt(r.wall_cells)} wall cells, ${fmt(r.cut_links)} cut links; unreached surface ${(100*Number(r.unreached_triangle_area_fraction||0)).toFixed(1)} %. RAM ${Number(actual.memory_gb).toFixed(2)} GB; no GPU is used.`);
+      if(Number(r.leak_cells)>0){warning=true;lines.push(`${fmt(r.leak_cells)} fluid cells lie inside the surface by the parity check: the STL is open or self-intersecting there. Inspect the model before trusting the mesh.`);}
+      lines.push('Running the CPU octree solver from Aero Lab arrives with its next milestone.');
+    }
     node.textContent=lines.join(' ');node.classList.toggle('warning',warning);node.hidden=false;window.LudwigAeroLayout?.refreshNotices();
   }
   function renderJob(job) {
@@ -1042,9 +1056,11 @@
     if(status==='mesh_ready'&&!state.draftDirty&&finite(job?.case?.target_vram_gb))$('surface-dx').value=String(job.case.surface_dx);
     $('metric-cells').textContent=fmt(actual.cells??estimate.cells);
     const memory=actual.memory_gb??estimate.memory_gb,measuring=estimate.measured===false&&!finite(actual.memory_gb);$('metric-memory').textContent=measuring?'Measuring':finite(memory)?`${Number(memory).toFixed(2)} GB`:'—';
-    const fits=gpuFit(job),fit=fits===false?'Above GPU budget':fits===true?'Within GPU budget':measuring?'Build measurement pending':'Estimate pending';
-    $('metric-fit').textContent=fit;$('metric-fit').className=fits===false?'bad':fits===true?'good':'';
-    const selectedBudget=selectedGpuBudget(job);$('metric-budget').textContent=finite(selectedBudget)?`${Number(selectedBudget).toFixed(1)} GB`:'Unknown';
+    const octreeJob=job?.case?.solver==='q19_octree';
+    const fits=gpuFit(job),fit=octreeJob?'CPU solver · RAM, no GPU':fits===false?'Above GPU budget':fits===true?'Within GPU budget':measuring?'Build measurement pending':'Estimate pending';
+    $('metric-fit').textContent=fit;$('metric-fit').className=octreeJob?'good':fits===false?'bad':fits===true?'good':'';
+    if($('metric-memory-label'))$('metric-memory-label').textContent=octreeJob?'RAM':'VRAM';
+    const selectedBudget=selectedGpuBudget(job);$('metric-budget').textContent=octreeJob?'—':finite(selectedBudget)?`${Number(selectedBudget).toFixed(1)} GB`:'Unknown';
     const draftNote=state.draftDirty?' Draft changed; build again to apply your edits.':'';
     progress((job.mesh_proposal&&job.run_started_utc?status==='completed'?'Saved solver results available':status.replaceAll('_',' '):job.message||status.replaceAll('_',' '))+draftNote,status.replaceAll('_',' '));
     const meshActive=['meshing','sizing','mesh_sizing'].includes(status),meshProgress=job.mesh_progress||{};
@@ -1304,24 +1320,34 @@
   }
   function syncFlowAngles(){const symmetry=$('boundary').value==='symmetry';for(const id of ['flow-beta','reference-y'])if($(id)){$(id).disabled=symmetry;if(symmetry)$(id).value='0';}}
   function syncSolverLattice() {
-    const sel=$('solver'),thermal=sel.value==='pond_thermal';
+    const sel=$('solver'),thermal=sel.value==='pond_thermal',octree=sel.value==='q19_octree';
     if(thermal)$('lattice').value='d3q27';
-    const lattice=$('lattice').value;
-    $('lattice').disabled=thermal;
+    if(octree)$('lattice').value='d3q19';
+    else if($('lattice').value==='d3q19')$('lattice').value='d3q27';   // D3Q19 belongs to the CPU octree solver only
+    const lattice=$('lattice').value,forced=thermal||octree;
+    $('lattice').disabled=forced;
+    $('lattice').querySelector('option[value="d3q19"]').disabled=!octree;
     $('lattice-label').textContent=thermal?'Mesh layout':'LBM lattice / collision';
     $('lattice').querySelector('option[value="d3q27"]').textContent=thermal?'Cartesian AMR · thermal finite volume':'D3Q27 + cumulant';
     const levels=$('levels');
-    for(const option of levels.options)option.disabled=false;
-    levels.title='Choose 1 to 7 AMR levels; inspect the built lattice and GPU memory estimate before running.';
+    for(const option of levels.options)option.disabled=!octree&&Number(option.value)>7;
+    if(!octree&&Number(levels.value)>7)levels.value='7';
+    levels.title=octree?'Choose 1 to 10 octree levels; inspect the built mesh and RAM estimate before running.':'Choose 1 to 7 AMR levels; inspect the built lattice and GPU memory estimate before running.';
     for(const option of sel.options){
       if(!option.value)continue;
-      option.disabled=option.dataset.available!=='true'||(option.value!=='pond_thermal'&&!String(option.dataset.lattices||'d3q27').split(',').includes(lattice));
+      const own=['pond_thermal','q19_octree'].includes(option.value);
+      option.disabled=option.dataset.available!=='true'||(!forced&&!own&&!String(option.dataset.lattices||'d3q27').split(',').includes(lattice));
     }
     if(sel.selectedOptions[0]?.disabled){const first=Array.from(sel.options).find(o=>o.value&&!o.disabled);sel.value=first?.value||'';}
-    $('lattice-title').textContent=thermal?'Thermal kinetic FV · experimental':lattice==='d3q39'?'D3Q39 + entropic':'D3Q27 + cumulant';
-    $('lattice-note').textContent=thermal?'Conservative mass, momentum and total-energy fluxes on the same Cartesian AMR cells. Mach 0.05–1.5; inviscid slip or experimental laminar no-slip walls. No turbulence model or established aircraft validation.':lattice==='d3q39'?
-      'Compressible flow, Mach at most 1.6. Uses the main solver with up to 7 AMR levels, thermal energy, and a conservative GPU memory allowance. Development path; check mesh, AMR interfaces, and convergence. D3Q19 remains retired.':
-      'Incompressible regime, Mach at most 0.6. Both solver sources support this web workflow. D3Q19 remains retired.';
+    const octreeControls=$('octree-controls');if(octreeControls)octreeControls.hidden=!octree;
+    const sizing=$('mesh-sizing');if(octree){sizing.value='manual';}sizing.disabled=octree;$('target-vram').disabled=octree;
+    if($('metric-memory-label'))$('metric-memory-label').textContent=octree?'RAM':'VRAM';
+    $('lattice-title').textContent=thermal?'Thermal kinetic FV · experimental':octree?'D3Q19 + regularised · CPU octree (development)':lattice==='d3q39'?'D3Q39 + entropic':'D3Q27 + cumulant';
+    $('lattice-note').textContent=thermal?'Conservative mass, momentum and total-energy fluxes on the same Cartesian AMR cells. Mach 0.05–1.5; inviscid slip or experimental laminar no-slip walls. No turbulence model or established aircraft validation.':
+      octree?'Athermal low-Mach flow (Mach at most 0.3) on a cell-level octree that follows the surface to within two cells, CPU only: no GPU is needed and any platform serves. Up to 10 levels. Mesh creation and inspection are available now; running from Aero Lab arrives with the next milestone. Development; not validated.':
+      lattice==='d3q39'?
+      'Compressible flow, Mach at most 1.6. Uses the main solver with up to 7 AMR levels, thermal energy, and a conservative GPU memory allowance. Development path; check mesh, AMR interfaces, and convergence.':
+      'Incompressible regime, Mach at most 0.6. Both solver sources support this web workflow.';
     syncThermalFlow();boundaryNote();
   }
   function thermalFlowSettings() {
@@ -1379,6 +1405,7 @@
       'upstream','downstream','lateral','height','domain-ratio-x','domain-ratio-y','domain-ratio-z','surface-dx','levels','velocity','density','viscosity','sound-speed','steps','frames'])
       $(id).addEventListener('input',invalidateMesh);
     $('surface-triangle-max-edge-mm')?.addEventListener('input',invalidateMesh);
+    for(const id of ['octree-band-fine','octree-band','octree-wake','octree-wake-offset','octree-threads'])$(id)?.addEventListener('input',invalidateMesh);
     $('lattice').addEventListener('change',()=>{syncSolverLattice();invalidateMesh();});
     $('solver').addEventListener('change',()=>{syncSolverLattice();invalidateMesh();});
     for(const id of ['flow-input-mode','flow-mach','flow-temperature','flow-cfl','flow-wall-model'])$(id).addEventListener('input',()=>{syncThermalFlow();invalidateMesh();});
