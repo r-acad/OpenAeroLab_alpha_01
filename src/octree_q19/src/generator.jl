@@ -327,6 +327,35 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
     # ---- 4. classification: flood fill over uncut face links from the inlet face
     t0 = time()
     near = [near_surface_mask(levels[l], bvh, stacks, 2.0) for l in 1:L]   # slots within 2 cell diagonals of the surface
+    # ---- 4a. the crossings of every link of the near leaf slots, computed once in parallel: q and triangle per
+    # direction (q = 1: no crossing). The flood fill and the cut-link pass look them up; a segment is shared by its
+    # two cells, so one side's row answers for both.
+    nearrow = Vector{Matrix{Int32}}(undef, L); cross_q = Vector{Matrix{Float32}}(undef, L); cross_tri = Vector{Matrix{Int32}}(undef, L)
+    for l in 1:L
+        Lv = levels[l]
+        rows = zeros(Int32, 8, Lv.nocts); slots = Int[]
+        for o in 1:Lv.nocts, k in 1:8
+            if near[l][k, o] && Lv.kind[k, o] != K_BOUNDARY && Lv.kind[k, o] != K_COVERED
+                push!(slots, slot_id(k, o)); rows[k, o] = Int32(length(slots))
+            end
+        end
+        cq = ones(Float32, Q - 1, length(slots)); ct = zeros(Int32, Q - 1, length(slots))
+        ranges = chunk_ranges(length(slots), nt)
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for r in ranges[t]
+                pc = slot_centre(Lv, slots[r])
+                for i in 2:Q
+                    target = (pc[1] + CX[i] * Lv.dx, pc[2] + CY[i] * Lv.dx, pc[3] + CZ[i] * Lv.dx)
+                    q, ti = first_crossing(bvh, pc, target, st)
+                    cq[i - 1, r] = Float32(q); ct[i - 1, r] = Int32(ti)
+                end
+            end
+        end
+        nearrow[l] = rows; cross_q[l] = cq; cross_tri[l] = ct
+    end
+    timings["crossings"] = time() - t0
+    t0 = time()
     fluid_reached = [falses(8, levels[l].nocts) for l in 1:L]
     queue = Tuple{Int,Int}[]                       # (level, slot id)
     inlet_axis, inlet_side = 1, 0                  # -x face
@@ -344,11 +373,10 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
         end
     end
     isempty(queue) && error("no fluid cell on the inlet face: the geometry covers the inlet or the domain is solid")
-    st0 = stacks[1]
     while !isempty(queue)
         (l, s) = pop!(queue)
         Lv = levels[l]; o = slot_oct(s); k = slot_k(s)
-        c = slot_cell(Lv, s); pc = slot_centre(Lv, s)
+        c = slot_cell(Lv, s)
         for (i, e) in ((2, (1, 0, 0)), (3, (-1, 0, 0)), (4, (0, 1, 0)), (5, (0, -1, 0)), (6, (0, 0, 1)), (7, (0, 0, -1)))
             nc = (c[1] + e[1], c[2] + e[2], c[3] + e[3])
             # the same-level neighbour slot through the oct table
@@ -358,11 +386,9 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
             no == 0 && continue
             nk = slot_index(nx - 2dxo, ny - 2dyo, nz - 2dzo)
             nkind = Lv.kind[nk, no]
-            # a link crossing the surface is cut (tested only near the surface)
-            if near[l][k, o] || near[l][nk, no]
-                q, _ = first_crossing(bvh, pc, slot_centre(Lv, slot_id(nk, no)), st0)
-                q < 1.0 && continue
-            end
+            # a link crossing the surface is cut (precomputed for near slots; the segment is shared by both cells)
+            row = nearrow[l][k, o]; rown = nearrow[l][nk, no]
+            ((row != 0 && cross_q[l][i - 1, row] < 1.0f0) || (rown != 0 && cross_q[l][OPP[i] - 1, rown] < 1.0f0)) && continue
             if nkind == K_FLUID
                 if !fluid_reached[l][nk, no]
                     fluid_reached[l][nk, no] = true; push!(queue, (l, slot_id(nk, no)))
@@ -461,15 +487,14 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
         ranges = chunk_ranges(length(cand), nt)
         lists = [Tuple{Int,UInt8,Float32,Int32,Bool}[] for _ in 1:nt]     # (slot, dir, q, tri, partner_ok)
         @threads :static for t in 1:nt
-            st = stacks[t]
             for ci in ranges[t]
-                o, k = cand[ci]; s = slot_id(k, o); pc = slot_centre(Lv, s); off = slot_offset(k)
+                o, k = cand[ci]; s = slot_id(k, o); off = slot_offset(k)
+                row = nearrow[l][k, o]
                 for i in 2:Q
                     nx = off[1] + CX[i]; ny = off[2] + CY[i]; nz = off[3] + CZ[i]
                     dxo = nx < 0 ? -1 : nx > 1 ? 1 : 0; dyo = ny < 0 ? -1 : ny > 1 ? 1 : 0; dzo = nz < 0 ? -1 : nz > 1 ? 1 : 0
                     no = Lv.onbr[nbr_index(dxo, dyo, dzo), o]
-                    target = (pc[1] + CX[i] * Lv.dx, pc[2] + CY[i] * Lv.dx, pc[3] + CZ[i] * Lv.dx)
-                    q, ti = first_crossing(bvh, pc, target, st)
+                    q = Float64(cross_q[l][i - 1, row]); ti = Int(cross_tri[l][i - 1, row])
                     cut = q < 1.0
                     if !cut && no != 0
                         nk = slot_index(nx - 2dxo, ny - 2dyo, nz - 2dzo)
@@ -487,9 +512,8 @@ function generate(tri_orig::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 0
                     if po != 0
                         pk = slot_index(px - 2pxo, py - 2pyo, pz - 2pzo)
                         pkind = Lv.kind[pk, po]
-                        if pkind == K_FLUID || pkind == K_GHOST || pkind == K_COVERED
-                            qp, _ = first_crossing(bvh, pc, slot_centre(Lv, slot_id(pk, po)), st)
-                            ok = qp >= 1.0
+                        if pkind == K_FLUID || pkind == K_GHOST || (pkind == K_COVERED && !covered_solid[l][pk, po])
+                            ok = cross_q[l][OPP[i] - 1, row] >= 1.0f0
                         end
                     end
                     push!(lists[t], (s, UInt8(i), Float32(max(q, 1e-6)), Int32(ti > 0 ? tri_src[ti] : 0), ok))

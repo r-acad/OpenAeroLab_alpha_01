@@ -12,5 +12,8 @@ include("lattice.jl")
 include("geometry.jl")
 include("octree.jl")
 include("generator.jl")
+include("config.jl")
+include("io_build.jl")
+include("run.jl")
 
 end

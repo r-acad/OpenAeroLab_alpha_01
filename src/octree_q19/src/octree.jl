@@ -204,6 +204,26 @@ function rebuild_octmap!(L::OctLevel)
 end
 
 """
+The leaf containing the point p (metres): (level, slot id), or (0, 0) outside the domain. Searches from the finest
+level down: the first real oct slot that is a leaf (fluid or solid) wins; covered slots and ghost octs defer to
+their own level's children or parent.
+"""
+function locate_leaf(m::OctMesh, p::V3)
+    for l in nlevels(m):-1:1
+        L = m.levels[l]
+        i = floor(Int, p[1] / L.dx); j = floor(Int, p[2] / L.dx); k = floor(Int, p[3] / L.dx)
+        (i < 0 || j < 0 || k < 0 || i >= L.n[1] || j >= L.n[2] || k >= L.n[3]) && return (0, 0)
+        o = find_oct(L, i, j, k)
+        o == 0 && continue
+        L.real[o] || continue
+        s = slot_id(slot_index(i & 1, j & 1, k & 1), Int(o))
+        kd = L.kind[slot_k(s), o]
+        (kd == K_FLUID || kd == K_SOLID) && return (l, s)
+    end
+    (0, 0)
+end
+
+"""
 Counts per kind of a level. Fluid, solid and covered are counted over real octs only (leaves and parents that
 partition the volume); ghost and boundary over the other octs, and `solid_ghost` is the number of ghost-oct slots
 that lie inside a body.
