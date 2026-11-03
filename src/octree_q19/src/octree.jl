@@ -61,18 +61,28 @@ mutable struct OctLevel
     cut_tri::Vector{Int32}           # triangle id of the crossing
     cut_partner::Vector{Bool}        # the Bouzidi partner x - c_i is a plain fluid slot
     ghost_slot::Vector{Int32}        # (nghost): slot ids of K_GHOST slots
-    ghost_donor::Matrix{Int32}       # (8, nghost): donor slot ids at level - 1 (0 = not admissible)
-    ghost_w::Matrix{Float32}         # (8, nghost): donor weights, renormalised over admissible donors
-    restrict_slot::Vector{Int32}     # (nrestrict): K_COVERED slot ids within 2 cells of a same-level leaf
-    restrict_child::Matrix{Int32}    # (8, nrestrict): child slot ids at level + 1 (0 = not fluid)
+    ghost_donor::Matrix{Int32}       # (64, nghost): donor slot ids at level - 1 on the 4x4x4 stencil (0 = unused); a trilinear ghost uses the inner 8
+    ghost_w::Matrix{Float32}         # (64, nghost): donor weights (cubic Lagrange, or trilinear renormalised over the admissible donors)
+    restrict_slot::Vector{Int32}     # (nrestrict): K_COVERED slot ids that carry a restricted fine state
+    restrict_src::Matrix{Int32}      # (64, nrestrict): source slot ids at level + 1 on the 4x4x4 stencil around the centre (0 = unused)
+    restrict_cubic::BitVector        # (nrestrict): the full stencil is admissible (cubic weights); else the inner 8 are averaged
     octmap::Dict{UInt64,Int32}       # Morton key of (origin / 2) -> oct index
 end
 
 function OctLevel(level::Int, dx::Float64, n::NTuple{3,Int})
     OctLevel(level, dx, n, 0, zeros(Int32, 3, 0), falses(0), zeros(UInt8, 8, 0), zeros(UInt8, 8, 0), zeros(Int32, 27, 0), zeros(Int32, 8, 0), zeros(UInt32, 8, 0),
-             Int32[], Int32[1], UInt8[], Float32[], Int32[], Bool[], Int32[], zeros(Int32, 8, 0), zeros(Float32, 8, 0),
-             Int32[], zeros(Int32, 8, 0), Dict{UInt64,Int32}())
+             Int32[], Int32[1], UInt8[], Float32[], Int32[], Bool[], Int32[], zeros(Int32, 64, 0), zeros(Float32, 64, 0),
+             Int32[], zeros(Int32, 64, 0), falses(0), Dict{UInt64,Int32}())
 end
+
+# The 4x4x4 transfer stencil (DESIGN.md A4): node n = 1 + di + 4 dj + 16 dk with di, dj, dk in 0:3 over the cells
+# at -1, 0, 1, 2 from the base cell of each axis. The inner 2x2x2 (di, dj, dk in 1:2) are the children of a
+# restricted slot and the trilinear donors of a ghost.
+const STENCIL_INNER = ntuple(m -> (di = 1 + (m - 1) & 1; dj = 1 + ((m - 1) >> 1) & 1; dk = 1 + ((m - 1) >> 2) & 1; 1 + di + 4dj + 16dk), 8)
+"Lagrange weights of the nodes -1, 0, 1, 2 for a point at t in [0, 1] from node 0."
+@inline cubic_weights(t) = (-t * (1 - t) * (2 - t) / 6, (1 + t) * (1 - t) * (2 - t) / 2, (1 + t) * t * (2 - t) / 2, -(1 + t) * t * (1 - t) / 6)
+"Tensor weights of the cubic restriction: the fine cells at ±0.5 and ±1.5 fine cells from the coarse centre per axis."
+const RESTRICT_W = ntuple(n -> (w = cubic_weights(0.5); di = (n - 1) & 3; dj = ((n - 1) >> 2) & 3; dk = (n - 1) >> 4; w[di + 1] * w[dj + 1] * w[dk + 1]), 64)
 
 """
 Oct key of an oct origin (level cells, even, possibly -2 for the padding layer): shifted by one oct so it is
@@ -121,7 +131,7 @@ finest(m::OctMesh) = m.levels[end]
 
 # ---------------------------------------------------------------- mesh.oct file
 const MESH_MAGIC = "OCTQ19M\0"
-const MESH_FORMAT = 2
+const MESH_FORMAT = 3
 
 # pull-source tables: slot k pulls direction i from the oct at offset SRC_OFF[k, i] (an index into the 27-entry
 # neighbour table) and the slot SRC_CHILD[k, i] of that oct
@@ -178,7 +188,7 @@ function write_mesh(path::AbstractString, m::OctMesh)
         _write_array(buf, L.cut_slot); _write_array(buf, L.cut_off); _write_array(buf, L.cut_dir); _write_array(buf, L.cut_q); _write_array(buf, L.cut_tri)
         _write_array(buf, UInt8.(L.cut_partner))
         _write_array(buf, L.ghost_slot); _write_array(buf, L.ghost_donor); _write_array(buf, L.ghost_w)
-        _write_array(buf, L.restrict_slot); _write_array(buf, L.restrict_child)
+        _write_array(buf, L.restrict_slot); _write_array(buf, L.restrict_src); _write_array(buf, UInt8.(L.restrict_cubic))
     end
     body = take!(buf)
     digest = sha256(body)
@@ -211,7 +221,7 @@ function read_mesh(path::AbstractString)
         L.cut_slot = vec(_read_array(io, Int32)); L.cut_off = vec(_read_array(io, Int32)); L.cut_dir = vec(_read_array(io, UInt8)); L.cut_q = vec(_read_array(io, Float32)); L.cut_tri = vec(_read_array(io, Int32))
         L.cut_partner = vec(_read_array(io, UInt8)) .!= 0
         L.ghost_slot = vec(_read_array(io, Int32)); L.ghost_donor = _read_array(io, Int32); L.ghost_w = _read_array(io, Float32)
-        L.restrict_slot = vec(_read_array(io, Int32)); L.restrict_child = _read_array(io, Int32)
+        L.restrict_slot = vec(_read_array(io, Int32)); L.restrict_src = _read_array(io, Int32); L.restrict_cubic = BitVector(vec(_read_array(io, UInt8)) .!= 0)
         rebuild_octmap!(L)
         push!(levels, L)
     end

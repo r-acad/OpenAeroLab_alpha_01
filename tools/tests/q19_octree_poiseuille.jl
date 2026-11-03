@@ -24,14 +24,16 @@ end
 Channel of half-width H (lattice units) between two slabs, tilted by `angle` degrees about the x axis (the flow
 axis), the channel centre at a random sub-cell position. Periodic in x; the y and z faces are slip, and the slabs
 are thick enough that every cell outside the channel is solid (so the only fluid is the channel and the global
-force balance is exact). A tilted channel meets the slip y faces at an angle, so the profile is measured in the
-central half of y, far from them. Returns the mesh, config, state and the channel geometry (centre, unit normal).
+force balance is exact). A tilted channel meets the slip faces at an angle, where the parabola is incompatible
+with the slip condition (du/dn is not zero there), so the domain is tall enough (2n in z) that the band leaves it
+only far out in y, and the profile is measured in the central quarter of y. Returns the mesh, config, state and
+the channel geometry (centre, unit normal).
 """
 function channel(n::Int, H::Float64, angle_deg::Float64, nu::Float64, Fx::Float64; precision=Float64, seed=1)
     Random.seed!(seed)
     dx = 1.0
     a = deg2rad(angle_deg); nrm = (0.0, -sin(a), cos(a))        # the channel normal, in the y-z plane
-    Lx = 2 * (n ÷ 4); Ly = 2n; Lz = n              # the periodic x length must be an even number of cells
+    Lx = 2 * (n ÷ 4); Ly = 2n; Lz = 2n             # the periodic x length must be an even number of cells
     c = (0.0, Ly / 2 + (rand() - 0.5), Lz / 2 + (rand() - 0.5))   # channel centre (random sub-cell offset)
     thick = 4.0 * n                                               # slabs reach far beyond the domain
     rot(p) = (p[1], cos(a) * p[2] - sin(a) * p[3], sin(a) * p[2] + cos(a) * p[3])
@@ -59,14 +61,14 @@ function run_steady!(st, nsteps; collect=true)
     end
 end
 
-"Sample the velocity profile in the central half of y: every fluid cell's signed distance from the centre plane and u_x."
+"Sample the velocity profile in the central quarter of y: every fluid cell's signed distance from the centre plane and u_x."
 function profile(st, c, nrm)
     Lv = st.mesh.levels[1]; S = st.levels[1]; Ly = st.mesh.domain[2]
     d = Float64[]; u = Float64[]
     for o in S.real_octs, k in 1:8
         Lv.kind[k, o] == G.K_FLUID || continue
         p = G.slot_centre(Lv, G.slot_id(k, o))
-        abs(p[2] - Ly / 2) < Ly / 4 || continue
+        abs(p[2] - Ly / 2) < Ly / 8 || continue
         s = (p[2] - c[2]) * nrm[2] + (p[3] - c[3]) * nrm[3]
         push!(d, s); push!(u, Float64(S.u[k, 1, o]))
     end

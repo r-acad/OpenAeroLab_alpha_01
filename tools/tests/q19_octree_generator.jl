@@ -49,21 +49,41 @@ function invariants(m::G.OctMesh)
                 @test 2 <= Lv.cut_dir[li] <= 19 && 0 < Lv.cut_q[li] <= 1
             end
         end
-        # ghost donors are at the coarser level, weights sum to one
-        for gi in 1:length(Lv.ghost_slot)
-            @test Lv.kind[G.slot_k(Int(Lv.ghost_slot[gi])), G.slot_oct(Int(Lv.ghost_slot[gi]))] == G.K_GHOST
-            @test isapprox(sum(Lv.ghost_w[:, gi]), 1; atol=1e-5)
+        # ghost donors are at the coarser level, weights sum to one; a cubic ghost has all 64 nodes, a trilinear
+        # one only inner nodes; covered donors are restricted slots
+        if l > 1
             Lp = m.levels[l - 1]
-            for n in 1:8
-                d = Lv.ghost_donor[n, gi]; d == 0 && continue
-                @test Lp.kind[G.slot_k(Int(d)), G.slot_oct(Int(d))] in (G.K_FLUID, G.K_COVERED, G.K_GHOST)
+            restricted = Set(Int.(Lp.restrict_slot))
+            for gi in 1:length(Lv.ghost_slot)
+                @test Lv.kind[G.slot_k(Int(Lv.ghost_slot[gi])), G.slot_oct(Int(Lv.ghost_slot[gi]))] == G.K_GHOST
+                @test isapprox(sum(Lv.ghost_w[:, gi]), 1; atol=1e-5)
+                full = all(Lv.ghost_donor[n, gi] != 0 for n in 1:64)
+                full || @test all(Lv.ghost_donor[n, gi] == 0 for n in 1:64 if !(n in G.STENCIL_INNER))
+                for n in 1:64
+                    d = Lv.ghost_donor[n, gi]; d == 0 && continue
+                    kd = Lp.kind[G.slot_k(Int(d)), G.slot_oct(Int(d))]
+                    @test kd in (G.K_FLUID, G.K_COVERED, G.K_GHOST)
+                    kd == G.K_COVERED && @test Int(d) in restricted
+                end
             end
         end
-        # restricted slots are covered and have at least one child
-        for ri in 1:length(Lv.restrict_slot)
-            s = Int(Lv.restrict_slot[ri])
-            @test Lv.kind[G.slot_k(s), G.slot_oct(s)] == G.K_COVERED
-            @test any(Lv.restrict_child[n, ri] != 0 for n in 1:8)
+        # restricted slots are covered and have at least one admissible child; a cubic stencil is complete and its
+        # covered sources are restricted at the finer level
+        if l < L
+            Lf = m.levels[l + 1]
+            restricted_f = Set(Int.(Lf.restrict_slot))
+            for ri in 1:length(Lv.restrict_slot)
+                s = Int(Lv.restrict_slot[ri])
+                @test Lv.kind[G.slot_k(s), G.slot_oct(s)] == G.K_COVERED
+                @test any(Lv.restrict_src[n, ri] != 0 for n in G.STENCIL_INNER)
+                Lv.restrict_cubic[ri] && @test all(Lv.restrict_src[n, ri] != 0 for n in 1:64)
+                for n in 1:64
+                    c = Lv.restrict_src[n, ri]; c == 0 && continue
+                    kc = Lf.kind[G.slot_k(Int(c)), G.slot_oct(Int(c))]
+                    @test kc in (G.K_FLUID, G.K_GHOST, G.K_COVERED)
+                    kc == G.K_COVERED && @test Int(c) in restricted_f
+                end
+            end
         end
     end
     # 2:1 balance: a fluid slot's 26 cell neighbours exist at its level (as any kind) or are ghosts, never a jump of two
@@ -99,6 +119,14 @@ m = G.generate(tri, spec)
     @test m.counts["reports"]["unreached_triangle_area_fraction"] < 0.01
     @test per[3]["wall_cells"] > 0 && per[1]["wall_cells"] == 0
     @test per[3]["cut_links"] > per[3]["wall_cells"]
+    # the transfers are cubic away from the body: every ghost of level 2 (far from the sphere), most of level 3
+    rep = m.counts["reports"]
+    @test rep["ghosts_trilinear_level_2"] == 0 && rep["ghosts_cubic_level_2"] > 0
+    @test rep["ghosts_cubic_level_3"] > 0.8 * (rep["ghosts_cubic_level_3"] + rep["ghosts_trilinear_level_3"])
+    # depth-2 restricted slots whose fine stencil reaches past the finer level's own restriction depth (the band is
+    # exactly two cells there) average their children instead; they feed only the smallest-weight ghost node
+    @test rep["restricted_cubic_level_1"] > 0.8 * per[1]["restricted"]
+    @test rep["ghost_donors_rebuilt_level_2"] == 0 && rep["ghost_donors_rebuilt_level_3"] == 0
     invariants(m)
 end
 
@@ -112,7 +140,7 @@ end
         @test a.nocts == b.nocts && a.origin == b.origin && a.real == b.real && a.kind == b.kind && a.onbr == b.onbr && a.cutidx == b.cutidx
         @test a.cut_slot == b.cut_slot && a.cut_off == b.cut_off && a.cut_dir == b.cut_dir && a.cut_q == b.cut_q && a.cut_tri == b.cut_tri && a.cut_partner == b.cut_partner
         @test a.ghost_slot == b.ghost_slot && a.ghost_donor == b.ghost_donor && a.ghost_w == b.ghost_w
-        @test a.restrict_slot == b.restrict_slot && a.restrict_child == b.restrict_child
+        @test a.restrict_slot == b.restrict_slot && a.restrict_src == b.restrict_src && a.restrict_cubic == b.restrict_cubic
         @test G.find_oct(b, 0, 0, 0) == G.find_oct(a, 0, 0, 0)
     end
     @test length(m2.triangles) == length(m.triangles)

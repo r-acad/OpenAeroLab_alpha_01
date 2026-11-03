@@ -32,6 +32,9 @@ want("G0.3") && @testset "G0.3 rest state" begin
     @test all(S.f[k, i, o] == 0 for o in S.real_octs, i in 1:19, k in 1:8)      # shifted populations stay exactly zero
     @test all(S.u[k, a, o] == 0 for o in S.real_octs, a in 1:3, k in 1:8)
     @test G.total_mass(st) == 16^3
+    # the step allocates nothing per cell (only the thread tasks): the closure-boxing trap of the prototype
+    alloc = @allocated G.advance!(st)
+    @test alloc < 64 * 1024
 end
 
 want("G0.4") && @testset "G0.4 conservation, RR and HRR, FP32 and FP64" begin

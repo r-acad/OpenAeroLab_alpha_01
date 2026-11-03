@@ -559,59 +559,14 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     reports["unreached_triangle_area_fraction"] = sum(areas[t] for t in eachindex(tri_orig) if !triangles_hit[t]; init=0.0) / max(sum(areas), eps())
     reports["surface_orientation"] = orient
     reports["cut_links"] = cut_links; reports["wall_cells"] = wall_cells; reports["missing_partner_links"] = missing_partner
-    # ghost donors
-    for l in 2:L
-        Lv = levels[l]; Lp = levels[l - 1]
-        gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST]
-        Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 8, length(gl)); Lv.ghost_w = zeros(Float32, 8, length(gl))
-        ranges = chunk_ranges(length(gl), nt)
-        nosolid = zeros(Int, nt)
-        @threads :static for t in 1:nt
-            st = stacks[t]
-            for gi in ranges[t]
-                s = gl[gi]; pc = slot_centre(Lv, s)
-                # the 8 coarse cells around the centre
-                fx = pc[1] / Lp.dx - 0.5; fy = pc[2] / Lp.dx - 0.5; fz = pc[3] / Lp.dx - 0.5
-                i0 = floor(Int, fx); j0 = floor(Int, fy); k0 = floor(Int, fz)
-                tx = fx - i0; ty = fy - j0; tz = fz - k0
-                wsum = 0.0
-                for dk in 0:1, dj in 0:1, di in 0:1
-                    ci = i0 + di; cj = j0 + dj; ck = k0 + dk
-                    ci, cj, ck = wrap_cell((ci, cj, ck), Lp.n, spec.periodic)
-                    w = (di == 1 ? tx : 1 - tx) * (dj == 1 ? ty : 1 - ty) * (dk == 1 ? tz : 1 - tz)
-                    ds = (ci < 0 || cj < 0 || ck < 0) ? 0 : find_slot(Lp, ci, cj, ck)
-                    ds == 0 && continue
-                    dk_ = Lp.kind[slot_k(ds), slot_oct(ds)]
-                    (dk_ == K_FLUID || dk_ == K_COVERED || dk_ == K_GHOST) || continue
-                    if near[l][slot_k(s), slot_oct(s)]
-                        qd, _ = first_crossing(bvh, pc, slot_centre(Lp, ds), st)
-                        qd < 1.0 && continue
-                    end
-                    n = 1 + di + 2dj + 4dk
-                    Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(w); wsum += w
-                end
-                if wsum > 0
-                    for n in 1:8; Lv.ghost_w[n, gi] = Float32(Lv.ghost_w[n, gi] / wsum); end
-                else
-                    nosolid[t] += 1
-                end
-            end
-        end
-        # ghosts without an admissible donor become solid
-        keep = trues(length(gl))
-        for gi in eachindex(gl)
-            if all(Lv.ghost_donor[n, gi] == 0 for n in 1:8)
-                Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID; keep[gi] = false
-            end
-        end
-        Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
-    end
-    # restriction lists: covered slots within 2 cells of a same-level leaf, plus covered ghost donors
+    # ---- 5a. transfers between levels (DESIGN.md A4: cubic stencils)
+    # (1) a covered slot may carry a restricted state when it has a fluid descendant and lies within 2 cells of a
+    #     same-level fluid leaf; the lists themselves are built in (3), after the ghost kinds are final
+    restricted = [falses(8, levels[l].nocts) for l in 1:L]
     for l in 1:L-1
-        Lv = levels[l]; Lf = levels[l + 1]
-        needed = falses(8, Lv.nocts)
+        Lv = levels[l]
         for o in 1:Lv.nocts, k in 1:8
-            Lv.kind[k, o] == K_COVERED || continue
+            (Lv.kind[k, o] == K_COVERED && !covered_solid[l][k, o]) || continue
             c = slot_cell(Lv, slot_id(k, o))
             found = false
             for dk in -2:2, dj in -2:2, di in -2:2
@@ -619,30 +574,120 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 cc = wrap_cell((c[1] + di, c[2] + dj, c[3] + dk), Lv.n, spec.periodic)
                 (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) && continue
                 ns = find_slot(Lv, cc...)
-                ns == 0 && continue
-                Lv.kind[slot_k(ns), slot_oct(ns)] == K_FLUID && (found = true)
+                ns != 0 && Lv.kind[slot_k(ns), slot_oct(ns)] == K_FLUID && (found = true)
             end
-            needed[k, o] = found
+            restricted[l][k, o] = found
         end
-        for gi in 1:size(Lf.ghost_donor, 2), n in 1:8
-            ds = Lf.ghost_donor[n, gi]
-            ds != 0 && Lv.kind[slot_k(Int(ds)), slot_oct(Int(ds))] == K_COVERED && (needed[slot_k(Int(ds)), slot_oct(Int(ds))] = true)
+    end
+    # (2) ghost donors: the 4x4x4 coarse cells around the ghost centre with cubic Lagrange weights when every node
+    #     is a fluid or restricted covered cell (and, for near ghosts, not behind the surface); else the trilinear 8
+    #     over the admissible subset (coarse ghosts allowed), renormalised; no admissible donor at all: solid
+    donor_slot = function (Lp, c, flags, allow_ghost, isnear, pc, st)
+        ci, cj, ck = wrap_cell(c, Lp.n, spec.periodic)
+        (ci < 0 || cj < 0 || ck < 0) && return 0
+        ds = find_slot(Lp, ci, cj, ck); ds == 0 && return 0
+        kd = Lp.kind[slot_k(ds), slot_oct(ds)]
+        (kd == K_FLUID || (kd == K_COVERED && flags[slot_k(ds), slot_oct(ds)]) || (allow_ghost && kd == K_GHOST)) || return 0
+        if isnear
+            qd, _ = first_crossing(bvh, pc, slot_centre(Lp, ds), st)
+            qd < 1.0 && return 0
         end
-        rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if needed[k, o]]
-        children = zeros(Int32, 8, length(rs))
+        ds
+    end
+    set_ghost_donors! = function (Lv, Lp, gi, s, flags, st)
+        pc = slot_centre(Lv, s); isnear = near[Lv.level][slot_k(s), slot_oct(s)]
+        fx = pc[1] / Lp.dx - 0.5; fy = pc[2] / Lp.dx - 0.5; fz = pc[3] / Lp.dx - 0.5
+        i0 = floor(Int, fx); j0 = floor(Int, fy); k0 = floor(Int, fz)
+        tx = fx - i0; ty = fy - j0; tz = fz - k0
+        wx = cubic_weights(tx); wy = cubic_weights(ty); wz = cubic_weights(tz)
+        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
+        complete = true
+        for dk in 0:3, dj in 0:3, di in 0:3
+            ds = donor_slot(Lp, (i0 - 1 + di, j0 - 1 + dj, k0 - 1 + dk), flags, false, isnear, pc, st)
+            ds == 0 && (complete = false; break)
+            n = 1 + di + 4dj + 16dk
+            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(wx[di + 1] * wy[dj + 1] * wz[dk + 1])
+        end
+        complete && return :cubic
+        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
+        wsum = 0.0
+        for dk in 0:1, dj in 0:1, di in 0:1
+            ds = donor_slot(Lp, (i0 + di, j0 + dj, k0 + dk), flags, true, isnear, pc, st)
+            ds == 0 && continue
+            w = (di == 1 ? tx : 1 - tx) * (dj == 1 ? ty : 1 - ty) * (dk == 1 ? tz : 1 - tz)
+            n = 1 + (di + 1) + 4(dj + 1) + 16(dk + 1)
+            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(w); wsum += w
+        end
+        wsum > 0 || return :none
+        for n in 1:64; Lv.ghost_w[n, gi] = Float32(Lv.ghost_w[n, gi] / wsum); end
+        :trilinear
+    end
+    for l in 2:L
+        Lv = levels[l]; Lp = levels[l - 1]
+        gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST]
+        Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 64, length(gl)); Lv.ghost_w = zeros(Float32, 64, length(gl))
+        modes = fill(:none, length(gl))
+        ranges = chunk_ranges(length(gl), nt)
+        @threads :static for t in 1:nt
+            st = stacks[t]
+            for gi in ranges[t]
+                modes[gi] = set_ghost_donors!(Lv, Lp, gi, gl[gi], restricted[l - 1], st)
+            end
+        end
+        for gi in eachindex(gl)
+            modes[gi] == :none && (Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID)
+        end
+        keep = modes .!= :none
+        Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
+        reports["ghosts_cubic_level_$l"] = count(==(:cubic), modes); reports["ghosts_trilinear_level_$l"] = count(==(:trilinear), modes)
+    end
+    # (3) restriction lists from the finest level down (a level's sources must be known to be restricted before the
+    #     coarser level admits them): the 4x4x4 fine cells around the centre with cubic weights when all are fluid,
+    #     ghost or restricted covered slots, else the admissible children averaged; a slot without an admissible
+    #     child carries no state and is dropped (its neighbours see it as solid)
+    for l in L-1:-1:1
+        Lv = levels[l]; Lf = levels[l + 1]
+        rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if restricted[l][k, o]]
+        src = zeros(Int32, 64, length(rs)); cubic = falses(length(rs))
         for (ri, s) in enumerate(rs)
             c = slot_cell(Lv, s)
-            for dk in 0:1, dj in 0:1, di in 0:1
-                cs = find_slot(Lf, 2c[1] + di, 2c[2] + dj, 2c[3] + dk)
-                cs == 0 && continue
-                ck = Lf.kind[slot_k(cs), slot_oct(cs)]
-                (ck == K_FLUID || (ck == K_COVERED && !covered_solid[l + 1][slot_k(cs), slot_oct(cs)])) && (children[1 + di + 2dj + 4dk, ri] = Int32(cs))
+            complete = true
+            for dk in 0:3, dj in 0:3, di in 0:3
+                cc = wrap_cell((2c[1] - 1 + di, 2c[2] - 1 + dj, 2c[3] - 1 + dk), Lf.n, spec.periodic)
+                cs = (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) ? 0 : find_slot(Lf, cc...)
+                ok = false
+                if cs != 0
+                    ck = Lf.kind[slot_k(cs), slot_oct(cs)]
+                    ok = ck == K_FLUID || ck == K_GHOST || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
+                end
+                ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs)) : (complete = false)
+            end
+            cubic[ri] = complete
+        end
+        keep = [any(src[n, ri] != 0 for n in STENCIL_INNER) for ri in eachindex(rs)]
+        for ri in eachindex(rs)
+            keep[ri] || (restricted[l][slot_k(rs[ri]), slot_oct(rs[ri])] = false)
+        end
+        reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
+        reports["restricted_cubic_level_$l"] = count(cubic[keep])
+        Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_src = src[:, keep]; Lv.restrict_cubic = cubic[keep]
+    end
+    # (4) a covered ghost donor must be restricted; the drop of (3) touches only slots away from the interfaces (an
+    #     inner ghost's stencil ends two coarse cells inside the fine region, which the balance keeps fluid), so
+    #     this rebuilds nothing in practice and fails loudly if the invariant ever breaks
+    for l in 2:L
+        Lv = levels[l]; Lp = levels[l - 1]; rebuilt = 0
+        for gi in 1:length(Lv.ghost_slot)
+            for n in 1:64
+                ds = Lv.ghost_donor[n, gi]; ds == 0 && continue
+                dk_ = slot_k(Int(ds)); do_ = slot_oct(Int(ds))
+                (Lp.kind[dk_, do_] == K_COVERED && !restricted[l - 1][dk_, do_]) || continue
+                rebuilt += 1
+                set_ghost_donors!(Lv, Lp, gi, Int(Lv.ghost_slot[gi]), restricted[l - 1], stacks[1]) == :none && error("generate: a ghost of level $l lost its donors to the restriction filter")
+                break
             end
         end
-        # a covered cell with no fluid descendant carries no state: it is not restricted (its neighbours see it as solid)
-        keep = [any(children[n, ri] != 0 for n in 1:8) for ri in eachindex(rs)]
-        reports["restricted_without_fluid_children_level_$l"] = count(!, keep)
-        Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_child = children[:, keep]
+        reports["ghost_donors_rebuilt_level_$l"] = rebuilt
     end
     timings["links"] = time() - t0
 

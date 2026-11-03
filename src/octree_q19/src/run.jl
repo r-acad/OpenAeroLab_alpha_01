@@ -10,6 +10,32 @@ function advance!(st::State; collect::Bool=false)
     st
 end
 
+"""
+Uniform mass control (the config's `octree_q19.mass_control`, off by default; for closed and periodic cases): the
+stored populations and densities of every slot that carries a state, in both buffers, are scaled so that the
+mass over the fluid leaves returns to `mass0`. The transfers between levels are cubic in space but not
+flux-conserving (READINGS_G2.md, G2.5): a flow crossing the interfaces leaves a one-time gain of order 1e-4; an
+inlet/outlet case loses it through the outlet and needs no control.
+"""
+function mass_control!(st::State{T}) where T
+    m = total_mass(st)
+    (isfinite(m) && m > 0) || return st
+    factor = T(st.mass0 / m)
+    for (l, Lv) in enumerate(st.mesh.levels)
+        S = st.levels[l]
+        @inbounds for o in 1:Lv.nocts, k in 1:8
+            kd = Lv.kind[k, o]
+            (kd == K_FLUID || kd == K_GHOST || kd == K_COVERED) || continue
+            for i in 1:Q
+                w = T(WT[i])
+                S.f[k, i, o] = (S.f[k, i, o] + w) * factor - w; S.g[k, i, o] = (S.g[k, i, o] + w) * factor - w
+            end
+            S.rho[k, o] *= factor; S.rhob[k, o] *= factor
+        end
+    end
+    st
+end
+
 "Newtons per unit of coarse-lattice momentum per coarse step: rho_0 dx_1^3 (dx_1 / dt_1) / dt_1."
 function force_factor(st::State)
     sc = st.scaling; L = nlevels(st.mesh)
@@ -77,6 +103,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false)
             coeffs .= coefficients(st, F, M)
             write_forces!(h, st, F, M, coeffs)
         end
+        cfg.mass_control && step % o.diagnostics_every == 0 && mass_control!(st)
         if step % o.diagnostics_every == 0 || step == steps
             now = time(); dt = now - t_last; n = step - step_last
             mlups = n * W / max(dt, 1e-9) / 1e6; ips = n / max(dt, 1e-9)

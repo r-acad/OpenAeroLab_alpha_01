@@ -35,22 +35,26 @@ per unit volume in lattice units (Guo et al. 2002): the velocity is the force-co
 and the forcing term (1 - omega/2) w_i [3 (c - u) . F + 9 (c . u)(c . F)] is added.
 """
 @inline function collide_rr(f::NTuple{Q,T}, omega::T, sigma::T, pi_fd::NTuple{6,T}, F::NTuple{3,T}=(zero(T), zero(T), zero(T))) where {T<:AbstractFloat}
-    rho, ux, uy, uz = macros_shifted(f)
+    rho, mx, my, mz = macros_shifted(f)
     forced = !(F[1] == zero(T) && F[2] == zero(T) && F[3] == zero(T))
-    if forced
-        h = T(0.5) / rho
-        ux += h * F[1]; uy += h * F[2]; uz += h * F[3]
-    end
+    # the velocity bindings are assigned once: a captured variable assigned twice is boxed by the ntuple closures
+    # below (the prototype's trap, 27 MB per step on a 32^3 box)
+    h = forced ? T(0.5) / rho : zero(T)
+    ux = mx + h * F[1]; uy = my + h * F[2]; uz = mz + h * F[3]
     usq = ux * ux + uy * uy + uz * uz
     p = pi_neq_shifted(f, rho, ux, uy, uz)
     a2 = sigma == one(T) ? p : ntuple(n -> sigma * p[n] + (one(T) - sigma) * pi_fd[n], Val(6))
     keep = one(T) - omega
     if forced
+        # Guo's source on the Hermite basis: the regularised non-equilibrium carries no momentum (the post-collision
+        # momentum is rho u = m + F/2 by construction), so the first-order part of the source carries the other F/2
+        # (prefactor 1/2, not BGK's 1 - omega/2, which left the momentum input at (3 - omega)/2 F: G1.3 read 7/8 of
+        # the body force at omega 1.25); the second-order part keeps 1 - omega/2
         pre = one(T) - T(0.5) * omega
         out = ntuple(Val(Q)) do i
             cx = T(CX[i]); cy = T(CY[i]); cz = T(CZ[i])
             cu = cx * ux + cy * uy + cz * uz; cF = cx * F[1] + cy * F[2] + cz * F[3]; uF = ux * F[1] + uy * F[2] + uz * F[3]
-            @inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz) + pre * T(WT[i]) * (T(3) * (cF - uF) + T(9) * cu * cF)
+            @inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz) + T(WT[i]) * (T(1.5) * cF + pre * (T(9) * cu * cF - T(3) * uF))
         end
     else
         out = ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz)), Val(Q))

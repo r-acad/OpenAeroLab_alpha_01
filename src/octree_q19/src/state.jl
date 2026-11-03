@@ -14,6 +14,27 @@ mutable struct LevelState{T<:AbstractFloat}
     real_octs::Vector{Int32} # the octs the step iterates
     chunks::Vector{UnitRange{Int}}   # thread partition of real_octs
     tau_w::Vector{T}         # wall-model friction velocity per cut cell (phase 4)
+    # transfer tables (coupling.jl): the distinct donor slots of this level's ghosts (at level - 1) and the distinct
+    # source slots of its restricted slots (at level + 1), with the stencil tables re-indexed into them, and the
+    # moment buffers (rho, u, Pi_neq: 10 rows) filled once per transfer
+    donor_cells::Vector{Int32}
+    ghost_dix::Matrix{Int32}         # (64, nghost): index into donor_cells, 0 = unused node
+    donor_m::Matrix{T}               # (10, ndonor)
+    rsrc_cells::Vector{Int32}
+    restrict_six::Matrix{Int32}      # (64, nrestrict): index into rsrc_cells
+    rsrc_m::Matrix{T}                # (10, nsource)
+end
+
+"Distinct slot ids of a (64, n) stencil table and the table re-indexed into them (0 stays 0)."
+function index_table(tab::Matrix{Int32})
+    idx = Dict{Int32,Int32}(); cells = Int32[]; ix = zeros(Int32, size(tab))
+    for j in 1:size(tab, 2), n in 1:size(tab, 1)
+        s = tab[n, j]; s == 0 && continue
+        ix[n, j] = get!(idx, s) do
+            push!(cells, s); Int32(length(cells))
+        end
+    end
+    cells, ix
 end
 
 mutable struct State{T<:AbstractFloat}
@@ -63,23 +84,48 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
             @inbounds for k in 1:8; rho[k, o] = one(T); rhob[k, o] = one(T); end
         end
         nu = T(sc.nu_lattice[l])
-        push!(levels, LevelState{T}(f, g, u, v, rho, rhob, nu, omega_of(nu), real_octs, chunks, zeros(T, length(Lv.cut_slot))))
+        donor_cells, ghost_dix = index_table(Lv.ghost_donor)
+        rsrc_cells, restrict_six = index_table(Lv.restrict_src)
+        push!(levels, LevelState{T}(f, g, u, v, rho, rhob, nu, omega_of(nu), real_octs, chunks, zeros(T, length(Lv.cut_slot)),
+                                    donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells)), rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells))))
     end
     ntri = max(length(mesh.triangles), 1)
     State{T}(mesh, cfg, sc, levels, 0, zero(T), T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3, ntri), [zeros(3, ntri) for _ in 1:nt], 0.0)
 end
 
-"Set a uniform or user-given initial field: `init(p) -> (rho, ux, uy, uz)` in lattice units."
-function initialise!(st::State{T}, init) where T
+"""
+Set a uniform or user-given initial field: `init(p) -> (rho, ux, uy, uz)` in lattice units (p in metres). With
+`nonequilibrium` (the default) the populations carry the Chapman-Enskog non-equilibrium of the field,
+Pi_neq = -rho cs^2 tau (grad u + grad u^T) from central differences of `init` over one cell of each level, stored
+as the post-collision state. An equilibrium start builds that part up through the over-relaxation oscillation
+(1 - omega about -0.95, a hundred steps) at every level's own cadence, and the levels' errors meet out of phase at
+the interfaces: a vortex started at equilibrium radiated a pressure pulse of a quarter of its deficit from a
+2-level box, nothing from one level. A uniform field has no gradient and is unaffected.
+"""
+function initialise!(st::State{T}, init; nonequilibrium::Bool=true) where T
     for (l, Lv) in enumerate(st.mesh.levels)
-        S = st.levels[l]
+        S = st.levels[l]; omega = S.omega; tau = one(T) / omega; h = Lv.dx / 2
         for o in 1:Lv.nocts, k in 1:8
             kd = Lv.kind[k, o]
             (kd == K_FLUID || kd == K_GHOST || kd == K_COVERED) || continue
-            rho, ux, uy, uz = init(slot_centre(Lv, slot_id(k, o)))
+            p = slot_centre(Lv, slot_id(k, o))
+            rho, ux, uy, uz = init(p)
             rho = T(rho); ux = T(ux); uy = T(uy); uz = T(uz); usq = ux * ux + uy * uy + uz * uz
+            if nonequilibrium
+                # d_a u_b over one cell: velocity difference between the faces of the cell along a
+                d = ntuple(a -> begin
+                        e = ntuple(b -> b == a ? h : 0.0, 3)
+                        up = init((p[1] + e[1], p[2] + e[2], p[3] + e[3])); um = init((p[1] - e[1], p[2] - e[2], p[3] - e[3]))
+                        (T(up[2] - um[2]), T(up[3] - um[3]), T(up[4] - um[4]))
+                    end, 3)
+                c = -rho * tau / T(3)
+                pn = (c * T(2) * d[1][1], c * T(2) * d[2][2], c * T(2) * d[3][3], c * (d[1][2] + d[2][1]), c * (d[1][3] + d[3][1]), c * (d[2][3] + d[3][2]))
+                fs = rebuild(rho, ux, uy, uz, pn, omega)
+            else
+                fs = ntuple(i -> feq_shifted(i, rho, ux, uy, uz, usq), Val(Q))
+            end
             @inbounds for i in 1:Q
-                S.f[k, i, o] = feq_shifted(i, rho, ux, uy, uz, usq); S.g[k, i, o] = S.f[k, i, o]
+                S.f[k, i, o] = fs[i]; S.g[k, i, o] = fs[i]
             end
             @inbounds S.u[k, 1, o] = ux; S.u[k, 2, o] = uy; S.u[k, 3, o] = uz
             @inbounds S.v[k, 1, o] = ux; S.v[k, 2, o] = uy; S.v[k, 3, o] = uz
