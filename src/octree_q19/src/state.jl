@@ -23,6 +23,19 @@ mutable struct LevelState{T<:AbstractFloat}
     rsrc_cells::Vector{Int32}
     restrict_six::Matrix{Int32}      # (64, nrestrict): index into rsrc_cells
     rsrc_m::Matrix{T}                # (10, nsource)
+    # the cut links of each cut cell spread over the directions, for the step's O(1) lookup (the CSR is the file form)
+    cut_qdir::Matrix{Float32}        # (Q, ncut): q of the cut link in direction i, 0.5 where none
+    cut_okdir::Matrix{Bool}          # (Q, ncut): the Bouzidi partner is a plain fluid slot
+end
+
+"The cut-link CSR of a level spread over the directions: (Q, ncut) tables of q and of the partner flag."
+function cut_direction_tables(Lv::OctLevel)
+    nc = length(Lv.cut_slot)
+    qdir = fill(0.5f0, Q, nc); okdir = fill(false, Q, nc)
+    for ci in 1:nc, li in Lv.cut_off[ci]:Lv.cut_off[ci + 1]-1
+        qdir[Int(Lv.cut_dir[li]), ci] = Lv.cut_q[li]; okdir[Int(Lv.cut_dir[li]), ci] = Lv.cut_partner[li]
+    end
+    qdir, okdir
 end
 
 "Distinct slot ids of a (64, n) stencil table and the table re-indexed into them (0 stays 0)."
@@ -64,7 +77,7 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
     levels = LevelState{T}[]
     for (l, Lv) in enumerate(mesh.levels)
         real_octs = Int32[o for o in 1:Lv.nocts if Lv.real[o]]
-        chunks = chunk_ranges_min(length(real_octs), nt, 64)
+        chunks = chunk_ranges_min(length(real_octs), nt, 256)           # a small level takes fewer tasks
         f = Array{T,3}(undef, 8, Q, Lv.nocts); g = similar(f)
         u = Array{T,3}(undef, 8, 3, Lv.nocts); v = similar(u)
         rho = Matrix{T}(undef, 8, Lv.nocts); rhob = similar(rho)
@@ -86,8 +99,10 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
         nu = T(sc.nu_lattice[l])
         donor_cells, ghost_dix = index_table(Lv.ghost_donor)
         rsrc_cells, restrict_six = index_table(Lv.restrict_src)
+        qdir, okdir = cut_direction_tables(Lv)
         push!(levels, LevelState{T}(f, g, u, v, rho, rhob, nu, omega_of(nu), real_octs, chunks, zeros(T, length(Lv.cut_slot)),
-                                    donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells)), rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells))))
+                                    donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells)), rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells)),
+                                    qdir, okdir))
     end
     ntri = max(length(mesh.triangles), 1)
     State{T}(mesh, cfg, sc, levels, 0, zero(T), T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3, ntri), [zeros(3, ntri) for _ in 1:nt], 0.0)

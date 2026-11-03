@@ -317,7 +317,13 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 Lv.kind[:, o] .= K_BOUNDARY
                 for k in 1:8
                     c = (allorigins[o][1] + slot_offset(k)[1], allorigins[o][2] + slot_offset(k)[2], allorigins[o][3] + slot_offset(k)[3])
-                    Lv.face[k, o] = c[1] < 0 ? FACE_XMIN : c[1] >= sizes[1][1] ? FACE_XMAX : c[2] < 0 ? FACE_YMIN : c[2] >= sizes[1][2] ? FACE_YMAX : c[3] < 0 ? FACE_ZMIN : FACE_ZMAX
+                    # a bitmask of the domain faces the padding slot lies beyond (an edge or corner slot touches
+                    # two or three; the step combines their conditions, DESIGN.md A7)
+                    m = UInt8(0)
+                    c[1] < 0 && (m |= face_bit(FACE_XMIN)); c[1] >= sizes[1][1] && (m |= face_bit(FACE_XMAX))
+                    c[2] < 0 && (m |= face_bit(FACE_YMIN)); c[2] >= sizes[1][2] && (m |= face_bit(FACE_YMAX))
+                    c[3] < 0 && (m |= face_bit(FACE_ZMIN)); c[3] >= sizes[1][3] && (m |= face_bit(FACE_ZMAX))
+                    Lv.face[k, o] = m
                 end
             elseif kinds[o] == K_GHOST
                 Lv.kind[:, o] .= K_GHOST

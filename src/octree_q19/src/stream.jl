@@ -22,36 +22,56 @@
      h * (zp[1] - zm[1]), h * (zp[2] - zm[2]), h * (zp[3] - zm[3]))
 end
 
-"""
-Population j arriving at slot (k, o) from a domain-face boundary slot, from the cell's own post-collision
-populations (non-equilibrium bounce-back forms, all local): inlet, outlet, freestream, slip, symmetry, noslip, ground.
-`fo` are the cell's own shifted post-collision populations of the previous step.
-"""
-@inline function face_population(face::UInt8, cond::Symbol, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
+"The open-face forms: equilibrium at the face state plus the bounce-back of the own non-equilibrium (regularised-inlet form)."
+@inline function face_dirichlet(cond::Symbol, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
     i = OPP[j]
-    if cond == :noslip || cond == :ground
-        return fo[i]                                               # bounce-back
-    elseif cond == :slip || cond == :symmetry
-        # specular reflection across the face plane: the population comes from the own population mirrored in the face axis
-        m = (face == FACE_XMIN || face == FACE_XMAX) ? MIRROR_X[j] : (face == FACE_YMIN || face == FACE_YMAX) ? MIRROR_Y[j] : MIRROR_Z[j]
-        return fo[m]
-    else
-        # equilibrium at the face state plus the bounce-back of the own non-equilibrium (regularised-inlet form)
-        usq = ux * ux + uy * uy + uz * uz
-        if cond == :inlet
-            r = rho; vx, vy, vz = uin; vsq = vx * vx + vy * vy + vz * vz
-            return feq_shifted(j, r, vx, vy, vz, vsq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
-        elseif cond == :outlet
-            return feq_shifted(j, one(T), ux, uy, uz, usq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
-        else   # :freestream
-            vx, vy, vz = uin; vsq = vx * vx + vy * vy + vz * vz
-            return feq_shifted(j, one(T), vx, vy, vz, vsq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
-        end
+    usq = ux * ux + uy * uy + uz * uz
+    if cond == :inlet
+        vx, vy, vz = uin; vsq = vx * vx + vy * vy + vz * vz
+        return feq_shifted(j, rho, vx, vy, vz, vsq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
+    elseif cond == :outlet
+        return feq_shifted(j, one(T), ux, uy, uz, usq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
+    else   # :freestream
+        vx, vy, vz = uin; vsq = vx * vx + vy * vy + vz * vz
+        return feq_shifted(j, one(T), vx, vy, vz, vsq) + (fo[i] - feq_shifted(i, rho, ux, uy, uz, usq))
     end
 end
 
-"Face condition symbol of a boundary slot's face tag."
-@inline face_condition(faces::NTuple{6,Symbol}, face::UInt8) = @inbounds faces[Int(face)]
+"""
+Population j arriving at slot (k, o) from a domain-face boundary slot whose `mask` names the faces it lies beyond,
+from the cell's own post-collision populations (all local): inlet, outlet, freestream, slip, symmetry, noslip,
+ground. An edge or corner slot touches several faces (DESIGN.md A7): a wall among them bounces back; else an open
+face among them imposes the freestream equilibrium (the outlet's own-velocity form fed back on itself at the
+outlet's edges and grew a reversed jet there); else, slip and symmetry only, the reflection in every touched axis.
+`fo` are the cell's own shifted post-collision populations of the previous step.
+"""
+@inline function face_population(mask::UInt8, faces::NTuple{6,Symbol}, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
+    i = OPP[j]
+    if count_ones(mask) == 1
+        f = trailing_zeros(mask) + 1
+        cond = @inbounds faces[f]
+        if cond == :noslip || cond == :ground
+            return fo[i]                                           # bounce-back
+        elseif cond == :slip || cond == :symmetry
+            m = f <= 2 ? MIRROR_X[j] : f <= 4 ? MIRROR_Y[j] : MIRROR_Z[j]
+            return fo[m]                                           # specular reflection across the face plane
+        else
+            return face_dirichlet(cond, j, fo, rho, ux, uy, uz, uin)
+        end
+    end
+    wall = false; open = false
+    for f in 1:6
+        (mask >> (f - 1)) & 0x01 == 0x00 && continue
+        c = @inbounds faces[f]
+        (c == :noslip || c == :ground) && (wall = true)
+        (c == :inlet || c == :outlet || c == :freestream) && (open = true)
+    end
+    wall && return fo[i]
+    open && return face_dirichlet(:freestream, j, fo, rho, ux, uy, uz, uin)
+    m = j
+    (mask & 0x03) != 0x00 && (m = MIRROR_X[m]); (mask & 0x0c) != 0x00 && (m = MIRROR_Y[m]); (mask & 0x30) != 0x00 && (m = MIRROR_Z[m])
+    fo[m]
+end
 
 """
 One step of level `l`: read buffers A (f, u, rho), write buffers B (g, v, rhob). `uin` is the inlet velocity
@@ -60,16 +80,23 @@ One step of level `l`: read buffers A (f, u, rho), write buffers B (g, v, rhob).
 function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1.0) where T
     Lv = st.mesh.levels[l]; S = st.levels[l]; cfg = st.cfg
     fin = S.f; fout = S.g; uin_a = S.u; vout = S.v; rho_a = S.rho; rhob = S.rhob
-    onbr = Lv.onbr; kind = Lv.kind; special = Lv.special; cutidx = Lv.cutidx
-    cut_off = Lv.cut_off; cut_dir = Lv.cut_dir; cut_q = Lv.cut_q; cut_tri = Lv.cut_tri; cut_partner = Lv.cut_partner
+    onbr = Lv.onbr; kind = Lv.kind; special = Lv.special; cutidx = Lv.cutidx; bface = Lv.face
+    cut_off = Lv.cut_off; cut_dir = Lv.cut_dir; cut_tri = Lv.cut_tri
+    qdir = S.cut_qdir; okdir = S.cut_okdir                      # per cut cell, q and the partner flag per direction
     faces = cfg.mesh.faces
     nu = S.nu; omega0 = S.omega
     sgs = cfg.numerics.sgs; cw = T(cfg.numerics.c_wale); cs = T(cfg.numerics.c_smagorinsky); cv = T(2.5 * cfg.numerics.c_smagorinsky^2)
     sigma = cfg.numerics.collision == :hrr ? T(cfg.numerics.hrr_sigma) : one(T)
     uinlet = (st.u_inlet * st.inlet_dir[1], st.u_inlet * st.inlet_dir[2], st.u_inlet * st.inlet_dir[3])
+    usq_inlet = uinlet[1] * uinlet[1] + uinlet[2] * uinlet[2] + uinlet[3] * uinlet[3]
     # a uniform body force given in finest-level lattice units scales with dt_l^2 / dx_l = 2^(L - l) on level l
     Fs = 2.0^(nlevels(st.mesh) - l)
     F = (T(cfg.numerics.body_force[1] * Fs), T(cfg.numerics.body_force[2] * Fs), T(cfg.numerics.body_force[3] * Fs))
+    # the outlet sponge (DESIGN.md 7.2, A7): cells within `sponge_thickness` reference lengths of the outlet face blend
+    # toward the freestream equilibrium with a quadratic ramp of the configured strength
+    sponge_on = cfg.sponge_strength > 0 && cfg.sponge_thickness > 0 && faces[2] == :outlet
+    sp_len = cfg.sponge_thickness * cfg.reference_length; x_s = cfg.mesh.domain[1] - sp_len; s_max = T(cfg.sponge_strength)
+    origin = Lv.origin; dxl = Lv.dx
     real_octs = S.real_octs; chunks = S.chunks
     wall = cfg.walls.scheme
     tri_acc = st.thread_tri
@@ -94,16 +121,12 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
                         else
                             so = onbr[SRC_OFF[k, j], o]
                             if so != 0 && kind[SRC_CHILD[k, j], so] == K_BOUNDARY
-                                face_population(Lv.face[SRC_CHILD[k, j], so], face_condition(faces, Lv.face[SRC_CHILD[k, j], so]), j, fo, rho0, ux0, uy0, uz0, uinlet)
+                                face_population(bface[SRC_CHILD[k, j], so], faces, j, fo, rho0, ux0, uy0, uz0, uinlet)
                             else
                                 # the link opposite to j is cut: Bouzidi from the own populations and the partner
+                                # (a direction is special for a boundary source or a cut link, so ci != 0 here)
                                 i = OPP[j]
-                                q = T(0.5); ok = false
-                                for li in cut_off[ci]:cut_off[ci + 1]-1
-                                    if Int(cut_dir[li]) == i
-                                        q = T(cut_q[li]); ok = cut_partner[li]; break
-                                    end
-                                end
+                                q = T(qdir[i, ci]); ok = okdir[i, ci]
                                 if wall == :bounce_back || !ok
                                     fo[i]
                                 elseif q < T(0.5)
@@ -139,7 +162,15 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
                     sigma != one(T) && (pfd = pi_fd_from_gradient(g, rho_a[k, o], one(T) / omega))
                 end
                 fo2, rho, ux, uy, uz = collide_rr(f, omega, sigma, pfd, F)
-                for j in 1:Q; fout[k, j, o] = fo2[j]; end
+                # the sponge blend takes a fresh binding: a reassigned tuple captured by the closure would be boxed
+                xs = sponge_on ? (Float64(origin[1, o]) + slot_offset(k)[1] + 0.5) * dxl : -Inf
+                fo3 = if xs > x_s
+                    s = s_max * T(((xs - x_s) / sp_len)^2)
+                    ntuple(i -> (one(T) - s) * fo2[i] + s * feq_shifted(i, one(T), uinlet[1], uinlet[2], uinlet[3], usq_inlet), Val(Q))
+                else
+                    fo2
+                end
+                for j in 1:Q; fout[k, j, o] = fo3[j]; end
                 vout[k, 1, o] = ux; vout[k, 2, o] = uy; vout[k, 3, o] = uz; rhob[k, o] = rho
             end
         end

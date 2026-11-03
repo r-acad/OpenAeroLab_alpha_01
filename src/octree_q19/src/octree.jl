@@ -10,8 +10,9 @@ const K_COVERED = 0x03    # parent of a finer oct; carries a restricted state wh
 const K_GHOST = 0x04      # fine slot filled by interpolation from the coarser level; never stepped
 const K_BOUNDARY = 0x05   # domain-boundary slot of the level-1 padding layer; its face tag says which condition
 
-# boundary face tags
+# boundary face tags; a boundary slot's `face` is the bitmask of the faces it lies beyond (bit tag - 1)
 const FACE_XMIN = 0x01; const FACE_XMAX = 0x02; const FACE_YMIN = 0x03; const FACE_YMAX = 0x04; const FACE_ZMIN = 0x05; const FACE_ZMAX = 0x06
+@inline face_bit(tag::UInt8) = UInt8(1) << (tag - 0x01)
 
 "Index into a 27-entry neighbour table of the oct offset (dx, dy, dz), each in -1:1."
 @inline nbr_index(dx::Integer, dy::Integer, dz::Integer) = Int(1 + (dx + 1) + 3 * (dy + 1) + 9 * (dz + 1))
@@ -50,7 +51,7 @@ mutable struct OctLevel
     origin::Matrix{Int32}            # (3, nocts), 0-based level cells
     real::BitVector                  # (nocts): a real oct (its parent cell is refined); false for ghost and boundary octs
     kind::Matrix{UInt8}              # (8, nocts)
-    face::Matrix{UInt8}              # (8, nocts): face tag of K_BOUNDARY slots
+    face::Matrix{UInt8}              # (8, nocts): bitmask of the domain faces a K_BOUNDARY slot lies beyond (bit tag - 1)
     onbr::Matrix{Int32}              # (27, nocts): neighbour oct, 0 = none
     cutidx::Matrix{Int32}            # (8, nocts): 0 or the cut-cell index c of a K_FLUID slot
     special::Matrix{UInt32}          # (8, nocts): bit (j - 1) set when direction j of the pull needs care: its source slot is a boundary slot, or the link opposite to j is cut
@@ -131,7 +132,7 @@ finest(m::OctMesh) = m.levels[end]
 
 # ---------------------------------------------------------------- mesh.oct file
 const MESH_MAGIC = "OCTQ19M\0"
-const MESH_FORMAT = 3
+const MESH_FORMAT = 4
 
 # pull-source tables: slot k pulls direction i from the oct at offset SRC_OFF[k, i] (an index into the 27-entry
 # neighbour table) and the slot SRC_CHILD[k, i] of that oct
