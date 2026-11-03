@@ -5,6 +5,7 @@
 | Compressible C-mesh | `compressible/` plus shared `cmesh/` | `apps/airfoil_web/src/backends/cfd_backend.jl` |
 | Conservative Species cavitation | `cavitation/` plus shared `cmesh/` | `tools/cmesh_cav_movie.jl` or the app backend |
 | LUDWIG LBM | `main.jl`, `collision/`, `geometry/`, `forces/`, `io/`, `solver/` | `main.jl`; the app uses the pinned `../solvers/lbm_lbmtau/` snapshot |
+| CPU octree D3Q19 (development, no GPU) | `octree_q19/` (its own CUDA-free environment: lattice, geometry/BVH, octree generator, step, level coupling, run path) | `octree_q19/main.jl --case <dir> [--build-only] [--resume]`; Aero Lab's `q19_octree` solver option; tests `../tools/tests/q19_octree_*.jl` |
 | Pressure-based low-speed/cavitation (PBCav) | `../solvers/pbcav_s1030/src/pbcav/` | `../solvers/pbcav_s1030/tools/pbcav_driver.jl` |
 | JXfoil | `../third_party/JXfoil/` | Airfoil Lab's JXfoil backend |
 

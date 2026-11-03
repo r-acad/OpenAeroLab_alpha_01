@@ -32,6 +32,9 @@ when missing, after checking Microsoft's signature; Windows may request administ
 macOS setup installs the workbenches, JXfoil and Makie;
 CUDA solver environments are skipped. Model placement and saved-result viewing
 remain available on Mac; Apple/AMD GPU solver support is not implemented.
+The CPU octree D3Q19 solver (`src/octree_q19/`, a development solver selectable in
+Aero Lab) needs no GPU and is installed on every platform; it runs on all cores at
+below-normal priority.
 
 See [setup options, storage and troubleshooting](tools/install/README.md).
 
@@ -77,7 +80,9 @@ Display menus, a parameter pane, and a large viewport. Aero Lab also has a Domai
 menu. **Help → Quick start and workflow** explains the sequence in each app.
 
 In Aero Lab, open a study or import geometry, place it in the domain, create and
-inspect the mesh, choose the output folder and run the analysis. **Results** opens
+inspect the mesh, choose the output folder and run the analysis. The solver list
+offers the GPU lattices and the CPU octree D3Q19 (development), whose cell-level
+octree mesh is shown by the same inspector and whose runs need RAM, not VRAM. **Results** opens
 surface fields, recorded planes and images/files, including results from a saved
 study. **Display** changes guides, mesh visibility and contour palette without
 discarding loaded results. The colour choices follow JFEM-Boxer: spectrum,

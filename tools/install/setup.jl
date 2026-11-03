@@ -10,6 +10,7 @@ const PROJECTS = [
     (name="Pinned LBM backend", path="solvers/lbm_lbmtau/src", cuda=true),
     (name="Pressure solver", path="solvers/pbcav_s1030/src/pbcav", cuda=true),
     (name="Makie reports, charts and renders", path="tools/postprocess", cuda=false),
+    (name="CPU octree D3Q19 solver (no GPU)", path="src/octree_q19", cuda=false),
 ]
 private_root() = abspath(get(ENV,"LUDWIG_PRIVATE_ROOT",joinpath(ROOT,"..","02_PRIVATE_PROJECT_DEVELOPMENT")))
 selected_projects(; platform=Sys.KERNEL) = filter(p -> platform != :Darwin || !p.cuda, PROJECTS)

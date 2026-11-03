@@ -12,6 +12,7 @@ environments actually used by each isolated OpenAeroLab worker:
 | `solvers/lbm_lbmtau/src` | Pinned LBM worker | Windows, Linux |
 | `solvers/pbcav_s1030/src/pbcav` | Pinned pressure worker | Windows, Linux |
 | `tools/postprocess` | CairoMakie charts, reports and renders | Windows, Linux, Mac |
+| `src/octree_q19` | CPU octree D3Q19 worker (development, no GPU) | Windows, Linux, Mac |
 
 `Pkg.instantiate` uses each checked-in manifest; setup does not run `Pkg.update`
 or replace solver sources. Package precompilation is automatic. Verification

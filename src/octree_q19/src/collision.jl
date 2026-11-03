@@ -18,9 +18,13 @@ end
 "Second-order non-equilibrium moments of shifted populations about the equilibrium at (rho, u)."
 @inline function pi_neq_shifted(f::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T) where {T<:AbstractFloat}
     usq = ux * ux + uy * uy + uz * uz
+    pi_neq_shifted(f, ntuple(i -> feq_shifted(i, rho, ux, uy, uz, usq), Val(Q)))
+end
+"The same from the shifted equilibria already computed (the step computes them once per cell)."
+@inline function pi_neq_shifted(f::NTuple{Q,T}, feqs::NTuple{Q,T}) where {T<:AbstractFloat}
     pxx = zero(T); pyy = zero(T); pzz = zero(T); pxy = zero(T); pxz = zero(T); pyz = zero(T)
     @inbounds for i in 2:Q
-        fn = f[i] - feq_shifted(i, rho, ux, uy, uz, usq)
+        fn = f[i] - feqs[i]
         cx = T(CX[i]); cy = T(CY[i]); cz = T(CZ[i])
         pxx += cx * cx * fn; pyy += cy * cy * fn; pzz += cz * cz * fn
         pxy += cx * cy * fn; pxz += cx * cz * fn; pyz += cy * cz * fn
@@ -42,8 +46,12 @@ and the forcing term (1 - omega/2) w_i [3 (c - u) . F + 9 (c . u)(c . F)] is add
     h = forced ? T(0.5) / rho : zero(T)
     ux = mx + h * F[1]; uy = my + h * F[2]; uz = mz + h * F[3]
     usq = ux * ux + uy * uy + uz * uz
-    p = pi_neq_shifted(f, rho, ux, uy, uz)
+    # the equilibria and the third-order coefficients once per cell (computing them per direction cost the kernel
+    # a third of its rate)
+    feqs = ntuple(i -> feq_shifted(i, rho, ux, uy, uz, usq), Val(Q))
+    p = pi_neq_shifted(f, feqs)
     a2 = sigma == one(T) ? p : ntuple(n -> sigma * p[n] + (one(T) - sigma) * pi_fd[n], Val(6))
+    a3 = a3_terms(a2, ux, uy, uz)
     keep = one(T) - omega
     if forced
         # Guo's source on the Hermite basis: the regularised non-equilibrium carries no momentum (the post-collision
@@ -54,10 +62,10 @@ and the forcing term (1 - omega/2) w_i [3 (c - u) . F + 9 (c . u)(c . F)] is add
         out = ntuple(Val(Q)) do i
             cx = T(CX[i]); cy = T(CY[i]); cz = T(CZ[i])
             cu = cx * ux + cy * uy + cz * uz; cF = cx * F[1] + cy * F[2] + cz * F[3]; uF = ux * F[1] + uy * F[2] + uz * F[3]
-            @inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz) + T(WT[i]) * (T(1.5) * cF + pre * (T(9) * cu * cF - T(3) * uF))
+            @inbounds feqs[i] + keep * fneq_regularised(i, a2, a3) + T(WT[i]) * (T(1.5) * cF + pre * (T(9) * cu * cF - T(3) * uF))
         end
     else
-        out = ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, a2, ux, uy, uz)), Val(Q))
+        out = ntuple(i -> (@inbounds feqs[i] + keep * fneq_regularised(i, a2, a3)), Val(Q))
     end
     out, rho, ux, uy, uz
 end

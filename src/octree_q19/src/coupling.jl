@@ -34,7 +34,8 @@ end
 @inline function rebuild(rho::T, ux::T, uy::T, uz::T, p::NTuple{6,T}, omega::T) where T
     usq = ux * ux + uy * uy + uz * uz
     keep = one(T) - omega
-    ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, p, ux, uy, uz)), Val(Q))
+    a3 = a3_terms(p, ux, uy, uz)
+    ntuple(i -> (@inbounds feq_shifted(i, rho, ux, uy, uz, usq) + keep * fneq_regularised(i, p, a3)), Val(Q))
 end
 
 # Factor turning the non-equilibrium moments of a post-collision state into those of its pre-collision state,

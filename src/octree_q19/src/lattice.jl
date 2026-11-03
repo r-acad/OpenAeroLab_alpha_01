@@ -62,14 +62,23 @@ Regularised non-equilibrium population of direction i from the second-order mome
 and the velocity (third-order recursive terms; the xyz and aaa Hermite tensors vanish on D3Q19):
 fneq_i = w_i [ 4.5 H2_i : a2 + 13.5 sum_{a != b} H3_{i,aab} a3_{aab} ],  a3_{aab} = 2 u_a a2_{ab} + u_b a2_{aa}.
 """
-@inline function fneq_regularised(i::Int, p::NTuple{6,T}, ux::T, uy::T, uz::T) where {T<:AbstractFloat}
+@inline fneq_regularised(i::Int, p::NTuple{6,T}, ux::T, uy::T, uz::T) where {T<:AbstractFloat} = fneq_regularised(i, p, a3_terms(p, ux, uy, uz))
+
+"The six third-order recursive coefficients (xxy, xxz, yyx, yyz, zzx, zzy), computed once per cell, not per direction."
+@inline function a3_terms(p::NTuple{6,T}, ux::T, uy::T, uz::T) where {T<:AbstractFloat}
     pxx, pyy, pzz, pxy, pxz, pyz = p
+    (T(2) * ux * pxy + uy * pxx, T(2) * ux * pxz + uz * pxx,
+     T(2) * uy * pxy + ux * pyy, T(2) * uy * pyz + uz * pyy,
+     T(2) * uz * pxz + ux * pzz, T(2) * uz * pyz + uy * pzz)
+end
+
+"The regularised non-equilibrium population of direction i from the second-order moments and the cell's a3 terms."
+@inline function fneq_regularised(i::Int, p::NTuple{6,T}, a3::NTuple{6,T}) where {T<:AbstractFloat}
+    pxx, pyy, pzz, pxy, pxz, pyz = p
+    axxy, axxz, ayyx, ayyz, azzx, azzy = a3
     cx = T(CX[i]); cy = T(CY[i]); cz = T(CZ[i]); third = T(1) / T(3)
     h2 = (cx * cx - third) * pxx + (cy * cy - third) * pyy + (cz * cz - third) * pzz +
          T(2) * (cx * cy * pxy + cx * cz * pxz + cy * cz * pyz)
-    axxy = T(2) * ux * pxy + uy * pxx; axxz = T(2) * ux * pxz + uz * pxx
-    ayyx = T(2) * uy * pxy + ux * pyy; ayyz = T(2) * uy * pyz + uz * pyy
-    azzx = T(2) * uz * pxz + ux * pzz; azzy = T(2) * uz * pyz + uy * pzz
     h3 = cy * (cx * cx - third) * axxy + cz * (cx * cx - third) * axxz +
          cx * (cy * cy - third) * ayyx + cz * (cy * cy - third) * ayyz +
          cx * (cz * cz - third) * azzx + cy * (cz * cz - third) * azzy

@@ -81,14 +81,16 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
                 kind[k, o] == K_FLUID || continue
                 sp = special[k, o]
                 if sp == 0
-                    f = ntuple(j -> fin[SRC_CHILD[k, j], j, onbr[SRC_OFF[k, j], o]], Val(Q))
+                    # (the closures carry their own @inbounds: the block's does not reach into them, and a run
+                    # without --check-bounds=no would pay a bounds check per gathered population)
+                    f = ntuple(j -> (@inbounds fin[SRC_CHILD[k, j], j, onbr[SRC_OFF[k, j], o]]), Val(Q))
                 else
-                    fo = ntuple(j -> fin[k, j, o], Val(Q))                    # own post-collision populations
+                    fo = ntuple(j -> (@inbounds fin[k, j, o]), Val(Q))        # own post-collision populations
                     rho0 = rho_a[k, o]; ux0 = uin_a[k, 1, o]; uy0 = uin_a[k, 2, o]; uz0 = uin_a[k, 3, o]
                     ci = cutidx[k, o]
                     f = ntuple(Val(Q)) do j
                         if (sp >> (j - 1)) & UInt32(1) == 0
-                            fin[SRC_CHILD[k, j], j, onbr[SRC_OFF[k, j], o]]
+                            @inbounds fin[SRC_CHILD[k, j], j, onbr[SRC_OFF[k, j], o]]
                         else
                             so = onbr[SRC_OFF[k, j], o]
                             if so != 0 && kind[SRC_CHILD[k, j], so] == K_BOUNDARY
