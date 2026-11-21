@@ -101,6 +101,9 @@ const _SA_FLOOR=1e-12
         Uci=(u0*(Six[i,j]+Six[i+1,j])/2+v0*(Siy[i,j]+Siy[i+1,j])/2)*iv
         Ucj=(u0*(Sjx[i,j]+Sjx[i,j+1])/2+v0*(Sjy[i,j]+Sjy[i,j+1])/2)*iv
         aE[i,j]=dE_+max(-Uci,z);aW[i,j]=dW_+max(Uci,z);aN[i,j]=dN_+max(-Ucj,z);aS[i,j]=dS_+max(Ucj,z)
+        if TURB_ADVECTION_EXP
+            aE[i,j]=_turb_expcoef(dE_,Uci);aW[i,j]=_turb_expcoef(dW_,-Uci);aN[i,j]=_turb_expcoef(dN_,Ucj);aS[i,j]=_turb_expcoef(dS_,-Ucj)
+        end
         nuc[i,j]=nu
     end
 end

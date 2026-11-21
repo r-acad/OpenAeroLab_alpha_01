@@ -14,7 +14,7 @@
     corrected_wall_metric::Int32)
     i,j=@index(Global,NTuple)
     @inbounds if i<=NI&&j<=NJ
-        βs=0.09f0;a1=0.31f0
+        βs=0.09f0;a1=SST_A1
         σk1=0.85f0;σw1=0.5f0;β1=0.075f0;γ1=0.5532f0
         σk2=1.0f0;σw2=0.856f0;β2=0.0828f0;γ2=0.4403f0
         ia=i+g;ja=j+g
@@ -39,7 +39,7 @@
         arg1=min(arg1,4.0f0);F1=tanh(arg1^4)
         arg2=min(max(2.0f0*sqk/(βs*w0*d),500.0f0*nu/(d*d*w0)),4.0f0);F2=tanh(arg2^2)
         slim=SST_VARIANT==1 ? Ω : Ssr
-        nut_t=a1*k0/max(a1*w0,slim*F2)
+        nut_t=a1*k0/_sst_limiter_max(a1*w0,slim*F2)
         pkcap=(SST_VARIANT==1 ? 20.0f0 : 10.0f0)*βs*k0*w0
         Pk=min(nut_t*(SST_VARIANT==1 ? S2 : Ssr*Ω),pkcap)*gammat[i,j]
         σk=F1*σk1+(1.0f0-F1)*σk2;σw=F1*σw1+(1.0f0-F1)*σw2
@@ -72,6 +72,13 @@
         akW[i,j]=(nu+σk*nfW)*SfW/dnW*iv+cW;awW[i,j]=(nu+σw*nfW)*SfW/dnW*iv+cW
         akN[i,j]=(nu+σk*nfN)*SfN/dnN*iv+cN;awN[i,j]=(nu+σw*nfN)*SfN/dnN*iv+cN
         akS[i,j]=(nu+σk*nfS)*SfS/dnS*iv+cS;awS[i,j]=(nu+σw*nfS)*SfS/dnS*iv+cS
+        if TURB_ADVECTION_EXP
+            gE=SfE/dnE*iv;gW=SfW/dnW*iv;gN=SfN/dnN*iv;gS=SfS/dnS*iv
+            akE[i,j]=_turb_expcoef((nu+σk*nfE)*gE,Uci);akW[i,j]=_turb_expcoef((nu+σk*nfW)*gW,-Uci)
+            akN[i,j]=_turb_expcoef((nu+σk*nfN)*gN,Ucj);akS[i,j]=_turb_expcoef((nu+σk*nfS)*gS,-Ucj)
+            awE[i,j]=_turb_expcoef((nu+σw*nfE)*gE,Uci);awW[i,j]=_turb_expcoef((nu+σw*nfW)*gW,-Uci)
+            awN[i,j]=_turb_expcoef((nu+σw*nfN)*gN,Ucj);awS[i,j]=_turb_expcoef((nu+σw*nfS)*gS,-Ucj)
+        end
         dk[i,j]=βs*w0;sk[i,j]=Pk
         cross=2.0f0*(1.0f0-F1)*σw2/w0*gkw
         prodw=γc/max(nut_t,1.0f-10)*Pk
@@ -283,7 +290,7 @@ function newton_sst_implicit_lines!(s::KSol,c::NewtonSST,q::NewtonScalar,invdt;r
     nutv=view(s.nut,ir,jr);sf2=c.sf2
     @inbounds for j in 1:NJ,i in 1:NI
         wall=j<=2&&NIW<i<=NIW+NIF
-        nt=wall ? knew[i,j]/max(wnew[i,j],1e-6) : 0.31*knew[i,j]/max(0.31*wnew[i,j],Float64(sf2[i,j]))
+        nt=wall ? knew[i,j]/max(wnew[i,j],1e-6) : SST_A1_F64*knew[i,j]/_sst_limiter_max(SST_A1_F64*wnew[i,j],Float64(sf2[i,j]))
         nutv[i,j]+=nut_relax*(min(nt,0.15)-nutv[i,j])
     end
     _newton_sst_bc!(s)

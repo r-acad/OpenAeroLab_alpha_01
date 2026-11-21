@@ -144,6 +144,42 @@ in, (Frho, Fmx, Fmy, FE) S out.
     return Frho*S, Fmx*S, Fmy*S, FE*S
 end
 
+"""
+The 39-velocity half-range flux with each side's sum on that side's own lattice (19 Nov 2026): discrete velocities
+sqrt(T_s) c_k + u_s and populations w_k rho_s for s = L, R, i.e. each state's Maxwellian represented by the lattice
+quadrature in its own frame and at its own temperature, with no Hermite expansion. Molecules with xi_n >= 0 come from the
+left state's lattice, the others from the right state's. The populations are positive for any state, so there is neither
+the temperature window of the fixed lattice (0.81 < T < 1.67) nor the face-ratio and velocity-jump limits of
+`_fvflux_lattice_tscaled`. Equal states give the exact Euler flux at any T and Mach number (the quadrature is exact to
+third order); each term vanishes where its velocity changes side, so the flux is continuous in the states. On a
+tangential jump across a face with no normal velocity it diffuses momentum at kappa rho sqrt(RT) Delta u_t with
+kappa = sum_{c_x>0} w c_x / c_s = 0.3447 (the comoving-frame flux: 0.340; EFM: 1/sqrt(2 pi) = 0.399). Global-frame
+velocities in, (Frho, Fmx, Fmy, FE) S out.
+"""
+@inline function _fvflux_lattice_ownframe(rL,uxL,uyL,TL, rR,uxR,uyR,TR, nx, ny, S, cx_arr, cy_arr, cz_arr, w_arr, drot)
+    CS2=_gas_cs2(typeof(rL))
+    unL = uxL*nx + uyL*ny; utL = -uxL*ny + uyL*nx
+    unR = uxR*nx + uyR*ny; utR = -uxR*ny + uyR*nx
+    rLf = max(rL, 1.0f-4); rRf = max(rR, 1.0f-4); TLf = max(TL, 1.0f-3); TRf = max(TR, 1.0f-3)
+    sL = sqrt(TLf); sR = sqrt(TRf); erc = 0.5f0*drot*CS2; eL = erc*TLf; eR = erc*TRf
+    Frho=zero(nx); Fmn=zero(nx); Fmt=zero(nx); FE=zero(nx)
+    @inbounds for k in 1:39
+        cxk=cx_arr[k]; cyk=cy_arr[k]; czk=cz_arr[k]; wk=w_arr[k]
+        vn = sL*cxk + unL
+        if vn >= zero(vn)
+            vt = sL*cyk + utL; vz = sL*czk; fk = wk*rLf; ke = 0.5f0*(vn*vn + vt*vt + vz*vz) + eL
+            Frho += vn*fk; Fmn += vn*vn*fk; Fmt += vn*vt*fk; FE += vn*ke*fk
+        end
+        vn = sR*cxk + unR
+        if vn < zero(vn)
+            vt = sR*cyk + utR; vz = sR*czk; fk = wk*rRf; ke = 0.5f0*(vn*vn + vt*vt + vz*vz) + eR
+            Frho += vn*fk; Fmn += vn*vn*fk; Fmt += vn*vt*fk; FE += vn*ke*fk
+        end
+    end
+    Fmx = nx*Fmn - ny*Fmt; Fmy = ny*Fmn + nx*Fmt
+    return Frho*S, Fmx*S, Fmy*S, FE*S
+end
+
 # Development switch (environment LUDWIG_KINETIC_FLUX at load) for the face flux of the airfoil reconstruction:
 #   convected  `_fvflux_convected` instead of `_fvflux_normal6`;
 #   lowmach    `_fvflux_normal6` on the face states of `_lowmach_face_states`;
@@ -167,12 +203,16 @@ end
 #   ausmup_shear_entropy  ausmup_shear with the same entropy floor (also LUDWIG_ROE_ENTROPY_FLOOR);
 #   lowmach_shear_tscaled  `_fvflux_lattice_tscaled` (the 39-velocity flux with its lattice scaled to the face
 #              temperature) on the face states of `_lowmach_shear_face_states`: `lowmach_shear`
-#              without its fixed temperature window.
+#              without its fixed temperature window;
+#   lowmach_shear_ownframe  `_fvflux_lattice_ownframe` (each half-range sum on its own state's lattice, no Hermite
+#              expansion, so positive populations for any state) on the face states of `_lowmach_shear_face_states`:
+#              `lowmach_shear` without a temperature window or a limit on the jump across a face.
 # Unset: the half-range flux as before. A constant, so the default code is unchanged.
 const KINETIC_FLUX_VARIANT = (v = get(ENV, "LUDWIG_KINETIC_FLUX", "");
     v == "convected" ? 1 : v == "lowmach" ? 2 : v == "efm" ? 3 : v == "efm_lowmach" ? 4 : v == "lowmach_shear" ? 5 :
     v == "roe" ? 6 : v == "ausmup" ? 7 : v == "roe_shear" ? 8 : v == "roe_lowmach_shear" ? 9 : v == "ausmup_shear" ? 10 :
-    v == "roe_lowmach_shear_entropy" ? 11 : v == "ausmup_shear_entropy" ? 12 : v == "lowmach_shear_tscaled" ? 13 : 0)
+    v == "roe_lowmach_shear_entropy" ? 11 : v == "ausmup_shear_entropy" ? 12 : v == "lowmach_shear_tscaled" ? 13 :
+    v == "lowmach_shear_ownframe" ? 14 : 0)
 const ROE_ENTROPY_FLOOR = clamp(something(tryparse(Float64, get(ENV, "LUDWIG_ROE_ENTROPY_FLOOR", "1.0")), 1.0), 0.0, 2.0)
 const KINETIC_SHEAR_FLOOR = clamp(something(tryparse(Float64, get(ENV, "LUDWIG_KINETIC_SHEAR_FLOOR", "0.3")), 0.3), 0.0, 1.0)
 # Optional floor per level of the Newton march's mesh sequencing (17 Nov 2026), environment LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS
@@ -198,6 +238,15 @@ end
 # Squared reference (freestream) Mach number of the `ausmup` variant's low-Mach scaling, from LUDWIG_AUSM_MINF. Unset
 # or invalid: 0, which `_fvflux_mix_face` takes as acoustic scaling on every face (fa = 1, no low-Mach scaling).
 const AUSM_MINF2 = (m = something(tryparse(Float64, get(ENV, "LUDWIG_AUSM_MINF", "")), 0.0); isfinite(m) && m > 0 ? m*m : 0.0)
+# Development switch (environment LUDWIG_KINETIC_ENTROPY_FLOOR at load; 20 Nov 2026): the variants lowmach_shear,
+# lowmach_shear_tscaled and lowmach_shear_ownframe also scale the entropy jump of their face states
+# (`_entropy_scaled_face_states`) with this coefficient c_e. Unset or empty: -1, the entropy jump is not scaled and the
+# code is unchanged (the branch folds away). A value that is not a number in [0, 100] is refused at load rather than
+# replaced by the default.
+const KINETIC_ENTROPY_FLOOR = let v = strip(get(ENV, "LUDWIG_KINETIC_ENTROPY_FLOOR", ""))
+    isempty(v) ? -1.0 : (x = tryparse(Float64, v); x !== nothing && 0 <= x <= 100 ? x :
+        throw(ArgumentError("LUDWIG_KINETIC_ENTROPY_FLOOR must be a number in [0, 100], got \"$v\"")))
+end
 
 # Development switch (environment LUDWIG_SST_VARIANT at load) for the implicit SST of the Newton march
 # (cmesh_steady_newton_sst_ka.jl, cmesh_steady_newton_pair_ka.jl) and the explicit plain-SST sweep of
@@ -206,6 +255,56 @@ const AUSM_MINF2 = (m = something(tryparse(Float64, get(ENV, "LUDWIG_AUSM_MINF",
 #            nu_t S^2, production limiter 20 beta* k omega, eddy-viscosity limiter a1 k / max(a1 omega, Omega F2).
 # Unset: production nu_t S Omega, limiter 10 beta* k omega, eddy-viscosity limiter with the strain S (as before).
 const SST_VARIANT = get(ENV, "LUDWIG_SST_VARIANT", "") == "tmr1994" ? 1 : 0
+# Development switch (environment LUDWIG_SST_A1 at load): the stress-limiter constant a1 of the SST eddy viscosity
+# nu_t = a1 k / max(a1 omega, S F2), in the same three places as SST_VARIANT (both implicit SST kernels and their
+# eddy-viscosity updates, and the explicit sweep). Unset or empty: Menter's 0.31, bit for bit as before. A value that is
+# not a number in (0, 1) is refused at load rather than replaced by the default.
+const SST_A1_F64 = let v = strip(get(ENV, "LUDWIG_SST_A1", ""))
+    isempty(v) ? 0.31 : (x = tryparse(Float64, v); x !== nothing && 0 < x < 1 ? x :
+        throw(ArgumentError("LUDWIG_SST_A1 must be a number in (0, 1), got \"$v\"")))
+end
+const SST_A1 = Float32(SST_A1_F64)
+# Development switch (environment LUDWIG_SST_LIMITER_BAND at load): a form of the max in the SST eddy-viscosity limiter
+# nu_t = a1 k / max(a1 omega, S F2) with a continuous first derivative, in the implicit SST kernels, their eddy-viscosity
+# updates and the explicit sweep of the KA solver. With a = a1 omega, b = S F2 and r = b/a, inside the band |r - 1| < delta
+# the max is replaced by a (1 + (r - 1 + delta)^2 / (4 delta)), which meets both branches in value and slope; outside the
+# band it is max(a, b) exactly, so the model is Menter's wherever the limiter is clearly on or clearly off. It is at most
+# a delta/4 above max(a, b) (at r = 1), so the eddy viscosity is lowered by at most delta/4 of itself, inside the band
+# only. Purpose: the max has a kink where the limiter switches, and the discrete adjoint's surface sensitivities carry a
+# spike at each switch line. Unset or empty: max(a, b), bit for bit as before. A value that is not a number in (0, 1) is
+# refused at load.
+const SST_LIMITER_BAND_F64 = let v = strip(get(ENV, "LUDWIG_SST_LIMITER_BAND", ""))
+    isempty(v) ? 0.0 : (x = tryparse(Float64, v); x !== nothing && 0 < x < 1 ? x :
+        throw(ArgumentError("LUDWIG_SST_LIMITER_BAND must be a number in (0, 1), got \"$v\"")))
+end
+@inline function _sst_limiter_max(a, b)
+    SST_LIMITER_BAND_F64 == 0 && return max(a, b)
+    a, b = promote(a, b)
+    a > 0 || return max(a, b)
+    δ = oftype(a, SST_LIMITER_BAND_F64); r = b / a
+    r <= 1 - δ ? a : r >= 1 + δ ? b : a * (1 + (r - 1 + δ)^2 / (4δ))
+end
+# Development switch (environment LUDWIG_TURB_ADVECTION at load): the scheme of the turbulence model's advection in the
+# implicit model equations of the Newton march (SST, one block and two blocks, and Spalart-Allmaras). Unset, empty or
+# "upwind": first-order upwind added to the diffusion coefficient, D + max(-U, 0), bit for bit as before. "exponential":
+# advection and diffusion across a face are combined as D B(P), with the Bernoulli function B(P) = P/(exp(P) - 1) and the
+# cell Peclet number P = U/D, U positive towards the neighbour (the exponential scheme of Scharfetter and Gummel). B is
+# analytic, so the coefficient has no kink where U changes sign (the upwind coefficient has one, and the discrete adjoint's
+# surface sensitivities carry spikes where the wall-normal velocity changes sign next to the wall); for small P it is
+# central differencing, for large |P| upwind, and it stays positive, so the model's matrix keeps its sign pattern.
+# B(-P) - B(P) = P, so the two coefficients of a face pair differ by U exactly as the upwind ones do. Any other value is
+# refused at load. The explicit SST sweep of the KA solver takes the same face coefficients (not with its non-orthogonal
+# diffusion option), so the model residuals it reports are those of the equations the march solves.
+const TURB_ADVECTION_EXP = let v = lowercase(strip(get(ENV, "LUDWIG_TURB_ADVECTION", "")))
+    v in ("", "upwind") ? false : v == "exponential" ? true :
+        throw(ArgumentError("LUDWIG_TURB_ADVECTION must be upwind or exponential, got \"$v\""))
+end
+@inline function _turb_bernoulli(p)
+    abs(p) < oftype(p, 1e-3) ? 1 - p / 2 + p * p / 12 : (p > oftype(p, 80) ? zero(p) : p / expm1(p))
+end
+# Face coefficient of the exponential scheme: diffusion coefficient D, velocity U positive towards the neighbour. Without
+# diffusion it is the upwind coefficient max(-U, 0), the limit of D B(U/D).
+@inline _turb_expcoef(D, U) = D > oftype(D, 1e-12) * abs(U) ? D * _turb_bernoulli(U / D) : max(-U, zero(U))
 
 # erf to about 1e-7 (Abramowitz and Stegun 7.1.26), branch-light so it compiles in kernels. In the split flux below
 # W+ + W- = 1 and the exponential terms cancel identically, so the error changes only the dissipation, never the
@@ -414,6 +513,45 @@ the means of both velocity components are kept, so equal states are returned unc
     unm = 0.5f0*(unL+unR); utm = 0.5f0*(utL+utR); dn = 0.5f0*z*(unR-unL); dt = 0.5f0*zt*(utR-utL)
     unl = unm-dn; unr = unm+dn; utl = utm-dt; utr = utm+dt
     (l[1], unl*nx - utl*ny, unl*ny + utl*nx, l[4]), (r[1], unr*nx - utr*ny, unr*ny + utr*nx, r[4])
+end
+
+"""
+The face states `ql`, `qr` (whose velocities have already been scaled, by `_lowmach_shear_face_states`) with the entropy
+jump of the original states `l`, `r` scaled as well (20 Nov 2026). `_lowmach_shear_face_states` leaves density and
+temperature alone, so a half-range kinetic flux keeps its full dissipation of an entropy jump (density and temperature at
+equal pressure) on faces along the flow, of the order of the sound speed; on a coarse laminar boundary layer that costs
+most of the adiabatic wall temperature rise. Here the jump of the entropy function theta = T / p^((gamma-1)/gamma) is
+scaled about its mean by ze = min(1, sqrt(max(Mn_L^2, Mn_R^2) + (ce z)^2 + 1e-6)), z = min(1, max(M_L, M_R)): the form of
+the shear floor, with its own coefficient `ce`. Each side keeps its own pressure, T' = theta' p^((gamma-1)/gamma) and
+rho' = p / (CS2 T'), so isentropic (acoustic) jumps are not changed, and the entropy dissipation on faces along the flow
+becomes proportional to the flow speed. The states are unchanged where the face-normal Mach number is at least 1, and
+equal states are returned unchanged.
+"""
+@inline function _entropy_scaled_face_states(l, r, ql, qr, drot, nx, ny, ce)
+    CS2=_gas_cs2(typeof(l[1]))
+    gam = 1 + 1/(1.5f0 + 0.5f0*drot); k = (gam - 1)/gam; gcs2 = gam*CS2
+    pL = l[1]*CS2*l[4]; pR = r[1]*CS2*r[4]
+    pkL = pL^k; pkR = pR^k
+    thL = l[4]/pkL; thR = r[4]/pkR
+    m2 = max((l[2]*l[2] + l[3]*l[3])/(gcs2*l[4]), (r[2]*r[2] + r[3]*r[3])/(gcs2*r[4]))
+    z = min(one(m2), sqrt(m2 + oftype(m2, 1.0f-12)))
+    unL = l[2]*nx + l[3]*ny; unR = r[2]*nx + r[3]*ny
+    mn2 = max(unL*unL/(gcs2*l[4]), unR*unR/(gcs2*r[4]))
+    cz = oftype(m2, ce)*z
+    ze = min(one(m2), sqrt(mn2 + cz*cz + oftype(m2, 1.0f-6)))
+    thm = 0.5f0*(thL + thR); d = 0.5f0*ze*(thR - thL)
+    TL = oftype(l[4], (thm - d)*pkL); TR = oftype(r[4], (thm + d)*pkR)
+    (oftype(l[1], pL/(CS2*TL)), ql[2], ql[3], TL), (oftype(r[1], pR/(CS2*TR)), qr[2], qr[3], TR)
+end
+
+"""
+`_lowmach_shear_face_states`, followed by `_entropy_scaled_face_states` when LUDWIG_KINETIC_ENTROPY_FLOOR is set. Unset
+(the default), this is `_lowmach_shear_face_states` exactly.
+"""
+@inline function _lowmach_shear_entropy_face_states(l, r, drot, nx, ny)
+    q = _lowmach_shear_face_states(l, r, drot, nx, ny)
+    KINETIC_ENTROPY_FLOOR < 0 && return q
+    _entropy_scaled_face_states(l, r, q[1], q[2], drot, nx, ny, KINETIC_ENTROPY_FLOOR)
 end
 
 """

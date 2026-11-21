@@ -12,6 +12,11 @@
 #      flux bit for bit; exact flux of equal states, conservation, stationary contact, rotation invariance; on a shear jump
 #      along a face the tangential flux of the floor, matched to the 39-velocity flux under lowmach_shear (0.5 %), and the
 #      lattice-to-EFM ratio (5/18) sqrt(3 pi) of that dissipation; the normal-jump scaling `_lowmach_normal_face_states`.
+#   2d. The lattice flux scaled to the face temperature (`_fvflux_lattice_tscaled`, lowmach_shear_tscaled) and the
+#      own-frame lattice flux (`_fvflux_lattice_ownframe`, lowmach_shear_ownframe; 19 Nov 2026): exact equal states over
+#      wide temperature (and, own-frame, Mach-number) ranges, conservation, rotation invariance, temperature scaling;
+#      own-frame also: EFM's flux on the impulsive Mach 20 wall face, positive first-order updates across extreme jumps,
+#      its shear diffusion kappa = 0.3447, and the lowmach_shear face states acting on it unchanged.
 #   3. Fresh processes: the environment parsing at load (defaults, valid, invalid, clamped; LUDWIG_AUSM_MINF), and the
 #      solver's face flux `_airfoil_thermal_face_flux` dispatching to exactly those states or fluxes (default: the plain
 #      flux, unchanged).
@@ -257,6 +262,63 @@ end
     @test all(isapprox.(fk, (f1[1]*sqrt(k), f1[2]*k, f1[3]*k, f1[4]*k^1.5); rtol=1e-12))
 end
 
+# Each half-range sum on its own state's lattice, no Hermite expansion (LUDWIG_KINETIC_FLUX = lowmach_shear_ownframe,
+# 19 Nov 2026): exact for equal states at any temperature and Mach number, conservative, rotation invariant, scales with
+# temperature, EFM's value on the impulsive Mach 20 wall face (where the T-scaled expansion breaks down), positive
+# first-order updates across extreme jumps, and the shear diffusion kappa = sum_{c_x>0} w c_x / c_s = 0.3447.
+@testset "own-frame lattice flux" begin
+    cx, cy, cz, w, _, _ = FC.build_d3q39_static(Float64); d = DROT; nx, ny, S = 0.6, 0.8, 1.3; cs2 = FC._gas_cs2(Float64)
+    own(l, r, nx=nx, ny=ny) = FC._fvflux_lattice_ownframe(l..., r..., nx, ny, S, cx, cy, cz, w, d)
+    efm(l, r, nx=nx, ny=ny) = FC._fvflux_efm(l..., r..., nx, ny, S, d)
+    tsc(l, r, nx=nx, ny=ny) = FC._fvflux_lattice_tscaled(l..., r..., nx, ny, S, cx, cy, cz, w, d)
+    # equal states: the exact Euler flux for T 0.1-50 and Mach 0-20 (EFM is exact for equal states)
+    for T in (0.1, 0.3, 1.0, 2.0, 8.0, 50.0), M in (0.0, 0.8, 2.5, 6.0, 20.0)
+        a = sound(Float64, T); s = (1.1, M*a*0.6, -M*a*0.3, T); e = efm(s, s); o = own(s, s); v = a*(1 + M)
+        @test abs(o[1] - e[1]) < 1e-12*1.1*v*S && abs(o[2] - e[2]) < 1e-12*1.1*v^2*S &&
+              abs(o[3] - e[3]) < 1e-12*1.1*v^2*S && abs(o[4] - e[4]) < 1e-12*1.1*v^3*S
+    end
+    # conservative and rotation invariant
+    l = (1.02, 0.3, -0.1, 3.1); r = (0.95, 0.4, 0.05, 0.4)
+    @test all(isapprox.(own(l, r), .-own(r, l, -nx, -ny); atol=1e-13))
+    θ = 0.7; c, s_ = cos(θ), sin(θ); rot(q) = (q[1], c*q[2] - s_*q[3], s_*q[2] + c*q[3], q[4])
+    A = own(rot(l), rot(r), c*nx - s_*ny, s_*nx + c*ny); B = own(l, r)
+    @test all(isapprox.(A, (B[1], c*B[2] - s_*B[3], s_*B[2] + c*B[3], B[4]); atol=1e-13))
+    # temperatures and velocities scaled by (k, sqrt k): mass flux as sqrt k, momentum as k, energy as k^1.5
+    k = 4.0; lk = (l[1], l[2]*sqrt(k), l[3]*sqrt(k), l[4]*k); rk = (r[1], r[2]*sqrt(k), r[3]*sqrt(k), r[4]*k)
+    f1 = own(l, r); fk = own(lk, rk)
+    @test all(isapprox.(fk, (f1[1]*sqrt(k), f1[2]*k, f1[3]*k, f1[4]*k^1.5); rtol=1e-12))
+    # the impulsive Mach 20 start of the cylinder test: wall face between the mirrored ghost and the first cell on the axis
+    U = 20*sound(Float64, 1.0); gh = (1.0, U, 0.0, 1.0); fl = (1.0, -U, 0.0, 1.0)     # normal (1, 0): colliding streams
+    fo = own(gh, fl, 1.0, 0.0); fe = efm(gh, fl, 1.0, 0.0); ft = tsc(gh, fl, 1.0, 0.0)
+    @test isapprox(fo[2], fe[2]; rtol=1e-12) && abs(fo[1]) < 1e-12 && abs(fo[3]) < 1e-12 && abs(fo[4]) < 1e-9
+    @test ft[2] > 5*fe[2]                    # the T-scaled expansion: 27 of 39 populations floored, momentum flux x5.9
+    # first-order update of one cell between extreme states (CFL 0.4 on |u| + a): density and temperature stay positive
+    cons(q) = (q[1], q[1]*q[2], q[1]*q[3], q[1]*((1.5 + 0.5d)*cs2*q[4] + 0.5*(q[2]^2 + q[3]^2)))
+    function update(F, q, qn)           # cell q between a left neighbour qn and a right neighbour (an equal state)
+        u = cons(q); f_in = F(qn, q, 1.0, 0.0); f_out = F(q, q, 1.0, 0.0)
+        dt = 0.4/max(abs(q[2]) + sound(Float64, q[4]), abs(qn[2]) + sound(Float64, qn[4]))
+        un = u .- dt .* (f_out .- f_in)./S; ρ = un[1]; ux = un[2]/ρ; uy = un[3]/ρ
+        (ρ, ((un[4]/ρ) - 0.5*(ux^2 + uy^2))/((1.5 + 0.5d)*cs2))
+    end
+    for (q, qn) in (((1.0, -U, 0.0, 1.0), (1.0, U, 0.0, 1.0)),             # colliding Mach 20 streams
+                    ((1.0, 0.0, 0.0, 1.0), (5.0, 4.0, 0.0, 100.0)),         # temperature ratio 100
+                    ((1.0, 0.0, 0.0, 100.0), (0.2, -3.0, 2.0, 0.01)),       # ratio 1e-4
+                    ((1.0, U, 0.0, 1.0), (1.0, -U, 0.0, 1.0)))              # Mach 20 streams moving apart
+        ρ, T = update(own, q, qn); @test ρ > 0 && T > 0
+    end
+    ρ, T = update(tsc, (1.0, -U, 0.0, 1.0), (1.0, U, 0.0, 1.0)); @test T < 0          # where the T-scaled flux fails
+    # shear diffusion on a tangential jump across a face with no normal velocity: kappa rho sqrt(R T) Delta u_t
+    dj = 1e-3; f = FC._fvflux_lattice_ownframe(1.0, 0.0, -dj/2, 1.0, 1.0, 0.0, dj/2, 1.0, 1.0, 0.0, 1.0, cx, cy, cz, w, d)
+    κ = -f[3]/(sqrt(cs2)*dj)
+    @test isapprox(κ, sum(w[k]*cx[k] for k in 1:39 if cx[k] > 0)/sqrt(cs2); rtol=1e-12) && abs(κ - 0.3447) < 5e-5
+    # the face states of lowmach_shear apply unchanged: equal states stay exact, and a pure shear jump scaled by z_t
+    # scales the tangential momentum flux by z_t
+    a = sound(Float64, 1.0); l = (1.0, 0.0, 0.10a, 1.0); r = (1.0, 0.0, 0.12a, 1.0)
+    L, R = FC._lowmach_shear_face_states(l, r, d, 1.0, 0.0, 0.15)
+    zt = (R[3] - L[3])/(r[3] - l[3])
+    @test isapprox(own(L, R, 1.0, 0.0)[3], zt*own(l, r, 1.0, 0.0)[3]; rtol=1e-9)
+end
+
 # ---- fresh processes: constants are read from the environment when the file is loaded ----
 function run_julia(code; env...)
     e = Dict{String,String}(k => v for (k, v) in ENV if !(k in VARS))
@@ -275,7 +337,7 @@ parsed(; env...) = split(run_julia(LOAD * "print(KINETIC_FLUX_VARIANT, ' ', KINE
     @test parsed(LUDWIG_KINETIC_FLUX="unknown")[1] == "0"
     @test parsed(LUDWIG_KINETIC_FLUX="roe")[1] == "6" && parsed(LUDWIG_KINETIC_FLUX="ausmup")[1] == "7"
     @test parsed(LUDWIG_KINETIC_FLUX="roe_shear")[1] == "8" && parsed(LUDWIG_KINETIC_FLUX="roe_lowmach_shear")[1] == "9" &&
-          parsed(LUDWIG_KINETIC_FLUX="ausmup_shear")[1] == "10" && parsed(LUDWIG_KINETIC_FLUX="roe_lowmach_shear_entropy")[1] == "11" && parsed(LUDWIG_KINETIC_FLUX="ausmup_shear_entropy")[1] == "12" && parsed(LUDWIG_KINETIC_FLUX="lowmach_shear_tscaled")[1] == "13"
+          parsed(LUDWIG_KINETIC_FLUX="ausmup_shear")[1] == "10" && parsed(LUDWIG_KINETIC_FLUX="roe_lowmach_shear_entropy")[1] == "11" && parsed(LUDWIG_KINETIC_FLUX="ausmup_shear_entropy")[1] == "12" && parsed(LUDWIG_KINETIC_FLUX="lowmach_shear_tscaled")[1] == "13" && parsed(LUDWIG_KINETIC_FLUX="lowmach_shear_ownframe")[1] == "14"
     ef(; env...) = run_julia(LOAD * "print(ROE_ENTROPY_FLOOR)"; env...)
     @test ef() == "1.0" && ef(LUDWIG_ROE_ENTROPY_FLOOR="0.25") == "0.25" && ef(LUDWIG_ROE_ENTROPY_FLOOR="x") == "1.0" &&
           ef(LUDWIG_ROE_ENTROPY_FLOOR="5") == "2.0"
@@ -304,7 +366,8 @@ want = v == 5 ? plain(M._lowmach_shear_face_states(l, r, 2.0, nx, ny, M.KINETIC_
        v == 10 ? M._fvflux_ausmup(l..., r..., nx, ny, S, 2.0, M.AUSM_MINF2, M.KINETIC_SHEAR_FLOOR) :
        v == 11 ? (L = M._lowmach_normal_face_states(l, r, 2.0, nx, ny); M._fvflux_roe(L[1]..., L[2]..., nx, ny, S, 2.0, M.KINETIC_SHEAR_FLOOR, M.ROE_ENTROPY_FLOOR)) :
        v == 12 ? M._fvflux_ausmup(l..., r..., nx, ny, S, 2.0, M.AUSM_MINF2, M.KINETIC_SHEAR_FLOOR, M.ROE_ENTROPY_FLOOR) :
-       v == 13 ? (L = M._lowmach_shear_face_states(l, r, 2.0, nx, ny, M.KINETIC_SHEAR_FLOOR); M._fvflux_lattice_tscaled(L[1]..., L[2]..., nx, ny, S, cx, cy, cz, w, 2.0)) : plain(l, r)
+       v == 13 ? (L = M._lowmach_shear_face_states(l, r, 2.0, nx, ny, M.KINETIC_SHEAR_FLOOR); M._fvflux_lattice_tscaled(L[1]..., L[2]..., nx, ny, S, cx, cy, cz, w, 2.0)) :
+       v == 14 ? (L = M._lowmach_shear_face_states(l, r, 2.0, nx, ny, M.KINETIC_SHEAR_FLOOR); M._fvflux_lattice_ownframe(L[1]..., L[2]..., nx, ny, S, cx, cy, cz, w, 2.0)) : plain(l, r)
 print(M.KINETIC_FLUX_VARIANT, ' ', got == want, ' ', got == plain(l, r))
 """
 
@@ -319,6 +382,7 @@ print(M.KINETIC_FLUX_VARIANT, ' ', got == want, ' ', got == plain(l, r))
     @test split(run_julia(SOLVER; LUDWIG_KINETIC_FLUX="roe_lowmach_shear_entropy", LUDWIG_KINETIC_SHEAR_FLOOR="0.15")) == ["11", "true", "false"]
     @test split(run_julia(SOLVER; LUDWIG_KINETIC_FLUX="ausmup_shear_entropy", LUDWIG_AUSM_MINF="0.3", LUDWIG_KINETIC_SHEAR_FLOOR="0.15")) == ["12", "true", "false"]
     @test split(run_julia(SOLVER; LUDWIG_KINETIC_FLUX="lowmach_shear_tscaled", LUDWIG_KINETIC_SHEAR_FLOOR="0.15")) == ["13", "true", "false"]
+    @test split(run_julia(SOLVER; LUDWIG_KINETIC_FLUX="lowmach_shear_ownframe", LUDWIG_KINETIC_SHEAR_FLOOR="0.15")) == ["14", "true", "false"]
 end
 
 # The Newton march of tools/tests/cmesh_steady_newton.jl (same small airfoil, solver and march settings) under the

@@ -2874,7 +2874,7 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
                                @Const(Fik), @Const(Fiw), @Const(Fjk), @Const(Fjw), raw_equations::Int32)
     i, j = @index(Global, NTuple)
     @inbounds if i <= NI && j <= NJ
-        βs=0.09f0; a1=0.31f0
+        βs=0.09f0; a1=SST_A1
         σk1=0.85f0; σw1=0.5f0; β1=0.075f0; γ1=0.5532f0
         σk2=1.0f0;  σw2=0.856f0; β2=0.0828f0; γ2=0.4403f0
         ia=i+g; ja=j+g
@@ -2934,7 +2934,7 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
             nut_t = KE_CMU*k0*k0/max(e0, 1.0f-12)
             pkcap = 10.0f0*e0                             # epsilon already carries units of k/time
         else
-            nut_t = a1*k0/max(a1*w0, slim*F2)
+            nut_t = a1*k0/_sst_limiter_max(a1*w0, slim*F2)
             pkcap = (SST_VARIANT == 1 ? 20.0f0 : 10.0f0)*βs*k0*w0
         end
         Pk = min(nut_t*((SST_VARIANT == 1 && keps <= 0.0f0) ? Ssr*Ssr : Ssr*Ω), pkcap) * gammat[i,j]
@@ -3009,6 +3009,19 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
                (Ucj >= 0.0f0 ? Ucj*(k0-tk[ia,ja-1]) : Ucj*(tk[ia,ja+1]-k0))
         advw = (Uci >= 0.0f0 ? Uci*(w0-tom[ia-1,ja]) : Uci*(tom[ia+1,ja]-w0)) +
                (Ucj >= 0.0f0 ? Ucj*(w0-tom[ia,ja-1]) : Ucj*(tom[ia,ja+1]-w0))
+        if TURB_ADVECTION_EXP && nonorth != Int32(1)
+            # LUDWIG_TURB_ADVECTION=exponential (opt-in): the face coefficients of the implicit kernels, D B(U/D). Written
+            # as the advection term that, less the diffusion Dk and Dw above, gives sum_nb D_nb B(P_nb) (k0 - k_nb); the
+            # equations this sweep reports (raw_equations) are then those the Newton march solves.
+            ivx = 1.0f0/vol[i,j]
+            gE = SfE/dnE*ivx; gW = SfW/dnW*ivx; gN = SfN/dnN*ivx; gS = SfS/dnS*ivx
+            DE = (nu+σk*nfE)*gE; DW = (nu+σk*nfW)*gW; DN = (nu+σk*nfN)*gN; DS = (nu+σk*nfS)*gS
+            advk = (_turb_expcoef(DE,Uci)-DE)*(k0-tk[ia+1,ja]) + (_turb_expcoef(DW,-Uci)-DW)*(k0-tk[ia-1,ja]) +
+                   (_turb_expcoef(DN,Ucj)-DN)*(k0-tk[ia,ja+1]) + (_turb_expcoef(DS,-Ucj)-DS)*(k0-tk[ia,ja-1])
+            DE = (nu+σw*nfE)*gE; DW = (nu+σw*nfW)*gW; DN = (nu+σw*nfN)*gN; DS = (nu+σw*nfS)*gS
+            advw = (_turb_expcoef(DE,Uci)-DE)*(w0-tom[ia+1,ja]) + (_turb_expcoef(DW,-Uci)-DW)*(w0-tom[ia-1,ja]) +
+                   (_turb_expcoef(DN,Ucj)-DN)*(w0-tom[ia,ja+1]) + (_turb_expcoef(DS,-Ucj)-DS)*(w0-tom[ia,ja-1])
+        end
         dtl = dtf[i,j]
         if nonorth == Int32(1)
             # Cross diffusion is explicit; retain a conservative scalar clock.
@@ -3078,7 +3091,7 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
         end
         # Menter SST eddy-viscosity DEFINITION nut = a1·k/max(a1·ω, S·F2) — the limiter must gate
         # the EXPORTED nut, not just production (mirrors the plain solver line-for-line)
-        nueq = a1*kn/max(a1*wn, (keps <= 0.0f0 ? slim : Ssr)*F2)
+        nueq = a1*kn/_sst_limiter_max(a1*wn, (keps <= 0.0f0 ? slim : Ssr)*F2)
         nutl[ia,ja] = nueq
         if lag == Int32(1)
             # LAG equation (Olsen-Coakley): D nu_hat/Dt = a0*omega*(nu_eq - nu_hat), a0=0.35 —

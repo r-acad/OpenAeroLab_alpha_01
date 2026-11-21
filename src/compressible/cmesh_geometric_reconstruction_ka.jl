@@ -222,10 +222,13 @@ end
     if KINETIC_FLUX_VARIANT==2||KINETIC_FLUX_VARIANT==4
         l,r=_lowmach_face_states(l,r,drot)
     elseif KINETIC_FLUX_VARIANT==5
-        l,r=_lowmach_shear_face_states(l,r,drot,nx,ny)
+        l,r=_lowmach_shear_entropy_face_states(l,r,drot,nx,ny)
     elseif KINETIC_FLUX_VARIANT==13
-        l,r=_lowmach_shear_face_states(l,r,drot,nx,ny)
+        l,r=_lowmach_shear_entropy_face_states(l,r,drot,nx,ny)
         return _fvflux_lattice_tscaled(l[1],l[2],l[3],l[4],r[1],r[2],r[3],r[4],nx,ny,S,cxa,cya,cza,wa,drot)
+    elseif KINETIC_FLUX_VARIANT==14
+        l,r=_lowmach_shear_entropy_face_states(l,r,drot,nx,ny)
+        return _fvflux_lattice_ownframe(l[1],l[2],l[3],l[4],r[1],r[2],r[3],r[4],nx,ny,S,cxa,cya,cza,wa,drot)
     end
     (KINETIC_FLUX_VARIANT==3||KINETIC_FLUX_VARIANT==4) && return _fvflux_efm(l[1],l[2],l[3],l[4],r[1],r[2],r[3],r[4],nx,ny,S,drot)
     _fvflux_normal6(l[1],l[2],l[3],l[4],l[1],l[2],l[3],l[4],l[1],l[2],l[3],l[4],

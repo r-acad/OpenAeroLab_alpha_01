@@ -438,7 +438,18 @@ end
         0,           g1*nx,              g1*ny,              (1+g1)*un)
 end
 
-# |A| (unit normal) at the arithmetic-average state, eigenvalues floored at delta*(|un|+c).
+# Development switch (environment LUDWIG_PRECOND_LINEAR_DELTA at load): the floor of the linear waves (entropy and
+# shear, eigenvalue |un|) of the Roe blocks below, as a fraction of |un|+c, set apart from the acoustic waves' delta.
+# Unset or empty: the same floor as the acoustic waves, bit for bit as before. 0 gives the linear waves their exact |un|,
+# a preconditioner consistent with fluxes that do not damp them on faces along the flow (plain Roe, AUSM+-up). A value
+# that is not a number in [0, 1] is refused at load.
+const PRECOND_LINEAR_DELTA = let v = strip(get(ENV, "LUDWIG_PRECOND_LINEAR_DELTA", ""))
+    isempty(v) ? -1.0 : (x = tryparse(Float64, v); x !== nothing && 0 <= x <= 1 ? x :
+        throw(ArgumentError("LUDWIG_PRECOND_LINEAR_DELTA must be a number in [0, 1], got \"$v\"")))
+end
+
+# |A| (unit normal) at the arithmetic-average state, eigenvalues floored at delta*(|un|+c) (the linear waves at
+# PRECOND_LINEAR_DELTA*(|un|+c) when that switch is set).
 @inline function _newton_roe_abs(ql,qr,nx,ny,g1,delta)
     B=eltype(ql)
     rl=ql[1];ul=ql[2]/rl;vl=ql[3]/rl;Hl=(ql[4]+g1*(ql[4]-rl*(ul*ul+vl*vl)/2))/rl
@@ -446,7 +457,8 @@ end
     u=(ul+ur)/2;v=(vl+vr)/2;H=(Hl+Hr)/2;q2=u*u+v*v
     c=sqrt(max(g1*(H-q2/2),B(1e-12)));un=u*nx+v*ny
     floor=delta*(abs(un)+c)
-    l1=max(abs(un),floor);l2=max(abs(un+c),floor);l3=max(abs(un-c),floor)
+    l1=max(abs(un),PRECOND_LINEAR_DELTA<0 ? floor : B(PRECOND_LINEAR_DELTA)*(abs(un)+c))
+    l2=max(abs(un+c),floor);l3=max(abs(un-c),floor)
     a=(l2+l3)/2-l1;b=(l2-l3)/2
     R1=SVector{4,B}(1,u,v,H);N=SVector{4,B}(0,nx,ny,un)
     L1=SVector{4,B}(q2/2,-u,-v,1);Mv=SVector{4,B}(-un,nx,ny,0)
