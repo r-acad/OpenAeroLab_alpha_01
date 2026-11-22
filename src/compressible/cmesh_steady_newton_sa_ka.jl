@@ -23,6 +23,29 @@ const _SA_CB1=0.1355;const _SA_SIGMA=2/3;const _SA_CB2=0.622;const _SA_KAPPA=0.4
 const _SA_CW2=0.3;const _SA_CW3=2.0;const _SA_CV1=7.1;const _SA_CT3=1.2;const _SA_CT4=0.5;const _SA_CV2=0.7;const _SA_CV3=0.9
 const _SA_CW1=_SA_CB1/_SA_KAPPA^2+(1+_SA_CB2)/_SA_SIGMA
 const _SA_FLOOR=1e-12
+# Opt-in compressibility correction (the "SA-comp" of the NASA Turbulence Modeling Resource; Spalart, AIAA 2000-2306): the
+# sink  -C5 nt^2 / a^2 (du_i/dx_j)(du_i/dx_j)  on the right-hand side, a the local speed of sound, C5 = 3.5 in the reference.
+# It lowers the eddy viscosity of compressible shear layers (of the order of 0.26 (dU/a)^2 of the production in a mixing
+# layer) and is a few per cent of the production in an attached transonic boundary layer.
+# Development switch (environment LUDWIG_SA_COMP at load): the default C5 of set_newton_sa!. Unset, empty or 0: off, bit
+# for bit as before. A value that is not a non-negative number is refused at load.
+const SA_COMP_C5 = let v = strip(get(ENV, "LUDWIG_SA_COMP", ""))
+    isempty(v) ? 0.0 : (x = tryparse(Float64, v); x !== nothing && isfinite(x) && x >= 0 ? x :
+        throw(ArgumentError("LUDWIG_SA_COMP must be a non-negative number (the constant C5; 3.5 in the reference), got \"$v\"")))
+end
+const SA_COMP_ENV_SET = !isempty(strip(get(ENV, "LUDWIG_SA_COMP", "")))
+const SA_COMP_MACH = 0.6
+
+"""
+    newton_sa_comp_default(mach) -> Float64
+
+The constant C5 a driver should pass to `set_newton_sa!(s; comp=...)` for a free-stream Mach number: the value of the
+environment variable LUDWIG_SA_COMP when it is set (0 turns the correction off), otherwise 3.5 from Mach 0.6 up and 0
+below. Without the correction the steady transonic flow over an airfoil stays globally stable at incidences where it
+buffets (NACA 0012, Mach 0.76: the buffet mode crosses at 3.3 deg with it and never without it; 22 Nov 2026). The
+library's own default (`set_newton_sa!` without `comp`) stays the standard model; a driver opts in by calling this.
+"""
+newton_sa_comp_default(mach::Real) = SA_COMP_ENV_SET ? SA_COMP_C5 : (mach >= SA_COMP_MACH ? 3.5 : 0.0)
 
 "fv1 of the SA model at chi = nt / nu."
 @inline _sa_fv1(chi)=(c3=chi*chi*chi;c3/(c3+oftype(chi,_SA_CV1)^3))
@@ -33,7 +56,7 @@ const _SA_FLOOR=1e-12
     @Const(nt),@Const(rho),@Const(T),@Const(ux),@Const(uy),
     @Const(Six),@Const(Siy),@Const(Sjx),@Const(Sjy),@Const(vol),@Const(wdist),@Const(gammat),
     @Const(mxxi),@Const(myxi),@Const(mxet),@Const(myet),@Const(dE),@Const(dW),@Const(dN),@Const(dS),
-    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32,cb2split::Int32)
+    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32,cb2split::Int32,c5g)
     i,j=@index(Global,NTuple)
     @inbounds if i<=NI&&j<=NJ
         ia=i+g;ja=j+g
@@ -76,6 +99,13 @@ const _SA_FLOOR=1e-12
         else
             dg[i,j]=lin;s=P+lin*n0-D0
         end
+        if c5g>z
+            # SA-comp: the sink cc nt^2, cc = C5 / a^2 (du_i/dx_j)(du_i/dx_j) with a^2 = gamma R T (c5g = C5 / (gamma R)), in
+            # Newton form (2 cc nt0 on the diagonal, cc nt0^2 in the source: non-negative)
+            dudx=(duxi*yet-duet*yxi)/J;dvdy=(-dvxi*xet+dvet*xxi)/J
+            cc=c5g/T[ia,ja]*(dudx*dudx+dudy*dudy+dvdx*dvdx+dvdy*dvdy)
+            dg[i,j]+=2*cc*n0;s+=cc*n0*n0
+        end
         iv=1/vol[i,j]
         SfE=hypot(Six[i+1,j],Siy[i+1,j]);SfW=hypot(Six[i,j],Siy[i,j])
         SfN=hypot(Sjx[i,j+1],Sjy[i,j+1]);SfS=hypot(Sjx[i,j],Sjy[i,j])
@@ -109,14 +139,14 @@ const _SA_FLOOR=1e-12
 end
 
 "Settings and work arrays of a solver registered for SA (stencil geometry and the arrays of the residual probe)."
-struct NewtonSAState{G,C,Q};geo::G;coef::C;scal::Q;nut_ratio::Float64;cb2::Symbol;end
+struct NewtonSAState{G,C,Q};geo::G;coef::C;scal::Q;nut_ratio::Float64;cb2::Symbol;comp::Float64;end
 const _NEWTON_SA=WeakKeyDict{Any,Any}()
 
 "True when `s` was registered for the Spalart-Allmaras model by set_newton_sa!."
 newton_sa_on(s)=haskey(_NEWTON_SA,s)
 
 """
-    set_newton_sa!(s; nut_ratio=3.0, cb2=:source) -> s
+    set_newton_sa!(s; nut_ratio=3.0, cb2=:source, comp=SA_COMP_C5) -> s
 
 Register the prepared solver `s` (SST settings on, see set_sst_ka!) for the Spalart-Allmaras model of the Newton march:
 the turbulence step of newton_rans_step! and newton_pair_step! then solves SA instead of SST. Sets the free-stream
@@ -125,18 +155,21 @@ functions) and before newton_pair_build or newton_time_load!.
 `cb2`: the discrete form of the cb2 term. `:source` (the first form, 18 Nov 2026): cb2/sigma |grad nt|^2 from central
 differences as an explicit source beside the (nu + nt)/sigma diffusion. `:split` (19 Nov 2026): the form of CFL3D and
 FUN3D, (1+cb2)/sigma div((nu+nt) grad nt) - cb2/sigma (nu+nt) lap nt, implicit (negative neighbour coefficients explicit).
+`comp`: the constant C5 of the compressibility correction (SA-comp; 3.5 in the reference); 0 (the default unless the
+environment variable LUDWIG_SA_COMP is set at load) leaves the standard model, bit for bit.
 """
-function set_newton_sa!(s::KSol;nut_ratio::Real=3.0,cb2::Symbol=:source)
+function set_newton_sa!(s::KSol;nut_ratio::Real=3.0,cb2::Symbol=:source,comp::Real=SA_COMP_C5)
     cb2 in (:source,:split)||throw(ArgumentError("cb2 must be :source or :split"))
     s.sst||throw(ArgumentError("SA uses the eddy-viscosity path of the SST solver: call set_sst_ka! first"))
     s.keps==0&&s.rhok==Int32(0)&&s.earsm==Int32(0)&&s.lag==Int32(0)||
         throw(ArgumentError("SA needs the plain eddy-viscosity solver (no k-epsilon, -2/3 rho k stress, EARSM or lag model)"))
     nut_ratio>0||throw(ArgumentError("nut_ratio must be positive"))
+    isfinite(comp)&&comp>=0||throw(ArgumentError("comp (the SA-comp constant C5) must be a non-negative number"))
     R=eltype(s.rho);nt_inf=Float64(nut_ratio)*Float64(s.nu_lam);nut_inf=nt_inf*_sa_fv1(Float64(nut_ratio))
     s.k_inf=R(nt_inf);s.w_inf=R(nt_inf/nut_inf)
     fill!(s.tk,s.k_inf);fill!(s.tom,s.w_inf);fill!(s.nut,R(nut_inf));fill!(s.tnl,R(nut_inf))
     scal=NewtonScalar(ntuple(_->similar(s.dtf),8)...,Int32[],0)
-    _NEWTON_SA[s]=NewtonSAState(_newton_pair_sst_geo(s),newton_sst_init(s),scal,Float64(nut_ratio),cb2)
+    _NEWTON_SA[s]=NewtonSAState(_newton_pair_sst_geo(s),newton_sst_init(s),scal,Float64(nut_ratio),cb2,Float64(comp))
     _newton_sst_bc!(s)
     s
 end
@@ -145,7 +178,8 @@ function _newton_sa_coeffs!(s::KSol,c::NewtonSST,q::NewtonPairSSTGeo)
     _k_newton_sa_coeffs!(s.backend)(c.akW,c.akE,c.akS,c.akN,c.dk,c.sk,c.sf2,
         s.tk,s.rho,s.T,s.ux,s.uy,s.Six,s.Siy,s.Sjx,s.Sjy,s.vol,s.wdist,s.gammat,
         q.xxi,q.yxi,q.xet,q.yet,q.dE,q.dW,q.dN,q.dS,s.nu_lam,s.rho_inf,s.suth,s.air_sutherland,
-        Int32(s.NI),Int32(s.NJ),Int32(s.g),Int32(_NEWTON_SA[s].cb2===:split);ndrange=(s.NI,s.NJ))
+        Int32(s.NI),Int32(s.NJ),Int32(s.g),Int32(_NEWTON_SA[s].cb2===:split),
+        eltype(c.dk)(_NEWTON_SA[s].comp/((1+2/(3+Float64(s.drot)))*Float64(_gas_cs2(eltype(s.rho)))));ndrange=(s.NI,s.NJ))
 end
 function _newton_sa_system!(s::KSol,c::NewtonSST,q,invdt)
     _k_newton_sst_system!(s.backend)(q.cW,q.cE,q.cS,q.cN,q.cP,q.rhs,c.akW,c.akE,c.akS,c.akN,c.dk,c.sk,s.tk,invdt,
