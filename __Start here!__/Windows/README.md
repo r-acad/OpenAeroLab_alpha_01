@@ -6,6 +6,9 @@
    automatically. Choose **Y** to install the verified Julia runtime privately, or
    **N** to install Julia 1.13 or later yourself and rerun setup. Setup then downloads, precompiles and checks the
    required web, solver and reporting packages. Wait for **Setup complete**.
+   Lines such as `GKS: cairoplugin.dll: can't load library, error 126` printed
+   while packages precompile are harmless: setup then checks the PNG and SVG
+   exports and reports `Verified GR PNG and SVG exports`.
 3. Double-click **`OpenAeroLab.cmd`** in this folder. The default browser opens
    when the local server is ready. Keep its console open while working.
 

@@ -112,6 +112,13 @@ see [CUDA.jl's installation guide](https://cuda.juliagpu.org/stable/installation
 Do not disable TLS verification to work around a corporate proxy; configure its
 trusted certificates for Julia/your system and rerun setup.
 
+On Windows, the precompilation of Plots can print
+`GKS: cairoplugin.dll: can't load library, error 126 (0x7e)` and the same line for
+`svgplugin.dll`. These lines are harmless. GR's plugin loader prints them in the
+precompilation process, which lacks the `PATH` addition that verification and the
+solvers apply at run time ([gr_runtime.jl](gr_runtime.jl)). Verification then writes
+a PNG and an SVG with GR and reports `Verified GR PNG and SVG exports`.
+
 ## Windows extraction and interrupted setup
 
 The Windows installer verifies the complete Julia ZIP before extracting it. It
