@@ -34,7 +34,8 @@ solve_coupled_polar_viscal for the airfoil's values at the incidence's value) in
 (dual_airfoil) and/or the dual incidence `alpha` (dual_scalar). The plain solution is first re-solved from `result` as the solver's
 own continuation seed (to recover its converged BL state); it must reproduce result.cl within `cl_match_tol`.
 Returns (cl, cm: duals; converged::Bool; cl_mismatch: |re-solve C_L - result.cl|; iterations: derivative iterations;
-change: the last relative change of the derivative parts; status::Symbol).
+change: the last relative change of the derivative parts; status::Symbol; state: the converged dual BL state and flow: its
+flow parameters, from which any other functional of the solution takes its derivatives, e.g. viscal_side_cf).
 """
 function viscal_derivatives(
     afd::Airfoil,
@@ -53,7 +54,8 @@ function viscal_derivatives(
     D64 = _ptype(Float64, _ntype(afd.x, alpha)); D32 = _ptype(Float32, D64)
     af = Airfoil(afd.name, jx_value(afd.x), jx_value(afd.y)); a0 = Float64(jx_value(alpha))
     re = float(reynolds); nc = float(ncrit)
-    fail(st, mis=NaN) = (cl = D64(NaN), cm = D64(NaN), converged = false, cl_mismatch = mis, iterations = 0, change = NaN, status = st)
+    fail(st, mis=NaN) = (cl = D64(NaN), cm = D64(NaN), converged = false, cl_mismatch = mis, iterations = 0, change = NaN, status = st,
+                         state = nothing, flow = nothing)
 
     # 1. the plain setup at this incidence, as _solve_coupled_case_viscal_impl
     inv = solve_inviscid_case(af, a0)
@@ -150,5 +152,23 @@ function viscal_derivatives(
     cl, cm, _ = _clcalc_from_surface_speed(inv_d.xnode, inv_d.ynode, qvis_of(st), alpha;
         xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = 0.0)
     return (cl = cl, cm = cm, converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
-            status = change < deriv_tol ? :converged : :derivatives_not_settled)
+            status = change < deriv_tol ? :converged : :derivatives_not_settled, state = st, flow = flowp)
+end
+
+"""
+    viscal_side_cf(state, is; flow, model=BLModelParams()) -> (xi, cf)
+
+Arc length from the stagnation point and skin-friction coefficient at the surface stations of side `is` (1 upper, 2 lower) of a
+VISCAL boundary-layer state, by the same closure as the solver's result export (_viscal_to_surface). Generic: on the dual state of
+viscal_derivatives both carry derivatives.
+"""
+function viscal_side_cf(state::ViscalBLState, is::Int; flow::BLFlowParams, model::BLModelParams = BLModelParams())
+    n = state.iblte[is] - 1
+    xi = [state.xssi[k + 1, is] for k in 1:n]
+    cf = map(1:n) do k
+        mode = _viscal_station_mode(state, k + 1, is)
+        ityp = mode == :laminar || mode == :similarity ? :laminar : mode == :wake ? :wake : :turbulent
+        blsecondary_state(_viscal_get_primary(state, k + 1, is), ityp; flow = flow, model = model).cf
+    end
+    return xi, cf
 end
