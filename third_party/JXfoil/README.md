@@ -118,6 +118,20 @@ Notes:
 - **Near stall the viscous solution can have several branches.** A very large derivative there indicates a fragile solution, close to a fold.
 - **Tests:** in `test/runtests.jl`.
 
+## Plain flap
+
+`deflect_flap(af, xhinge, delta_deg; yhinge=0.5, narc=12)` returns the airfoil with a plain flap deflected by `delta_deg` degrees (positive: trailing edge down) about a hinge at `x = xhinge`. As in XFOIL's GDES FLAP command, the hinge sits at mid-thickness by default. The gap on the opening side is closed by a circular arc, and the surfaces on the closing side are cut where they cross.
+
+It accepts dual coordinates (`dual_airfoil`), so derivatives of a flapped solution with respect to the unflapped shape work as above:
+
+```julia
+afd = dual_airfoil(af, dX, dY)
+r = solve_inviscid_case(deflect_flap(afd, 0.70, 30.0), 5.0)
+jx_gradient(r.cl)
+```
+
+Near the extreme lift with a large deflection the viscous solution can jump between branches. Panel distributions close to XFOIL's usual 160 panels behave better than very fine ones.
+
 ## Front end
 
 Launch the local web front end from the repository root:

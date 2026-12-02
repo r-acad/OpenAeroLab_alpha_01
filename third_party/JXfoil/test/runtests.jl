@@ -41,6 +41,23 @@ end
     @test isapprox(jx_gradient(g.cl)[2], slope; rtol = 0.005)
 end
 
+@testset "plain flap (deflect_flap)" begin
+    a12 = naca4_airfoil(12)
+    @test deflect_flap(a12, 0.7, 0.0) === a12
+    up = deflect_flap(a12, 0.7, 30.0); dn = deflect_flap(a12, 0.7, -30.0)
+    # the trailing edge (x 1, y about 0) turns about the hinge (0.7, mid-thickness 0): to x 0.7 + 0.3 cos 30, y -0.3 sin 30
+    k = argmin(up.y)
+    @test isapprox(up.x[k], 0.7 + 0.3 * cosd(30); atol = 3e-3) && isapprox(up.y[k], -0.3 * sind(30); atol = 3e-3)
+    @test abs(maximum(dn.y) + minimum(up.y)) < 1e-9          # a symmetric section: -30 deg is the mirror of +30 deg
+    @test all(isfinite, up.x) && all(isfinite, up.y) && length(up.x) > length(a12.x) - 10
+    # generic in the number type: the derivative of the deflected outline (a thickness scaling) equals the plain difference
+    n12 = length(a12.x); d = dual_airfoil(a12, zeros(n12, 1), reshape(a12.y, n12, 1)); dd = deflect_flap(d, 0.7, 30.0)
+    h = 1e-6; p = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 + h)), 0.7, 30.0); m = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 - h)), 0.7, 30.0)
+    @test length(p.y) == length(dd.y) == length(m.y)
+    @test maximum(abs.(first.(jx_gradient.(dd.y)) .- (p.y .- m.y) ./ (2h))) < 1e-5
+    @test maximum(abs.(jx_value.(dd.y) .- up.y)) < 1e-12
+end
+
 # Last (it redefines JXfoil's precision map for the rest of this process): with the Float32 regions run in Float64, central
 # differences are clean, and the inviscid dual derivatives must match them closely.
 @testset "inviscid derivatives against central differences (verification precision)" begin

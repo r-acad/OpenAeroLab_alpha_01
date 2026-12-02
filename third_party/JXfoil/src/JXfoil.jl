@@ -8,6 +8,7 @@ export Airfoil,
     jx_gradient,
     viscal_derivatives,
     viscal_side_cf,
+    deflect_flap,
     BLClosureState,
     BLFlowParams,
     BLKinematicState,
@@ -76,6 +77,7 @@ include("xfoil_blsys.jl")
 include("xfoil_io.jl")
 include("viscous_derivatives.jl")
 include("derivatives.jl")
+include("flap.jl")
 include("makie_plots.jl")
 
 end
