@@ -56,6 +56,20 @@ end
     @test length(p.y) == length(dd.y) == length(m.y)
     @test maximum(abs.(first.(jx_gradient.(dd.y)) .- (p.y .- m.y) ./ (2h))) < 1e-5
     @test maximum(abs.(jx_value.(dd.y) .- up.y)) < 1e-12
+    # arc = :inscribed: the hinge at the centre of the circle inscribed on the hinge line, the opening side along that circle
+    x12, y12 = a12.x, a12.y; il = argmin(x12); xu = x12[il:-1:1]; yu = y12[il:-1:1]; xl = x12[il:end]; yl = y12[il:end]
+    yc, r, tu, tl = JXfoil._inscribed_on_line(xu, yu, xl, yl, 0.7)
+    @test abs(yc) < 1e-12                                                    # a symmetric section: the centre on the chord
+    @test isapprox(JXfoil._nearest_on_polyline(xu, yu, 0.7, yc)[1], r; atol = 1e-12) && isapprox(JXfoil._nearest_on_polyline(xl, yl, 0.7, yc)[1], r; atol = 1e-12)
+    @test r < JXfoil._surface_y_at(xu, yu, 0.7)                              # inscribed: below the half thickness on the line
+    ui = deflect_flap(a12, 0.7, 30.0; arc = :inscribed); di = deflect_flap(a12, 0.7, -30.0; arc = :inscribed)
+    @test abs(maximum(di.y) + minimum(ui.y)) < 1e-12
+    # no kink on the opening side: the largest turning per node near the hinge (upper side) is the arc's own step, 30/12 deg
+    turn(f, k) = rad2deg(abs(atan((f.y[k+1]-f.y[k])*(f.x[k]-f.x[k-1]) - (f.x[k+1]-f.x[k])*(f.y[k]-f.y[k-1]), (f.x[k+1]-f.x[k])*(f.x[k]-f.x[k-1]) + (f.y[k+1]-f.y[k])*(f.y[k]-f.y[k-1]))))
+    @test maximum(turn(ui, k) for k in 2:length(ui.x)-1 if abs(ui.x[k] - 0.7) < 0.08 && ui.y[k] > 0) < 2.5 + 1e-6
+    ddi = deflect_flap(d, 0.7, 30.0; arc = :inscribed)
+    pi_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 + h)), 0.7, 30.0; arc = :inscribed); mi_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 - h)), 0.7, 30.0; arc = :inscribed)
+    @test length(pi_.y) == length(ddi.y) == length(mi_.y) && maximum(abs.(first.(jx_gradient.(ddi.y)) .- (pi_.y .- mi_.y) ./ (2h))) < 1e-6
 end
 
 # Last (it redefines JXfoil's precision map for the rest of this process): with the Float32 regions run in Float64, central

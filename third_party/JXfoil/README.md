@@ -120,7 +120,10 @@ Notes:
 
 ## Plain flap
 
-`deflect_flap(af, xhinge, delta_deg; yhinge=0.5, narc=12)` returns the airfoil with a plain flap deflected by `delta_deg` degrees (positive: trailing edge down) about a hinge at `x = xhinge`. As in XFOIL's GDES FLAP command, the hinge sits at mid-thickness by default. The gap on the opening side is closed by a circular arc, and the surfaces on the closing side are cut where they cross.
+`deflect_flap(af, xhinge, delta_deg; arc=:xfoil, yhinge=0.5, narc=12)` returns the airfoil with a plain flap deflected by `delta_deg` degrees (positive: trailing edge down) about a hinge on the line `x = xhinge`. The surfaces on the closing side are cut where they cross. The `arc` keyword selects the construction on the opening side:
+
+- `arc=:inscribed`: the hinge is the centre of the circle inscribed in the section on the hinge line, touching both surfaces. The control surface's nose is that circle, so the opening side follows it from the tangent point and joins both surfaces without a kink. This is the geometrically consistent choice for a control surface.
+- `arc=:xfoil` (default, as XFOIL's GDES FLAP): the hinge at `yhinge` of the local thickness, with an arc from the surface point on the hinge line. That arc is neither inscribed nor tangent to the surfaces.
 
 It accepts dual coordinates (`dual_airfoil`), so derivatives of a flapped solution with respect to the unflapped shape work as above:
 
