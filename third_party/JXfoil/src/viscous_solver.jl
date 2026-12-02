@@ -13,25 +13,25 @@ struct SurfaceStations
     ue::Vector{Float64}
 end
 
-struct BLStagnationPoint
+struct BLStagnationPoint{T<:Real}   # (2 Dec 2026) T: Float64, or a dual of Float64 (dual_support.jl)
     ist::Int
-    sst::Float64
-    sst_go::Float64
-    sst_gp::Float64
+    sst::T
+    sst_go::T
+    sst_gp::T
 end
 
-struct BLSideTopology
+struct BLSideTopology{T<:Real}
     side::Symbol
     ipan::Vector{Int}
     vti::Vector{Float64}
-    xssi::Vector{Float64}
+    xssi::Vector{T}
 end
 
-struct BLTopology
-    s::Vector{Float64}
-    stagnation::BLStagnationPoint
-    upper::BLSideTopology
-    lower::BLSideTopology
+struct BLTopology{T<:Real}
+    s::Vector{T}
+    stagnation::BLStagnationPoint{T}
+    upper::BLSideTopology{T}
+    lower::BLSideTopology{T}
 end
 
 struct BLSystemTopology
@@ -2015,7 +2015,7 @@ function _setexp_ratio(ds1::Real, smax::Real, nn::Integer)
     nn >= 2 || throw(ArgumentError("SETEXP requires at least 2 points"))
 
     T = promote_type(typeof(ds1), typeof(smax))
-    T <: AbstractFloat || (T = Float64)
+    (T <: AbstractFloat || T <: _Dual) || (T = Float64)   # (2 Dec 2026) duals keep their type
 
     nex = nn - 1
     nex == 1 && throw(ArgumentError("SETEXP cannot fill array with one interval"))
@@ -2053,7 +2053,7 @@ function _setexp_ratio(ds1::Real, smax::Real, nn::Integer)
     return ratio
 end
 
-function _setexp_residual(ratio::T, ds1::T, smax::T, nn::Integer) where {T<:AbstractFloat}
+function _setexp_residual(ratio::T, ds1::T, smax::T, nn::Integer) where {T<:Real}
     nex = nn - 1
     sigma = smax / ds1
     rnex = T(nex)
@@ -2062,7 +2062,7 @@ function _setexp_residual(ratio::T, ds1::T, smax::T, nn::Integer) where {T<:Abst
     return sigman^rni - sigma^rni
 end
 
-function _setexp_array(ds1::T, ratio::T, nn::Integer) where {T<:AbstractFloat}
+function _setexp_array(ds1::T, ratio::T, nn::Integer) where {T<:Real}
     s = zeros(T, nn)
     ds = ds1
     for i in 2:nn
@@ -2126,8 +2126,9 @@ function _xfoil_stfind_f32(inv::CaseResult, q::AbstractVector{<:Real} = inv.qnod
     n == length(q) || throw(ArgumentError("stagnation q length mismatch"))
     n >= 3 || throw(ArgumentError("need at least 3 airfoil nodes for stagnation point"))
 
-    s = _scalc(Float32.(inv.xcp), Float32.(inv.ycp))
-    qf = Float32.(q)
+    F32 = _ptype(Float32, _ntype(inv.xcp, q))    # (2 Dec 2026) Float32, or a dual of Float32
+    s = _scalc(F32.(inv.xcp), F32.(inv.ycp))
+    qf = F32.(q)
 
     ist = 0
     for i in 1:(n - 1)
@@ -2160,7 +2161,7 @@ function _xfoil_stfind_f32(inv::CaseResult, q::AbstractVector{<:Real} = inv.qnod
 
     sst_go = (sst - s[ist + 1]) / dgam
     sst_gp = (s[ist] - sst) / dgam
-    return BLStagnationPoint(ist, Float64(sst), Float64(sst_go), Float64(sst_gp)), s
+    return BLStagnationPoint(ist, _tofp(Float64, sst), _tofp(Float64, sst_go), _tofp(Float64, sst_gp)), s
 end
 
 function _xfoil_iblpan(inv::CaseResult, stag::BLStagnationPoint)
@@ -2212,21 +2213,21 @@ function _xfoil_xicalc(
 end
 
 function _xfoil_xicalc_f32(
-    s::AbstractVector{Float32},
+    s::AbstractVector{<:Real},
     stag::BLStagnationPoint,
     side::BLSideTopology,
 )
     xeps = 1.0f-7 * (s[end] - s[1])
-    sst = Float32(stag.sst)
-    xssi = zeros(Float64, length(side.ipan))
+    sst = _tofp(Float32, stag.sst)                       # (2 Dec 2026) duals keep their derivative parts
+    xssi = zeros(_ptype(Float64, _ntype(s, stag.sst)), length(side.ipan))
     xssi[1] = 0.0
     for ibl in 2:length(side.ipan)
         i = side.ipan[ibl]
         xssi[ibl] =
             if side.side == :upper
-                Float64(max(sst - s[i], xeps))
+                _tofp(Float64, max(sst - s[i], xeps))
             else
-                Float64(max(s[i] - sst, xeps))
+                _tofp(Float64, max(s[i] - sst, xeps))
             end
     end
     return BLSideTopology(side.side, copy(side.ipan), copy(side.vti), xssi)
@@ -2245,7 +2246,7 @@ function _xfoil_bl_topology_f32(inv::CaseResult; q::AbstractVector{<:Real} = inv
     upper0, lower0 = _xfoil_iblpan(inv, stag)
     upper = _xfoil_xicalc_f32(s, stag, upper0)
     lower = _xfoil_xicalc_f32(s, stag, lower0)
-    return BLTopology(Float64.(s), stag, upper, lower)
+    return BLTopology(_tofp(Float64, s), stag, upper, lower)
 end
 
 function _bl_side(topo::BLTopology, side::Symbol)
@@ -2767,7 +2768,7 @@ function _xfoil_stmove_results(
 end
 
 function _surface_gamma_factorization(inv::CaseResult)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, eltype(inv.xnode))   # (2 Dec 2026) Float32, or a dual of Float32
     x = T.(inv.xnode)
     y = T.(inv.ynode)
     n = length(x)
@@ -2885,7 +2886,7 @@ function _pswlin_source_derivatives(
     nw == length(yw) == length(apanel) || throw(ArgumentError("wake derivative length mismatch"))
     nw >= 2 || throw(ArgumentError("wake must contain at least two nodes"))
 
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(xi, yi, nxi, nyi, xw, yw, apanel))   # (2 Dec 2026)
     qopi = T(0.25) / T(pi)
     pi_t = T(pi)
     dzdm = zeros(T, nw)
@@ -3072,7 +3073,7 @@ Cols 1:N    = airfoil surface sources
 Cols N+1:N+NW = wake sources
 """
 function _qdcalc_full(inv::CaseResult, wake_trace)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(inv.xnode, wake_trace.xw))   # (2 Dec 2026)
     geom = _surface_gamma_factorization(inv)
     n = geom.n
     xw = T.(wake_trace.xw)
@@ -3166,8 +3167,8 @@ function _qdcalc_full(inv::CaseResult, wake_trace)
         # PSILIN at wake node for airfoil panels (SIGLIN=.TRUE. equivalent)
         _, dqdg_w, _, dqdm_w = _psilin_source_vortex_derivatives(
             0,
-            Float64(xw[iw]), Float64(yw[iw]),
-            Float64(nxw[iw]), Float64(nyw[iw]),
+            _tofp(Float64, xw[iw]), _tofp(Float64, yw[iw]),
+            _tofp(Float64, nxw[iw]), _tofp(Float64, nyw[iw]),
             geom.x, geom.y, geom.s, geom.apanel;
             scs = geom.te.scs, sds = geom.te.sds,
         )
@@ -3216,7 +3217,7 @@ function _qdcalc_full(inv::CaseResult, wake_trace)
         dij[n + 1, j] = dij[n, j]
     end
 
-    return Float64.(dij)
+    return _tofp(Float64, dij)
 end
 
 function _wake_mass_vector(
@@ -8702,7 +8703,7 @@ function _surface_station_ctau(surface::SurfaceMarchResult, i::Integer)
 end
 
 function _te_gap_geometry(inv::CaseResult)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, eltype(inv.xnode))   # (2 Dec 2026)
     x = T.(inv.xnode)
     y = T.(inv.ynode)
     n = length(x)
@@ -8829,7 +8830,7 @@ function _tesys_interval_system(
 end
 
 function _wake_geometry_cache(inv::CaseResult)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(inv.xnode, inv.alpha_deg))   # (2 Dec 2026)
     x = T.(inv.xnode)
     y = T.(inv.ynode)
     s = _scalc(x, y)
@@ -8875,7 +8876,7 @@ function _psilin_current_normal_derivative(
     n == length(y) == length(s) == length(apanel) == length(q) ||
         throw(ArgumentError("psilin current length mismatch"))
 
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(xi, yi, nxi, nyi, x, y, s, apanel, q, sa, ca))   # (2 Dec 2026)
     pi_t = T(pi)
     qopi = T(0.25) / pi_t
     hopi = T(0.5) / pi_t
@@ -9129,7 +9130,7 @@ end
 
 function _wake_gap_profile(cache, sw::AbstractVector{<:Real})
     nw = length(sw)
-    wgap = zeros(Float64, nw)
+    wgap = zeros(_ptype(Float64, _ntype(cache.xp, sw, cache.gap.ante)), nw)   # (2 Dec 2026)
     cache.gap.sharp && return wgap
 
     xp1 = cache.xp[1]
@@ -9163,7 +9164,7 @@ function _wake_station_trace(
     inv::CaseResult;
     waklen::Float64 = 1.0,
 )
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(inv.xnode, inv.alpha_deg))   # (2 Dec 2026)
     cache = _wake_geometry_cache(inv)
     n = length(cache.x)
     nw = div(n, 8) + 2
@@ -10135,23 +10136,23 @@ Mutable BL state arrays in XFoil layout.
 Index convention: ibl=1 is stagnation, ibl=2..iblte are surface, ibl>iblte are wake.
 IS=1 is upper surface, IS=2 is lower surface.
 """
-mutable struct ViscalBLState
+mutable struct ViscalBLState{T<:Real,C<:Real}   # (2 Dec 2026) T: Float32 or a dual of Float32; C: Float64 or a dual of Float64
     nbl::Vector{Int}           # [2] number of BL stations per side
     iblte::Vector{Int}         # [2] TE station index per side
     itran::Vector{Int}         # [2] transition station per side
-    uedg::Matrix{Float32}     # (max_ibl, 2) edge velocity — Float32 matches Fortran REAL
-    thet::Matrix{Float32}     # (max_ibl, 2) momentum thickness
-    dstr::Matrix{Float32}     # (max_ibl, 2) displacement thickness
-    ctau::Matrix{Float32}     # (max_ibl, 2) shear lag / amplification
-    mass::Matrix{Float32}     # (max_ibl, 2) mass defect = dstr * uedg
-    xssi::Matrix{Float32}     # (max_ibl, 2) arc length coordinate
-    uinv::Matrix{Float32}     # (max_ibl, 2) inviscid edge velocity
-    vti::Matrix{Float32}      # (max_ibl, 2) tangential velocity sign
+    uedg::Matrix{T}     # (max_ibl, 2) edge velocity — Float32 matches Fortran REAL
+    thet::Matrix{T}     # (max_ibl, 2) momentum thickness
+    dstr::Matrix{T}     # (max_ibl, 2) displacement thickness
+    ctau::Matrix{T}     # (max_ibl, 2) shear lag / amplification
+    mass::Matrix{T}     # (max_ibl, 2) mass defect = dstr * uedg
+    xssi::Matrix{T}     # (max_ibl, 2) arc length coordinate
+    uinv::Matrix{T}     # (max_ibl, 2) inviscid edge velocity
+    vti::Matrix{T}      # (max_ibl, 2) tangential velocity sign
     ipan::Matrix{Int}         # (max_ibl, 2) panel index
     isys::Matrix{Int}         # (max_ibl, 2) system line number
     nsys::Int                 # total system size
-    cl::Float64               # current viscous lift coefficient (Fortran global CL)
-    wgap::Vector{Float32}     # wake gap displacement
+    cl::C               # current viscous lift coefficient (Fortran global CL)
+    wgap::Vector{T}     # wake gap displacement
 end
 
 @inline function _viscal_state_capacity(inv::CaseResult, nw::Integer = 0)
@@ -10529,8 +10530,9 @@ function _viscal_blsolv!(
     ivte1::Int,              # system line at upper TE
     ivz_target::Int;         # system line for lower wake entry (VZ target)
     sspan::Real = 2.0,    # S(N)-S(1) total panel arc length
-) where {T<:AbstractFloat}
-    vaccel = T(0.01)  # acceleration parameter (matches XFoil VACCEL)
+    vaccel_value::Real = 0.01,   # (2 Dec 2026) 0: no coupling dropped (exact elimination; the derivative restart)
+) where {T<:Real}
+    vaccel = T(vaccel_value)  # acceleration parameter (matches XFoil VACCEL)
     vacc1 = vaccel
     sspan_t = max(abs(T(sspan)), T(1e-7))
     vacc2 = vaccel * T(2) / sspan_t
@@ -11026,13 +11028,13 @@ Port of XFoil's xbl.f UPDATE subroutine.
 """
 function _viscal_update!(
     state::ViscalBLState,
-    vdel::Array{Float64,3},
-    dij::Matrix{Float64},
+    vdel::AbstractArray{<:Real,3},
+    dij::AbstractMatrix{<:Real},
     inv::CaseResult,
-    alpha_deg::Float64;
+    alpha_deg::Real;
     flow::BLFlowParams,
 )
-    FT = Float32
+    FT = eltype(state.uedg)   # (2 Dec 2026) Float32, or a dual of Float32
     alfa = FT(alpha_deg) * FT(π) / FT(180.0)
     sa = sin(alfa)
     ca = cos(alfa)
@@ -11159,7 +11161,7 @@ function _viscal_update!(
     ntotal = FT(state.nbl[1] + state.nbl[2])
     rmsbl = sqrt(rmsbl / max(FT(4.0) * ntotal, FT(1.0)))
 
-    state.cl = Float64(cl_old + rlx * dac)
+    state.cl = _tofp(Float64, cl_old + rlx * dac)
 
     # Second pass: apply underrelaxed changes (Fortran lines 1502-1552)
     hstinv = FT(flow.hstinv)
@@ -11230,7 +11232,7 @@ function _viscal_update!(
         end
     end
 
-    return Float64(rmsbl), Float64(rlx)
+    return _tofp(Float64, rmsbl), _tofp(Float64, rlx)
 end
 
 """
@@ -12339,9 +12341,10 @@ function _viscal_qvfue_gamqv_stmove!(
     topo::BLTopology,
 )
     n = length(inv.qnode)
+    FT = eltype(state.uedg); F64 = _ptype(Float64, FT)   # (2 Dec 2026) the state's precisions (Float32/Float64, or duals of them)
 
     # QVFUE + GAMQV: compute viscous panel velocity qvis = VTI * UEDG
-    qvis = Float32.(inv.qnode)  # start from inviscid as default
+    qvis = FT.(inv.qnode)  # start from inviscid as default
     for is in 1:2
         for ibl in 2:state.nbl[is]
             i = state.ipan[ibl, is]
@@ -12354,7 +12357,8 @@ function _viscal_qvfue_gamqv_stmove!(
     # STFIND: locate the current stagnation point from the updated qvis field.
     stag_new, s = try
         _xfoil_stfind_f32(inv, qvis)
-    catch
+    catch err
+        _dual_rethrow(err, FT)
         # If STFIND fails, still apply Ue clamping and mass update
         _viscal_stmove_clamp!(state)
         return
@@ -12366,10 +12370,10 @@ function _viscal_qvfue_gamqv_stmove!(
     nw = state.nbl[2] - state.iblte[2]
     old_iblte1 = state.iblte[1]
     old_iblte2 = state.iblte[2]
-    xi_te_u_old = Float64(state.xssi[old_iblte1, 1])
-    xi_te_l_old = Float64(state.xssi[old_iblte2, 2])
-    wake_offsets = [Float64(state.xssi[old_iblte2 + iw, 2]) - xi_te_l_old for iw in 1:nw]
-    wake_uinv = [Float32(state.uinv[old_iblte2 + iw, 2]) for iw in 1:nw]
+    xi_te_u_old = F64(state.xssi[old_iblte1, 1])
+    xi_te_l_old = F64(state.xssi[old_iblte2, 2])
+    wake_offsets = [F64(state.xssi[old_iblte2 + iw, 2]) - xi_te_l_old for iw in 1:nw]
+    wake_uinv = [FT(state.uinv[old_iblte2 + iw, 2]) for iw in 1:nw]
     reuse_cached_surface_topology =
         istnew == istold &&
         _viscal_surface_topology_indices_valid(state, 1, n) &&
@@ -12379,40 +12383,40 @@ function _viscal_qvfue_gamqv_stmove!(
         upper_side = BLSideTopology(
             :upper,
             Int.(state.ipan[1:old_iblte1, 1]),
-            Float64.(state.vti[1:old_iblte1, 1]),
-            zeros(Float64, old_iblte1),
+            Float64.(_primal.(state.vti[1:old_iblte1, 1])),
+            zeros(F64, old_iblte1),
         )
         lower_side = BLSideTopology(
             :lower,
             Int.(state.ipan[1:old_iblte2, 2]),
-            Float64.(state.vti[1:old_iblte2, 2]),
-            zeros(Float64, old_iblte2),
+            Float64.(_primal.(state.vti[1:old_iblte2, 2])),
+            zeros(F64, old_iblte2),
         )
 
         upper_xi = _xfoil_xicalc_f32(s, stag_new, upper_side)
         lower_xi = _xfoil_xicalc_f32(s, stag_new, lower_side)
-        state.xssi[1:old_iblte1, 1] .= Float32.(upper_xi.xssi)
-        state.xssi[1:old_iblte2, 2] .= Float32.(lower_xi.xssi)
+        state.xssi[1:old_iblte1, 1] .= FT.(upper_xi.xssi)
+        state.xssi[1:old_iblte2, 2] .= FT.(lower_xi.xssi)
 
-        xi_te_u_new = Float64(state.xssi[old_iblte1, 1])
-        xi_te_l_new = Float64(state.xssi[old_iblte2, 2])
+        xi_te_u_new = F64(state.xssi[old_iblte1, 1])
+        xi_te_l_new = F64(state.xssi[old_iblte2, 2])
         for iw in 1:nw
             ibl1 = old_iblte1 + iw
             ibl2 = old_iblte2 + iw
-            offset = Float32(wake_offsets[iw])
-            state.xssi[ibl2, 2] = Float32(xi_te_l_new) + offset
+            offset = FT(wake_offsets[iw])
+            state.xssi[ibl2, 2] = FT(xi_te_l_new) + offset
             state.uinv[ibl2, 2] = wake_uinv[iw]
-            state.xssi[ibl1, 1] = Float32(xi_te_u_new) + offset
+            state.xssi[ibl1, 1] = FT(xi_te_u_new) + offset
             state.uinv[ibl1, 1] = wake_uinv[iw]
         end
 
         if nw > 0 && !isempty(state.wgap)
             cache = _wake_geometry_cache(inv)
             wake_sw = [
-                Float64(state.xssi[old_iblte2 + iw, 2]) - xi_te_l_new
+                F64(state.xssi[old_iblte2 + iw, 2]) - xi_te_l_new
                 for iw in 1:nw
             ]
-            state.wgap .= Float32.(_wake_gap_profile(cache, wake_sw))
+            state.wgap .= FT.(_wake_gap_profile(cache, wake_sw))
         end
 
         _viscal_stmove_clamp!(state)
@@ -12439,41 +12443,41 @@ function _viscal_qvfue_gamqv_stmove!(
 
     for ibl in 2:iblte1_new
         state.ipan[ibl, 1] = topo_new.upper.ipan[ibl]
-        state.vti[ibl, 1] = Float32(topo_new.upper.vti[ibl])
-        state.xssi[ibl, 1] = Float32(topo_new.upper.xssi[ibl])
+        state.vti[ibl, 1] = FT(topo_new.upper.vti[ibl])
+        state.xssi[ibl, 1] = FT(topo_new.upper.xssi[ibl])
     end
     for ibl in 2:iblte2_new
         state.ipan[ibl, 2] = topo_new.lower.ipan[ibl]
-        state.vti[ibl, 2] = Float32(topo_new.lower.vti[ibl])
-        state.xssi[ibl, 2] = Float32(topo_new.lower.xssi[ibl])
+        state.vti[ibl, 2] = FT(topo_new.lower.vti[ibl])
+        state.xssi[ibl, 2] = FT(topo_new.lower.xssi[ibl])
     end
 
-    xi_te_u_new = Float64(state.xssi[iblte1_new, 1])
-    xi_te_l_new = Float64(state.xssi[iblte2_new, 2])
+    xi_te_u_new = F64(state.xssi[iblte1_new, 1])
+    xi_te_l_new = F64(state.xssi[iblte2_new, 2])
     for iw in 1:nw
         ipw = n + iw
         ibl1 = iblte1_new + iw
         ibl2 = iblte2_new + iw
-        offset = Float32(wake_offsets[iw])
+        offset = FT(wake_offsets[iw])
 
         state.ipan[ibl2, 2] = ipw
         state.vti[ibl2, 2] = -1.0f0
-        state.xssi[ibl2, 2] = Float32(xi_te_l_new) + offset
+        state.xssi[ibl2, 2] = FT(xi_te_l_new) + offset
         state.uinv[ibl2, 2] = wake_uinv[iw]
 
         state.ipan[ibl1, 1] = ipw
         state.vti[ibl1, 1] = 1.0f0
-        state.xssi[ibl1, 1] = Float32(xi_te_u_new) + offset
+        state.xssi[ibl1, 1] = FT(xi_te_u_new) + offset
         state.uinv[ibl1, 1] = wake_uinv[iw]
     end
 
     if nw > 0 && !isempty(state.wgap)
         cache = _wake_geometry_cache(inv)
         wake_sw = [
-            Float64(state.xssi[iblte2_new + iw, 2]) - xi_te_l_new
+            F64(state.xssi[iblte2_new + iw, 2]) - xi_te_l_new
             for iw in 1:nw
         ]
-        state.wgap .= Float32.(_wake_gap_profile(cache, wake_sw))
+        state.wgap .= FT.(_wake_gap_profile(cache, wake_sw))
     end
 
     for is in 1:2
@@ -12509,7 +12513,7 @@ function _viscal_qvfue_gamqv_stmove!(
                 end
                 # Interpolate gap stations on top
                 dudx = state.xssi[idif+2, 1] > 0 ?
-                    state.uedg[idif+2, 1] / state.xssi[idif+2, 1] : Float32(0)
+                    state.uedg[idif+2, 1] / state.xssi[idif+2, 1] : FT(0)
                 for ibl in (idif+1):-1:2
                     state.ctau[ibl, 1] = state.ctau[idif+2, 1]
                     state.thet[ibl, 1] = state.thet[idif+2, 1]
@@ -12535,7 +12539,7 @@ function _viscal_qvfue_gamqv_stmove!(
                 end
                 # Interpolate gap stations on bottom
                 dudx = state.xssi[idif+2, 2] > 0 ?
-                    state.uedg[idif+2, 2] / state.xssi[idif+2, 2] : Float32(0)
+                    state.uedg[idif+2, 2] / state.xssi[idif+2, 2] : FT(0)
                 for ibl in (idif+1):-1:2
                     state.ctau[ibl, 2] = state.ctau[idif+2, 2]
                     state.thet[ibl, 2] = state.thet[idif+2, 2]
@@ -13143,6 +13147,7 @@ function _viscal_solve(
     capture_separated_fallback::Bool = false,
     separated_fallback_kind::Symbol = :generic,
     separated_fallback_ref = nothing,
+    state_ref = nothing,   # (2 Dec 2026) a Ref: receives a copy of the selected state (the derivative restart starts from it)
 )
     alpha_deg = inv.alpha_deg
 
@@ -13443,6 +13448,7 @@ function _viscal_solve(
     selected_iteration = converged ? niter_done : best_iteration
     selected_residual = converged ? rmsbl : (best_iteration > 0 ? best_residual : rmsbl)
     selection = converged ? :final_state : :best_available_nonconverged
+    isnothing(state_ref) || (state_ref[] = deepcopy(selected_state))
 
     separated_fallback = isnothing(separated_fallback_state) ? nothing :
         build_viscal_result(

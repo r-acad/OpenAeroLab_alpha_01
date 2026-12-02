@@ -1,6 +1,12 @@
 module JXfoil
 
 export Airfoil,
+    JXfoilTag,
+    dual_airfoil,
+    dual_scalar,
+    jx_value,
+    jx_gradient,
+    viscal_derivatives,
     BLClosureState,
     BLFlowParams,
     BLKinematicState,
@@ -59,6 +65,7 @@ export Airfoil,
     save_uiuc_raw_kulfan_comparison_figure,
     save_uiuc_raw_kulfan_shift_figure
 
+include("dual_support.jl")
 include("airfoil_io.jl")
 include("inviscid_solver.jl")
 include("viscous_closure.jl")
@@ -66,6 +73,8 @@ include("viscous_interval.jl")
 include("viscous_solver.jl")
 include("xfoil_blsys.jl")
 include("xfoil_io.jl")
+include("viscous_derivatives.jl")
+include("derivatives.jl")
 include("makie_plots.jl")
 
 end

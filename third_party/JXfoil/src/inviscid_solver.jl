@@ -1,14 +1,20 @@
-struct CaseResult
-    alpha_deg::Float64
-    xcp::Vector{Float64}
-    ycp::Vector{Float64}
-    cp::Vector{Float64}
-    vt::Vector{Float64}
-    cl::Float64
-    cm_c4::Float64
-    xnode::Vector{Float64}
-    ynode::Vector{Float64}
-    qnode::Vector{Float64}
+struct CaseResult{T<:Real}
+    alpha_deg::T
+    xcp::Vector{T}
+    ycp::Vector{T}
+    cp::Vector{T}
+    vt::Vector{T}
+    cl::T
+    cm_c4::T
+    xnode::Vector{T}
+    ynode::Vector{T}
+    qnode::Vector{T}
+    CaseResult{T}(a, xcp, ycp, cp, vt, cl, cm, xnode, ynode, qnode) where {T<:Real} = new{T}(a, xcp, ycp, cp, vt, cl, cm, xnode, ynode, qnode)
+end
+# (2 Dec 2026, dual_support.jl) plain numbers are stored as Float64, as before; with duals every field carries the derivative parts.
+function CaseResult(a, xcp, ycp, cp, vt, cl, cm, xnode, ynode, qnode)
+    S = _airfoil_eltype(_ntype(a, xcp, ycp, cp, vt, cl, cm, xnode, ynode, qnode))
+    return CaseResult{S}(a, xcp, ycp, cp, vt, cl, cm, xnode, ynode, qnode)
 end
 
 const _THIN_AIRFOIL_SAMPLES = 801
@@ -53,7 +59,7 @@ const _XFOIL_LINEAR_SOLVE_PRECISION = Float32
 const _XFOIL_GGCALC_PRECISION = Float32
 const _XFOIL_FORCE_PRECISION = Float32
 
-struct XFoilLUFactorization{T<:AbstractFloat}
+struct XFoilLUFactorization{T<:Real}
     a::Matrix{T}
     indx::Vector{Int}
 end
@@ -239,8 +245,8 @@ function _blend_force_coefficients(
 end
 
 function _xfoil_nodes(airfoil::Airfoil; atol::Float64 = 1.0e-12)
-    x = Float64[]
-    y = Float64[]
+    x = float(eltype(airfoil.x))[]
+    y = float(eltype(airfoil.y))[]
     for i in eachindex(airfoil.x)
         xi = float(airfoil.x[i])
         yi = float(airfoil.y[i])
@@ -254,8 +260,8 @@ function _xfoil_nodes(airfoil::Airfoil; atol::Float64 = 1.0e-12)
 end
 
 function _xfoil_buffer_nodes(airfoil::Airfoil; atol::Float64 = 1.0e-12)
-    x = Float64[]
-    y = Float64[]
+    x = float(eltype(airfoil.x))[]
+    y = float(eltype(airfoil.y))[]
     for i in eachindex(airfoil.x)
         xi = float(airfoil.x[i])
         yi = float(airfoil.y[i])
@@ -288,7 +294,7 @@ function _trisol!(
     b::AbstractVector{T},
     c::AbstractVector{T},
     d::AbstractVector{T},
-) where {T<:AbstractFloat}
+) where {T<:Real}
     n = length(a)
     n == length(b) == length(c) == length(d) ||
         throw(ArgumentError("trisol array size mismatch"))
@@ -309,7 +315,7 @@ function _trisol!(
     return d
 end
 
-function _xfoil_ludcmp!(a::Matrix{T}) where {T<:AbstractFloat}
+function _xfoil_ludcmp!(a::Matrix{T}) where {T<:Real}
     n = size(a, 1)
     n == size(a, 2) || throw(ArgumentError("LU matrix must be square"))
     vv = Vector{T}(undef, n)
@@ -372,7 +378,7 @@ end
 function _xfoil_lu(
     a::AbstractMatrix{<:Real};
     precision::Type{T} = Float64,
-) where {T<:AbstractFloat}
+) where {T<:Real}
     n = size(a, 1)
     n == size(a, 2) || throw(ArgumentError("LU matrix must be square"))
     af = Matrix{T}(undef, n, n)
@@ -389,7 +395,7 @@ function _xfoil_baksub!(
     a::AbstractMatrix{T},
     indx::AbstractVector{Int},
     b::AbstractVector{T},
-) where {T<:AbstractFloat}
+) where {T<:Real}
     n = size(a, 1)
     n == size(a, 2) == length(indx) == length(b) ||
         throw(ArgumentError("LU solve size mismatch"))
@@ -403,7 +409,7 @@ function _xfoil_baksub!(
             for j in ii:(i - 1)
                 s -= a[i, j] * b[j]
             end
-        elseif s != zero(T)
+        elseif _nonzero_any(s)                  # (2 Dec 2026) a zero value with nonzero derivative parts is not skipped
             ii = i
         end
         b[i] = s
@@ -424,13 +430,13 @@ end
 function _xfoil_lu_solve!(
     fac::XFoilLUFactorization{T},
     b::AbstractVector{T},
-) where {T<:AbstractFloat}
+) where {T<:Real}
     return _xfoil_baksub!(fac.a, fac.indx, b)
 end
 
 function _panel_float_type(types::Type...)
     t = promote_type(types...)
-    return t <: AbstractFloat ? t : Float64
+    return (t <: AbstractFloat || t <: _Dual) ? t : Float64
 end
 
 function _spline_interval(ss::Real, s::AbstractVector{<:Real})
@@ -722,7 +728,7 @@ function _xfoil_panel_airfoil(
         isnothing(load_normalize_digits) ? airfoil :
         _xfoil_load_normalized_airfoil(airfoil; digits = load_normalize_digits)
     xb64, yb64 = _xfoil_buffer_nodes(airfoil_in)
-    T = precision
+    T = _ptype(precision, eltype(xb64))
     xb = T.(xb64)
     yb = T.(yb64)
     nb = length(xb)
@@ -1049,7 +1055,7 @@ function _xfoil_panel_airfoil(
     end
 
     if !return_state
-        return Airfoil(airfoil_in.name, Float64.(xnew), Float64.(ynew))
+        return Airfoil(airfoil_in.name, _tofp(Float64, xnew), _tofp(Float64, ynew))
     end
 
     s_final = _scalc(xnew, ynew)
@@ -1671,7 +1677,7 @@ function _psilin_source_vortex_derivatives(
 end
 
 function _surface_source_influence(inv::CaseResult)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, eltype(inv.xnode))
     x = T.(inv.xnode)
     y = T.(inv.ynode)
     n = length(x)
@@ -1751,7 +1757,7 @@ function _surface_source_influence(inv::CaseResult)
         sol = _xfoil_lu_solve!(fac, rhs)
         dij[:, j] = sol[1:n]
     end
-    return Float64.(dij)
+    return _tofp(Float64, dij)
 end
 
 function _ggcalc_unit_vorticity(
@@ -1769,7 +1775,7 @@ function _ggcalc_unit_vorticity(
     n = length(x)
     n >= 3 || throw(ArgumentError("need at least 3 nodes"))
 
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(x, y))
     xt = T.(x)
     yt = T.(y)
     st = T.(s)
@@ -1848,7 +1854,7 @@ function _ggcalc_unit_vorticity(
     fac = _xfoil_lu(aij; precision = T)
     gamu1 = _xfoil_lu_solve!(fac, copy(rhs1))
     gamu2 = _xfoil_lu_solve!(fac, copy(rhs2))
-    return Float64.(gamu1[1:n]), Float64.(gamu2[1:n])
+    return _tofp(Float64, gamu1[1:n]), _tofp(Float64, gamu2[1:n])
 end
 
 function _panel_geometry(airfoil::Airfoil)
@@ -1960,7 +1966,7 @@ function _clcalc_from_surface_speed(
     n == length(q) || throw(ArgumentError("q length mismatch"))
     n >= 3 || throw(ArgumentError("need at least three nodes"))
 
-    T = _XFOIL_FORCE_PRECISION
+    T = _ptype(_XFOIL_FORCE_PRECISION, _ntype(x, y, q, alpha_deg))
     xt = T.(x)
     yt = T.(y)
     qt = T.(q)
@@ -2003,7 +2009,7 @@ function _clcalc_from_surface_speed(
         cp1 = cp2
     end
 
-    return Float64(cl), Float64(cm), Float64(cdp)
+    return _tofp(Float64, cl), _tofp(Float64, cm), _tofp(Float64, cdp)
 end
 
 function solve_inviscid_case(
@@ -2021,7 +2027,7 @@ function solve_inviscid_case(
             load_normalize_digits = xfoil_load_normalize_digits,
         ) : airfoil
     x, y = _xfoil_nodes(paneled)
-    T = _XFOIL_GGCALC_PRECISION
+    T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(x, y, alpha_deg))
     xt = T.(x)
     yt = T.(y)
     s = _scalc(xt, yt)
@@ -2037,10 +2043,10 @@ function solve_inviscid_case(
     q90t = T.(q90)
     q_nodes = @. cosa * q0t + sina * q90t
 
-    xnode = Float64.(xt)
-    ynode = Float64.(yt)
-    vt = Float64.(q_nodes)
-    cp = Float64.(one(T) .- q_nodes .^ 2)
+    xnode = _tofp(Float64, xt)
+    ynode = _tofp(Float64, yt)
+    vt = _tofp(Float64, q_nodes)
+    cp = _tofp(Float64, one(T) .- q_nodes .^ 2)
 
     cl, cm, _ = _clcalc_from_surface_speed(
         xt,

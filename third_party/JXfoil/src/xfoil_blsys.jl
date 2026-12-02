@@ -20,26 +20,26 @@ const XFT = Float32  # Match Fortran single-precision REAL
 Mutable BL state for one station.  Maps to Fortran's COM1/COM2 (NCOM=73).
 Fields are in the EXACT order of the Fortran EQUIVALENCE.
 """
-mutable struct BLCom
-    x::XFT;  u::XFT;  t::XFT;  d::XFT;  s::XFT;  ampl::XFT;  u_uei::XFT;  u_ms::XFT;  dw::XFT  # 9
-    h::XFT;  h_t::XFT;  h_d::XFT  # 12
-    m::XFT;  m_u::XFT;  m_ms::XFT  # 15  (note: m_u maps to M1_U1 or M2_U2)
-    r::XFT;  r_u::XFT;  r_ms::XFT  # 18
-    v::XFT;  v_u::XFT;  v_ms::XFT;  v_re::XFT  # 22
-    hk::XFT; hk_u::XFT; hk_t::XFT; hk_d::XFT; hk_ms::XFT  # 27
-    hs::XFT; hs_u::XFT; hs_t::XFT; hs_d::XFT; hs_ms::XFT; hs_re::XFT  # 33
-    hc::XFT; hc_u::XFT; hc_t::XFT; hc_d::XFT; hc_ms::XFT  # 38
-    rt::XFT; rt_u::XFT; rt_t::XFT; rt_ms::XFT; rt_re::XFT  # 43
-    cf::XFT; cf_u::XFT; cf_t::XFT; cf_d::XFT; cf_ms::XFT; cf_re::XFT  # 49
-    di::XFT; di_u::XFT; di_t::XFT; di_d::XFT; di_s::XFT; di_ms::XFT; di_re::XFT  # 56
-    us::XFT; us_u::XFT; us_t::XFT; us_d::XFT; us_ms::XFT; us_re::XFT  # 62
-    cq::XFT; cq_u::XFT; cq_t::XFT; cq_d::XFT; cq_ms::XFT; cq_re::XFT  # 68
-    de::XFT; de_u::XFT; de_t::XFT; de_d::XFT; de_ms::XFT  # 73
+mutable struct BLCom{T<:Real}
+    x::T;  u::T;  t::T;  d::T;  s::T;  ampl::T;  u_uei::T;  u_ms::T;  dw::T  # 9
+    h::T;  h_t::T;  h_d::T  # 12
+    m::T;  m_u::T;  m_ms::T  # 15  (note: m_u maps to M1_U1 or M2_U2)
+    r::T;  r_u::T;  r_ms::T  # 18
+    v::T;  v_u::T;  v_ms::T;  v_re::T  # 22
+    hk::T; hk_u::T; hk_t::T; hk_d::T; hk_ms::T  # 27
+    hs::T; hs_u::T; hs_t::T; hs_d::T; hs_ms::T; hs_re::T  # 33
+    hc::T; hc_u::T; hc_t::T; hc_d::T; hc_ms::T  # 38
+    rt::T; rt_u::T; rt_t::T; rt_ms::T; rt_re::T  # 43
+    cf::T; cf_u::T; cf_t::T; cf_d::T; cf_ms::T; cf_re::T  # 49
+    di::T; di_u::T; di_t::T; di_d::T; di_s::T; di_ms::T; di_re::T  # 56
+    us::T; us_u::T; us_t::T; us_d::T; us_ms::T; us_re::T  # 62
+    cq::T; cq_u::T; cq_t::T; cq_d::T; cq_ms::T; cq_re::T  # 68
+    de::T; de_u::T; de_t::T; de_d::T; de_ms::T  # 73
+    BLCom{T}(args...) where {T<:Real} = new{T}(args...)
 end
 
-function BLCom()
-    return BLCom(ntuple(_ -> XFT(0), 73)...)
-end
+BLCom() = BLCom{XFT}()
+BLCom{T}() where {T<:Real} = BLCom{T}(ntuple(_ -> T(0), 73)...)
 
 function copycom!(dst::BLCom, src::BLCom)
     for f in fieldnames(BLCom)
@@ -50,19 +50,20 @@ end
 """
 BL flow parameters shared across all stations (Fortran COMMON/V_VAR/).
 """
-struct BLFlowF32
-    dwte::XFT
-    qinfbl::XFT
-    tkbl::XFT;    tkbl_ms::XFT
-    rstbl::XFT;   rstbl_ms::XFT
-    hstinv::XFT;  hstinv_ms::XFT
-    reybl::XFT;   reybl_ms::XFT;  reybl_re::XFT
-    gambl::XFT;   gm1bl::XFT;     hvrat::XFT
-    bule::XFT;    xiforc::XFT;    amcrit::XFT
+struct BLFlowF32{T<:Real}
+    dwte::T
+    qinfbl::T
+    tkbl::T;    tkbl_ms::T
+    rstbl::T;   rstbl_ms::T
+    hstinv::T;  hstinv_ms::T
+    reybl::T;   reybl_ms::T;  reybl_re::T
+    gambl::T;   gm1bl::T;     hvrat::T
+    bule::T;    xiforc::T;    amcrit::T
     idampv::Int32
+    BLFlowF32{T}(args...) where {T<:Real} = new{T}(args...)
 end
 
-@inline function xbl_with_xiforc(fl::BLFlowF32, xiforc::XFT)
+@inline function xbl_with_xiforc(fl::BLFlowF32, xiforc::Real)
     return BLFlowF32(
         fl.dwte, fl.qinfbl,
         fl.tkbl, fl.tkbl_ms,
@@ -95,8 +96,9 @@ end
 #  BLPRV — Set BL primary "2" variables from parameter list
 #  Literal translation of xblsys.f lines 701-722
 # ============================================================================
-function xbl_blprv!(c2::BLCom, xsi::XFT, ami::XFT, cti::XFT, thi::XFT,
-                     dsi::XFT, dswaki::XFT, uei::XFT, fl::BLFlowF32)
+function xbl_blprv!(c2::BLCom, xsi::Real, ami::Real, cti::Real, thi::Real,
+                     dsi::Real, dswaki::Real, uei::Real, fl::BLFlowF32)
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     c2.x = xsi
     c2.ampl = ami
     c2.s = cti
@@ -119,6 +121,7 @@ end
 #  Literal translation of xblsys.f lines 749-805
 # ============================================================================
 function xbl_blkin!(c2::BLCom, fl::BLFlowF32)
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     # Match the Fortran REAL march more closely by rounding each named
     # intermediate back to Float32 before it feeds downstream expressions.
     roundstep(x) = XFT(x)
@@ -195,7 +198,8 @@ end
 #  Literal translation of xblsys.f lines 808-1145
 # ============================================================================
 function xbl_blvar!(c2::BLCom, ityp::Int, fl::BLFlowF32, par::BLParF32)
-    roundstep(x) = Float64(XFT(x))
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
+    roundstep(x) = _tofp(Float64, XFT(x))   # (2 Dec 2026) single-rounded, evaluated in double (with duals: their derivative parts too)
 
     # Read all needed BLCom fields as Float64 once.
     hk = roundstep(c2.hk); hk_u = roundstep(c2.hk_u); hk_t = roundstep(c2.hk_t)
@@ -442,14 +446,28 @@ end
 #  BLMID — Midpoint skin friction
 #  Literal translation of xblsys.f lines 1147-1215
 # ============================================================================
-struct BLMidResult
-    cfm::XFT; cfm_ms::XFT; cfm_re::XFT
-    cfm_u1::XFT; cfm_t1::XFT; cfm_d1::XFT
-    cfm_u2::XFT; cfm_t2::XFT; cfm_d2::XFT
+struct BLMidResult{T<:Real}
+    cfm::T; cfm_ms::T; cfm_re::T
+    cfm_u1::T; cfm_t1::T; cfm_d1::T
+    cfm_u2::T; cfm_t2::T; cfm_d2::T
+    BLMidResult{T}(args...) where {T<:Real} = new{T}(args...)
 end
+
+# (2 Dec 2026, dual_support.jl) BLFlowF32 and BLMidResult from any numbers: plain numbers stored as Float32 (the former field types
+# converted them), duals as duals of Float32.
+function BLFlowF32(a::Vararg{Any,18})
+    T = _ptype(XFT, _ntype(a[1:17]...))
+    return BLFlowF32{T}(a[1:17]..., Int32(a[18]))
+end
+function BLMidResult(a::Vararg{Real,9})
+    T = _ptype(XFT, _ntype(a...))
+    return BLMidResult{T}(a...)
+end
+
 
 function xbl_blmid(c1::BLCom, c2::BLCom, ityp::Int, simi::Bool,
                     fl::BLFlowF32, par::BLParF32)
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     roundstep(x) = XFT(x)
 
     # Set similarity variables if not defined
@@ -509,6 +527,7 @@ end
 #  Literal translation of xblsys.f lines 35-144
 # ============================================================================
 function xbl_axset(c1::BLCom, c2::BLCom, fl::BLFlowF32)
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     roundstep(x) = XFT(x)
 
     idampv = fl.idampv
@@ -565,10 +584,11 @@ end
 #  Literal translation of xblsys.f lines 1575-2000
 #  ityp: 0=similarity, 1=laminar, 2=turbulent, 3=wake
 # ============================================================================
-function xbl_bldif!(vs1::Matrix{XFT}, vs2::Matrix{XFT}, vsrez::Vector{XFT},
-                     vsm::Vector{XFT}, vsr::Vector{XFT}, vsx::Vector{XFT},
+function xbl_bldif!(vs1::AbstractMatrix{<:Real}, vs2::AbstractMatrix{<:Real}, vsrez::AbstractVector{<:Real},
+                     vsm::AbstractVector{<:Real}, vsr::AbstractVector{<:Real}, vsx::AbstractVector{<:Real},
                      c1::BLCom, c2::BLCom, mid::BLMidResult,
                      ityp::Int, fl::BLFlowF32, par::BLParF32)
+    XFT = eltype(vs1)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     if ityp == 0
         xlog = XFT(1); ulog = fl.bule; tlog = XFT(0.5)*(XFT(1) - fl.bule); hlog = XFT(0); ddlog = XFT(0)
     else
@@ -691,17 +711,18 @@ end
 #  BLSYS — Assemble BL interval system (calls BLVAR + BLMID + BLDIF)
 #  Literal translation of xblsys.f lines 583-661
 # ============================================================================
-function xbl_blsys!(vs1::Matrix{XFT}, vs2::Matrix{XFT}, vsrez::Vector{XFT},
-                     vsm::Vector{XFT}, vsr::Vector{XFT}, vsx::Vector{XFT},
+function xbl_blsys!(vs1::AbstractMatrix{<:Real}, vs2::AbstractMatrix{<:Real}, vsrez::AbstractVector{<:Real},
+                     vsm::AbstractVector{<:Real}, vsr::AbstractVector{<:Real}, vsx::AbstractVector{<:Real},
                      c1::BLCom, c2::BLCom,
                      simi::Bool, tran::Bool, turb::Bool, wake::Bool,
                      fl::BLFlowF32, par::BLParF32;
-                     xt::XFT = XFT(0),  # transition location from TRCHEK2
-                     xt_a1::XFT = XFT(0), xt_x1::XFT = XFT(0),
-                     xt_t1::XFT = XFT(0), xt_d1::XFT = XFT(0), xt_u1::XFT = XFT(0),
-                     xt_x2::XFT = XFT(0), xt_t2::XFT = XFT(0),
-                     xt_d2::XFT = XFT(0), xt_u2::XFT = XFT(0),
-                     xt_ms::XFT = XFT(0), xt_re::XFT = XFT(0), xt_xf::XFT = XFT(0))
+                     xt::Real = XFT(0),  # transition location from TRCHEK2
+                     xt_a1::Real = XFT(0), xt_x1::Real = XFT(0),
+                     xt_t1::Real = XFT(0), xt_d1::Real = XFT(0), xt_u1::Real = XFT(0),
+                     xt_x2::Real = XFT(0), xt_t2::Real = XFT(0),
+                     xt_d2::Real = XFT(0), xt_u2::Real = XFT(0),
+                     xt_ms::Real = XFT(0), xt_re::Real = XFT(0), xt_xf::Real = XFT(0))
+    XFT = eltype(vs1)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     if wake
         xbl_blvar!(c2, 3, fl, par)
         xbl_blmid_result = xbl_blmid(c1, c2, 3, simi, fl, par)
@@ -741,10 +762,11 @@ end
 #  TESYS — TE-to-wake junction system
 #  Literal translation of xblsys.f lines 664-698
 # ============================================================================
-function xbl_tesys!(vs1::Matrix{XFT}, vs2::Matrix{XFT}, vsrez::Vector{XFT},
-                     vsm::Vector{XFT}, vsr::Vector{XFT}, vsx::Vector{XFT},
-                     c2::BLCom, cte::XFT, tte::XFT, dte::XFT,
+function xbl_tesys!(vs1::AbstractMatrix{<:Real}, vs2::AbstractMatrix{<:Real}, vsrez::AbstractVector{<:Real},
+                     vsm::AbstractVector{<:Real}, vsr::AbstractVector{<:Real}, vsx::AbstractVector{<:Real},
+                     c2::BLCom, cte::Real, tte::Real, dte::Real,
                      fl::BLFlowF32, par::BLParF32)
+    XFT = eltype(vs1)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     for k in 1:4; vsrez[k]=XFT(0); vsm[k]=XFT(0); vsr[k]=XFT(0); vsx[k]=XFT(0); for l in 1:5; vs1[k,l]=XFT(0); vs2[k,l]=XFT(0); end; end
     xbl_blvar!(c2, 3, fl, par)
     vs1[1,1] = XFT(-1); vs2[1,1] = XFT(1); vsrez[1] = cte - c2.s
@@ -762,6 +784,7 @@ end
 #           xt_x2, xt_t2, xt_d2, xt_u2, xt_ms, xt_re, xt_xf)
 # ============================================================================
 function xbl_trchek2!(c1::BLCom, c2::BLCom, c2sav::BLCom, fl::BLFlowF32)
+    XFT = typeof(c2.x)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     daeps = XFT(5e-5)
     amcrit = fl.amcrit
     xiforc = fl.xiforc
@@ -846,7 +869,7 @@ function xbl_trchek2!(c1::BLCom, c2::BLCom, c2sav::BLCom, fl::BLFlowF32)
 
         # Calculate AX over X1..XT using transition-point kinematics
         # Create temporary BLCom for the transition point
-        ct = BLCom()
+        ct = BLCom{XFT}()
         ct.hk = hkt; ct.t = tt; ct.rt = rtt; ct.ampl = amplt
         ax, ax_hk1_, ax_t1_, ax_rt1_, ax_a1_,
             ax_hkt, ax_tt, ax_rtt, ax_at = xbl_axset(c1, ct, fl)
@@ -1040,7 +1063,8 @@ end
 #  Modifies state arrays: uedg, thet, dstr, ctau, mass, itran
 # ============================================================================
 function xbl_mrchdu!(state::ViscalBLState, is::Int,
-                      fl::BLFlowF32, par::BLParF32, ante::XFT)
+                      fl::BLFlowF32, par::BLParF32, ante::Real)
+    XFT = eltype(state.uedg)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     deps = XFT(5e-6)
     senswt = XFT(1000)
 
@@ -1058,9 +1082,9 @@ function xbl_mrchdu!(state::ViscalBLState, is::Int,
     bule = XFT(1)
 
     # Allocate COM structs for station 1 and 2
-    c1 = BLCom()
-    c2 = BLCom()
-    c2sav = BLCom()
+    c1 = BLCom{XFT}()
+    c2 = BLCom{XFT}()
+    c2sav = BLCom{XFT}()
 
     # BLSYS output arrays (shared across stations)
     vs1 = zeros(XFT, 4, 5); vs2_sys = zeros(XFT, 4, 5); vsrez = zeros(XFT, 4)
@@ -1188,7 +1212,7 @@ function xbl_mrchdu!(state::ViscalBLState, is::Int,
                 for k in 1:4; vztmp[k] = vsrez[k]; for l in 1:4; vtmp[k,l] = vs2_sys[k,l]; end; end
                 vtmp[4,1] = XFT(0); vtmp[4,2] = c2.hk_t; vtmp[4,3] = c2.hk_d
                 vtmp[4,4] = c2.hk_u * c2.u_uei; vztmp[4] = XFT(1)
-                try; _gauss4!(vtmp, vztmp); catch; end
+                try; _gauss4!(vtmp, vztmp); catch err; _dual_rethrow(err, XFT); end
                 sennew = senswt * vztmp[4] * hkref / max(abs(ueref), XFT(1e-10))
                 if itbl <= 5; sens = sennew
                 elseif itbl <= 15; sens = XFT(0.5) * (sens + sennew)
@@ -1205,7 +1229,7 @@ function xbl_mrchdu!(state::ViscalBLState, is::Int,
             # Solve 4x4
             J = zeros(XFT, 4, 4); rhs = zeros(XFT, 4)
             for k in 1:4; rhs[k] = vsrez[k]; for l in 1:4; J[k,l] = vs2_sys[k,l]; end; end
-            try; _gauss4!(J, rhs); catch; break; end
+            try; _gauss4!(J, rhs); catch err; _dual_rethrow(err, XFT); break; end
             any(!isfinite, rhs) && break
 
             # Underrelax
@@ -1344,7 +1368,8 @@ end
 #  Also stores: tau, dis, ctq, delt, tstr (secondary outputs)
 # ============================================================================
 function xbl_mrchue!(state::ViscalBLState, is::Int,
-                      fl::BLFlowF32, par::BLParF32, ante::XFT)
+                      fl::BLFlowF32, par::BLParF32, ante::Real)
+    XFT = eltype(state.uedg)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     # Separation Hk thresholds (Fortran lines 570-571)
     hlmax = XFT(3.8)
     htmax = XFT(2.5)
@@ -1373,9 +1398,9 @@ function xbl_mrchue!(state::ViscalBLState, is::Int,
     state.itran[is] = iblte  # (line 598)
 
     # COM structs for station 1 and 2
-    c1 = BLCom()
-    c2 = BLCom()
-    c2sav = BLCom()
+    c1 = BLCom{XFT}()
+    c2 = BLCom{XFT}()
+    c2sav = BLCom{XFT}()
 
     # BLSYS output arrays
     vs1 = zeros(XFT, 4, 5); vs2_sys = zeros(XFT, 4, 5); vsrez = zeros(XFT, 4)
@@ -1473,7 +1498,7 @@ function xbl_mrchue!(state::ViscalBLState, is::Int,
                 for k in 1:4; rhs[k] = vsrez[k]
                     for l in 1:4; J[k, l] = vs2_sys[k, l]; end
                 end
-                try; _gauss4!(J, rhs); catch; break; end
+                try; _gauss4!(J, rhs); catch err; _dual_rethrow(err, XFT); break; end
                 any(!isfinite, rhs) && break
 
                 # Underrelax (lines 674-680)
@@ -1553,7 +1578,7 @@ function xbl_mrchue!(state::ViscalBLState, is::Int,
                 for k in 1:4; rhs[k] = vsrez[k]
                     for l in 1:4; J[k, l] = vs2_sys[k, l]; end
                 end
-                try; _gauss4!(J, rhs); catch; break; end
+                try; _gauss4!(J, rhs); catch err; _dual_rethrow(err, XFT); break; end
                 any(!isfinite, rhs) && break
 
                 # Underrelax with Ue clamp (lines 754-760)
@@ -1694,28 +1719,29 @@ end
 # ============================================================================
 function xbl_setbl!(
     state::ViscalBLState,
-    dij::Matrix{Float64},
+    dij::AbstractMatrix{<:Real},
     fl::BLFlowF32,
     par::BLParF32,
-    ante::XFT;
+    ante::Real;
     topo = nothing,
     skip_mrchdu::Bool = false,
 )
+    XFT = eltype(state.uedg)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     nsys = state.nsys
-    va = zeros(Float32, 3, 2, nsys)
-    vb = zeros(Float32, 3, 2, nsys)
-    vm = zeros(Float32, 3, nsys, nsys)
-    vdel = zeros(Float32, 3, 2, nsys)
-    vz = zeros(Float32, 3, 2)
+    va = zeros(XFT, 3, 2, nsys)
+    vb = zeros(XFT, 3, 2, nsys)
+    vm = zeros(XFT, 3, nsys, nsys)
+    vdel = zeros(XFT, 3, 2, nsys)
+    vz = zeros(XFT, 3, 2)
 
     # ── Phase 1: MRCHDU (skipped after first Newton iteration) ──
     if !skip_mrchdu
-        try; xbl_mrchdu!(state, 1, fl, par, ante); catch; end
-        try; xbl_mrchdu!(state, 2, fl, par, ante); catch; end
+        try; xbl_mrchdu!(state, 1, fl, par, ante); catch err; _dual_rethrow(err, XFT); end
+        try; xbl_mrchdu!(state, 2, fl, par, ante); catch err; _dual_rethrow(err, XFT); end
     end
 
     # ── Phase 2: USAV swap (Fortran SETBL lines 100-114) ──
-    usav = zeros(Float32, size(state.uedg))
+    usav = zeros(XFT, size(state.uedg))
     # Save MRCHDU's UEDG
     for is in 1:2, ibl in 2:state.nbl[is]
         usav[ibl, is] = state.uedg[ibl, is]
@@ -1770,7 +1796,7 @@ function xbl_setbl!(
     sst_gp = isnothing(topo) ? XFT(0) : XFT(topo.stagnation.sst_gp)
 
     # ── Phase 3: Station sweep (Fortran SETBL lines 143-527) ──
-    c1 = BLCom(); c2 = BLCom(); c2sav = BLCom()
+    c1 = BLCom{XFT}(); c2 = BLCom{XFT}(); c2sav = BLCom{XFT}()
     vs1_bl = zeros(XFT,4,5); vs2_bl = zeros(XFT,4,5)
     vsrez_bl = zeros(XFT,4); vsm_bl = zeros(XFT,4); vsr_bl = zeros(XFT,4); vsx_bl = zeros(XFT,4)
 
@@ -1917,7 +1943,8 @@ function xbl_setbl!(
                         xt_t1=tr_xt_t1, xt_d1=tr_xt_d1, xt_u1=tr_xt_u1,
                         xt_x2=tr_xt_x2, xt_t2=tr_xt_t2, xt_d2=tr_xt_d2,
                         xt_u2=tr_xt_u2, xt_ms=tr_xt_ms, xt_re=tr_xt_re, xt_xf=tr_xt_xf)
-                catch
+                catch err
+                    _dual_rethrow(err, XFT)
                     # Skip station on error
                     u1_m .= u2_m; d1_m .= d2_m; due1_loc = due2_loc; dds1_loc = dds2_loc
                     continue
@@ -1976,16 +2003,17 @@ end
 #  Accepts XT sensitivities from TRCHEK2.
 #  Modifies: vs1, vs2, vsrez, vsm, vsr, vsx (output Newton system)
 # ============================================================================
-function xbl_trdif!(vs1::Matrix{XFT}, vs2::Matrix{XFT}, vsrez::Vector{XFT},
-                     vsm::Vector{XFT}, vsr::Vector{XFT}, vsx::Vector{XFT},
-                     c1::BLCom, c2::BLCom, xt::XFT,
+function xbl_trdif!(vs1::AbstractMatrix{<:Real}, vs2::AbstractMatrix{<:Real}, vsrez::AbstractVector{<:Real},
+                     vsm::AbstractVector{<:Real}, vsr::AbstractVector{<:Real}, vsx::AbstractVector{<:Real},
+                     c1::BLCom, c2::BLCom, xt::Real,
                      fl::BLFlowF32, par::BLParF32,
-                     xt_a1::XFT, xt_x1::XFT, xt_t1::XFT, xt_d1::XFT, xt_u1::XFT,
-                     xt_x2::XFT, xt_t2::XFT, xt_d2::XFT, xt_u2::XFT,
-                     xt_ms::XFT, xt_re::XFT, xt_xf::XFT)
+                     xt_a1::Real, xt_x1::Real, xt_t1::Real, xt_d1::Real, xt_u1::Real,
+                     xt_x2::Real, xt_t2::Real, xt_d2::Real, xt_u2::Real,
+                     xt_ms::Real, xt_re::Real, xt_xf::Real)
+    XFT = eltype(vs1)   # (2 Dec 2026) the BL number type: Float32, or a dual of Float32 (dual_support.jl)
     # Save COM1 and COM2 (Fortran lines 1232-1235)
-    c1sav = BLCom(); copycom!(c1sav, c1)
-    c2sav = BLCom(); copycom!(c2sav, c2)
+    c1sav = BLCom{XFT}(); copycom!(c1sav, c1)
+    c2sav = BLCom{XFT}(); copycom!(c2sav, c2)
 
     x1 = c1.x; x2 = c2.x; t1 = c1.t; t2 = c2.t
     d1 = c1.d; d2 = c2.d; u1 = c1.u; u2 = c2.u

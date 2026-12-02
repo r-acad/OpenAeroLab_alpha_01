@@ -1,7 +1,16 @@
-struct Airfoil
+struct Airfoil{T<:Real}
     name::String
-    x::Vector{Float64}
-    y::Vector{Float64}
+    x::Vector{T}
+    y::Vector{T}
+    Airfoil{T}(name, x, y) where {T<:Real} = new{T}(name, x, y)
+end
+# (2 Dec 2026, dual_support.jl) plain coordinates are stored as Float64, as before (converted, not copied, like the former default
+# constructor); dual coordinates keep their derivative parts, at Float64 precision.
+_airfoil_eltype(::Type{<:Real}) = Float64
+_airfoil_eltype(::Type{D}) where {D<:_Dual} = _ptype(Float64, D)
+function Airfoil(name::AbstractString, x::AbstractVector, y::AbstractVector)
+    S = _airfoil_eltype(promote_type(eltype(x), eltype(y)))
+    return Airfoil{S}(String(name), convert(Vector{S}, x), convert(Vector{S}, y))
 end
 
 function _parse_xy(line::AbstractString)

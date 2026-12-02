@@ -285,7 +285,7 @@ Kinematic shape parameter with analytic derivatives (Fortran HKIN).
 """
 function hkin_jac(h::Real, msq::Real)
     T0 = promote_type(typeof(h), typeof(msq))
-    T = T0 <: AbstractFloat ? T0 : Float64
+    T = (T0 <: AbstractFloat || T0 <: _Dual) ? T0 : Float64   # (2 Dec 2026) duals keep their type
 
     hf = T(h)
     mf = T(msq)
@@ -491,7 +491,7 @@ Envelope e^n amplification rate with analytic derivatives (Fortran DAMPL).
 """
 function dampl_jac(hk::Real, th::Real, rt::Real)
     T0 = promote_type(typeof(hk), typeof(th), typeof(rt))
-    T = T0 <: AbstractFloat ? T0 : Float64
+    T = (T0 <: AbstractFloat || T0 <: _Dual) ? T0 : Float64   # (2 Dec 2026) duals keep their type
     roundstep(x) = T(x)
 
     hkf = roundstep(hk)
@@ -568,7 +568,7 @@ Modified envelope e^n amplification rate with analytic derivatives (Fortran DAMP
 """
 function dampl2_jac(hk::Real, th::Real, rt::Real)
     T0 = promote_type(typeof(hk), typeof(th), typeof(rt))
-    T = T0 <: AbstractFloat ? T0 : Float64
+    T = (T0 <: AbstractFloat || T0 <: _Dual) ? T0 : Float64   # (2 Dec 2026) duals keep their type
     roundstep(x) = T(x)
 
     hkf = max(roundstep(hk), _c(T(hk), 1.0001))

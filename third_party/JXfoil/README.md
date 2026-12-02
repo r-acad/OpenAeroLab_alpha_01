@@ -93,6 +93,31 @@ Report path:
 - `JXfoil/reports/VALIDATION_SUMMARY.json`
 - `JXfoil/reports/VALIDATION_SUMMARY.tsv`
 
+## Derivatives
+
+JXfoil runs generic over the number type. Give the airfoil coordinates (and, if wanted, the incidence) derivative directions as dual numbers of JXfoil's tag, and every result carries its exact derivatives in all of them at once. These are the complex-step derivatives taken to their limit, without a step size. Plain `Float64` runs are unchanged, bit for bit.
+
+```julia
+using JXfoil
+af = naca4_airfoil(12); n = length(af.x)
+dY = hcat(af.y, 0.01 .* sin.(pi .* clamp.(af.x, 0, 1)))     # directions: thickness scale, a camber mode
+afd = dual_airfoil(af, zeros(n, 2), dY; extra = 1)            # a third direction for the incidence
+r = solve_inviscid_case(afd, dual_scalar(5.0, 3, 3))
+jx_value(r.cl), jx_gradient(r.cl)                              # C_L and dC_L/d(direction)
+
+# viscous: restart a converged solution on duals (the Newton step repeated until the derivative parts settle)
+v = solve_coupled_case_viscal(af, 4.0; reynolds = 3e6)
+g = viscal_derivatives(afd, dual_scalar(4.0, 3, 3), v; reynolds = 3e6)
+jx_gradient(g.cl), g.status
+```
+
+Notes:
+
+- **Finite differences are unreliable.** JXfoil reproduces XFOIL's single-precision arithmetic, which leaves noise of order 1e-5 to 1e-4 in C_L, so finite differences of its results are unreliable. The dual derivatives are those of the computation itself.
+- **Derivatives are local.** Where the transition point or the stagnation panel moves between stations, the results are piecewise smooth, and the derivatives describe the current piece.
+- **Near stall the viscous solution can have several branches.** A very large derivative there indicates a fragile solution, close to a fold.
+- **Tests:** in `test/runtests.jl`.
+
 ## Front end
 
 Launch the local web front end from the repository root:

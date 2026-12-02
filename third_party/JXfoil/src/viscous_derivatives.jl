@@ -1,0 +1,154 @@
+# Derivatives of a converged viscous solution (2 Dec 2026; dual_support.jl explains the machinery). The solution of the viscous
+# Newton system R(U; x) = 0 moves with the geometry x as dU/dx = -R_U^{-1} R_x. Rather than run a whole viscous solve on duals,
+# the converged plain solution is restarted on duals: the geometry (paneling, inviscid solution, topology, wake, DIJ) is rebuilt
+# from the dual airfoil, the converged BL state is promoted to duals (values unchanged, derivative parts zero), and the same Newton
+# step (SETBL, BLSOLV, UPDATE, STMOVE of _viscal_solve; no MRCHDU, no transition recheck, BLSOLV without the VACCEL drops, so the
+# step is exact) is repeated until the derivative parts stop changing. The values stay at the converged solution; the derivative
+# parts converge to dU/dx, in all the dual's directions at once. Away from switch points (the transition station, the stagnation
+# panel, the limiters) these are the derivatives of the converged solution.
+
+"A copy of the plain BL state with every number promoted to duals (values unchanged, derivative parts zero)."
+function _dual_viscal_state(s::ViscalBLState, ::Type{D32}, ::Type{D64}) where {D32<:Real,D64<:Real}
+    return ViscalBLState(copy(s.nbl), copy(s.iblte), copy(s.itran),
+        D32.(s.uedg), D32.(s.thet), D32.(s.dstr), D32.(s.ctau), D32.(s.mass), D32.(s.xssi), D32.(s.uinv), D32.(s.vti),
+        copy(s.ipan), copy(s.isys), s.nsys, D64(s.cl), D32.(s.wgap))
+end
+
+"The number v (a plain value) carrying the derivative parts of the dual d."
+_with_value(v::Real, d::_Dual{Tg,V,N}) where {Tg,V,N} = _Dual{Tg,V,N}(V(v), ForwardDiff.partials(d))
+
+"The largest derivative part of the BL unknowns (for the restart's convergence test)."
+function _state_partials(s::ViscalBLState)
+    P = Float64[]
+    for M in (s.uedg, s.thet, s.dstr, s.ctau), x in M
+        append!(P, Float64.(ForwardDiff.partials(x).values))
+    end
+    return P
+end
+
+"""
+    viscal_derivatives(afd, alpha, result; reynolds, ncrit=9.0, ...) -> NamedTuple
+
+Derivatives of the viscous lift and moment of a converged solution `result` (a CoupledCaseResult of solve_coupled_case_viscal or
+solve_coupled_polar_viscal for the airfoil's values at the incidence's value) in the directions carried by the dual airfoil `afd`
+(dual_airfoil) and/or the dual incidence `alpha` (dual_scalar). The plain solution is first re-solved from `result` as the solver's
+own continuation seed (to recover its converged BL state); it must reproduce result.cl within `cl_match_tol`.
+Returns (cl, cm: duals; converged::Bool; cl_mismatch: |re-solve C_L - result.cl|; iterations: derivative iterations;
+change: the last relative change of the derivative parts; status::Symbol).
+"""
+function viscal_derivatives(
+    afd::Airfoil,
+    alpha::Real,
+    result;
+    reynolds::Real,
+    ncrit::Real = 9.0,
+    model::BLModelParams = BLModelParams(),
+    viscal_max_iter::Integer = 80,
+    viscal_tol::Real = 1.0e-4,
+    deriv_max_iter::Integer = 60,
+    deriv_tol::Real = 1.0e-5,
+    cl_match_tol::Real = 2.0e-3,
+)
+    _isdual(eltype(afd.x)) || _isdual(alpha) || throw(ArgumentError("viscal_derivatives: neither the airfoil nor the incidence carries derivatives"))
+    D64 = _ptype(Float64, _ntype(afd.x, alpha)); D32 = _ptype(Float32, D64)
+    af = Airfoil(afd.name, jx_value(afd.x), jx_value(afd.y)); a0 = Float64(jx_value(alpha))
+    re = float(reynolds); nc = float(ncrit)
+    fail(st, mis=NaN) = (cl = D64(NaN), cm = D64(NaN), converged = false, cl_mismatch = mis, iterations = 0, change = NaN, status = st)
+
+    # 1. the plain setup at this incidence, as _solve_coupled_case_viscal_impl
+    inv = solve_inviscid_case(af, a0)
+    flowp = _xfoil_bl_flow_params(re; model = model)
+    topo = _xfoil_bl_topology_f32(inv)
+    upper_init, lower_init, wake_init, wake_trace = _mrchue_initial_march_with_wake(inv, topo; flow = flowp, model = model, ncrit = nc)
+    dij = _qdcalc_full(inv, wake_trace)
+
+    # 2. the plain re-solve from `result` as continuation seed (the impl's seeded start), keeping the converged state
+    seed_case = _validated_continuation_seed(result,
+        SurfaceStations(:upper, upper_init.x, upper_init.xc, upper_init.ue),
+        SurfaceStations(:lower, lower_init.x, lower_init.xc, lower_init.ue))
+    isnothing(seed_case) && return fail(:seed_rejected)
+    seed_upper, seed_lower = _continuation_seed_pair(seed_case, upper_init, lower_init; flow = flowp, model = model)
+    march(seed) = _march_surface(_surface_stations(seed); flow = flowp, model = model, ncrit = nc, tol = 1.0e-6, max_iter = 20,
+        seed = seed, preserve_seed_transition = true, solve_similarity_station = true)
+    sref = Ref{Any}(nothing); mis = Inf
+    for recheck in (false, true)                           # the primary exact branch first, then the transition-rechecked one
+        r = Ref{Any}(nothing)
+        viscal = _viscal_solve(inv, topo, dij, march(seed_upper), march(seed_lower); flow = flowp, model = model, ncrit = nc,
+            max_iter = Int(viscal_max_iter), tol = Float64(viscal_tol), wake_trace = wake_trace, wake_march = wake_init,
+            transition_recheck = recheck, state_ref = r)
+        m = abs(viscal.cl - result.cl)
+        if viscal.converged && m < mis
+            mis = m; sref = r
+        end
+        mis <= cl_match_tol && break
+    end
+    (isnothing(sref[]) || mis > cl_match_tol) && return fail(:resolve_mismatch, mis)
+
+    # 3. the geometry on duals
+    inv_d = solve_inviscid_case(afd, alpha)
+    topo_d = _xfoil_bl_topology_f32(inv_d)
+    wake_d = _wake_station_trace(inv_d)
+    dij_d = _qdcalc_full(inv_d, wake_d)
+    ante_d = _tofp(Float32, _te_gap_geometry(inv_d).ante)
+
+    # 4. the converged state on duals; the geometry-dependent parts take their derivatives from the dual geometry
+    st = _dual_viscal_state(sref[], D32, D64)
+    _viscal_uicalc!(st, inv_d)
+    nw = length(wake_d.xw)
+    for iw in 1:nw                                         # as _viscal_solve
+        ibl = st.iblte[2] + iw
+        ibl <= st.nbl[2] && (st.uinv[ibl, 2] = max(abs(_tofp(Float64, wake_d.qinv[iw])), 1e-7))
+    end
+    _viscal_qvfue_gamqv_stmove!(st, inv_d, topo_d)         # surface arc coordinates from the dual stagnation point
+    wxi = zeros(D64, nw)                                   # the wake's arc offsets from the dual wake trace (as _init_viscal_state)
+    for iw in 2:nw
+        wxi[iw] = wxi[iw - 1] + hypot(_tofp(Float64, wake_d.xw[iw] - wake_d.xw[iw - 1]), _tofp(Float64, wake_d.yw[iw] - wake_d.yw[iw - 1]))
+    end
+    wgap_d = wake_d.cache !== nothing ? _wake_gap_profile(wake_d.cache, wxi) : zeros(D64, nw)
+    for iw in 1:nw
+        for (is, ite) in ((2, st.iblte[2]), (1, st.iblte[1]))
+            ibl = ite + iw
+            ibl <= size(st.xssi, 1) && (st.xssi[ibl, is] = _with_value(jx_value(st.xssi[ibl, is]), st.xssi[ite, is] + D32(wxi[iw])))
+        end
+        iw <= length(st.wgap) && (st.wgap[iw] = _with_value(jx_value(st.wgap[iw]), D32(wgap_d[iw])))
+    end
+
+    # 5. the Newton step on duals until the derivative parts settle
+    fl32 = BLFlowF32(XFT(0), XFT(flowp.qinfbl), XFT(0), XFT(0), XFT(flowp.rstbl), XFT(flowp.rstbl_ms),
+        XFT(flowp.hstinv), XFT(flowp.hstinv_ms), XFT(flowp.reybl), XFT(flowp.reybl_ms), XFT(flowp.reybl_re),
+        XFT(1.4), XFT(flowp.gm1bl), XFT(flowp.hvrat), XFT(1), XFT(1e6), XFT(nc), Int32(0))
+    par32 = BLParF32()
+    sspan = 0.0
+    for i in 2:length(inv.xnode)
+        sspan += sqrt((inv.xnode[i] - inv.xnode[i-1])^2 + (inv.ynode[i] - inv.ynode[i-1])^2)
+    end
+    qvis_of(s) = (q = copy(inv_d.qnode);
+        for is in 1:2, ibl in 2:s.iblte[is]
+            i = s.ipan[ibl, is]; (1 <= i <= length(q)) && (q[i] = _tofp(Float64, s.vti[ibl, is] * s.uedg[ibl, is]))
+        end; q)
+    P0 = _state_partials(st); change = Inf; iters = 0
+    for it in 1:Int(deriv_max_iter)
+        topo_it = _xfoil_bl_topology_f32(inv_d; q = qvis_of(st))
+        va, vb, vm, vdel, vz = xbl_setbl!(st, dij_d, fl32, par32, ante_d; topo = topo_it, skip_mrchdu = true)
+        ivte1 = st.isys[st.iblte[1], 1]
+        nwake = st.nbl[2] - st.iblte[2]
+        ivz = nwake > 0 ? st.isys[st.iblte[2] + 1, 2] : -1
+        _viscal_blsolv!(va, vb, vm, vdel, vz, st.nsys, ivte1, ivz; sspan = sspan, vaccel_value = 0.0)
+        vd = Array{D64,3}(undef, 3, 2, st.nsys)
+        for iv in 1:st.nsys, k in 1:3, c in 1:2
+            v = _tofp(Float64, vdel[k, c, iv]); vd[k, c, iv] = isfinite(v) ? v : zero(D64)
+        end
+        _viscal_update!(st, vd, dij_d, inv_d, alpha; flow = flowp)
+        _viscal_qvfue_gamqv_stmove!(st, inv_d, topo_d)
+        P1 = _state_partials(st); iters = it
+        change = maximum(abs.(P1 .- P0); init = 0.0) / max(maximum(abs.(P1); init = 0.0), 1.0e-30)
+        P0 = P1
+        it >= 2 && change < deriv_tol && break
+    end
+
+    # 6. lift and moment from the viscous edge velocities, as build_viscal_result
+    cl, cm, _ = _clcalc_from_surface_speed(inv_d.xnode, inv_d.ynode, qvis_of(st), alpha;
+        xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = 0.0)
+    return (cl = cl, cm = cm, converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
+            status = change < deriv_tol ? :converged : :derivatives_not_settled)
+end
