@@ -15,7 +15,8 @@ JXfoil, XFOIL and four comparison runs.
 
 The tab row is the order of work:
 
-1. **Airfoil**: open an XFOIL `.dat` file or pick a built-in section. The
+1. **Airfoil**: open an XFOIL `.dat` file, pick a built-in section, or draw one
+   in the [NURBS designer](#nurbs-section-designer). The
    optional Gurney flap is here (low-speed CFD and LBM 3D).
 2. **Flow**: Reynolds number and angle, Mach where the solver uses it, and the
    alpha sweep.
@@ -114,6 +115,58 @@ A study stores the request the page built and a snapshot of its controls. On
 opening, a saved value that a selector no longer offers leaves that selector at
 its default; the page adds no option for it and sends no key that it has no
 control for.
+
+## NURBS section designer
+
+Choose **Airfoil → NURBS designer** to draw a section as one curve and run it
+with any solver. The curve is the one the adjoint optimiser designs with: a
+clamped B-spline (a NURBS curve with unit weights) from the lower trailing edge
+round the nose to the upper trailing edge, with its knots on 0 to 1.
+
+The designer starts from the section that was selected before it, fitted with
+order 5 and 15 control points. The setup panel can also fit a NACA four-digit
+section or open a saved definition (`.nurbs.json`). The **Designer** tab shows
+the outline, its control polygon and knots, the curvature comb, and below it
+the curvature against arc length. Both update while a point or a knot moves.
+
+| To do this | Do this |
+| --- | --- |
+| Move a control point | Drag it. Shift moves it along the curve normal; the arrow keys nudge the selected point; its coordinates can be typed in the setup panel. |
+| Move a knot | Drag its diamond along the outline, or its handle in the curvature chart. The shape is refitted on the moved knots. |
+| Add a knot | Double-click the outline. The shape does not change. |
+| Remove a knot | Right-click it, or select it and press Delete. The message reports how far the shape moved. |
+| Change the order | **Order** (3 to 10) refits the shape on the same knots. |
+| Change the number of knots | **Control points** or **Interior knots** refit the shape with the optimiser's knot spacing, clustered at the nose by **Nose knot growth ratio**. |
+| Close or open the trailing edge | Clear or tick **Open trailing edge** and give the thickness in chords. The aft part of both surfaces is moved by a wedge; the nose is unchanged. |
+| Undo, redo, start again | Ctrl+Z, Ctrl+Y, **Reset**. |
+| Change the view | Wheel zooms, dragging empty space pans, **Fit**, **LE** and **TE** frame the section, the nose and the trailing edge. |
+
+The curvature is shown times the chord. The comb's default mapping is
+logarithmic, so that the nose and the flat aft surfaces can be read together;
+**Linear** with a typed scale is the alternative.
+
+The design is applied a moment after each edit: the server brings it to unit
+chord with the leading edge at the origin, checks the outline, and returns 401
+points. That section goes to the solvers as a coordinate source that also
+carries its definition, so a saved study reopens in the designer with the same
+knots and control points. An outline that crosses itself is refused with the
+reason, and Run stays blocked until the design is valid again.
+
+**Export** writes the design under its name: STEP (AP214) and IGES (5.3) for
+CAD, the definition as JSON, and the coordinates as an XFOIL `.dat` file. STEP
+and IGES are scaled to **Chord (mm)**. With **Span (mm)** at zero they hold the
+section curve, with the trailing-edge base as a line when the edge is open;
+with a span they hold the extruded wing, a closed solid in STEP and its
+surfaces without end caps in IGES. The curve in the files is the exact
+B-spline, not a polyline.
+
+The definition file is the hand-off to the adjoint optimiser, whose iterations
+store the same degree, knots and control points. The optimiser needs order 5 or
+higher and a closed trailing edge.
+
+The routes are `POST /api/airfoil/nurbs/fit`, `trailing-edge`, `apply` and
+`export`; `tools/tests/airfoil_nurbs.jl` checks the curve, the fits, the files
+and the routes.
 
 ## Steady RANS acceleration
 
@@ -383,9 +436,10 @@ whatever the GPU switch says.
 
 | Directory | Contents |
 | --- | --- |
-| `src/api/` | Job progress and study helpers. |
+| `src/api/` | Job progress, study helpers and the NURBS designer's routes. |
 | `src/backends/` | CFD, JXfoil, and XFOIL adapters and orchestration. |
 | `src/diagnostics/` | Convergence, residual, and time-history analysis. |
+| `src/geometry/` | The NURBS section curve: evaluation, fits, trailing edge, and the STEP and IGES writers. |
 | `src/lbm/` | LBM case construction, fields, and backend. |
 | `src/lowspeed/` | Pressure-solver backend configuration and result handling. |
 | `manifests/` | Checksums for pinned LBM and pressure-solver snapshots. |

@@ -18,10 +18,13 @@
   <script src="/static/scripts/app.js" defer></script>
   <script src="/static/scripts/lbm.js" defer></script>
   <script src="/static/scripts/benchmarks.js" defer></script>
+  <script src="/static/scripts/nurbs_math.js" defer></script>
+  <script src="/static/scripts/nurbs_editor.js" defer></script>
   <script src="/static/scripts/studies.js" defer></script>
   <link rel="stylesheet" href="/common-static/workbench.css">
   <link rel="stylesheet" href="/static/styles/studies.css">
   <link rel="stylesheet" href="/static/styles/plots.css">
+  <link rel="stylesheet" href="/static/styles/nurbs_editor.css">
   <script src="/common-static/workbench.js" defer></script>
   <script src="/static/scripts/workflow_help.js" defer></script>
   <script src="/static/scripts/workflow.js" defer></script>
@@ -74,6 +77,7 @@
                   <option value="oat15a">ONERA OAT15A</option>
                   <option value="uiuc">UIUC database</option>
                   <option value="dat" selected>XFOIL coordinate file (.dat)</option>
+                  <option value="nurbs">NURBS designer</option>
                   <option value="cavitation_reference">Cavitation references</option>
                 </select>
               </label>
@@ -92,6 +96,34 @@
               <div id="airfoil-meta" class="airfoil-meta hidden"><strong id="airfoil-name"></strong><p id="airfoil-description"></p><a id="airfoil-link" target="_blank" rel="noopener noreferrer" class="hidden">View source</a></div>
             </div>
             <div id="dat-picker" class="hidden"><label class="field"><span>Airfoil coordinate file</span><input id="dat-file" type="file" accept=".dat,text/plain" title="Choose an XFOIL .dat text file: optional title, then x y points from the trailing edge around the leading edge and back. Coordinates are normalized to unit chord."></label><p id="dat-status" class="hint" role="status">Choose a .dat file. Its coordinates are embedded when you save the study.</p></div>
+            <div id="nurbs-picker" class="nurbs-picker hidden">
+              <p id="nurbs-status" class="hint" role="status">Fit a start shape, then edit it on the Designer tab.</p>
+              <section class="workflow-section"><h3>Start shape</h3>
+                <div class="nurbs-row"><label class="field"><span>NACA 4 digit</span><input id="nurbs-naca" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="0012" placeholder="0012"></label><button id="nurbs-fit-naca" class="secondary-button" type="button" title="Fit a curve of the order and control-point count below to this NACA section">Fit</button></div>
+                <div class="nurbs-row"><button id="nurbs-fit-previous" class="secondary-button" type="button" disabled title="Fit the section that was selected before the designer was opened">Fit previous section</button><button id="nurbs-open" class="secondary-button" type="button" title="Open a definition file written by the designer or by the adjoint optimiser's converter">Open definition…</button><input id="nurbs-file" type="file" accept=".json,application/json" class="hidden" aria-label="NURBS definition file"></div>
+              </section>
+              <section class="workflow-section"><h3>Curve</h3>
+                <div class="form-grid">
+                  <label class="field"><span>Order (degree + 1)</span><select id="nurbs-order" title="Changing the order keeps the knots and refits the control points. The adjoint optimiser needs order 5 or more."><option value="3">3 (quadratic)</option><option value="4">4 (cubic)</option><option value="5" selected>5 (quartic)</option><option value="6">6 (quintic)</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label>
+                  <label class="field"><span>Nose knot growth ratio</span><input id="nurbs-ratio" type="number" min="1" max="10" step="0.1" placeholder="Auto" title="Each knot interval is this many times the one nearer the nose. Blank: the optimiser's value of 3, reduced for large knot counts."></label>
+                  <label class="field"><span>Control points</span><input id="nurbs-ncp" type="number" min="3" max="80" step="1" value="15" title="Control points = interior knots + order. Changing the count places all knots again by the optimiser's rule."></label>
+                  <label class="field"><span>Interior knots</span><input id="nurbs-nknots" type="number" min="0" max="77" step="1" value="10" title="Interior knots = control points − order. Changing the count places all knots again by the optimiser's rule."></label>
+                </div>
+                <div class="nurbs-row"><button id="nurbs-redistribute" class="secondary-button" type="button" title="Refit the present shape with knots placed as the adjoint optimiser places them: clustered at the nose, growing by the ratio towards the trailing edge">Place knots by the optimiser's rule</button></div>
+                <p class="hint">On the Designer tab: drag a knot along the curve, double-click the curve to add one, right-click a knot to remove it.</p>
+              </section>
+              <section class="workflow-section"><h3>Trailing edge</h3>
+                <div class="nurbs-row"><label class="check-line" title="Closed: the two ends of the curve coincide (sharp edge). Open: a flat base of the given thickness."><input id="nurbs-te-open" type="checkbox"><span>Open trailing edge</span></label><label class="field"><span>Thickness / chord</span><input id="nurbs-te-thickness" type="number" min="0.0001" max="0.1" step="0.0005" value="0.002" disabled></label></div>
+              </section>
+              <section class="workflow-section"><h3>Selected control point</h3>
+                <div class="form-grid"><label class="field"><span>x / chord</span><input id="nurbs-point-x" type="number" step="0.0005" disabled></label><label class="field"><span>y / chord</span><input id="nurbs-point-y" type="number" step="0.0005" disabled></label></div>
+              </section>
+              <section class="workflow-section"><h3>Section name and export</h3>
+                <label class="field"><span>Name</span><input id="nurbs-name" type="text" maxlength="100" value="section" autocomplete="off"></label>
+                <div class="form-grid"><label class="field"><span>Chord, mm</span><input id="nurbs-chord-mm" type="number" min="0.001" step="any" value="1000"></label><label class="field"><span>Span, mm (0 = curve only)</span><input id="nurbs-span-mm" type="number" min="0" step="any" value="0" title="0: the section curve in the plane z = 0. Above 0: the section extruded along z (STEP: a closed solid; IGES: its surfaces)."></label></div>
+                <div class="nurbs-row"><button class="secondary-button" type="button" data-nurbs-export="step" title="STEP AP214: the exact curve, or a solid when the span is above 0">STEP</button><button class="secondary-button" type="button" data-nurbs-export="iges" title="IGES 5.3: the exact curve (entity 126), or its extruded surfaces when the span is above 0">IGES</button><button class="secondary-button" type="button" data-nurbs-export="json" title="The NURBS definition: order, knots and control points. This is the file the adjoint optimiser starts from.">Definition</button><button class="secondary-button" type="button" data-nurbs-export="dat" title="XFOIL coordinate file of the outline the solvers use">.dat</button></div>
+              </section>
+            </div>
             <section id="gurney-group" class="gurney-group workflow-section">
               <h3>Gurney flap (optional)</h3>
               <label class="check-line" title="Add a thin plate perpendicular to the chord. Low-speed flaps require finite trailing-edge coordinates; the source section is preserved."><input id="gurney-enabled" type="checkbox"><span>Gurney flap</span></label>
@@ -335,6 +367,7 @@
 
         <div class="display-tabs" role="tablist" aria-label="Analysis displays">
           <button id="tab-button-geometry" class="display-tab is-active" type="button" role="tab" data-tab-target="geometry" aria-controls="tab-geometry" aria-selected="true">Geometry</button>
+          <button id="tab-button-designer" class="display-tab hidden" type="button" role="tab" data-tab-target="designer" aria-controls="tab-designer" aria-selected="false" tabindex="-1">Designer</button>
           <button id="tab-button-results" class="display-tab" type="button" role="tab" data-tab-target="results" aria-controls="tab-results" aria-selected="false">Results</button>
           <button id="tab-button-field" class="display-tab" type="button" role="tab" data-tab-target="field" aria-controls="tab-field" aria-selected="false">Flow field</button>
           <button id="tab-button-polar" class="display-tab" type="button" role="tab" data-tab-target="polar" aria-controls="tab-polar" aria-selected="false">Polar</button>
@@ -357,6 +390,24 @@
               <div class="view-tools" data-view="geometry"><details class="view-help"><summary title="Mouse and keyboard controls">Controls</summary><p>Wheel: zoom at cursor<br>Left drag: zoom window<br>Right/middle or Shift/Ctrl drag: pan<br>Double click or F/Home: fit<br>Esc: cancel zoom window</p></details><button type="button" data-action="zoom-out" title="Zoom out">&minus;</button><button type="button" data-action="zoom-in" title="Zoom in">+</button><button type="button" data-action="center" title="Fit the airfoil">Fit</button><button type="button" data-action="te" title="Trailing-edge close-up (with a Gurney plate: the plate and the base)">TE</button><button type="button" data-action="le" title="Leading-edge close-up (centred on the stagnation point when JXfoil streamlines are present)">LE</button><label class="check-line view-check" title="Draw the JXfoil wake path and stagnation streamline of a streamline-aligned mesh"><input id="geometry-streamlines" type="checkbox" checked><span>JXfoil streamlines</span></label></div>
               <div id="geometry-chart" class="chart spatial-view empty-chart">Open an airfoil coordinate file to preview its geometry.</div>
               <div id="curvature-chart" class="chart spatial-view hidden empty-chart">Curvature will appear with the geometry.</div>
+            </div>
+          </section>
+
+          <section id="tab-designer" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-designer" data-tab-panel="designer" hidden>
+            <div class="panel pane-panel nurbs-panel">
+              <div class="chart-heading"><div><h3>NURBS section designer</h3><p id="nurbs-summary">Choose the NURBS designer as the airfoil source.</p></div><span>x/c &middot; y/c</span></div>
+              <div class="geometry-controls nurbs-controls">
+                <label class="check-line"><input id="nurbs-show-comb" type="checkbox" checked><span>Curvature comb</span></label>
+                <label class="header-control" title="Log: tooth = scale × log10(1 + |κc| / 0.1), which shows the nose and the flat parts together. Linear: tooth = scale × κc.">κ mapping <select id="nurbs-comb-mapping"><option value="log" selected>Log</option><option value="linear">Linear</option></select></label>
+                <label class="header-control" title="Tooth length scale in chords. Blank: 0.03 for the log mapping, automatic for the linear one.">κ scale <input id="nurbs-comb-scale" type="number" min="0" step="any" placeholder="Auto" aria-label="Curvature comb scale"></label>
+                <label class="check-line"><input id="nurbs-show-polygon" type="checkbox" checked><span>Control polygon</span></label>
+                <label class="check-line"><input id="nurbs-show-knots" type="checkbox" checked><span>Knots</span></label>
+                <label class="check-line"><input id="nurbs-show-reference" type="checkbox" checked><span>Start shape</span></label>
+              </div>
+              <div class="nurbs-tools"><details class="view-help"><summary title="Mouse and keyboard controls">Controls</summary><p>Drag a control point (circle): move it &middot; Shift: along the curve normal &middot; arrow keys: nudge (Shift ×10)<br>Drag a trailing-edge end (square): move the edge up or down<br>Drag a knot (diamond, or its line in the curvature chart): slide it &middot; double-click the curve: add a knot &middot; right-click or Delete: remove it<br>Wheel: zoom at the cursor &middot; drag empty space: pan &middot; double-click empty space or F: fit &middot; Ctrl+Z / Ctrl+Y: undo, redo</p></details><button id="nurbs-undo" type="button" disabled title="Undo (Ctrl+Z)">Undo</button><button id="nurbs-redo" type="button" disabled title="Redo (Ctrl+Y)">Redo</button><button id="nurbs-reset" type="button" disabled title="Back to the start shape">Reset</button><button type="button" data-nurbs-view="out" title="Zoom out">&minus;</button><button type="button" data-nurbs-view="in" title="Zoom in">+</button><button type="button" data-nurbs-view="fit" title="Fit the section">Fit</button><button type="button" data-nurbs-view="le" title="Leading-edge close-up">LE</button><button type="button" data-nurbs-view="te" title="Trailing-edge close-up">TE</button></div>
+              <div class="nurbs-box nurbs-shape"><canvas id="nurbs-shape-canvas" tabindex="0" aria-label="Section outline with its control points and knots; drag to edit"></canvas></div>
+              <p id="nurbs-readout" class="nurbs-readout" role="status">&nbsp;</p>
+              <div class="nurbs-box nurbs-curvature"><canvas id="nurbs-curvature-canvas" aria-label="Curvature along the outline from the lower trailing edge round the nose to the upper trailing edge, with the knots"></canvas></div>
             </div>
           </section>
 

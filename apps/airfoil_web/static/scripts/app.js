@@ -192,7 +192,7 @@ const AirfoilWire = { encodeMsgpack, decodeMsgpack, encodeBson, decodeBson };
 if (typeof window !== "undefined") window.AirfoilWire = AirfoilWire;
 
 const $ = id => document.getElementById(id);
-const minimumServiceRevision = 29;
+const minimumServiceRevision = 30;
 const wireFormat = "msgpack";   // job, preview and saved-result requests (health checks use BSON)
 const el = Object.fromEntries([
   "point-downloads",
@@ -593,6 +593,7 @@ function updateSetup() {
   el["naca-picker"].classList.toggle("hidden", sourceKind !== "naca4");
   el["uiuc-picker"].classList.toggle("hidden", !isUiuc);
   el["dat-picker"].classList.toggle("hidden", sourceKind!=="dat");
+  window.AirfoilNurbsDesigner?.sync(sourceKind==="nurbs");
   el["cav-reference-picker"].classList.toggle("hidden",!isCavitationReference);
   el["cav-reference-meta"].classList.toggle("hidden",!isCavitationReference);
   if (isUiuc && !state.catalogLoaded && !state.embeddedAirfoil) loadAirfoils();
@@ -757,10 +758,12 @@ function applyReferenceTripControls(flow) {
 }
 function portableAirfoil(kind,id) {
   const embedded=state.embeddedAirfoil;
+  // A section made in the NURBS designer travels as an embedded coordinate source that also carries its definition.
+  if(kind==="nurbs")return embedded?.nurbs&&embedded.id===id ? {...embedded} : {kind:"dat",id};
   return embedded?.kind===kind&&embedded.id===id ? {...embedded} : {kind,id};
 }
 function selectedSourceId(kind) {
-  return kind==="naca4" ? el["naca-code"].value.trim() : kind==="uiuc" ? el["airfoil-select"].value : kind==="dat" ? (state.embeddedAirfoil?.kind==="dat"?state.embeddedAirfoil.id:"") : kind==="cavitation_reference" ? el["cav-reference-select"].value : kind;
+  return kind==="naca4" ? el["naca-code"].value.trim() : kind==="uiuc" ? el["airfoil-select"].value : kind==="dat" ? (state.embeddedAirfoil?.kind==="dat"?state.embeddedAirfoil.id:"") : kind==="nurbs" ? (window.AirfoilNurbsDesigner?.appliedId()||"") : kind==="cavitation_reference" ? el["cav-reference-select"].value : kind;
 }
 function collectCase() {
   const kind = el["source-kind"].value;
@@ -774,6 +777,7 @@ function collectCase() {
   if (kind === "naca4" && !/^\d{4}$/.test(id)) throw new Error("Enter a four digit NACA designation.");
   if (kind === "uiuc" && !id) throw new Error("Select an airfoil from the UIUC catalog.");
   if (kind === "dat" && !id) throw new Error("Choose an XFOIL .dat coordinate file first.");
+  if (kind === "nurbs" && !id) throw new Error(window.AirfoilNurbsDesigner?.reason()||"The NURBS designer is not available.");
   const flow = {
     ...(state.presetFlow||{}),   // settings of the applied published case that have no control (its step and time limits)
     ...(preset?.flow||{}),
@@ -2721,6 +2725,7 @@ function sourceChanged() {
   }
   updateSetup();
   scheduleGeometryPreview();
+  if(source==="nurbs")window.AirfoilNurbsDesigner?.enter();
 }
 async function importDatFile(file) {
   if(!file)return;
@@ -2882,6 +2887,8 @@ function applySavedRequestToForm(saved) {
     el["source-kind"].value="uiuc";state.embeddedAirfoil=foil.coordinates?{...foil}:null;
     if(![...el["airfoil-select"].options].some(option=>option.value===foil.id))el["airfoil-select"].add(new Option(foil.id,foil.id));
     el["airfoil-select"].value=foil.id;
+  } else if(foil.kind==="dat"&&foil.nurbs&&foil.coordinates&&window.AirfoilNurbsDesigner?.restore(foil.nurbs)){
+    el["source-kind"].value="nurbs";state.embeddedAirfoil={...foil};      // a section made in the NURBS designer
   } else if(foil.kind==="dat"){
     el["source-kind"].value="dat";state.embeddedAirfoil=foil.coordinates?{...foil}:null;
     el["dat-file"].value="";el["dat-status"].textContent=`${foil.id} · ${foil.coordinates?.x?.length||0} saved points. Coordinates are embedded in this study.`;
@@ -3052,7 +3059,7 @@ document.querySelectorAll("[data-tab-target]").forEach(tab => {
   tab.addEventListener("click", () => switchTab(tab.dataset.tabTarget));
   tab.addEventListener("keydown", event => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    const tabs = [...document.querySelectorAll("[data-tab-target]")];
+    const tabs = [...document.querySelectorAll("[data-tab-target]")].filter(node => !node.classList.contains("hidden"));
     const at = tabs.indexOf(tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     event.preventDefault(); tabs[next].focus(); switchTab(tabs[next].dataset.tabTarget);

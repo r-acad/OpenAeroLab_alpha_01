@@ -79,6 +79,9 @@ window.AirfoilStudies = (() => {
       restoreControls(study.controls);
       const foil=study.request.airfoil;
       state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:{x:study.geometry.x,y:study.geometry.y}}:null;
+      // A section made in the NURBS designer: its definition stays with the coordinates and the designer shows it.
+      if(foil.kind==='dat'&&foil.nurbs&&window.AirfoilNurbsDesigner?.restore(foil.nurbs)){state.embeddedAirfoil.nurbs=foil.nurbs;el['source-kind'].value='nurbs';}
+      else if(el['source-kind'].value==='nurbs')el['source-kind'].value='dat';
       updateSetup();
       window.AirfoilWorkflow?.revealAdvanced({collapse:true});
       path=data.path;etag=data.etag;resultLink=study.results;

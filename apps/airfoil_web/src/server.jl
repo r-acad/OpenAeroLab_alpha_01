@@ -15,6 +15,12 @@ include("protocol.jl")
 using .AirfoilWire
 include(joinpath("backends", "jx_backend.jl"))
 using .AirfoilJXBackend
+# The NURBS section designer: the curve model of the adjoint section optimiser and its CAD export.
+include(joinpath("geometry", "nurbs_airfoil.jl"))
+using .AirfoilNurbs
+include(joinpath("geometry", "nurbs_export.jl"))
+using .AirfoilNurbsExport
+import LinearAlgebra
 const CavitationReferences = AirfoilJXBackend.AirfoilCavitationCases
 include(joinpath("backends", "xfoil_backend.jl"))
 include(joinpath("references", "reference_data.jl"))
@@ -60,6 +66,8 @@ const STATIC_FILES = Dict(
     "styles/app.css" => "styles/app.css", "styles/ergonomics.css" => "styles/ergonomics.css",
     "styles/output_controls.css"=>"styles/output_controls.css", "scripts/output_controls.js"=>"scripts/output_controls.js",
     "scripts/studies.js"=>"scripts/studies.js", "scripts/benchmarks.js"=>"scripts/benchmarks.js",
+    "scripts/nurbs_math.js"=>"scripts/nurbs_math.js", "scripts/nurbs_editor.js"=>"scripts/nurbs_editor.js",
+    "styles/nurbs_editor.css"=>"styles/nurbs_editor.css",
     "scripts/workflow_help.js"=>"scripts/workflow_help.js",
     "scripts/workflow.js"=>"scripts/workflow.js",
     "styles/studies.css"=>"styles/studies.css",
@@ -358,7 +366,10 @@ function _validated_case(data; geometry_only::Bool=false)
     end
     Dict{String,Any}(
         "airfoil"=>merge(Dict{String,Any}("kind"=>kind, "id"=>id), kind in ("uiuc","dat") && haskey(foil,"coordinates") ?
-            Dict("coordinates"=>AirfoilJXBackend.study_coordinates(foil["coordinates"])) : Dict()),
+            Dict("coordinates"=>AirfoilJXBackend.study_coordinates(foil["coordinates"])) : Dict(),
+            # a section made in the NURBS designer also carries its definition (checked against its coordinates)
+            kind=="dat" && haskey(foil,"coordinates") && get(foil,"nurbs",nothing) !== nothing ?
+            Dict("nurbs"=>_nurbs_checked(foil["nurbs"],AirfoilJXBackend.study_coordinates(foil["coordinates"]))) : Dict()),
         "flow"=>flow_out,
         "sweep"=>Dict("enabled"=>length(alphas)>1, "start"=>alphas[1], "stop"=>alphas[end], "step"=>length(alphas)>1 ? alphas[2]-alphas[1] : 0.0),
         "alphas"=>alphas,
@@ -1016,7 +1027,7 @@ end
 const JOB_RECORD_FILE = "job_record.msgpack"
 const JOB_SUMMARY_FILE = "job_summary.msgpack"
 _job_request(case) = case isa AbstractDict ? Dict{String,Any}(
-    "airfoil"=>Dict{String,Any}(k=>v for (k,v) in get(case,"airfoil",Dict()) if k in ("kind","id","coordinates")),
+    "airfoil"=>Dict{String,Any}(k=>v for (k,v) in get(case,"airfoil",Dict()) if k in ("kind","id","coordinates","nurbs")),
     "flow"=>get(case,"flow",Dict{String,Any}()),"sweep"=>get(case,"sweep",Dict{String,Any}()),
     "backends"=>get(case,"backends",String[]),"alphas"=>get(case,"alphas",Float64[]),
     "outputs"=>get(case,"outputs",Dict{String,Any}()),"display_every"=>get(case,"display_every",nothing)) : nothing
@@ -1177,6 +1188,7 @@ function _asset_response(id::String, rel::String; range::AbstractString="")
 end
 
 include(joinpath("api", "studies.jl"))
+include(joinpath("api", "nurbs.jl"))
 
 function app_handler(req::HTTP.Request)
     uri = HTTP.URI(req.target)
@@ -1186,6 +1198,8 @@ function app_handler(req::HTTP.Request)
     try
         if startswith(path,"/api/airfoil/studies/")
             return _airfoil_study_route(req,path)
+        elseif startswith(path,"/api/airfoil/nurbs/")
+            return _airfoil_nurbs_route(req,path)
         elseif method == "GET" && path == "/api/airfoil/benchmarks"
             return _study_json(200,Dict("items"=>AirfoilReferenceData.benchmark_catalog()))
         elseif method == "POST" && path == "/api/airfoil/import-dat"
@@ -1199,7 +1213,7 @@ function app_handler(req::HTTP.Request)
             payload=_output_folders(String(get(HTTP.queryparams(uri),"path","")))
             return HTTP.Response(200,["Content-Type"=>"application/json; charset=utf-8","Cache-Control"=>"no-store"],JSON3.write(payload))
         elseif method == "GET" && path == "/api/health"
-            return _response(200, Dict("ok"=>true,"api_revision"=>29,"protocols"=>["msgpack","bson"],
+            return _response(200, Dict("ok"=>true,"api_revision"=>30,"protocols"=>["msgpack","bson"],
                 "rans_methods"=>collect(CFDBackend.RANSAcceleration.METHODS),
                 "result_storage"=>Dict("study_folder_default"=>true,"timestamped_job_folders"=>true,"timestamp_timezone"=>"UTC"),
                 "job_control"=>Dict("cancel"=>true,"cooperative_grace_seconds"=>30),
