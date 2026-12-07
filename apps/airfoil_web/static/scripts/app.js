@@ -343,6 +343,14 @@ const fieldUnits = { mach: "dimensionless", cp: "dimensionless", pressure: "solv
 function labelBackend(v) { return backendName[v] || String(v || "Unknown backend"); }
 function escapeHtml(v) { return String(v ?? "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s])); }
 function finite(v) { return typeof v === "number" && Number.isFinite(v); }
+// One surface of a point's boundary-layer data as rows. JXfoil sends each surface as columns ({x:[...], ue:[...], ...});
+// a list of rows passes through, anything else is empty.
+function surfaceRows(side) {
+  if (Array.isArray(side)) return side;
+  const list = v => Array.isArray(v) || ArrayBuffer.isView(v), n = list(side?.x) ? side.x.length : 0;
+  const keys = n ? Object.keys(side).filter(key => list(side[key]) && side[key].length === n) : [];
+  return Array.from({ length: n }, (_, i) => Object.fromEntries(keys.map(key => [key, side[key][i]])));
+}
 function numberText(v, digits = 4) { return finite(v) ? Number(v).toFixed(digits) : "—"; }
 function displayError(err) { el["form-error"].textContent = err instanceof Error ? err.message : String(err); el["form-error"].classList.remove("hidden"); }
 function clearError() { el["form-error"].textContent = ""; el["form-error"].classList.add("hidden"); }
@@ -2110,7 +2118,7 @@ function renderFieldChoices(point) {
   }
   if (fields.images) for (const key of Object.keys(fields.images)) if (availableFieldQuantity(point,key)&&safeHref(fields.images[key])) choices.push([`image:${key}`, fieldNames[key] || key.replaceAll("_", " ")]);
   if (point?.boundary_layer) for (const key of ["ue", "dstar", "theta", "cf", "h", "n_factor"]) {
-    if (point.boundary_layer.upper?.some(p => finite(p[key])) || point.boundary_layer.lower?.some(p => finite(p[key]))) choices.push([`surface:${key}`, ({ue:"Edge speed",dstar:"Displacement thickness",theta:"Momentum thickness",cf:"Skin friction",h:"Shape factor",n_factor:"N factor"})[key]]);
+    if (surfaceRows(point.boundary_layer.upper).some(p => finite(p[key])) || surfaceRows(point.boundary_layer.lower).some(p => finite(p[key]))) choices.push([`surface:${key}`, ({ue:"Edge speed",dstar:"Displacement thickness",theta:"Momentum thickness",cf:"Skin friction",h:"Shape factor",n_factor:"N factor"})[key]]);
   }
   if (!choices.length) for (const key of Object.keys(fields)) if (availableFieldQuantity(point,key)&&fieldValues(fields[key])) choices.push([`grid:${key}`, fieldNames[key] || key.replaceAll("_", " ")]);
   if (liveFieldApplies(point)) {
@@ -2498,8 +2506,8 @@ function renderImage(point, key) {
 function renderSurface(point, key) {
   const bl = point?.boundary_layer || {};
   const series = [
-    { name: "Upper surface", color: colors.jxfoil, points: (bl.upper || []).map(p => ({x:Number(p.x),y:Number(p[key])})) },
-    { name: "Lower surface", color: colors.transonic, points: (bl.lower || []).map(p => ({x:Number(p.x),y:Number(p[key])})) }
+    { name: "Upper surface", color: colors.jxfoil, points: surfaceRows(bl.upper).map(p => ({x:p.x,y:p[key]})) },
+    { name: "Lower surface", color: colors.transonic, points: surfaceRows(bl.lower).map(p => ({x:p.x,y:p[key]})) }
   ];
   const chart = polyline(series, { title: `${key} along the surface` });
   if (!chart) return false;

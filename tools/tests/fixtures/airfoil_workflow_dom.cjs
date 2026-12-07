@@ -166,6 +166,10 @@ state.result.results.push({backend:'lowspeed',alpha_deg:8,cl:1.5});refresh();ok(
 state.logLineCount=3;refresh();ok(!$('tab-button-log').hidden,'Actual log enables log view');
 state.result={results:[{backend:'jxfoil',alpha_deg:4,cl:1,boundary_layer:{upper:[{}]}}]};refresh();
 ok(!$('tab-button-field').hidden&&$('tab-button-field').textContent==='Boundary layer','Panel boundary-layer data remain accessible');
+state.result={results:[{backend:'jxfoil',alpha_deg:4,cl:1,boundary_layer:{upper:{x:[0,1],ue:[1,1.1]},lower:{x:[],ue:[]}}}]};refresh();
+ok(!$('tab-button-field').hidden&&$('tab-button-field').textContent==='Boundary layer','Boundary-layer data sent as columns, the JXfoil service form, open the view');
+state.result={results:[{backend:'jxfoil',alpha_deg:4,cl:1,boundary_layer:{upper:{x:[],ue:[]},lower:{x:[],ue:[]}}}]};refresh();
+ok($('tab-button-field').hidden,'Empty boundary-layer columns offer no view');
 state.result=null;state.liveField={field:{samples:{x:[1],u:[.5]}}};refresh();ok(!$('tab-button-field').hidden,'Live field appears before a final point');
 window.AirfoilStudies.path='C:\\studies\\NACA2412.ludwig-study';refresh();
 ok($('output-folder').placeholder==='C:\\studies','Saved study folder shown as automatic destination');

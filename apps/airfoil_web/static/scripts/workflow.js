@@ -62,7 +62,7 @@
     const result=rows.length>0||Boolean(reference?.points?.length)||!$("literature-panel").classList.contains("hidden");
     const history=Object.values(state.liveHistory||{}).some(values=>Array.isArray(values)&&values.length);
     return {geometry:Boolean(geometry),results:result,exports:Boolean(state.job?.exports||state.job?.output_exports),
-      field:hasFields(point?.fields)||hasFields(state.liveField?.field)||hasFields(state.liveField?.point?.fields)||Boolean(point?.boundary_layer?.upper?.length||point?.boundary_layer?.lower?.length),
+      field:hasFields(point?.fields)||hasFields(state.liveField?.field)||hasFields(state.liveField?.point?.fields)||[point?.boundary_layer?.upper,point?.boundary_layer?.lower].some(side=>Boolean(Array.isArray(side)?side.length:side?.x?.length)),
       polar:new Set([...rows,...(reference?.points||[])].filter(row=>Number.isFinite(Number(row.cl))).map(row=>Number(row.alpha_deg))).size>1,
       diagnostics:history||Boolean(isCfdBackend(point?.backend)&&Object.keys(point?.diagnostics||{}).length),
       log:state.logLineCount>0};
