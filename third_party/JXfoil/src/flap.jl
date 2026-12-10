@@ -77,10 +77,17 @@ The airfoil `af` with a plain flap deflected by `delta_deg` degrees (positive: t
 x = `xhinge`. `arc = :inscribed`: the hinge at the centre of the circle inscribed in the section on that line, the opening side
 following that circle (tangent to both surfaces). `arc = :xfoil`: the hinge at `yhinge` of the local thickness above the lower
 surface, an arc from the surface point on the hinge line (XFOIL's GDES FLAP). `narc` points close the opening side.
+
+`merge` (default 0: off; `arc = :inscribed` only): a node of `af` closer to an inserted point (a tangent point, or the intersection
+on the closing side) than `merge` times the length of the segment it bounds is left out. Why (6 Dec 2026): a node that lands
+within 4e-6 chord of the intersection leaves a sliver segment, and the derivatives of the repanelled solution with respect to the
+nodes then grow by an order of magnitude (they no longer predict finite changes); 0.1 is a usable value.
 """
-function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = :xfoil, yhinge::Real = 0.5, narc::Int = 12)
+function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = :xfoil, yhinge::Real = 0.5, narc::Int = 12, merge::Real = 0.0)
     iszero(delta_deg) && return af
     arc in (:xfoil, :inscribed) || throw(ArgumentError("arc = :xfoil or :inscribed"))
+    0 <= merge < 0.5 || throw(ArgumentError("merge between 0 and 0.5"))
+    dist(p, q) = hypot(_primal(p[1]) - _primal(q[1]), _primal(p[2]) - _primal(q[2]))
     x, y = af.x, af.y; n = length(x); ile = argmin([_primal(v) for v in x])
     # upper surface: nodes 1..ile (trailing edge -> leading edge, counter-clockwise outline), lower: ile..n
     xu = x[ile:-1:1]; yu = y[ile:-1:1]; xl = x[ile:n]; yl = y[ile:n]             # both from the leading edge aft
@@ -97,8 +104,14 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
     rot(px, py) = (xh + (px - xh) * c + (py - yh) * s, yh - (px - xh) * s + (py - yh) * c)   # clockwise by d (TE down for d > 0)
     # each surface split at its break point (inscribed: the tangent point; xfoil: the hinge-line point), included in both parts
     function split_at(xs, ys, k, p)
-        fwd = vcat([(xs[i], ys[i]) for i in 1:k], [p])
-        aft = vcat([p], [(xs[i], ys[i]) for i in k+1:length(xs)])
+        k1 = k; k2 = k + 1
+        if merge > 0                                                             # a node almost on the break point is left out
+            l = dist((xs[k], ys[k]), (xs[k+1], ys[k+1]))
+            k > 1 && dist((xs[k], ys[k]), p) < merge * l && (k1 = k - 1)
+            k + 1 < length(xs) && dist((xs[k+1], ys[k+1]), p) < merge * l && (k2 = k + 2)
+        end
+        fwd = vcat([(xs[i], ys[i]) for i in 1:k1], [p])
+        aft = vcat([p], [(xs[i], ys[i]) for i in k2:length(xs)])
         fwd, [rot(q...) for q in aft]
     end
     function split_x(xs, ys, yhs)
@@ -115,7 +128,13 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
     function cut(fwd, aft)
         for i in length(fwd)-1:-1:max(1, length(fwd) - 60), j in 1:min(length(aft) - 1, 60)
             ok, p, _, _ = _seg_intersect(fwd[i], fwd[i+1], aft[j], aft[j+1])
-            ok && return vcat(fwd[1:i], [p]), vcat([p], aft[j+1:end])
+            ok || continue
+            i1 = i; j1 = j + 1
+            if merge > 0                                                         # a node almost on the intersection is left out
+                i > 1 && dist(fwd[i], p) < merge * dist(fwd[i], fwd[i+1]) && (i1 = i - 1)
+                j + 1 < length(aft) && dist(aft[j+1], p) < merge * dist(aft[j], aft[j+1]) && (j1 = j + 2)
+            end
+            return vcat(fwd[1:i1], [p]), vcat([p], aft[j1:end])
         end
         return fwd, aft                                                          # no crossing found: leave as is
     end

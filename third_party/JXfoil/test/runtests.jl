@@ -73,6 +73,17 @@ end
     ddi = deflect_flap(d, 0.7, 30.0; arc = :inscribed)
     pi_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 + h)), 0.7, 30.0; arc = :inscribed); mi_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 - h)), 0.7, 30.0; arc = :inscribed)
     @test length(pi_.y) == length(ddi.y) == length(mi_.y) && maximum(abs.(first.(jx_gradient.(ddi.y)) .- (pi_.y .- mi_.y) ./ (2h))) < 1e-6
+    # merge (6 Dec 2026): a node almost on an inserted point is left out, so no sliver segment forms; off by default
+    seg(f) = [hypot(f.x[k+1] - f.x[k], f.y[k+1] - f.y[k]) for k in 1:length(f.x)-1]
+    m0 = deflect_flap(a12, 0.7, 30.0; arc = :inscribed, merge = 0.0)
+    @test m0.x == ui.x && m0.y == ui.y
+    hinges = 0.70 .+ 2.5e-5 .* (0:400)
+    @test minimum(minimum(seg(deflect_flap(a12, xh, 30.0; arc = :inscribed))) for xh in hinges) < 0.2 * minimum(seg(a12))    # slivers without it
+    @test all(minimum(seg(deflect_flap(a12, xh, s; arc = :inscribed, merge = 0.1))) > 0.99 * minimum(seg(a12)) for xh in hinges, s in (30.0, -30.0))
+    dm = deflect_flap(d, 0.7058, 30.0; arc = :inscribed, merge = 0.1)
+    pm_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 + h)), 0.7058, 30.0; arc = :inscribed, merge = 0.1); mm_ = deflect_flap(Airfoil(a12.name, a12.x, a12.y .* (1 - h)), 0.7058, 30.0; arc = :inscribed, merge = 0.1)
+    @test length(pm_.y) == length(dm.y) == length(mm_.y) && maximum(abs.(first.(jx_gradient.(dm.y)) .- (pm_.y .- mm_.y) ./ (2h))) < 1e-6
+    @test_throws ArgumentError deflect_flap(a12, 0.7, 30.0; arc = :inscribed, merge = 0.6)
 end
 
 # Last (it redefines JXfoil's precision map for the rest of this process): with the Float32 regions run in Float64, central
