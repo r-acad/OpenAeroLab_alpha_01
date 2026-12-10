@@ -2012,13 +2012,33 @@ function _clcalc_from_surface_speed(
     return _tofp(Float64, cl), _tofp(Float64, cm), _tofp(Float64, cdp)
 end
 
+"""
+    sonic_cp(mach; gamma = 1.4)
+
+The pressure coefficient at which the local flow is sonic (XFOIL's CPSTAR, printed by its MACH command); -Inf at Mach 0. The
+Karman-Tsien correction of the `mach` keyword holds for subcritical flow: a surface Cp below this value means supersonic flow
+on the section, where the correction (and XFOIL's) is no longer valid.
+"""
+function sonic_cp(mach::Real; gamma::Real = 1.4)
+    (0 <= mach < 1) || throw(ArgumentError("the Mach number must be in [0, 1)"))
+    mach == 0 && return -Inf
+    g = float(gamma); m2 = float(mach)^2
+    return 2 / (g * m2) * (((1 + 0.5 * (g - 1) * m2) / (1 + 0.5 * (g - 1)))^(g / (g - 1)) - 1)
+end
+
 function solve_inviscid_case(
     airfoil::Airfoil,
     alpha_deg::Real;
     paneling::XFoilPanelingParams = _XFOIL_DEFAULT_PANELING,
     repanel::Bool = true,
     xfoil_load_normalize_digits::Union{Nothing,Int} = nothing,
+    mach::Real = 0.0,   # (7 Dec 2026) XFOIL's MACH: Karman-Tsien correction of the pressure coefficient, lift and moment
+    type::Integer = 1,  # (7 Dec 2026) XFOIL's TYPE; 2: `mach` is M sqrt(C_L) (operating_modes.jl)
 )
+    type == 1 || return _inviscid_alpha_type(airfoil, alpha_deg, mach, type; paneling = paneling, repanel = repanel,
+        xfoil_load_normalize_digits = xfoil_load_normalize_digits)
+    (0 <= mach < 1) || throw(ArgumentError("the Mach number must be in [0, 1): the Karman-Tsien correction is subsonic"))
+    minf = Float64(Float32(mach))
     paneled =
         repanel ?
         _xfoil_panel_airfoil(
@@ -2046,7 +2066,12 @@ function solve_inviscid_case(
     xnode = _tofp(Float64, xt)
     ynode = _tofp(Float64, yt)
     vt = _tofp(Float64, q_nodes)
-    cp = _tofp(Float64, one(T) .- q_nodes .^ 2)
+    cpi = one(T) .- q_nodes .^ 2
+    if minf > 0                                    # XFOIL's CPCALC
+        betaT = sqrt(one(T) - T(minf)^2); bfacT = T(0.5) * T(minf)^2 / (one(T) + betaT)
+        cpi = cpi ./ (betaT .+ bfacT .* cpi)
+    end
+    cp = _tofp(Float64, cpi)
 
     cl, cm, _ = _clcalc_from_surface_speed(
         xt,
@@ -2056,7 +2081,7 @@ function solve_inviscid_case(
         xref = 0.25,
         yref = 0.0,
         qinf = 1.0,
-        minf = 0.0,
+        minf = minf,
     )
 
     return CaseResult(float(alpha_deg), xnode, ynode, cp, vt, cl, cm, xnode, ynode, vt)

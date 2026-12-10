@@ -54,6 +54,27 @@ struct BLFlowParams
     reybl::Float32
     reybl_ms::Float32
     reybl_re::Float32
+    xstrip_top::Float32   # (7 Dec 2026) XFOIL's XSTRIP: forced transition at this x/c on the upper / lower surface; 1 (the default): none
+    xstrip_bot::Float32
+    tkbl::Float32         # (7 Dec 2026) XFOIL's Karman-Tsien parameter TKLAM = M^2 / (1 + beta)^2 and its derivative with M^2; 0: incompressible
+    tkbl_ms::Float32
+    minf::Float32         # the free-stream Mach number that all the numbers above belong to
+end
+
+# the ten flow numbers alone: no forced transition, no Karman-Tsien correction
+BLFlowParams(qinfbl, gm1bl, hstinv, hstinv_ms, rstbl, rstbl_ms, hvrat, reybl, reybl_ms, reybl_re) =
+    BLFlowParams(qinfbl, gm1bl, hstinv, hstinv_ms, rstbl, rstbl_ms, hvrat, reybl, reybl_ms, reybl_re, 1.0f0, 1.0f0, 0.0f0, 0.0f0, 0.0f0)
+
+"""
+    with_forced_transition(flow, xtr_top, xtr_bot) -> BLFlowParams
+
+The flow parameters with forced-transition strips at the chordwise stations `xtr_top` and `xtr_bot` (x/c along the chord line,
+XFOIL's `XTR`). A value of 1 or more leaves that surface free; free transition ahead of a strip still takes place.
+"""
+function with_forced_transition(f::BLFlowParams, xtr_top::Real, xtr_bot::Real)
+    (xtr_top > 0 && xtr_bot > 0) || throw(ArgumentError("forced-transition stations must be positive x/c"))
+    return BLFlowParams(f.qinfbl, f.gm1bl, f.hstinv, f.hstinv_ms, f.rstbl, f.rstbl_ms, f.hvrat, f.reybl, f.reybl_ms, f.reybl_re,
+        Float32(min(xtr_top, 1)), Float32(min(xtr_bot, 1)), f.tkbl, f.tkbl_ms, f.minf)
 end
 
 function BLFlowParams(;
@@ -82,13 +103,23 @@ function BLFlowParams(;
     )
 end
 
+"""
+XFOIL's boundary-layer routines carry the constant HVRAT of Sutherland's viscosity law, but its solver never assigns it: the
+value 0.35 is set only inside the plot routines, so the executable solves with HVRAT = 0 (viscosity proportional to the square
+root of the temperature). At Mach 0 the constant has no effect. The `mach` keyword of the viscous solves uses this value, so
+that results equal the executable's; `_xfoil_bl_flow_params(re; minf)` keeps the model's 0.35 (Sutherland).
+"""
+const XFOIL_HVRAT = 0.0
+
 function _xfoil_bl_flow_params(
     reinf::Real;
     minf::Real = 0.0,
     qinf::Real = 1.0,
     model::BLModelParams = BLModelParams(),
     gamma::Real = model.gamma,
+    hvrat::Real = model.hvrat,   # (7 Dec 2026) the viscosity-law constant; XFOIL's executable runs with 0, see XFOIL_HVRAT
 )
+    hvratf = Float32(hvrat)
     qinfbl = max(Float32(qinf), 1f-12)
     minff = max(Float32(minf), 0.0f0)
     gm1 = Float32(gamma) - 1.0f0
@@ -102,22 +133,29 @@ function _xfoil_bl_flow_params(
 
     herat = max(1.0f0 - 0.5f0 * qinfbl^2 * hstinv, 1f-12)
     herat_ms = -0.5f0 * qinfbl^2 * hstinv_ms
-    reyfac = sqrt(herat^3) * (1.0f0 + model.hvrat) / (herat + model.hvrat)
+    reyfac = sqrt(herat^3) * (1.0f0 + hvratf) / (herat + hvratf)
     reybl = Float32(reinf) * reyfac
-    reybl_ms = reybl * (1.5f0 / herat - 1.0f0 / (herat + model.hvrat)) * herat_ms
+    reybl_ms = reybl * (1.5f0 / herat - 1.0f0 / (herat + hvratf)) * herat_ms
 
-    return BLFlowParams(
+    f = BLFlowParams(
         qinfbl = qinfbl,
         gamma = gamma,
         hstinv = hstinv,
         hstinv_ms = hstinv_ms,
         rstbl = rstbl,
         rstbl_ms = rstbl_ms,
-        hvrat = model.hvrat,
+        hvrat = hvratf,
         reybl = reybl,
         reybl_ms = reybl_ms,
         reybl_re = reyfac,
     )
+    minff > 0 || return f
+    # (7 Dec 2026) XFOIL's COMSET: the Karman-Tsien parameter of this Mach number
+    beta = sqrt(1.0f0 - minff^2)
+    tkbl = minff^2 / (1.0f0 + beta)^2
+    tkbl_ms = 1.0f0 / (1.0f0 + beta)^2 - 2.0f0 * tkbl / (1.0f0 + beta) * (-0.5f0 / beta)
+    return BLFlowParams(f.qinfbl, f.gm1bl, f.hstinv, f.hstinv_ms, f.rstbl, f.rstbl_ms, f.hvrat, f.reybl, f.reybl_ms, f.reybl_re,
+        f.xstrip_top, f.xstrip_bot, tkbl, tkbl_ms, minff)
 end
 
 struct BLKinematicState{T<:Real}
@@ -684,6 +722,22 @@ function dampl2_jac(hk::Real, th::Real, rt::Real)
     return ax, ax_hk, ax_th, ax_rt
 end
 
+"""
+    _kt_edge_speed(ue, flow) -> (u, limited)
+
+The compressible edge speed of XFOIL's Karman-Tsien transformation (BLPRV) for the incompressible edge speed `ue`. With a Mach
+number the transformed speed can pass the limiting (vacuum) speed of the gas, where XFOIL's kinematics give NaN; it is held just
+below it here (0.5 u^2 HSTINV = 0.99) and `limited` says so. Without a Mach number: `ue` itself.
+"""
+@inline function _kt_edge_speed(ue::Real, flow::BLFlowParams)
+    flow.tkbl > 0 || return ue, false
+    den = _c(ue, 1) - flow.tkbl * (ue / flow.qinfbl)^2
+    u = ue * (_c(ue, 1) - flow.tkbl) / den
+    ucap = sqrt(_c(ue, 1.98) / flow.hstinv)
+    (den > 0 && abs(u) < ucap) && return u, false
+    return (ue < 0 ? -ucap : ucap) + zero(u), true
+end
+
 function blkin_state(
     u2::Real,
     t2::Real,
@@ -691,6 +745,7 @@ function blkin_state(
     flow::BLFlowParams = BLFlowParams(),
 )
     u2f = float(u2)
+    flow.tkbl > 0 && (u2f = float(_kt_edge_speed(u2f, flow)[1]))   # (7 Dec 2026) the compressible edge speed, as XFOIL's BLPRV
     t2f = max(float(t2), _c(u2f, 1e-12))
     d2f = max(float(d2), _c(u2f, 1e-12))
 

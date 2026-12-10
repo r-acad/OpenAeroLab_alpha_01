@@ -10,7 +10,12 @@ export Airfoil,
     viscal_side_cf,
     deflect_flap,
     BLClosureState,
-    BLFlowParams,
+    BLFlowParams, with_forced_transition, sonic_cp,
+    xfoil_type_conditions, solve_inviscid_case_cl, solve_coupled_case_viscal_cl, solve_coupled_polar_viscal_cl,
+    hinge_moment, flap_hinge,
+    geometry_parameters, thickness_camber, scale_thickness_camber, set_thickness_camber, set_highpoints, scale_le_radius, le_radius,
+    set_te_gap, normalize_airfoil, rotate_airfoil, derotate_airfoil, chord_angle, translate_airfoil, scale_airfoil, corner_angles,
+    bending_properties, interpolate_airfoils,
     BLKinematicState,
     BLModelParams,
     BLPrimaryState,
@@ -37,6 +42,34 @@ export Airfoil,
     load_airfoil,
     naca4_airfoil,
     xfoil_naca4_airfoil,
+    xfoil_naca5_airfoil,
+    repanel_airfoil,
+    refine_corners,
+    halve_points,
+    scale_y_linear,
+    remove_short_segments,
+    add_point,
+    move_point,
+    delete_point,
+    FullInverse,
+    full_inverse,
+    inverse_speed,
+    set_inverse_alpha!,
+    set_inverse_speed!,
+    filter_inverse_speed!,
+    symmetric_inverse_speed!,
+    set_inverse_te!,
+    perturb_inverse_coefficient!,
+    inverse_airfoil!,
+    MixedInverse,
+    mixed_inverse,
+    mixed_speed,
+    set_mixed_segment!,
+    set_mixed_speed!,
+    smooth_mixed_speed!,
+    reset_mixed_speed!,
+    mixed_airfoil!,
+    restore_mixed_airfoil!,
     parse_xfoil_panel_dump,
     parse_xfoil_plot_blocks,
     solve_inviscid_case,
@@ -78,6 +111,13 @@ include("xfoil_io.jl")
 include("viscous_derivatives.jl")
 include("derivatives.jl")
 include("flap.jl")
+include("operating_modes.jl")
+include("hinge_moment.jl")
+include("geometry_tools.jl")
+include("panel_tools.jl")
+include("point_tools.jl")
+include("full_inverse.jl")
+include("mixed_inverse.jl")
 include("makie_plots.jl")
 
 end

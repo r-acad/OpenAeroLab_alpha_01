@@ -1326,6 +1326,7 @@ function _viscal_alpha_continuation_rescue(
                 alpha_step;
                 repanel = repanel,
                 xfoil_load_normalize_digits = xfoil_load_normalize_digits,
+                mach = flow.minf,
             )
             topo_step = _xfoil_bl_topology_f32(inv_step)
             upper_init, lower_init, wake_init, wake_trace = _mrchue_initial_march_with_wake(
@@ -1337,7 +1338,7 @@ function _viscal_alpha_continuation_rescue(
             )
             dij_step = _qdcalc_full(inv_step, wake_trace)
 
-            if isnothing(prev_upper)
+            if isnothing(prev_upper) || flow.xstrip_top < 1   # (7 Dec 2026) a tripped side: the older march below knows no strips
                 seed_upper = upper_init
             else
                 remapped_upper = try
@@ -1357,7 +1358,7 @@ function _viscal_alpha_continuation_rescue(
                     solve_similarity_station = true,
                 )
             end
-            if isnothing(prev_lower)
+            if isnothing(prev_lower) || flow.xstrip_bot < 1
                 seed_lower = lower_init
             else
                 remapped_lower = try
@@ -10153,6 +10154,72 @@ mutable struct ViscalBLState{T<:Real,C<:Real}   # (2 Dec 2026) T: Float32 or a d
     nsys::Int                 # total system size
     cl::C               # current viscous lift coefficient (Fortran global CL)
     wgap::Vector{T}     # wake gap displacement
+    trip::Vector{T}     # [2] (7 Dec 2026) forced transition: arc length from each side's trailing-edge station back to the strip (0: none)
+end
+
+"""
+(7 Dec 2026) XFOIL's XIFSET, the part that does not move with the stagnation point: for each surface the arc length between the
+trailing-edge node and the forced-transition strip given as x/c along the chord line (`flow.xstrip_top`, `flow.xstrip_bot`);
+0 where there is no strip. The BL coordinate of the strip is then `xssi[iblte] - trip` (`_viscal_xiforc`).
+"""
+function _viscal_trip_arcs(inv::CaseResult, flow::BLFlowParams)
+    xs = (Float64(flow.xstrip_top), Float64(flow.xstrip_bot))
+    x = inv.xnode; y = inv.ynode; n = length(x); T = eltype(x)   # plain numbers, or duals in the derivative restart
+    (xs[1] >= 1.0 && xs[2] >= 1.0) && return zeros(T, 2)
+    s = _scalc(x, y); xp = _segspl(x, s); yp = _segspl(y, s); sle = _lefind(x, xp, y, yp, s)
+    xle = _seval(sle, x, xp, s); yle = _seval(sle, y, yp, s); xte = 0.5 * (x[1] + x[n]); yte = 0.5 * (y[1] + y[n])
+    chx = xte - xle; chy = yte - yle; chsq = chx^2 + chy^2
+    w1 = [((x[i] - xle) * chx + (y[i] - yle) * chy) / chsq for i in 1:n]; w3 = _segspl(w1, s)
+    function arc(send, xi)                                   # SINVRT from XIFSET's first guess
+        si = sle + (send - sle) * xi; s0 = si
+        newton(si) = -(_seval(si, w1, w3, s) - xi) / _deval(si, w1, w3, s)
+        for _ in 1:10
+            ds = newton(si); si += ds
+            abs(ds / (s[n] - s[1])) < 1.0e-5 && return _isdual(T) ? si + newton(si) : si   # duals: one more step settles the derivative parts
+        end
+        return s0
+    end
+    d1 = xs[1] >= 1.0 ? zero(T) : arc(s[1], xs[1]) - s[1]
+    d2 = xs[2] >= 1.0 ? zero(T) : s[n] - arc(s[n], xs[2])
+    return T[max(d1, zero(T)), max(d2, zero(T))]
+end
+
+"The BL coordinate of side `is`'s forced transition (XFOIL's XIFORC): the trailing-edge station when there is no strip or the strip lies ahead of the stagnation point."
+@inline function _viscal_xiforc(state::ViscalBLState, is::Int)
+    xte = state.xssi[state.iblte[is], is]; d = state.trip[is]
+    d > 0 || return xte
+    xi = xte - d
+    xi < 0 && return xte                      # XFOIL (XIFSET): the stagnation point is past the strip: free transition on this side
+    # A strip between the stagnation point and the first station: XFOIL's TRCHEK2 never forces there (it asks XIFORC > X1 from the
+    # second interval on) and its interpolation weight goes negative, which ends in NaN. Force in the first interval instead.
+    x2 = state.xssi[2, is]
+    return xi <= x2 ? x2 * oftype(x2, 1.0001) : xi
+end
+
+"""
+A result whose edge speed reaches the limiting speed of the gas (_kt_edge_speed) is outside the Karman-Tsien correction: XFOIL
+fails there with NaN values. It is returned as not converged, with the status :edge_speed_limit.
+"""
+function _viscal_speed_limit_check(result::CoupledCaseResult, flow)
+    (isnothing(flow) || flow.tkbl <= 0) && return result
+    limited(ue) = _kt_edge_speed(ue, flow)[2]
+    (any(limited, result.upper.ue) || any(limited, result.lower.ue)) || return result
+    p = result.provenance
+    msg = "the edge speed reaches the limiting speed of the gas at this Mach number: outside the Karman-Tsien correction"
+    return CoupledCaseResult(result.alpha_deg, result.reynolds, result.ncrit, result.cl, result.cd, result.cm_c4, result.top_xtr,
+        result.bot_xtr, result.coupling_iterations, result.coupling_residual, result.upper, result.lower, result.inviscid,
+        SolverProvenance(p.backend, p.selection, false, :edge_speed_limit, msg, p.iterations, p.selected_iteration, p.selected_residual))
+end
+
+"(7 Dec 2026) The flow parameters carrying forced-transition strips and the Mach number; without either the argument is returned as it came."
+function _viscal_trip_flow(flow, reynolds, model, xtr_top, xtr_bot, mach = 0.0)
+    (xtr_top >= 1 && xtr_bot >= 1 && mach == 0) && return flow
+    (0 <= mach < 1) || throw(ArgumentError("the Mach number must be in [0, 1): the Karman-Tsien correction is subsonic"))
+    (isnothing(flow) || mach == 0 || flow.minf == Float32(mach)) ||
+        throw(ArgumentError("give the Mach number by the keyword or in the flow parameters (_xfoil_bl_flow_params(re; minf)), not both"))
+    base = isnothing(flow) ? _xfoil_bl_flow_params(float(reynolds); minf = mach, model = model,
+        hvrat = mach > 0 ? XFOIL_HVRAT : model.hvrat) : flow
+    return (xtr_top >= 1 && xtr_bot >= 1) ? base : with_forced_transition(base, xtr_top, xtr_bot)
 end
 
 @inline function _viscal_state_capacity(inv::CaseResult, nw::Integer = 0)
@@ -10175,6 +10242,7 @@ function _init_viscal_state(
     lower::SurfaceMarchResult;
     wake_trace = nothing,
     wake_march::Union{Nothing,WakeMarchResult} = nothing,
+    flow::Union{Nothing,BLFlowParams} = nothing,   # (7 Dec 2026) carries the forced-transition strips
 )
     nu = length(upper.primary)
     nl = length(lower.primary)
@@ -10201,6 +10269,7 @@ function _init_viscal_state(
         0,
         Float64(Float32(inv.cl)),
         Float32[],
+        isnothing(flow) ? zeros(Float32, 2) : Float32.(jx_value.(_viscal_trip_arcs(inv, flow))),
     )
 
     # Fill upper surface (IS=1)
@@ -10934,7 +11003,7 @@ function _viscal_setbl(
                 # matching the SAME equations used by xbl_mrchdu!
                 local vs1_loc, vs2_loc, vsrez_loc
                 try
-                    _fl = BLFlowF32(XFT(0), XFT(flow.qinfbl), XFT(0), XFT(0),
+                    _fl = BLFlowF32(XFT(0), XFT(flow.qinfbl), XFT(flow.tkbl), XFT(flow.tkbl_ms),
                         XFT(flow.rstbl), XFT(flow.rstbl_ms), XFT(flow.hstinv), XFT(flow.hstinv_ms),
                         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
                         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
@@ -11087,12 +11156,20 @@ function _viscal_update!(
     # Incompressible: Cp = 1 - (Q/QINF)^2, CL = ∮ Cp·dx
     clnew = zero(FT)
     cl_ac = zero(FT)
-    cpg1 = FT(1.0) - (qnew[1] / qinf)^2
-    cpg1_ac = -FT(2.0) * qnew[1] / qinf^2 * q_ac[1]
+    # (7 Dec 2026) with a Mach number: the Karman-Tsien pressure coefficient and its AC sensitivity (CPG1, CPG1_AC)
+    kt = flow.minf > 0
+    minf_u = FT(flow.minf); beta_u = sqrt(FT(1.0) - minf_u^2); bfac_u = FT(0.5) * minf_u^2 / (FT(1.0) + beta_u)
+    function cpg_of(i)
+        cginc = FT(1.0) - (qnew[i] / qinf)^2
+        cpi_ac = -FT(2.0) * qnew[i] / qinf^2 * q_ac[i]
+        kt || return cginc, cpi_ac
+        cpg = cginc / (beta_u + bfac_u * cginc)
+        return cpg, (FT(1.0) - bfac_u * cpg) / (beta_u + bfac_u * cginc) * cpi_ac
+    end
+    cpg1, cpg1_ac = cpg_of(1)
     for i in 1:n
         ip = i == n ? 1 : i + 1
-        cpg2 = FT(1.0) - (qnew[ip] / qinf)^2
-        cpg2_ac = -FT(2.0) * qnew[ip] / qinf^2 * q_ac[ip]
+        cpg2, cpg2_ac = cpg_of(ip)
 
         dx = (xnode[ip] - xnode[i]) * ca + (ynode[ip] - ynode[i]) * sa
         ag = FT(0.5) * (cpg2 + cpg1)
@@ -11253,7 +11330,7 @@ function _viscal_refresh_laminar_ctau!(
 
     fl32 = BLFlowF32(
         XFT(0), XFT(flow.qinfbl),
-        XFT(0), XFT(0),
+        XFT(flow.tkbl), XFT(flow.tkbl_ms),
         XFT(flow.rstbl), XFT(flow.rstbl_ms),
         XFT(flow.hstinv), XFT(flow.hstinv_ms),
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
@@ -11319,14 +11396,14 @@ function _viscal_transition_xsi(
 
     fl = BLFlowF32(
         XFT(0), XFT(flow.qinfbl),
-        XFT(0), XFT(0),
+        XFT(flow.tkbl), XFT(flow.tkbl_ms),
         XFT(flow.rstbl), XFT(flow.rstbl_ms),
         XFT(flow.hstinv), XFT(flow.hstinv_ms),
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
         XFT(1), XFT(1e6), XFT(ncrit), Int32(0),
     )
-    fl = xbl_with_xiforc(fl, XFT(state.xssi[iblte, is]))
+    fl = xbl_with_xiforc(fl, _viscal_xiforc(state, is))
 
     ibl1 = itran - 1
     ibl2 = itran
@@ -11414,7 +11491,7 @@ function _viscal_trace_sample(
         xref = 0.25,
         yref = 0.0,
         qinf = Float64(flow.qinfbl),
-        minf = 0.0,
+        minf = Float64(flow.minf),
     )
     cd = _viscal_pressure_drag(state; flow = flow)
     top_xtr = _viscal_transition_xc(
@@ -11454,7 +11531,7 @@ end
 function _viscal_pressure_drag(
     state::ViscalBLState;
     flow::BLFlowParams,
-    minf::Real = 0.0,
+    minf::Real = flow.minf,
 )
     ibl = max(state.nbl[2], 2)
     thwake = max(Float64(state.thet[ibl, 2]), 1.0e-12)
@@ -13153,7 +13230,7 @@ function _viscal_solve(
 
     # Initialize state from march results (with wake if provided)
     state = _init_viscal_state(inv, topo, upper_march, lower_march;
-        wake_trace = wake_trace, wake_march = wake_march)
+        wake_trace = wake_trace, wake_march = wake_march, flow = flow)
     best_state = deepcopy(state)
     trace_samples = CoupledIterationSample[]
 
@@ -13194,7 +13271,7 @@ function _viscal_solve(
     # Build Float32 flow params for the literal BL system (xfoil_blsys.jl)
     _fl32 = BLFlowF32(
         XFT(0), XFT(flow.qinfbl),
-        XFT(0), XFT(0),
+        XFT(flow.tkbl), XFT(flow.tkbl_ms),
         XFT(flow.rstbl), XFT(flow.rstbl_ms),
         XFT(flow.hstinv), XFT(flow.hstinv_ms),
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
@@ -13379,7 +13456,7 @@ function _viscal_solve(
             xref = 0.25,
             yref = 0.0,
             qinf = Float64(flow.qinfbl),
-            minf = 0.0,
+            minf = Float64(flow.minf),
         )
         cd_exact = _viscal_pressure_drag(result_state; flow = flow)
         top_xtr_exact = _viscal_transition_xc(
@@ -13523,7 +13600,7 @@ function _viscal_picard_solve(
 )
     # Initialize state from march results (with wake if provided)
     state = _init_viscal_state(inv, topo, upper_march, lower_march;
-        wake_trace = wake_trace)
+        wake_trace = wake_trace, flow = flow)
 
     # Set inviscid velocities (UICALC)
     _viscal_uicalc!(state, inv)
@@ -13695,6 +13772,7 @@ function _mrchue_initial_march(
         0,
         Float64(Float32(inv.cl)),
         Float32[],
+        Float32.(jx_value.(_viscal_trip_arcs(inv, flow))),
     )
 
     # Fill upper surface (IS=1): IBL 2..iblte1
@@ -13728,7 +13806,7 @@ function _mrchue_initial_march(
     # Build Float32 flow parameters (same as in _viscal_solve)
     _fl32 = BLFlowF32(
         XFT(0), XFT(flow.qinfbl),
-        XFT(0), XFT(0),
+        XFT(flow.tkbl), XFT(flow.tkbl_ms),
         XFT(flow.rstbl), XFT(flow.rstbl_ms),
         XFT(flow.hstinv), XFT(flow.hstinv_ms),
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
@@ -13810,6 +13888,7 @@ function _mrchue_initial_march_with_wake(
         lower_surface;
         wake_trace = wake_trace,
         wake_march = nothing,
+        flow = flow,
     )
 
     _viscal_uicalc!(state, inv)
@@ -13823,7 +13902,7 @@ function _mrchue_initial_march_with_wake(
 
     _fl32 = BLFlowF32(
         XFT(0), XFT(flow.qinfbl),
-        XFT(0), XFT(0),
+        XFT(flow.tkbl), XFT(flow.tkbl_ms),
         XFT(flow.rstbl), XFT(flow.rstbl_ms),
         XFT(flow.hstinv), XFT(flow.hstinv_ms),
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
@@ -13951,6 +14030,7 @@ function _solve_coupled_case_viscal_impl(
         alpha_deg;
         repanel = repanel,
         xfoil_load_normalize_digits = xfoil_load_normalize_digits,
+        mach = isnothing(flow) ? 0.0 : flow.minf,
     )
 
     flowp = isnothing(flow) ? _xfoil_bl_flow_params(re; model = model) : flow
@@ -15191,7 +15271,16 @@ function solve_coupled_case_viscal(
     transition_recheck::Bool = true,
     restart_on_nonconverged::Bool = true,
     continuation_seed::Union{Nothing,CoupledCaseResult} = nothing,
+    xtr_top::Real = 1.0,   # (7 Dec 2026) forced transition at this x/c (XFOIL's XTR); 1: free
+    xtr_bot::Real = 1.0,
+    mach::Real = 0.0,      # (7 Dec 2026) free-stream Mach number (XFOIL's MACH, Karman-Tsien correction); 0: incompressible
+    type::Integer = 1,     # (7 Dec 2026) XFOIL's TYPE; 2: `reynolds`, `mach` are Re sqrt(C_L), M sqrt(C_L); 3: `reynolds` is Re C_L
 )
+    type == 1 || return _viscal_alpha_type(airfoil, alpha_deg, type; reynolds = reynolds, mach = mach, flow = flow,
+        continuation_seed = continuation_seed, ncrit = ncrit, repanel = repanel, model = model, tol = tol, max_iter = max_iter,
+        viscal_max_iter = viscal_max_iter, viscal_tol = viscal_tol, xfoil_load_normalize_digits = xfoil_load_normalize_digits,
+        transition_recheck = transition_recheck, restart_on_nonconverged = restart_on_nonconverged, xtr_top = xtr_top, xtr_bot = xtr_bot)
+    flow = _viscal_trip_flow(flow, reynolds, model, xtr_top, xtr_bot, mach)
     result, _ = _solve_coupled_case_viscal_impl(
         airfoil,
         alpha_deg;
@@ -15210,7 +15299,7 @@ function solve_coupled_case_viscal(
         continuation_seed = continuation_seed,
         capture_trace = false,
     )
-    return result
+    return _viscal_speed_limit_check(result, flow)
 end
 
 function solve_coupled_case_viscal_trace(
@@ -15229,7 +15318,11 @@ function solve_coupled_case_viscal_trace(
     transition_recheck::Bool = true,
     restart_on_nonconverged::Bool = true,
     continuation_seed::Union{Nothing,CoupledCaseResult} = nothing,
+    xtr_top::Real = 1.0,   # (7 Dec 2026) forced transition at this x/c (XFOIL's XTR); 1: free
+    xtr_bot::Real = 1.0,
+    mach::Real = 0.0,      # (7 Dec 2026) free-stream Mach number (XFOIL's MACH, Karman-Tsien correction); 0: incompressible
 )
+    flow = _viscal_trip_flow(flow, reynolds, model, xtr_top, xtr_bot, mach)
     result, samples = _solve_coupled_case_viscal_impl(
         airfoil,
         alpha_deg;
@@ -15253,7 +15346,7 @@ function solve_coupled_case_viscal_trace(
         float(alpha_deg),
         float(reynolds),
         float(ncrit),
-        result,
+        _viscal_speed_limit_check(result, flow),
         samples,
     )
 end
@@ -15283,7 +15376,15 @@ function solve_coupled_polar_viscal(
     restart_on_nonconverged::Bool = true,
     sweep_anchor::Union{Nothing,Real} = nothing,
     continuation_step_limit::Real = 2.0,
+    xtr_top::Real = 1.0,   # (7 Dec 2026) forced transition at this x/c (XFOIL's XTR); 1: free
+    xtr_bot::Real = 1.0,
+    mach::Real = 0.0,      # (7 Dec 2026) free-stream Mach number (XFOIL's MACH, Karman-Tsien correction); 0: incompressible
+    type::Integer = 1,     # (7 Dec 2026) XFOIL's TYPE, as in solve_coupled_case_viscal
 )
+    typed = type == 1 ? (;) : (; type = type, xtr_top = xtr_top, xtr_bot = xtr_bot, mach = mach)   # types 2, 3: each point builds its own flow record
+    (type == 1 || isnothing(flow)) ||
+        throw(ArgumentError("with type 2 or 3 the Reynolds and Mach numbers follow the lift: give them by the keywords reynolds and mach, not by a flow record"))
+    type == 1 && (flow = _viscal_trip_flow(flow, reynolds, model, xtr_top, xtr_bot, mach))
     alpha_list = sort!(unique(Float64.(alphas)))
     isempty(alpha_list) && return CoupledCaseResult[]
 
@@ -15308,6 +15409,7 @@ function solve_coupled_polar_viscal(
             transition_recheck = transition_recheck,
             restart_on_nonconverged = restart_on_nonconverged,
             continuation_seed = seed_case,
+            typed...,
         )
     end
 

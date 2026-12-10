@@ -93,6 +93,81 @@ Report path:
 - `JXfoil/reports/VALIDATION_SUMMARY.json`
 - `JXfoil/reports/VALIDATION_SUMMARY.tsv`
 
+## Forced transition
+
+The viscous solves take XFOIL's `XTR` as two keywords, `xtr_top` and `xtr_bot`: the chordwise position x/c of a transition strip on the upper and on the lower surface (1, the default, means no strip). Transition then takes place at the strip, or earlier where the e^N criterion is reached first.
+
+```julia
+using JXfoil
+af = naca4_airfoil(12)
+solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, xtr_top = 0.05, xtr_bot = 0.05)     # tripped on both surfaces
+solve_coupled_polar_viscal(af, 0.0:2.0:8.0; reynolds = 3e6, xtr_top = 0.3)              # a strip on the upper surface only
+```
+
+Notes:
+
+- **Against XFOIL.** On 48 points (three sections, Reynolds numbers from 5e5 to 6e6, strips from 0.005 to 0.92 of the chord) lift, drag and moment agree with the XFOIL executable to its printed digits: at most 0.0002 in C_L and 0.00001 in C_D.
+- **Without strips nothing changes.** The results are the same, bit for bit, as before the keywords existed.
+- **A strip close to the stagnation point.** Where the stagnation point has passed the strip, that surface has free transition, as in XFOIL. Where the strip lies between the stagnation point and the first boundary-layer station, XFOIL does not force transition (it leaves the surface laminar, or ends in NaN); JXfoil forces it in the first interval, so that a tripped polar stays continuous. For a fully turbulent comparison put the strips at about 0.05 of the chord, not at the very nose.
+- **Derivatives.** `viscal_derivatives` takes the same two keywords; the strips stay at their x/c as the shape changes.
+- **A lower-level route.** `with_forced_transition(flow, xtr_top, xtr_bot)` returns a copy of a `BLFlowParams` that carries the strips, for the `flow` keyword of the solves.
+- **Tests:** in `test/runtests.jl`.
+
+## Mach number
+
+The solves take XFOIL's `MACH` as the keyword `mach`: the free-stream Mach number, from 0 (the default, incompressible) to below 1. It is XFOIL's Karman-Tsien compressibility correction, applied to the pressures, to the forces and inside the boundary layer.
+
+```julia
+using JXfoil
+af = naca4_airfoil(12)
+solve_inviscid_case(af, 2.0; mach = 0.5)                                        # inviscid pressures and forces
+solve_coupled_case_viscal(af, 2.0; reynolds = 3e6, mach = 0.5)                  # viscous, one incidence
+solve_coupled_polar_viscal(af, 0.0:1.0:6.0; reynolds = 3e6, mach = 0.5, xtr_top = 0.05, xtr_bot = 0.05)
+minimum(solve_inviscid_case(af, 2.0; mach = 0.5).cp) > sonic_cp(0.5)            # true: the flow is subsonic everywhere
+```
+
+Notes:
+
+- **Where it holds.** The correction is for subsonic flow without shocks. `sonic_cp(mach)` gives the pressure coefficient at which the local flow becomes sonic (the value XFOIL prints after `MACH`); a surface Cp below it means supersonic flow on the section, and from there on the numbers still equal XFOIL's but neither code describes the flow.
+- **Against XFOIL.** Inviscid: on 27 points (three sections, Mach 0.3, 0.5, 0.7) C_L and C_m equal the XFOIL executable's printed digits, and the surface Cp agrees to the 5 digits XFOIL writes. Viscous: on 38 points (three sections, Mach 0.2 to 0.7, Reynolds numbers 5e5 to 6e6, with and without strips) the largest differences are 0.0002 in C_L and below 0.00001 in C_D and C_m. One more point of that set landed on a neighbouring solution: see "Two solutions" below.
+- **Without the keyword nothing changes.** At `mach = 0` the results are the same, bit for bit, as before the keyword existed.
+- **The viscosity law.** XFOIL's boundary-layer equations carry a constant of Sutherland's law (HVRAT), but the XFOIL program never sets it in its solver, only in its plotting routines, so it computes with a viscosity proportional to the square root of the temperature. The `mach` keyword does the same (`XFOIL_HVRAT = 0`), because agreement with the program is the purpose. To use another value, build the flow record yourself, `JXfoil._xfoil_bl_flow_params(reynolds; minf = mach, hvrat = 0.35)`, and pass it by the `flow` keyword instead of `mach`. The effect is small: at Mach 0.7 it moves transition by about 0.002 of the chord.
+- **Strongly supercritical starts.** Far above the sonic limit a cold start can pass through states where XFOIL's formulas have no value (a shape parameter below 1, an edge speed beyond the limiting speed of the gas). XFOIL returns NaN there and recovers or fails. JXfoil uses the amplification rate of a shape parameter of 1.05 and holds the edge speed just below the limit, so that the iteration can go on; a result whose final edge speed sits at that limit is returned as not converged with status `:edge_speed_limit`. A polar that climbs in small steps can converge where JXfoil's cold start does not (NACA 0012, Mach 0.7, 5.5 deg: the polar equals XFOIL to its printed digits, the cold start is returned as not converged; XFOIL's cold start converges there).
+- **Two solutions.** Where transition sits at the edge of a boundary-layer station over a laminar separation, the equations have two neighbouring solutions with transition one station apart, and a polar step can land on either. Seen once in the comparison: the 9 % tunnel section at Mach 0.5, Re 3e6, stepped from 0 straight to 2 deg gave C_L 0.5197 where XFOIL, a cold start and smaller steps all give 0.5251. Smaller incidence steps avoid it. This behaviour of the stepped start is not particular to the Mach number.
+- **Derivatives.** `solve_inviscid_case` with duals and `viscal_derivatives` take the same keyword (the Mach number itself is not a differentiation variable). With strips the viscous derivatives agree with fine scans to 0.5 % (Mach 0.5 and 0.7), and the inviscid ones with central differences to 1e-5. With free transition they do too (checked at Mach 0.5), except at isolated incidences where transition sits at a station edge and XFOIL's own iteration does not settle (NACA 0012, Re 3e6, Mach 0.5, 4.00 deg): there the restart reports a `cl_mismatch` near 1e-4 where 1e-7 is usual, and the derivative should not be used.
+- **Tests:** in `test/runtests.jl`.
+
+## Fixed lift and the types
+
+XFOIL's `CL` command (find the incidence that gives a lift coefficient) and its `TYPE` command (how the Reynolds and Mach numbers follow the lift) are available as two functions and one keyword.
+
+```julia
+using JXfoil
+af = naca4_airfoil(12)
+q = solve_coupled_case_viscal_cl(af, 0.5; reynolds = 3e6)                         # the incidence for C_L = 0.5: q.alpha_deg
+solve_coupled_polar_viscal_cl(af, 0.2:0.2:1.0; reynolds = 3e6, mach = 0.3, type = 2)   # a polar at given lift coefficients
+solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, mach = 0.3, type = 2)          # a given incidence under type 2
+solve_inviscid_case_cl(af, 0.5; mach = 0.5)                                       # inviscid, at a given lift
+xfoil_type_conditions(2, 3e6, 0.3, 0.5)                                           # (4.24e6, 0.424): the actual Re and Mach
+```
+
+| type | held constant | the case | `reynolds` means | `mach` means |
+|------|---------------|----------|------------------|--------------|
+| 1 (default) | Re, M | fixed chord and speed, the lift varies | Re | M |
+| 2 | Re sqrt(C_L), M sqrt(C_L) | fixed chord and lift, the speed varies (an aircraft in level flight) | Re sqrt(C_L) | M sqrt(C_L) |
+| 3 | Re C_L, M | fixed lift and speed, the chord varies | Re C_L | M |
+
+Notes:
+
+- **What comes back.** The usual result: `alpha_deg` holds the incidence found, `reynolds` the actual Reynolds number of the point. `xfoil_type_conditions(type, reynolds, mach, cl)` gives the actual Reynolds and Mach numbers for a lift coefficient.
+- **Against XFOIL.** Compared with the XFOIL program on three sections, 40 points: fixed lift and given incidence, types 1 to 3, with and without Mach number and strips. XFOIL itself did not converge on two of them (left out). Inviscid (11 points): every printed digit. Types 2 and 3 at a given incidence (6 points): lift within 0.0001, drag to the printed digits. Fixed lift, viscous (21 points): the incidence within 0.001 degrees of XFOIL's on 15, with drag and transition to XFOIL's printed digits. On the other six the incidences differ by 0.002 to 0.008 degrees, and there the lift hardly changes with incidence, or one lift has two incidences (transition jumping forward lowers the lift as the incidence rises), so each program settles on its own; run at the same incidence, the two programs give the same lift and drag. Two of those six, on a laminar-flow section at Mach numbers far above the method's validity, came back flagged `:cl_not_reached`, 0.0003 and 0.0005 from the lift asked: the solver's lift does not vary smoothly with incidence there.
+- **How it is done.** XFOIL carries the lift (or the incidence) as one more unknown of its Newton iteration. JXfoil runs a short secant iteration around its unchanged solves, each started from the one before, and arrives at the same point; a fixed-lift point therefore costs three to five ordinary solves. The lift is matched to `cl_tol = 5e-5`, XFOIL's printed precision; two solves at one point repeat to about 2e-5, so a much smaller tolerance cannot be met.
+- **A lift that cannot be reached** (above the maximum lift, or a solve failing on the way) comes back as not converged with status `:cl_not_reached`, holding the closest converged solve. Far above the maximum lift the search first has to come down from the inviscid incidence, through solves in deep stall that are slow; give `alpha_guess` near the stall to avoid them.
+- **Zero and negative lift with types 2 and 3.** These types divide by the lift coefficient. Near zero lift XFOIL silently limits the Mach number to 0.99 and the Reynolds number to 100 times its input and carries on; JXfoil throws an error instead, since those limited values describe no operating point.
+- **Without the keyword nothing changes.** `type = 1` is the default and gives the same results, bit for bit, as before.
+- **Derivatives.** Fixed lift and types 2, 3 take plain numbers. For derivatives, take the incidence found and the actual Reynolds and Mach numbers to `viscal_derivatives`; the derivative is then the one at fixed incidence, Reynolds and Mach number.
+- **Tests:** in `test/runtests.jl`.
+
 ## Derivatives
 
 JXfoil runs generic over the number type. Give the airfoil coordinates (and, if wanted, the incidence) derivative directions as dual numbers of JXfoil's tag, and every result carries its exact derivatives in all of them at once. These are the complex-step derivatives taken to their limit, without a step size. Plain `Float64` runs are unchanged, bit for bit.
@@ -134,6 +209,153 @@ jx_gradient(r.cl)
 ```
 
 Near the extreme lift with a large deflection the viscous solution can jump between branches. Panel distributions close to XFOIL's usual 160 panels behave better than very fine ones.
+
+## Flap hinge moment
+
+XFOIL's `FMOM` (with `FNEW`, which sets the hinge): the moment and the force of the surface pressure on the part of the section behind a hinge line, about a hinge point, from a finished inviscid or viscous result.
+
+```julia
+using JXfoil
+af = naca4_airfoil(12)
+r = solve_coupled_case_viscal(af, 4.0; reynolds = 3e6)
+h = hinge_moment(r, 0.75)                       # hinge on the line x = 0.75, at mid-thickness
+h.moment, h.fx, h.fy                            # per unit span: moment in units of q c^2, force in units of q c
+hinge_moment(r, 0.75; y = 0.01)                 # the hinge point given
+hinge_moment(r, 0.75; yt = 0.3)                 # 30 % of the way from the lower surface to the upper
+
+f = deflect_flap(af, 0.75, 10.0)                # with a deflected flap: solve the deflected section and
+hinge_moment(solve_inviscid_case(f, 2.0), 0.75; y = flap_hinge(af, 0.75)[2])   # take the moment about the flap's own hinge
+```
+
+Notes:
+
+- **Sign.** As in XFOIL: positive anticlockwise with the flow from the left, that is, the air raising the trailing edge. This is the opposite of the pitching moment's sign.
+- **The hinge point.** `y` gives its height; without it the hinge sits at the fraction `yt` of the way from the lower surface to the upper on the hinge line (default 0.5). `flap_hinge(af, xhinge; arc, yhinge)` returns the hinge that `deflect_flap` uses with the same keywords. The result also holds the two surface points on the hinge line (`top`, `bottom`).
+- **Two sums.** `rule = :xfoil` (default) is XFOIL's own sum, line by line, and gives XFOIL's numbers. It is not the integral over the flap: on each surface the panel that holds the hinge line is counted whole and its part behind the hinge line a second time, and the two cuts from the surface to the hinge point are loaded with the pressure of the neighbouring surface. `rule = :surface` is the integral over the outer surface behind the hinge line, counted once, with no pressure on the cuts. On the 14 comparison cases XFOIL's moment is 1 to 17 % larger than the surface integral where the moment is of ordinary size, and further off where the moment itself is small (difference up to 0.0008 q c^2); the x force of XFOIL's sum is mostly the pressure on the cuts. For the moment of the air load on the flap's outer surface use `rule = :surface`; for XFOIL's number use the default.
+- **Mach number.** An inviscid result carries its pressures. A viscous result does not record its Mach number: pass the `mach` it was solved with (a wrong value is refused).
+- **Against XFOIL.** 14 cases on three sections and on a section with a flap deflected 10 degrees either way (inviscid and viscous, with a Mach number, strips, and the hinge given by height or by fraction of thickness): moment and both forces equal XFOIL's six printed decimals on 11, and differ in the last digit or two on the other three.
+- **Derivatives.** An inviscid result solved on duals gives the hinge moment and forces with their derivatives (checked against central differences to 1e-4). Viscous results are plain numbers, so the viscous hinge moment has no derivative yet.
+- **Tests:** in `test/runtests.jl`.
+
+## Geometry tools
+
+XFOIL's `GDES` commands that change or measure a section, and the top-level `INTE`, as functions from an airfoil to an airfoil (or to numbers). Each keeps the points it is given, their number and order, as XFOIL does with its buffer airfoil.
+
+| XFOIL | JXfoil |
+|---|---|
+| `TSET`, `TFAC` | `set_thickness_camber(af; thickness, camber)`, `scale_thickness_camber(af; tfac, cfac)` |
+| `HIGH` | `set_highpoints(af; xthickness, xcamber)` |
+| `LERA` | `scale_le_radius(af, rfac; blend)`, `le_radius(af)` |
+| `TGAP` | `set_te_gap(af, gap; blend)` |
+| `UNIT`, `DERO` | `normalize_airfoil(af)`, `derotate_airfoil(af)`, `chord_angle(af)` |
+| `ADEG`, `TRAN`, `SCAL` | `rotate_airfoil(af, degrees)`, `translate_airfoil(af, dx, dy)`, `scale_airfoil(af, factor; yfactor, origin)` |
+| `CANG`, `BEND` | `corner_angles(af)`, `bending_properties(af)` |
+| the geometry panel | `geometry_parameters(af)`, `thickness_camber(af)` |
+| `INTE` | `interpolate_airfoils(af0, af1, frac)` |
+
+```julia
+using JXfoil
+af = naca4_airfoil(4412)
+t = thickness_camber(af)                                   # largest thickness and camber and where: t.thickness, t.xthickness, t.camber, t.xcamber
+a = set_thickness_camber(af; thickness = 0.10)             # 10 % thick, camber kept
+a = set_highpoints(a; xthickness = 0.35, xcamber = 0.45)   # move the positions of the largest thickness and camber
+a = scale_le_radius(a, 1.5; blend = 0.2)                   # leading-edge radius times about 1.5, dying out over 0.2 chord
+a = set_te_gap(a, 0.004; blend = 0.3)                      # trailing-edge gap of 0.004 chord
+g = geometry_parameters(a)                                 # g.chord, g.area, g.le_radius, g.te_angle, g.thickness, g.camber, ...
+b = bending_properties(a)                                  # b.area, b.ixx, b.iyy, b.j and the thin-skin values
+m = interpolate_airfoils(af, naca4_airfoil(12), 0.3)       # 70 % of the first section, 30 % of the second
+```
+
+Notes:
+
+- **Against XFOIL.** 37 cases on four sections (one with a deflected flap), single commands and chains, are compared with the executable: with XFOIL's own tolerance (`tol = 1e-5`, next note) 407 of the 425 numbers XFOIL prints are equal to its digits and the coordinates agree to 6e-7 chord in x and 2.5e-6 in y. The rest is XFOIL's single precision: run on single-precision points, the same functions give its saved y coordinates to 8e-8 (four cases checked).
+- **`tol`: the default is not XFOIL's.** Thickness and camber are changed by moving each point with the point opposite it on the other surface, found by Newton's method. XFOIL stops that search at 1e-5 of the outline's length, for some points before a step and for some after one. The ten to twenty points nearest the leading edge, where the surface is steep, are left uneven by 1e-5 to 4e-5 chord from one point to the next. JXfoil's default (`tol = 1e-12`) finds the opposite point to rounding; `tol = 1e-5` on any of these functions reproduces XFOIL.
+- **Two measures of thickness and camber, as in XFOIL.** `thickness_camber` measures along y at equal x from the leftmost point, on splined distributions (what `TSET` and `HIGH` print and use); `geometry_parameters` measures normal to the chord line, over the outline's points only (what XFOIL prints after every change). `set_thickness_camber` takes its factors from the first and scales by the second, so a requested camber is met to about 1 % (0.0298 for 0.03 on the NACA 4412), a requested thickness to about 1e-5. A section without camber cannot be given one this way (XFOIL asks; JXfoil refuses).
+- **`set_te_gap` on a sharp edge** opens it to `gap` times the cosine of half the trailing-edge angle (0.978 `gap` for an edge of 24 degrees): XFOIL takes the direction of the gap from the two surfaces' tangents without making it a unit vector. Kept. An edge that already has a gap is set exactly.
+- **`set_highpoints`** is for a section whose chord line is along x (XFOIL warns beyond one degree); `derotate_airfoil` first if it is not.
+- **Derivatives.** Every function accepts dual numbers in its arguments and in the airfoil's coordinates; derivatives of coordinates, area, radius and inertias with respect to the commands' arguments agree with central differences to 1e-7 at the default tolerance.
+- **Tests:** in `test/runtests.jl`.
+
+### NACA 5-digit sections and repanelling
+
+XFOIL's `NACA 23012` and its `PANE` / `PPAR` commands:
+
+```julia
+a = xfoil_naca5_airfoil(23012)                             # first three digits 210 ... 250 (XFOIL's five camber lines), then the thickness in percent
+r = repanel_airfoil(af)                                    # 160 points placed by XFOIL's panelling on the outline of af
+r = repanel_airfoil(af; npan = 200, cterat = 0.3)          # PPAR's N and T; also cvpar (P), ctrrat (R), xsref1/xsref2 (XT), xpref1/xpref2 (XB)
+```
+
+- `xfoil_naca5_airfoil` follows XFOIL, which adds the thickness along y instead of normal to the camber line; `xfoil_naca4_airfoil` (already here) is its 4-digit sibling.
+- `repanel_airfoil` puts the new points on the spline through the points of `af`. Against the executable, on 18 cases (eight 5-digit sections; four loaded sections repanelled with the defaults and six with changed settings), the points lie on XFOIL's outline to 1e-7 chord and sit along it within 1e-5 chord of XFOIL's: its panelling iteration stops at 1e-3 and runs in single precision. The 4-digit generator that was already in the package shows the same on three control sections.
+- Plain numbers only: the panelling iterates in Float64, so derivatives do not pass through it.
+
+### Point commands
+
+XFOIL's `CADD`, `HALF`, `LINS`, the splinter check it runs after `FLAP`, and its cursor commands `ADDP`, `MOVP`, `DELP` by index:
+
+```julia
+r = refine_corners(af)                                      # CADD: a point a third of a segment before and after every corner sharper than half the largest
+r = refine_corners(af; atol = 5.0, spline = :arclength, xlimits = (0.0, 0.3))   # the angle in degrees, the spline parameter, the x range
+r.airfoil; r.added                                          # the new section and the number of points added
+h = halve_points(af)                                        # HALF: points 1, 3, 5, ... and the last
+l = scale_y_linear(af, 0.0, 1.0, 1.0, 0.5)                  # LINS: y times a factor linear in x/c (1 at the leading edge, 0.5 at the trailing edge)
+q = remove_short_segments(af; stol = 0.05)                  # SCHECK: a segment shorter than stol of a neighbour becomes its midpoint; q.airfoil, q.removed
+add_point(af, i, x, y); move_point(af, i, x, y); delete_point(af, i)
+```
+
+- `refine_corners` is for coordinate files with few points (Eppler and Selig sections): the added points lie on a spline through the file's points, by default with the point count as parameter, as in XFOIL.
+- Against the executable on 19 cases (ten corner refinements, four y scalings, five halvings): the same number of points in every case, coordinates within 5e-7 in x and 5e-8 in y (XFOIL's seven printed digits and its single precision), 3851 of 4420 printed coordinates equal.
+- `scale_y_linear` multiplies y itself, not the distance from the chord line (as XFOIL does): a section that is not on its chord line is sheared as well.
+- XFOIL's `CORN` (a doubled point as a sharp corner) has no counterpart: the package drops repeated points when it reads an outline.
+- Derivatives (dual numbers) pass through all of them.
+
+### Full-inverse design
+
+XFOIL's `MDES`: the section is mapped to a circle, the surface speed is changed, and the changed speed gives a new section.
+
+```julia
+m = full_inverse(af; alpha = 2.0)                           # MDES: the session; m.s, m.q the speed along the outline, m.cl, m.cm
+q = copy(m.q); q[i1:i2] .*= 1.03                            # a new speed at the session's 257 points (m.s: 0 upper trailing edge, 1 lower)
+set_inverse_speed!(m, q)                                    # MODI / READ; m.q is now the speed the mapping can give
+filter_inverse_speed!(m)                                    # FILT: smooths it
+symmetric_inverse_speed!(m)                                 # SYMM: removes the camber
+set_inverse_te!(m; gap = (0.0, 0.004), angle = 10.0)        # TGAP dx dy, TANG degrees
+set_inverse_alpha!(m; alpha = 4.0); set_inverse_alpha!(m; cl = 0.8)   # AQ, CQ (after cl = ... the session holds the lift)
+inverse_speed(m; alpha = 6.0)                               # the speed of the present mapping at another incidence, session unchanged
+perturb_inverse_coefficient!(m, 3, 0.01 + 0.0im)            # PERT: one mapping coefficient changed
+new = inverse_airfoil!(m)                                   # EXEC: the new section, 257 points; m.q, m.cl are now its speed and lift
+new = repanel_airfoil(new)                                  # before a viscous analysis (the mapping's points are sparse at the nose)
+```
+
+- A port of XFOIL's `xmdes.f` with its tolerances and iteration limits, in double precision. Incompressible, plain numbers only (no derivatives through the session).
+- Against the executable on 26 command sequences (round trips, trailing-edge gap and angle, filter, symmetry, coefficient change, speed files, incidence and held lift, on four sections): the 25 designed sections within 2.7e-6 chord at all 257 points, the mapping coefficients within 8.6e-6, the printed lift of the specified speed within 2e-5, the incidence of a held lift within 2e-4 degrees.
+- The designed section does not have exactly the speed that was asked: no outline in a free stream has an arbitrary surface speed, and the trailing-edge gap is restored when the section is made. In the validation cases the peak of a 4 to 5 % local change of the speed kept 90 to 93 % of its size after `set_inverse_speed!` and 70 to 81 % in the section; XFOIL does the same. Read `m.q` after `inverse_airfoil!`, change the speed again, and repeat.
+- The session's speed and the panel solution (`solve_inviscid_case`) of the same section differ by about 0.002 of the free-stream speed (root mean square; lift within 0.5 %), before and after a design alike, and by more at the two trailing-edge points, where the mapping's speed is zero.
+- To change only a part of the outline, see the mixed-inverse design below.
+
+### Mixed-inverse design
+
+XFOIL's `QDES`: a part of the outline is redesigned so that it carries a prescribed surface speed; the rest of the outline is kept.
+
+```julia
+m = mixed_inverse(af; alpha = 2.0, mach = 0.0)              # QDES: the session on the section's own nodes; m.cl, m.cm
+r = mixed_speed(m)                                          # r.q the prescribed speed at the nodes (over the free-stream speed), r.q_current the present one, r.s, r.x, r.y
+set_mixed_segment!(m, 20, 50)                               # MARK: the nodes between which the outline may move (the two end nodes stay)
+q = copy(r.q); q[20:50] .*= 1 .+ 0.03 .* sin.(pi .* (0:30) ./ 30) .^ 2   # a new speed on the segment
+set_mixed_speed!(m, q)                                      # MODI / a file
+smooth_mixed_speed!(m)                                      # SMOO (slope = false: without matching the slopes at the ends, XFOIL's SLOP)
+m.cpxx = true                                               # CPXX: also asks for a continuous curvature of the pressure at the two ends
+new = mixed_airfoil!(m; iterations = 10)                    # EXEC: the new section (the same number of nodes); m.converged, m.history
+restore_mixed_airfoil!(m)                                   # back to the section of before the last EXEC
+reset_mixed_speed!(m)                                       # QSET: the prescribed speed becomes the present one
+```
+
+- A port of the mixed-inverse part of XFOIL's `xqdes.f` and of its panel influence routine with the geometry sensitivities, in double precision, with XFOIL's tolerances (a node movement of 5e-5 chord, a change of the free parameters of 5e-4). Inviscid; a Mach number acts through the Karman-Tsien correction of the speed, as in XFOIL. Plain numbers only (no derivatives through the session). The section is used on its own nodes: repanel first if they are few.
+- The section does not get exactly the speed that was prescribed. Two free parameters (four with `cpxx`) are added to it so that the new part joins the kept part: a constant-plus-linear change along the segment, `m.qdof[1] * (1 - t) + m.qdof[2] * t` with t from 0 to 1 in arc length (with `cpxx` two more terms that decay from each end; with a Mach number the change is in the incompressible speed). They are zero only when the prescribed speed is consistent with the rest of the outline; in the validation cases without `cpxx` they are 0.3 to 4.5 % of the free-stream speed for local changes of 2 to 5 %: a 3 % rise asked on the upper surface of a NACA 4412 (0.037 at its peak) comes with -0.014 to -0.012 along the segment, so the section delivers 0.024 at the peak and loses 0.014 and 0.012 at the two ends, and the speed on the kept part of the outline changes by up to 0.008. Read `mixed_speed(m).q_current` after the design. The parameters are kept from one `mixed_airfoil!` to the next, as in XFOIL; `reset_mixed_speed!` clears them and `restore_mixed_airfoil!` puts back those of before the last call.
+- Against the executable on 23 command sequences (four sections; upper and lower surface, near the nose, from the trailing edge, steps, smoothing with and without slope matching, the end constraints, two designs in a row, a Mach number, a coarse section): the designed nodes within 1.2e-5 chord (at most 1.3 % of what a design moves them), the free parameters within 1.8e-4; with the end constraints, or with a segment that ends within two nodes of a sharp trailing edge, within 9.3e-5 and 2.3e-3. These differences are XFOIL's single precision: its own solution leaves a residual of about 1e-6 in the equations, and that residual, put into this code, moves the answers by as much or more.
+- The target segment cannot contain the stagnation point (an `ArgumentError`, as XFOIL refuses it). A segment that starts at the trailing-edge node of a section with a closed (sharp) trailing edge has no solution: XFOIL's iteration runs away there and so does this one; `mixed_airfoil!` then puts the section back and throws an `ErrorException`. Start such a segment one node in.
+- The iteration converges in two to three steps where XFOIL takes two to ten (its last steps wander at single-precision level).
 
 ## Front end
 

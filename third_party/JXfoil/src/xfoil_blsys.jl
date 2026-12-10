@@ -113,6 +113,14 @@ function xbl_blprv!(c2::BLCom, xsi::Real, ami::Real, cti::Real, thi::Real,
     c2.u = uei * (XFT(1) - tkbl) / denom
     c2.u_uei = (XFT(1) + tkbl * (XFT(2) * c2.u * uei / qinfbl^2 - XFT(1))) / denom
     c2.u_ms = (c2.u * (uei / qinfbl)^2 - uei) * fl.tkbl_ms / denom
+    if tkbl > 0          # (7 Dec 2026) held below the limiting (vacuum) speed of the gas, where BLKIN gives NaN: see _kt_edge_speed
+        ucap = sqrt(XFT(1.98) / fl.hstinv)
+        if !(denom > 0 && abs(c2.u) < ucap)
+            c2.u = uei < 0 ? -ucap : ucap
+            c2.u_uei = XFT(0)
+            c2.u_ms = XFT(0)
+        end
+    end
     return nothing
 end
 
@@ -531,12 +539,17 @@ function xbl_axset(c1::BLCom, c2::BLCom, fl::BLFlowF32)
     roundstep(x) = XFT(x)
 
     idampv = fl.idampv
+    # (7 Dec 2026) With a Mach number the kinematic shape parameter of a strongly supersonic edge flow falls to 1 or below
+    # (BLKIN has no floor; BLVAR's is 1.05). XFOIL's DAMPL then returns NaN ("TRCHEK2: N2 convergence failed"); here the
+    # amplification rate is taken at BLVAR's laminar floor, where it is zero. Shape parameters above 1 are untouched.
+    hk1 = c1.hk > 1 ? c1.hk : oftype(c1.hk, 1.05)
+    hk2 = c2.hk > 1 ? c2.hk : oftype(c2.hk, 1.05)
     if idampv == 0
-        ax132, ax1_hk132, ax1_t132, ax1_rt132 = dampl_jac(c1.hk, c1.t, c1.rt)
-        ax232, ax2_hk232, ax2_t232, ax2_rt232 = dampl_jac(c2.hk, c2.t, c2.rt)
+        ax132, ax1_hk132, ax1_t132, ax1_rt132 = dampl_jac(hk1, c1.t, c1.rt)
+        ax232, ax2_hk232, ax2_t232, ax2_rt232 = dampl_jac(hk2, c2.t, c2.rt)
     else
-        ax132, ax1_hk132, ax1_t132, ax1_rt132 = dampl2_jac(c1.hk, c1.t, c1.rt)
-        ax232, ax2_hk232, ax2_t232, ax2_rt232 = dampl2_jac(c2.hk, c2.t, c2.rt)
+        ax132, ax1_hk132, ax1_t132, ax1_rt132 = dampl2_jac(hk1, c1.t, c1.rt)
+        ax232, ax2_hk232, ax2_t232, ax2_rt232 = dampl2_jac(hk2, c2.t, c2.rt)
     end
 
     ax1 = roundstep(ax132); ax1_hk1 = roundstep(ax1_hk132)
@@ -1071,7 +1084,7 @@ function xbl_mrchdu!(state::ViscalBLState, is::Int,
     iblte = state.iblte[is]
     nbl = state.nbl[is]
     itrold = state.itran[is]
-    fl = xbl_with_xiforc(fl, XFT(state.xssi[iblte, is]))
+    fl = xbl_with_xiforc(fl, XFT(_viscal_xiforc(state, is)))
 
     tran = false
     turb = false
@@ -1376,7 +1389,7 @@ function xbl_mrchue!(state::ViscalBLState, is::Int,
 
     iblte = state.iblte[is]
     nbl   = state.nbl[is]
-    fl = xbl_with_xiforc(fl, XFT(state.xssi[iblte, is]))
+    fl = xbl_with_xiforc(fl, XFT(_viscal_xiforc(state, is)))
 
     # Initialize similarity station with Thwaites' formula (lines 581-591)
     ibl = 2
@@ -1801,7 +1814,7 @@ function xbl_setbl!(
     vsrez_bl = zeros(XFT,4); vsm_bl = zeros(XFT,4); vsr_bl = zeros(XFT,4); vsx_bl = zeros(XFT,4)
 
     for is in 1:2
-        fl_is = xbl_with_xiforc(fl, XFT(state.xssi[state.iblte[is], is]))
+        fl_is = xbl_with_xiforc(fl, XFT(_viscal_xiforc(state, is)))
         u1_m = zeros(XFT, nsys); d1_m = zeros(XFT, nsys)
         due1_loc = XFT(0); dds1_loc = XFT(0)
         ami_setbl = XFT(0)

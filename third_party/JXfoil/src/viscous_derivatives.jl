@@ -11,7 +11,7 @@
 function _dual_viscal_state(s::ViscalBLState, ::Type{D32}, ::Type{D64}) where {D32<:Real,D64<:Real}
     return ViscalBLState(copy(s.nbl), copy(s.iblte), copy(s.itran),
         D32.(s.uedg), D32.(s.thet), D32.(s.dstr), D32.(s.ctau), D32.(s.mass), D32.(s.xssi), D32.(s.uinv), D32.(s.vti),
-        copy(s.ipan), copy(s.isys), s.nsys, D64(s.cl), D32.(s.wgap))
+        copy(s.ipan), copy(s.isys), s.nsys, D64(s.cl), D32.(s.wgap), D32.(s.trip))
 end
 
 "The number v (a plain value) carrying the derivative parts of the dual d."
@@ -49,6 +49,9 @@ function viscal_derivatives(
     deriv_max_iter::Integer = 60,
     deriv_tol::Real = 1.0e-5,
     cl_match_tol::Real = 2.0e-3,
+    xtr_top::Real = 1.0,   # (7 Dec 2026) forced transition, as in the solve that gave `result`
+    xtr_bot::Real = 1.0,
+    mach::Real = 0.0,      # the Mach number of the solve that gave `result`
 )
     _isdual(eltype(afd.x)) || _isdual(alpha) || throw(ArgumentError("viscal_derivatives: neither the airfoil nor the incidence carries derivatives"))
     D64 = _ptype(Float64, _ntype(afd.x, alpha)); D32 = _ptype(Float32, D64)
@@ -58,8 +61,8 @@ function viscal_derivatives(
                          state = nothing, flow = nothing)
 
     # 1. the plain setup at this incidence, as _solve_coupled_case_viscal_impl
-    inv = solve_inviscid_case(af, a0)
-    flowp = _xfoil_bl_flow_params(re; model = model)
+    inv = solve_inviscid_case(af, a0; mach = mach)
+    flowp = _viscal_trip_flow(_xfoil_bl_flow_params(re; minf = mach, model = model, hvrat = mach > 0 ? XFOIL_HVRAT : model.hvrat), re, model, xtr_top, xtr_bot)
     topo = _xfoil_bl_topology_f32(inv)
     upper_init, lower_init, wake_init, wake_trace = _mrchue_initial_march_with_wake(inv, topo; flow = flowp, model = model, ncrit = nc)
     dij = _qdcalc_full(inv, wake_trace)
@@ -87,7 +90,7 @@ function viscal_derivatives(
     (isnothing(sref[]) || mis > cl_match_tol) && return fail(:resolve_mismatch, mis)
 
     # 3. the geometry on duals
-    inv_d = solve_inviscid_case(afd, alpha)
+    inv_d = solve_inviscid_case(afd, alpha; mach = mach)
     topo_d = _xfoil_bl_topology_f32(inv_d)
     wake_d = _wake_station_trace(inv_d)
     dij_d = _qdcalc_full(inv_d, wake_d)
@@ -95,6 +98,12 @@ function viscal_derivatives(
 
     # 4. the converged state on duals; the geometry-dependent parts take their derivatives from the dual geometry
     st = _dual_viscal_state(sref[], D32, D64)
+    if flowp.xstrip_top < 1 || flowp.xstrip_bot < 1          # the strips stay at their x/c: their arcs move with the shape
+        arcs_d = _viscal_trip_arcs(inv_d, flowp)
+        for is in 1:2
+            st.trip[is] = _with_value(jx_value(st.trip[is]), D32(arcs_d[is]))
+        end
+    end
     _viscal_uicalc!(st, inv_d)
     nw = length(wake_d.xw)
     for iw in 1:nw                                         # as _viscal_solve
@@ -116,7 +125,7 @@ function viscal_derivatives(
     end
 
     # 5. the Newton step on duals until the derivative parts settle
-    fl32 = BLFlowF32(XFT(0), XFT(flowp.qinfbl), XFT(0), XFT(0), XFT(flowp.rstbl), XFT(flowp.rstbl_ms),
+    fl32 = BLFlowF32(XFT(0), XFT(flowp.qinfbl), XFT(flowp.tkbl), XFT(flowp.tkbl_ms), XFT(flowp.rstbl), XFT(flowp.rstbl_ms),
         XFT(flowp.hstinv), XFT(flowp.hstinv_ms), XFT(flowp.reybl), XFT(flowp.reybl_ms), XFT(flowp.reybl_re),
         XFT(1.4), XFT(flowp.gm1bl), XFT(flowp.hvrat), XFT(1), XFT(1e6), XFT(nc), Int32(0))
     par32 = BLParF32()
@@ -150,7 +159,7 @@ function viscal_derivatives(
 
     # 6. lift and moment from the viscous edge velocities, as build_viscal_result
     cl, cm, _ = _clcalc_from_surface_speed(inv_d.xnode, inv_d.ynode, qvis_of(st), alpha;
-        xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = 0.0)
+        xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = Float64(flowp.minf))
     return (cl = cl, cm = cm, converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
             status = change < deriv_tol ? :converged : :derivatives_not_settled, state = st, flow = flowp)
 end
