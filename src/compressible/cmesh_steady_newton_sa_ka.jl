@@ -56,7 +56,7 @@ newton_sa_comp_default(mach::Real) = SA_COMP_ENV_SET ? SA_COMP_C5 : (mach >= SA_
     @Const(nt),@Const(rho),@Const(T),@Const(ux),@Const(uy),
     @Const(Six),@Const(Siy),@Const(Sjx),@Const(Sjy),@Const(vol),@Const(wdist),@Const(gammat),
     @Const(mxxi),@Const(myxi),@Const(mxet),@Const(myet),@Const(dE),@Const(dW),@Const(dN),@Const(dS),
-    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32,cb2split::Int32,c5g)
+    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32,cb2split::Int32,c5g,@Const(gtil),aft::Int32)
     i,j=@index(Global,NTuple)
     @inbounds if i<=NI&&j<=NJ
         ia=i+g;ja=j+g
@@ -73,7 +73,9 @@ newton_sa_comp_default(mach::Real) = SA_COMP_ENV_SET ? SA_COMP_C5 : (mach >= SA_
         Om=abs(dudy-dvdx)
         dnxi=(nt[ia+1,ja]-nt[ia-1,ja])/2;dnet=(nt[ia,ja+1]-nt[ia,ja-1])/2
         dndx=(dnxi*yet-dnet*yxi)/J;dndy=(-dnxi*xet+dnet*xxi)/J
-        chi=n0/nu;fv1=_sa_fv1(chi);fv2=1-chi/(1+chi*fv1);ft2=ct3*exp(-ct4*chi*chi)
+        chi=n0/nu;fv1=_sa_fv1(chi);fv2=1-chi/(1+chi*fv1)
+        # AFT transition model (opt-in, cmesh_steady_newton_aft_ka.jl): ft2 = ct3 (1 - e^g), g its log intermittency; it does not depend on nt
+        ft2=aft==Int32(1) ? ct3*(1-exp(gtil[ia,ja])) : ct3*exp(-ct4*chi*chi)
         kd2=kap*kap*d*d;Sb=n0*fv2/kd2
         St=Sb>=-cv2*Om ? Om+Sb : Om+Om*(cv2*cv2*Om+cv3*Sb)/((cv3-2*cv2)*Om-Sb)
         r=St>z ? min(n0/(St*kd2),R(10)) : R(10)
@@ -89,7 +91,7 @@ newton_sa_comp_default(mach::Real) = SA_COMP_ENV_SET ? SA_COMP_C5 : (mach >= SA_
         dSt=Sb>=-cv2*Om ? dSb : Om*(cv3*((cv3-2*cv2)*Om-Sb)+(cv2*cv2*Om+cv3*Sb))/((cv3-2*cv2)*Om-Sb)^2*dSb
         dr=(St>z&&n0/(St*kd2)<R(10)) ? (1-n0*dSt/St)/(St*kd2) : z
         dfw=((1+cw3^6)/(gg^6+cw3^6))^(one(R)/6)*cw3^6/(gg^6+cw3^6)*(1+cw2*(6*r^5-1))*dr
-        dft2=-2*ct4*chi*ft2/nu
+        dft2=aft==Int32(1) ? z : -2*ct4*chi*ft2/nu
         dD=(2*cdes*n0+(cw1*dfw-cb1/(kap*kap)*dft2)*n0*n0)/(d*d)
         dP=cb1*gm*((1-ft2)*(St+n0*dSt)-dft2*St*n0)
         lin=max(-dP,z)                                   # a production that falls with nt enters the diagonal
@@ -179,7 +181,8 @@ function _newton_sa_coeffs!(s::KSol,c::NewtonSST,q::NewtonPairSSTGeo)
         s.tk,s.rho,s.T,s.ux,s.uy,s.Six,s.Siy,s.Sjx,s.Sjy,s.vol,s.wdist,s.gammat,
         q.xxi,q.yxi,q.xet,q.yet,q.dE,q.dW,q.dN,q.dS,s.nu_lam,s.rho_inf,s.suth,s.air_sutherland,
         Int32(s.NI),Int32(s.NJ),Int32(s.g),Int32(_NEWTON_SA[s].cb2===:split),
-        eltype(c.dk)(_NEWTON_SA[s].comp/((1+2/(3+Float64(s.drot)))*Float64(_gas_cs2(eltype(s.rho)))));ndrange=(s.NI,s.NJ))
+        eltype(c.dk)(_NEWTON_SA[s].comp/((1+2/(3+Float64(s.drot)))*Float64(_gas_cs2(eltype(s.rho))))),
+        newton_aft_on(s) ? _NEWTON_AFT[s].g : s.tk,Int32(newton_aft_on(s));ndrange=(s.NI,s.NJ))
 end
 function _newton_sa_system!(s::KSol,c::NewtonSST,q,invdt)
     _k_newton_sst_system!(s.backend)(q.cW,q.cE,q.cS,q.cN,q.cP,q.rhs,c.akW,c.akE,c.akS,c.akN,c.dk,c.sk,s.tk,invdt,
@@ -209,6 +212,11 @@ function newton_sa_implicit_lines!(s::KSol,c::NewtonSST,q::NewtonScalar,invdt;re
     view(s.tk,ir,jr).=nnew
     _newton_sa_nut!(view(s.nut,ir,jr),nnew,c.sf2,nut_relax)
     _newton_sst_bc!(s)
+    if newton_aft_on(s)                              # the AFT transition equations after SA (opt-in): their changes in the omega fields
+        bdf===nothing||throw(ArgumentError("the AFT transition model has no BDF dual-time form yet"))
+        ta=newton_aft_step!(s,q,invdt;relax,tol)
+        return (;dkmax=dmax,dwmax=max(ta.dnmax,ta.dgmax),kits=its,wits=ta.its,klin=lin,wlin=0.0)
+    end
     (;dkmax=dmax,dwmax=0.0,kits=its,wits=0,klin=lin,wlin=0.0)
 end
 

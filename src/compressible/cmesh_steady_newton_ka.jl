@@ -179,17 +179,26 @@ end
 
 
 # ---- reduced-rank extrapolation -------------------------------------------------------------------------
-"State vector: conservative flow variables and log(k), log(omega), log(nu_t) of the interior cells."
+# 3 Dec 2026 (opt-in, environment LUDWIG_AFT_RRE=1; default off, unchanged): with the AFT transition model registered
+# (set_newton_aft!), its n and g join the extrapolated state, linearly (n >= 0 and g <= 0 are not log-positive) and clamped
+# to the AFT step's bounds when written back. Without them every extrapolation moved the flow and nu~ and left n and g behind:
+# the 49k smoke march aft_smoke49_a00 (73 extrapolations) cycled at the transition front, its n and g rows at 3e-2 and 9e-2.
+_aft_rre(s::KSol)=newton_aft_on(s)&&get(ENV,"LUDWIG_AFT_RRE","0")=="1"
+"State vector: conservative flow variables and log(k), log(omega), log(nu_t) of the interior cells (and n, g: see _aft_rre)."
 function newton_state_vec(s::KSol)
     g=s.g;ir=g+1:g+s.NI;jr=g+1:g+s.NJ;e=Float64(s.eint)
     r=Array(view(s.rho,ir,jr));u=Array(view(s.ux,ir,jr));v=Array(view(s.uy,ir,jr));T=Array(view(s.T,ir,jr))
-    vcat(vec(r),vec(r.*u),vec(r.*v),vec(@. r*(e*T+(u*u+v*v)/2)),
+    x=vcat(vec(r),vec(r.*u),vec(r.*v),vec(@. r*(e*T+(u*u+v*v)/2)),
         vec(log.(max.(Array(view(s.tk,ir,jr)),1e-300))),vec(log.(max.(Array(view(s.tom,ir,jr)),1e-300))),
         vec(log.(max.(Array(view(s.nut,ir,jr)),1e-300))))
+    _aft_rre(s)||return x
+    st=_NEWTON_AFT[s];vcat(x,vec(Float64.(Array(view(st.n,ir,jr)))),vec(Float64.(Array(view(st.g,ir,jr)))))
 end
 function newton_state_scale(s::KSol)
     n=s.NI*s.NJ;r=Float64(s.rho_inf);u=max(hypot(Float64(s.uxi),Float64(s.uyi)),1e-3);E=r*(Float64(s.eint*s.T_inf)+u*u/2)
-    vcat(fill(1/r,n),fill(1/(r*u),n),fill(1/(r*u),n),fill(1/E,n),fill(1.0,3n))
+    x=vcat(fill(1/r,n),fill(1/(r*u),n),fill(1/(r*u),n),fill(1/E,n),fill(1.0,3n))
+    _aft_rre(s)||return x
+    vcat(x,fill(1/max(_NEWTON_AFT[s].ncrit,1.0),n),fill(1.0,n))
 end
 "Write a state vector back; returns false (state untouched) if it is not physical."
 function newton_state_set!(s::KSol,x)
@@ -202,6 +211,9 @@ function newton_state_set!(s::KSol,x)
     view(s.tk,ir,jr).=clamp.(exp.(F(5)),1e-12,1.0);view(s.tom,ir,jr).=max.(exp.(F(6)),1e-6)
     view(s.nut,ir,jr).=min.(exp.(F(7)),0.15)
     newton_sa_on(s)&&fill!(s.tom,s.w_inf)          # SA: omega is only the far-field reference (exp(log) is not exact)
+    if _aft_rre(s)&&length(x)==9n                   # n and g (see _aft_rre), within the AFT step's bounds
+        st=_NEWTON_AFT[s];view(st.n,ir,jr).=clamp.(F(8),0.0,_AFT_NMAX);view(st.g,ir,jr).=clamp.(F(9),_AFT_GMIN,0.0)
+    end
     applyBC_ka!(s,Int32(2));_newton_sst_bc!(s)
     true
 end
@@ -265,6 +277,7 @@ function newton_prolong!(sf,sc,f::Int)
         copyto!(getproperty(sf,name),F)
     end
     newton_sa_on(sf)&&fill!(sf.tom,sf.w_inf)      # SA: omega is not a field, only the far-field reference
+    newton_aft_on(sf)&&newton_aft_on(sc)&&_newton_aft_prolong!(sf,sc,f)   # the AFT fields (opt-in)
     applyBC_ka!(sf,Int32(2));_newton_sst_bc!(sf)
     sf
 end
@@ -314,4 +327,5 @@ end
 include(joinpath(@__DIR__, "cmesh_unsteady_newton_ka.jl"))
 include(joinpath(@__DIR__, "cmesh_steady_newton_pair_ka.jl"))
 include(joinpath(@__DIR__, "cmesh_steady_newton_sa_ka.jl"))
+include(joinpath(@__DIR__, "cmesh_steady_newton_aft_ka.jl"))
 include(joinpath(@__DIR__, "cmesh_unsteady_newton_pair_ka.jl"))
