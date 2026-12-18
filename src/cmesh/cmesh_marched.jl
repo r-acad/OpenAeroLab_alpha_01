@@ -74,15 +74,64 @@ function marched_airfoil_mesh(af;n_foil::Int,n_wake::Int,n_normal::Int,dn1::Floa
         farfield_angle_deg::Float64=alpha_deg,far::Float64=30.0,te_ds::Float64=5e-4,le_ds_factor::Float64=0.06,
         strip_edge=nothing,strip_growth=1.2,strip_cap=1/8,strip_multiple::Int=4,te_base_fraction=1/16,
         g1=1.14,cap=0.004,g3=1.18,gamma=2.0,wake_aspect=nothing,cells_min=nothing,shape=0.1,shape_from=0.005,slide=0.3,slide_from=0.02,kwargs...)
+    # The keyword list is the public one of 16 Nov 2026, kept identical in both methods (second review of 11 Dec: Julia itself then raises
+    # the keyword errors in its own order; other keywords are accepted and ignored, as before)
     iseven(n_foil)||throw(ArgumentError("n_foil must be even"))
+    o=(;n_foil,n_wake,n_normal,dn1,alpha_deg,farfield_angle_deg,far,te_ds,le_ds_factor,strip_edge,strip_growth,strip_cap,strip_multiple,
+       te_base_fraction,g1,cap,g3,gamma,wake_aspect,cells_min,shape,shape_from,slide,slide_from)
+    # a list of points: the natural C2 arc-length spline of the conditioned points (airfoil_conditioning.jl), its leading edge on a
+    # 40001-point grid and the largest curvature of the conditioned points within 0.02 chord of it (unchanged since 23 Nov 2026)
     cond=condition_airfoil(af);a=cond.airfoil
-    gap=hypot(a.x[1]-a.x[end],a.y[1]-a.y[end]);blunt=gap>1e-8
-    # blunt trailing edge: the surface and leg spacing at the corners is at most a fraction of the base height
-    blunt&&(te_ds=min(te_ds,te_base_fraction*gap))
     curve=_airfoil_spline(a);S=curve.s[end]
     ev(s)=(p=_airfoil_eval(curve,s);(p.x,p.y))
     sq=range(0,S;length=40001);sle=sq[argmin([ev(s)[1] for s in sq])]
     xmin=ev(sle)[1];kle=maximum(abs(cond.curvature[k]) for k in eachindex(cond.curvature) if a.x[k]<=xmin+0.02)
+    r=_marched_from_curve(ev,S,sle,kle,(a.x[1],a.y[1]),(a.x[end],a.y[end]),o,false)
+    (;mesh=r.mesh,info=r.info)
+end
+
+"""
+    marched_airfoil_mesh(B::AirfoilBSpline; <the same keywords>)
+
+The same mesh built on the exact curve B (airfoil_bspline.jl, 11 Dec 2026): the surface stations are placed in B's own arc length
+and every wall node is B's point at the parameter of its station, so the wall IS the curve (to rounding); the leading edge is B's
+smallest x (Newton), the leading-edge curvature B's largest |curvature| within 0.02 chord of it, the trailing-edge points B's end
+control points (a blunt base's corners exactly). `info` gains `wall_u`, the curve parameter of every surface node (TE lower -> nose ->
+TE upper; 0 and 1 at the ends), and `wall_s`, the intended arc-length station of every surface node. Refused: an interior knot of
+multiplicity >= the degree (a possible corner, which no station would be sure to land on) and a trailing-edge gap in (0, 1e-8] chord.
+(A curve whose speed vanishes, a corner without a repeated knot, is refused when it is made: AirfoilBSpline.)
+"""
+function marched_airfoil_mesh(B::AirfoilBSpline;n_foil::Int,n_wake::Int,n_normal::Int,dn1::Float64,alpha_deg::Float64,
+        farfield_angle_deg::Float64=alpha_deg,far::Float64=30.0,te_ds::Float64=5e-4,le_ds_factor::Float64=0.06,
+        strip_edge=nothing,strip_growth=1.2,strip_cap=1/8,strip_multiple::Int=4,te_base_fraction=1/16,
+        g1=1.14,cap=0.004,g3=1.18,gamma=2.0,wake_aspect=nothing,cells_min=nothing,shape=0.1,shape_from=0.005,slide=0.3,slide_from=0.02,kwargs...)
+    iseven(n_foil)||throw(ArgumentError("n_foil must be even"))
+    o=(;n_foil,n_wake,n_normal,dn1,alpha_deg,farfield_angle_deg,far,te_ds,le_ds_factor,strip_edge,strip_growth,strip_cap,strip_multiple,
+       te_base_fraction,g1,cap,g3,gamma,wake_aspect,cells_min,shape,shape_from,slide,slide_from)
+    m=_bspline_max_interior_multiplicity(B)
+    m<B.p||throw(ArgumentError("marched_airfoil_mesh: the curve has an interior knot of multiplicity $m >= its degree $(B.p), a possible corner; split the definition there or refine it"))
+    g=hypot(B.P[1,1]-B.P[end,1],B.P[1,2]-B.P[end,2])
+    (g==0||g>1e-8)||throw(ArgumentError("marched_airfoil_mesh: the trailing-edge gap $g chord is above zero but not above 1e-8; close it exactly (sharp) or open it (blunt)"))
+    T=bspline_arc_table(B);S=T.S
+    ev(s)=bspline_point(B,bspline_u_at(B,T,s))
+    le=bspline_leading_edge(B);sle=bspline_arc(B,T,le.u)
+    kle=bspline_kappa_max(B;xmax=le.x+0.02)
+    r=_marched_from_curve(ev,S,sle,kle,(B.P[1,1],B.P[1,2]),(B.P[end,1],B.P[end,2]),o,true)
+    wall_u=[k==1 ? 0.0 : k==length(r.sfoil) ? 1.0 : bspline_u_at(B,T,r.sfoil[k]) for k in eachindex(r.sfoil)]
+    (;mesh=r.mesh,info=merge(r.info,(;wall_u,wall_s=r.sfoil,curve_length=S,le_u=le.u)))
+end
+
+"""The marching itself, on a curve given by `ev(s)` -> (x, y) at arc length s in [0, S] from the lower trailing edge, the arc length
+`sle` of its leading edge, the leading-edge curvature `kle`, the two trailing-edge points `pa` (lower) and `pb` (upper), the options `o`
+(the public keywords) and `exact_base` (the spline method only: see below)."""
+function _marched_from_curve(ev,S,sle,kle,pa,pb,o::NamedTuple,exact_base::Bool)
+    (;n_foil,n_wake,n_normal,dn1,alpha_deg,farfield_angle_deg,far,te_ds,le_ds_factor,strip_edge,strip_growth,strip_cap,strip_multiple,
+      te_base_fraction,g1,cap,g3,gamma,wake_aspect,cells_min,shape,shape_from,slide,slide_from)=o
+    iseven(n_foil)||throw(ArgumentError("n_foil must be even"))
+    a=(;x=[pa[1],pb[1]],y=[pa[2],pb[2]])              # the two trailing-edge points (a.x[1], a.x[end] below)
+    gap=hypot(a.x[1]-a.x[end],a.y[1]-a.y[end]);blunt=gap>1e-8
+    # blunt trailing edge: the surface and leg spacing at the corners is at most a fraction of the base height
+    blunt&&(te_ds=min(te_ds,te_base_fraction*gap))
     le_ds=clamp(le_ds_factor/max(kle,1.0),8dn1,0.001)
     nh=n_foil÷2
     tl=_vinokur(nh,le_ds/sle,te_ds/sle)               # lower side, measured from the nose
@@ -116,6 +165,9 @@ function marched_airfoil_mesh(af;n_foil::Int,n_wake::Int,n_normal::Int,dn1::Floa
     tb=blunt ? _marched_strip_parameter(gap,strip_edge===nothing ? dn1 : strip_edge,strip_growth,strip_cap*gap,strip_multiple) : Float64[]
     gperp=(pu[1]-pl[1])*up[1]+(pu[2]-pl[2])*up[2]
     spread=[blunt ? (sum(grown(ex[k],(tb[j+1]-tb[j])*gperp) for j in 1:length(tb)-1)-gperp)/2 : 0.0 for k in 1:NIW+1]
+    # exact_base (the spline path, 11 Dec 2026): at the base column the strip spans the base exactly, so spread[1] is a rounding residual
+    # (1 ulp); zero it, and the base corners are the definition's end points exactly. The point path keeps its residual (byte-identity).
+    exact_base&&blunt&&(spread[1]=0.0)
     for k in 0:NIW
         b=blunt ? 1/(1+(dw[k+1]/(10gap))^2) : 1.0
         dl=dw[k+1]+(1-b)*offset/2;du=dw[k+1]-(1-b)*offset/2
@@ -250,5 +302,5 @@ function marched_airfoil_mesh(af;n_foil::Int,n_wake::Int,n_normal::Int,dn1::Floa
         strip=(;X=Xs,Y=Ys,NI=NIW,NJ=NS,t=tb,gap)
     end
     (;mesh=(;X,Y,NI,NJ,NIW,NIF,dn1,strip),info=(;le_ds,te_ds,far,heights=h,first_heights=H[:,1],area_min=amin,
-        wake_ratio=dw[3]>0 ? (dw[3]-dw[2])/(dw[2]-dw[1]) : 1.0))
+        wake_ratio=dw[3]>0 ? (dw[3]-dw[2])/(dw[2]-dw[1]) : 1.0),sfoil)
 end

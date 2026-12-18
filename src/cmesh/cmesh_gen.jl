@@ -84,6 +84,8 @@ end
 # preview and gas meshes. The archived cavitation generator remains unchanged
 # unless callers explicitly use this conditioner.
 include(joinpath(@__DIR__, "airfoil_conditioning.jl"))
+# The one section parametrisation (11 Dec 2026): a clamped B-spline read from a definition file; marched_airfoil_mesh meshes on it.
+include(joinpath(@__DIR__, "airfoil_bspline.jl"))
 
 struct CMesh
     NI::Int; NJ::Int; NIW::Int; NIF::Int
