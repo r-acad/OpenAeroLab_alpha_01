@@ -86,6 +86,8 @@ end
     @test_throws ArgumentError deflect_flap(a12, 0.7, 30.0; arc = :inscribed, merge = 0.6)
 end
 
+include("flap_close.jl")              # the closing side cut as XFOIL's FLAP cuts it (close = :intersect, 11 Dec 2026)
+
 # Last (it redefines JXfoil's precision map for the rest of this process): with the Float32 regions run in Float64, central
 # differences are clean, and the inviscid dual derivatives must match them closely.
 @testset "flap hinge moment (XFOIL's FMOM and FNEW; NACA 0012)" begin
