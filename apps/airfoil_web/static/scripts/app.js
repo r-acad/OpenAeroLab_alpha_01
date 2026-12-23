@@ -192,17 +192,17 @@ const AirfoilWire = { encodeMsgpack, decodeMsgpack, encodeBson, decodeBson };
 if (typeof window !== "undefined") window.AirfoilWire = AirfoilWire;
 
 const $ = id => document.getElementById(id);
-const minimumServiceRevision = 30;
+const minimumServiceRevision = 31;
 const wireFormat = "msgpack";   // job, preview and saved-result requests (health checks use BSON)
 const el = Object.fromEntries([
   "point-downloads",
-  "cav-fs-controls", "cav-conventional-controls", "cav-speed", "cav-water-depth", "cav-air-height", "cav-fs-duration", "cav-fs-max-steps", "cav-fs-resolution", "cav-fs-vapor", "geometry-axis-label", "cav-fs-formulation", "cav-fs-formulation-note", "history-residual-title", "underwater-mesh-note",
-  "cfd-time-mode-field", "cfd-time-mode", "physical-time-controls", "cfd-duration-ctu", "cfd-burnin-ctu", "cfd-block-ctu", "cfd-auto-stop-field", "cfd-sfd-field", "cfd-time-note", "cav-duration-field", "sampling-state", "diagnostics-axis-note", "cav-chord-field", "cav-chord", "rans-acceleration-line", "rans-acceleration", "rans-acceleration-note",
+  "cav-fs-controls", "cav-conventional-controls", "water-factor", "water-factor-field", "cav-speed", "cav-water-depth", "cav-air-height", "cav-fs-duration", "cav-fs-max-steps", "cav-fs-resolution", "cav-fs-vapor", "geometry-axis-label", "cav-fs-formulation", "cav-fs-formulation-note", "history-residual-title", "underwater-mesh-note",
+  "cfd-time-mode-field", "cfd-time-mode", "physical-time-controls", "cfd-duration-ctu", "cfd-burnin-ctu", "cfd-block-ctu", "cfd-auto-stop-field", "cfd-sfd-field", "cfd-time-note", "cav-duration-field", "sampling-state", "diagnostics-axis-note", "cav-chord-field", "cav-chord",
   "rans-method-line", "rans-method", "rans-method-note",
   "server-state", "theme-mode", "source-kind", "naca-picker", "naca-code", "uiuc-picker", "dat-picker", "dat-file", "dat-status", "airfoil-search", "airfoil-select", "catalog-status", "airfoil-meta", "airfoil-name", "airfoil-description", "airfoil-link", "show-reference", "curvature-mapping-field", "curvature-mapping-help",
-  "mach", "reynolds", "alpha", "ncrit", "transition-mode", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
+  "mach", "reynolds", "alpha", "ncrit", "transition-mode", "jx-trip-pair", "jx-trip-line", "guarded-start", "guarded-start-line", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
   "cav-reference-picker", "cav-reference-select", "cav-reference-meta", "cav-reference-status", "cav-reference-note", "cav-reference-link", "run-status", "job-progress", "sweep-enabled", "sweep-controls", "alpha-start", "alpha-stop", "alpha-step", "sweep-count", "run-button", "cancel-button", "form-error", "job-title", "job-message", "job-percent", "progress-bar", "job-id", "log-state", "log-count", "log-follow", "log-download", "log-view", "log-empty", "log-warning",
-  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-note", "lowspeed-start", "lowspeed-mut-base", "lowspeed-gpu", "lowspeed-gpu-note", "recent-select", "recent-open", "recent-refresh", "recent-status",
+  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-note", "lowspeed-march", "lowspeed-gpu", "lowspeed-gpu-note", "recent-select", "recent-open", "recent-refresh", "recent-status",
   "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-refine", "gurney-note", "gurney-range",
   "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "geometry-streamlines", "field-streamlines",
   "result-backend", "result-alpha", "download-result", "geometry-chart", "geometry-title", "geometry-status", "geometry-display", "native-result-geometry", "curvature-chart", "preview-resolution", "create-mesh", "trailing-edge-thickness", "cp-chart", "reference-note", "field-kind", "field-renderer", "field-grid", "field-mesh-overlay", "field-view", "babylon-view", "field-legend", "polar-cl", "polar-cd", "polar-cm", "polar-note", "points-body", "result-notes", "convergence-panel", "convergence-state", "history-residual", "history-cl", "history-cd"
@@ -242,7 +242,7 @@ function gurneyFlow(strict=true){
 }
 // ---- Streamline-aligned meshes (24 Oct 2026, DEVELOPMENT, NOT VALIDATED): the CFD mesh lines are moved onto JXfoil's wake
 // path and stagnation streamline at the analysis angle (streamline_backend.jl). Off: no key is sent and nothing changes.
-// The low-speed CFD's opt-in GPU run (24 Oct 2026): the request key lowspeed_gpu, sent only when ticked.
+// The low-speed CFD's GPU run: the request key lowspeed_gpu, sent only when ticked; ticked by default on a machine with a GPU (loadHealth).
 // Whether the low-speed backend takes its C+H path, by its own rule (lowspeed_ch_backend.jl: Automatic resolves to C+H
 // when the section's trailing-edge gap exceeds 1e-6 c and to the sharp C mesh otherwise). Unknown geometry counts as C+H.
 function lowspeedUsesCh(){
@@ -251,14 +251,6 @@ function lowspeedUsesCh(){
   if(!Array.isArray(x)||!Array.isArray(y)||x.length<3)return true;
   return Math.hypot(x[0]-x.at(-1),y[0]-y.at(-1))>1e-6;
 }
-// The starting flow and the base turbulence treatment exist on the C+H path only; the sharp path refuses both keys.
-function lowspeedChFlow(){
-  const flow={};
-  if(!lowspeedUsesCh())return flow;
-  if(el["lowspeed-start"].value!=="auto")flow.lowspeed_start=el["lowspeed-start"].value;
-  if(el["lowspeed-mut-base"].value!=="auto")flow.lowspeed_turb_mut_base=el["lowspeed-mut-base"].value;
-  return flow;
-}
 function lowSpeedOverride(flow,key,id,fallback,min,max,label){
   const value=inputNumber(id,label,min,max);
   if(value!==fallback)flow[key]=value;else delete flow[key];
@@ -266,6 +258,11 @@ function lowSpeedOverride(flow,key,id,fallback,min,max,label){
 // Implicit Newton (CPU): the steady method of the compressible CFD that runs on the marched mesh.
 function newtonMethodSelected(backends=selectedBackends(el.backend.value)){
   return backends.includes("transonic")&&el["cfd-time-mode"].value==="steady"&&el["rans-method"].value==="newton";
+}
+// The viscosity law of a compressible run when nobody chose one: Sutherland air, except on the explicit steady CPU iteration, which has
+// constant kinematic viscosity only (cfd_backend.jl applies the same rule to a request without the key).
+function defaultViscosity(coupledCh,newtonMarch){
+  return coupledCh||newtonMarch||el["cfd-gpu"].checked||el["cfd-time-mode"].value==="physical"?"sutherland":"constant_kinematic";
 }
 // Streamline alignment moves the lines of the app's own C+H mesh; the marched mesh of the Newton method has none of it.
 function streamlineEnabled(){return !!el["streamline-align"]?.checked&&!newtonMethodSelected();}
@@ -490,6 +487,7 @@ function applyCavitationReference(item) {
     selectedBackends(value).length===item.backends.length&&selectedBackends(value).every(key=>item.backends.includes(key)));
   if(!backend)throw new Error("This reference uses a backend selection unavailable in this app.");
   el.backend.value=backend;
+  el["water-factor"].value=String(item.flow.cav_stage_clock_margin??.99);
   const controls={mach:"mach",reynolds:"reynolds",alpha_deg:"alpha",ncrit:"ncrit",sigma:"sigma",
     cfd_steps:"cfd-steps",cfd_gpu:"cfd-gpu",cfd_auto_stop:"cfd-auto-stop",cfd_mass_ceiling:"cfd-mass-ceiling",
     cfd_resolution:"preview-resolution",
@@ -540,6 +538,9 @@ async function loadHealth() {
       if(el.backend.selectedOptions[0]?.disabled){el.backend.value='jxfoil';updateSetup();}
     }
     window.AirfoilLBM?.onHealth?.(data.lbm);
+    if(data.lbm?.gpu_available===true&&!state.gpuDefaultApplied){   // once: a later choice of the user stays
+      state.gpuDefaultApplied=true;window.AirfoilStudies?.setDefault('lowspeed-gpu',true);updateSetup();
+    }
     window.LudwigOutputControls?.setCapabilities(data.output_capabilities,selectedBackends(el.backend.value));
     if(state.serviceRevision<minimumServiceRevision) {
       el["server-state"].className="status-pill offline";
@@ -579,10 +580,12 @@ function usesCoupledCh({airfoil,flow={},backends=[],preview=null}) {
 }
 // Species on a finite trailing edge: water in the tunnel and every free-fluid run use the C+H mesh; the free-fluid pair runs in physical time. The two requests it does not cover, with the server's messages:
 const speciesFiniteEdgeRefusal={tunnelAir:"Species air in the tunnel runs on one C block, which needs a closed (sharp) trailing edge. This section has a finite trailing edge: select the free-fluid domain (C+H mesh), or run water in the tunnel.",steadyAir:"Species air on a finite trailing edge (C+H mesh) runs in physical time: the steady pseudo-time iteration has one C block. Select Physical time, or use the Compressible solver for a steady result."};
-function coupledChForControls() {
+function coupledChForControls(speciesWater=false) {
   const kind=el["source-kind"].value,id=selectedSourceId(kind);
   const airfoil=portableAirfoil(kind,id),thickness=el["trailing-edge-thickness"].value.trim()===""?undefined:Number(el["trailing-edge-thickness"].value);
   const gurney=gurneyFlow(false)||{},sourceKey=geometrySourceKey(airfoil,{cfd_te_thickness:thickness,...gurney});
+  if(speciesWater===true)return finiteTrailingEdge({airfoil,flow:{cfd_te_thickness:thickness,...gurney},
+    preview:state.preview?.sourceKey===sourceKey?state.preview:null});
   return usesCoupledCh({airfoil,flow:{rans_method:newtonMethodSelected()?"newton":undefined,cfd_te_thickness:thickness,...gurney},
     backends:selectedBackends(el.backend.value),preview:state.preview?.sourceKey===sourceKey?state.preview:null});
 }
@@ -603,9 +606,10 @@ function updateSetup() {
   const newtonMarch=newtonMethodSelected(backends);
   el["cfd-gpu"].closest("label").classList.toggle("hidden",newtonMarch&&!cav);
   const coupledCh=coupledChForControls();
-  // C+H runs steady or in physical time with any viscosity law. A viscosity control nobody has set resolves to constant
-  // kinematic there, that driver's default; a choice, an applied published case or a loaded job is kept.
-  if(coupledCh){if(!el["cfd-viscosity-model"].dataset.chosen)el["cfd-viscosity-model"].value="constant_kinematic";el["cfd-rk"].checked=true;}
+  // A viscosity control nobody has set shows the run's default (defaultViscosity); a choice, an applied published case or a
+  // loaded job is kept.
+  if(gas&&!el["cfd-viscosity-model"].dataset.chosen)el["cfd-viscosity-model"].value=defaultViscosity(coupledCh,newtonMarch);
+  if(coupledCh)el["cfd-rk"].checked=true;
   const comparison=el.backend.value==="xfoil_cfd_both";
   el["cav-fluid"].disabled=comparison;el["cav-domain"].disabled=comparison;
   const cavDomain=el["cav-domain"].value||"tunnel",underwater=cav&&cavDomain==="underwater";
@@ -616,7 +620,7 @@ function updateSetup() {
   el["underwater-mesh-note"].classList.toggle("hidden",!underwater);
   el["trailing-edge-thickness"].title=underwater?"Nonlinear free surface uses the native trailing edge on an annular development mesh. The override is sent as zero; this saved gas value is restored when returning to a gas case.":"Optional CFD trailing-edge thickness override. Leave blank or zero for native geometry.";
   el.reynolds.title=underwater?"Informational only: the experimental nonlinear free-surface worker is inviscid.":"";
-  const tripCapable=!underwater&&(gas||cav||backends.includes("xfoil"));
+  const tripCapable=!underwater&&(gas||cav||backends.includes("xfoil")||backends.includes("jxfoil"));
   if(!tripCapable)el["transition-mode"].value="default";
   el["transition-mode"].disabled=comparison||!tripCapable;
   el["trip-controls"].classList.toggle("hidden",el["transition-mode"].value!=="forced");
@@ -628,23 +632,16 @@ function updateSetup() {
   const steadyRans=(gas||cav||backends.includes("lowspeed")) &&
     (!gas||el["cfd-time-mode"].value==="steady") &&
     (!cav||(cavAir&&el["cav-air-mode"].value==="steady"));
-  el["rans-acceleration-line"].classList.toggle("hidden",!steadyRans||gas&&!cav);
   el["rans-method-line"].classList.toggle("hidden",!steadyRans||!gas);
-  el["rans-method-note"].textContent=el["rans-method"].value==="irsj" ? "Experimental residual smoothing. This changes the steady iteration; compare convergence and wall time on the same mesh." :
-    el["rans-method"].value==="newton" ? "Development result, not validated. Implicit Newton–Krylov march with SST on the CPU in Float64, on the marched regular mesh: one block for a closed trailing edge, two blocks (C+H) for a finite one. Three mesh levels, cold start at every angle. A point counts as converged only when CL and CD settle on the fine mesh." : "Standard explicit steady iteration. The pressure-based low-speed solver has its own implicit method.";
-  el["rans-acceleration-note"].textContent=backends.includes("lowspeed") ?
-    "Low-speed CFD already solves implicit backward-Euler steps. This raises the requested pseudo-time ceiling from 0.25 to 0.5 c/U; its nonlinear rejection may lower it." :
-    cav&&!gas ? "Steady Species air uses wall-normal line-implicit relaxation." :
-    cav ? "Compressible CFD uses j-line implicit residual smoothing; steady Species air uses wall-normal line-implicit relaxation." :
-    "Compressible CFD uses j-line implicit residual smoothing. Physical-time runs keep their time-accurate integrator.";
+  el["rans-method-note"].textContent=el["rans-method"].value==="newton" ? "Development result, not validated. Implicit Newton–Krylov march with SST on the CPU in Float64, on the marched regular mesh: one block for a closed trailing edge, two blocks (C+H) for a finite one. Three mesh levels, cold start at every angle. A point counts as converged only when CL and CD settle on the fine mesh and its flow residuals fall below 1e-6 of their starting value." : "Standard explicit steady iteration. The pressure-based low-speed solver has its own implicit method.";
   el["cfd-time-mode-field"].classList.toggle("hidden",!gas);
   el["physical-time-controls"].classList.toggle("hidden",!physical);
   el["cfd-block-field"].classList.toggle("hidden",!physical);
   el["cfd-auto-stop-field"].classList.toggle("hidden",physical||newtonMarch);
-  el["cfd-sfd-field"].classList.toggle("hidden",!gas||physical||coupledCh||newtonMarch);
+  el["cfd-sfd-field"].classList.toggle("hidden",!gas||physical||coupledCh||newtonMarch||!el["cfd-gpu"].checked);   // Float32 on the CPU
   el["cav-duration-field"].classList.toggle("hidden",physical||underwater);
   el["cfd-time-note"].textContent=physical ? "CTU = time × speed / chord. Physical time uses one global timestep without SFD. The iteration limit can end a run before the requested duration; adequate sampling also requires ten blocks after burn-in. Timestep and stall validation remain separate." : "Smart stop checks residuals and load history over two windows, then waits 20,000 more iterations.";
-  if(newtonMarch)el["cfd-time-note"].textContent="Implicit Newton (CPU): CFD steps is the step limit of the fine mesh level, at most 600 (default 300); the two coarse levels take up to 200 steps each. A level stops when CL and CD stay within its tolerance (1e-4 over 20 steps on the fine level). The history shows every recorded step: the continuity residual, CL and CD.";
+  if(newtonMarch)el["cfd-time-note"].textContent="Implicit Newton (CPU): CFD steps is the step limit of the fine mesh level, at most 600 (the default); the two coarse levels take up to 200 steps each. A level stops when CL and CD stay within its tolerance (1e-4 over 20 steps on the fine level); the fine level also needs its flow residuals below 1e-6 of their starting value. The history shows every recorded step: the continuity residual, CL and CD.";
   if(coupledCh)el["cfd-time-note"].textContent=physical ? "C+H compressible CFD in physical time: one global timestep for both blocks, conservative SSPRK, no SFD. CTU = time × speed / chord. The iteration limit can end a run before the requested duration; adequate force sampling also requires ten blocks after burn-in. Timestep refinement and unsteady validation remain separate." :
     "C+H compressible CFD: steady pseudo-time, conservative SSPRK. SFD is disabled. Smart stopping checks native residuals, mass balance and load stability; a stopped diagnostic run is not proof of convergence.";
   el["sigma-field"].classList.toggle("hidden", !cav||cavAir||underwater);
@@ -653,6 +650,7 @@ function updateSetup() {
   el["cav-fs-extent"].classList.toggle("hidden",!underwater);
   el["cav-fs-formulation-note"].textContent=(el["cav-fs-formulation"].value||"incompressible_projection")==="incompressible_projection"?"Incompressible projection transports water, vapor nuclei and air on a convective/gravity timestep. Mach is unused. Inviscid startup only; coarse-grid pressure oscillations remain unresolved.":"Barotropic explicit transports water, vapor nuclei and air with gravity on its acoustic timestep. The short default is an acoustic startup diagnostic.";
   el["cav-conventional-controls"].classList.toggle("hidden",underwater);
+  el["water-factor-field"].classList.toggle("hidden",!sharedMesh||cavAir||!coupledChForControls(true));
   el["cav-channel-field"].classList.toggle("hidden",cavDomain!=="tunnel");
   el["cav-depth-field"].classList.toggle("hidden",cavDomain!=="underwater");
   el["cav-chord-field"].classList.toggle("hidden",cavDomain!=="underwater");
@@ -676,7 +674,11 @@ function updateSetup() {
   if(comparison)el["backend-note"].textContent="Air comparison visibly selects Species air + free-fluid and prescribed trips. XFOIL and both CFD use the requested Mach (0.02–0.30). Energy, transition and boundary models differ; inspect convergence before comparing. A CFD trailing-edge override changes only CFD geometry.";
   if(backends.includes("xfoil"))el["flow-hint"].textContent="Ncrit controls the actual XFOIL boundary layer. Prescribed trip coordinates are passed to all selected solvers; their transition models differ. XFOIL uses its subsonic compressibility correction, not resolved shock CFD.";
   if(cavAir)el["backend-note"].textContent+=" Species air uses fully turbulent SST with an optional symmetric k-floor trip. It does not implement XFOIL natural transition or independent upper/lower trip locations.";
-  if(backends.includes("jxfoil")&&el["transition-mode"].value==="forced")el["backend-note"].textContent+=" Prescribed trip controls apply to CFD; the JXfoil clone retains its native transition model.";
+  const jxTrips=backends.includes("jxfoil")&&el["transition-mode"].value==="forced";
+  el["jx-trip-line"].classList.toggle("hidden",!jxTrips||backends.length===1);
+  if(jxTrips)el["backend-note"].textContent+=(backends.length===1||el["jx-trip-pair"].checked)?
+    " JXfoil uses independent viscous starts. Specify each trip above zero. Set 1 for natural transition on that side. Natural transition may occur earlier.":
+    " JXfoil keeps natural transition. Enable both trips for the panel comparison to use the requested locations.";
   if(coupledCh){
     const tripsOn=el["transition-mode"].value==="forced";
     el["backend-note"].textContent+=" The finite trailing edge uses the connected C+H gas driver"+(tripsOn?" with the prescribed trips":" with fully turbulent SST")+". This experimental path remains unqualified until convergence and parity checks pass.";
@@ -686,6 +688,8 @@ function updateSetup() {
   if(underwater){el["flow-hint"].textContent="Physical speed and chord set the nonlinear free-surface case. Mach, Ncrit and cavitation number are unused. Reynolds number is informational: this experimental worker has no viscosity.";el["backend-note"].textContent="Experimental nonlinear water/air/vapor interface with gravity and an inviscid airfoil wall. No SST, energy equation or phase change. Instantaneous startup fields and loads are diagnostic only; cavitation, drag and stall parity are unqualified.";}
   if(isCavitationReference&&cav&&!underwater)el["flow-hint"].textContent="The preset Mach is the numerical carrier value. Inspect Case and boundary conditions for the physical experiment and model differences. Inputs remain editable.";
   const sweep = el["sweep-enabled"].checked;
+  el["guarded-start-line"].classList.toggle("hidden",!sweep||!(backends.includes("lowspeed")||
+    (backends.includes("transonic")&&el["rans-method"].value!=="newton"&&el["cfd-time-mode"].value==="steady")));
   el["sweep-controls"].classList.toggle("hidden", !sweep);
   el["sweep-count"].classList.toggle("hidden", !sweep);
   if (sweep) {
@@ -731,11 +735,11 @@ function updateGurneySetup(backends=selectedBackends(el.backend.value),underwate
   else text="The flap height is checked against the section and mesh. Create mesh reports the admitted range before running.";
   el["gurney-range"].textContent=text;el["gurney-range"].classList.toggle("warning-text",warn);
 }
-// Low-speed CFD: incompressible, fully turbulent SST, CPU by default or opt-in CUDA.
+// Low-speed CFD: incompressible, fully turbulent SST, on the GPU when there is one or on the CPU.
 function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   const lowspeed=backends.includes("lowspeed"),alone=lowspeed&&backends.length===1;
   el["lowspeed-controls"].classList.toggle("hidden",!lowspeed);
-  el["lowspeed-note"].textContent="Keep the defaults for an ordinary run. The Advanced group holds the steady limits and the C+H starting flow for comparisons. Inspect convergence before interpreting forces.";
+  el["lowspeed-note"].textContent="Keep the defaults for an ordinary run. The Advanced group holds the solution method and the steady limits. Inspect convergence before interpreting forces.";
   el["lowspeed-gpu-note"].classList.toggle("hidden",!(lowspeed&&el["lowspeed-gpu"].checked));
   if(!lowspeed)return;
   if(alone)el.mach.disabled=true;
@@ -789,9 +793,6 @@ function collectCase() {
   // reads it; without it the server takes its default, 9.
   if(!underwater&&!lowOnly&&(backends.some(name=>name==="jxfoil"||name==="xfoil")||streamlineEnabled()))flow.ncrit=inputNumber("ncrit", "Ncrit", 0.01, 100);
   else delete flow.ncrit;
-  if(!el["rans-acceleration-line"].classList.contains("hidden")&&el["rans-acceleration"].checked){
-    flow.rans_acceleration=true;
-  }else delete flow.rans_acceleration;
   if(backends.includes("transonic")&&el["cfd-time-mode"].value==="steady")flow.rans_method=el["rans-method"].value;
   else delete flow.rans_method;
   if(underwater)flow.cfd_te_thickness=0;
@@ -810,6 +811,10 @@ function collectCase() {
   if(!underwater&&el["transition-mode"].value==="forced") {
     flow.trip_upper=inputNumber("trip-upper","upper transition location",0,1);
     flow.trip_lower=inputNumber("trip-lower","lower transition location",0,1);
+    if(backends.includes("jxfoil")&&(backends.length===1||el["jx-trip-pair"].checked)){
+      if(!(flow.trip_upper>0&&flow.trip_lower>0))throw new Error("JXfoil needs a positive trip on both faces. Use 1 for natural transition.");
+      flow.jxfoil_prescribed=true;
+    }
   }
   if(backends.includes("xfoil")&&flow.mach>=1)throw new Error("XFOIL executable requires a subsonic Mach below1; it does not resolve shocks.");
   if (backends.includes("transonic") && (flow.mach < 0.02 || flow.mach > 0.98)) throw new Error("Compressible CFD currently supports Mach 0.02–0.98.");
@@ -835,11 +840,10 @@ function collectCase() {
     // key is sent for it.
     if(coupledCh){if(el["transition-mode"].value!=="forced")flow.cfd_transition_model="fully_turbulent";}
     else if(newtonMarch)delete flow.cfd_sfd_storage;
-    else flow.cfd_sfd_storage = physical ? "float32" : el["cfd-sfd-storage"].value;
-    // On C+H a viscosity control nobody has set means constant kinematic (updateSetup shows it so).
-    flow.cfd_viscosity_model = coupledCh&&!el["cfd-viscosity-model"].dataset.chosen?"constant_kinematic":el["cfd-viscosity-model"].value;
+    else flow.cfd_sfd_storage = physical || !flow.cfd_gpu ? "float32" : el["cfd-sfd-storage"].value;
+    flow.cfd_viscosity_model = el["cfd-viscosity-model"].dataset.chosen ? el["cfd-viscosity-model"].value : defaultViscosity(coupledCh,newtonMarch);
     if (flow.cfd_viscosity_model === "sutherland") flow.cfd_freestream_temperature_k = inputNumber("cfd-temperature", "freestream temperature", 100, 2000);
-    if (!coupledCh && !newtonMarch && !physical && !flow.cfd_gpu && (flow.cfd_sfd_storage === "float64" || flow.cfd_viscosity_model !== "constant_kinematic")) throw new Error("Float64 SFD and dynamic air viscosity require the GPU solver.");
+    if (!coupledCh && !newtonMarch && !physical && !flow.cfd_gpu && flow.cfd_viscosity_model !== "constant_kinematic") throw new Error("The explicit steady iteration on the CPU has constant kinematic viscosity only. Tick the GPU, choose Implicit Newton (CPU) or select constant kinematic viscosity.");
   }
   if (backends.includes("cavitation")) {
     flow.cav_fluid=el["cav-fluid"].value||"water";
@@ -861,6 +865,9 @@ function collectCase() {
     flow.cfd_mass_ceiling=inputNumber("cfd-mass-ceiling", "scaled mass residual ceiling",1e-6,1000);
     if(flow.cav_fluid==="air")flow.cav_air_mode=el["cav-air-mode"].value||"steady";
     if(flow.cav_fluid==="water")flow.sigma = inputNumber("sigma", "cavitation number", 0.01, 20);
+    if(flow.cav_fluid==="water"&&flow.cav_domain==="free_fluid"&&finiteTrailingEdge({airfoil,flow,preview:sectionPreview})){
+      flow.cav_stage_clock_margin=inputNumber("water-factor","water time-step factor",.5,1);
+    }
     flow.cav_warm_steps = inputNumber("cav-warm-steps", "cavitation warmup steps", 0);
     flow.cav_duration_ctu = inputNumber("cav-duration", "cavitation duration", 0.001);
     flow.cav_frames = inputNumber("cav-frames", "cavitation output frames", 2, 1000);
@@ -877,7 +884,7 @@ function collectCase() {
     lowSpeedOverride(flow,"lowspeed_mut_ratio","lowspeed-mut-ratio",10,0.0001,10000,"freestream eddy-viscosity ratio");
     lowSpeedOverride(flow,"lowspeed_steady_tol","lowspeed-steady-tol",1e-6,1e-9,1e-3,"momentum steady limit");
     lowSpeedOverride(flow,"lowspeed_turb_steady_tol","lowspeed-turb-steady-tol",1e-7,1e-9,1e-3,"SST steady limit");
-    Object.assign(flow,lowspeedChFlow());
+    flow.lowspeed_march=el["lowspeed-march"].value;   // always by name, so that a saved study states its method
     if (el["lowspeed-gpu"].checked) flow.lowspeed_gpu = true;
     if (backends.length === 1) flow.mach = 0;
   }
@@ -901,6 +908,7 @@ function collectCase() {
   }
   const sweep = { ...(preset?.sweep||{}), enabled: el["sweep-enabled"].checked };
   if (sweep.enabled) {
+    if(!el["guarded-start"].checked&&!el["guarded-start-line"].classList.contains("hidden"))flow.guarded_warm_start=false;
     sweep.start = inputNumber("alpha-start", "sweep start", -90, 90);
     sweep.stop = inputNumber("alpha-stop", "sweep stop", -90, 90);
     sweep.step = inputNumber("alpha-step", "sweep step", -90, 90);
@@ -943,7 +951,7 @@ function previewCase(mesh) {
   if(selectedBackends(el.backend.value).includes("lowspeed")){
     delete flow.cfd_resolution;
     if(el["lowspeed-resolution"].value!=="auto")flow.lowspeed_resolution=el["lowspeed-resolution"].value;
-    Object.assign(flow,lowspeedChFlow());
+    flow.lowspeed_march=el["lowspeed-march"].value;
   }
   // Implicit Newton (CPU): Create mesh shows the marched mesh its Run uses (one block, or C+H for a finite edge).
   if(newtonMethodSelected())flow.rans_method="newton";
@@ -1311,8 +1319,12 @@ async function cancelAnalysis(){
 }
 async function runAnalysis() {
   clearError();
-    const checked=beginOperation("service-check","Checking Julia service…",[[el["run-button"],"Checking Julia…"]]);
-    try {await requireCurrentService();}catch(err){displayError(err);return;}finally{checked();}
+  if(window.SectionEngineering?.running){displayError(new Error("Finish or stop the design search before running a solver."));return;}
+  if(state.checkingSolver)return;
+  state.checkingSolver=true;
+  const checked=beginOperation("service-check","Checking Julia service…",[[el["run-button"],"Checking Julia…"]]);
+  try {await requireCurrentService();}catch(err){displayError(err);return;}finally{checked();state.checkingSolver=false;}
+  if(window.SectionEngineering?.running){displayError(new Error("Finish or stop the design search before running a solver."));return;}
   let value;
   try { value = collectCase(); } catch (err) { displayError(err); return; }
   if (state.pollTimer) clearTimeout(state.pollTimer);
@@ -2044,12 +2056,27 @@ function renderPointDownloads(point){
   host.classList.toggle("hidden",!host.children.length);
   if(host.children.length){const label=document.createElement("strong");label.textContent="Saved solver files";host.prepend(label);}
 }
+// Summarise recorded evidence without changing the backend's numerical stopping rule.
+function pointEvidence(p) {
+  if(!p)return {ok:false,label:"No result"};
+  const stats=p.diagnostics?.time_statistics,time=isPhysicalPoint(p);
+  const {cl,cd,cm}=time?{cl:stats?.cl_mean,cd:stats?.cd_mean,cm:stats?.cm_mean}:p;
+  const success=status=>["ok","completed","converged"].includes(String(status||"").toLowerCase());
+  const proof=p.provenance;
+  const plateau=/plateau/i.test([proof?.status,proof?.selection,p.status].join(" "));
+  const confirmed=p.backend!=="jxfoil"||(p.converged===true&&proof?.converged===true&&success(proof.status));
+  const ok=confirmed&&!plateau&&success(p.status)&&validCfdPolarPoint(p)&&p.converged!==false&&
+    proof?.converged!==false&&!p.error&&Number.isFinite(cl)&&Number.isFinite(cd)&&cd>0;
+  const label=plateau?"Review plateau":!ok?"Review required":time?"Sample mean":p.backend==="lbm"?"Run mean":"Numerical result";
+  return {ok,label,cl,cd,cm};
+}
 function renderPoint() {
   const result = state.result;
   const point = currentResult();
   renderPointDownloads(point);
   const strip=document.getElementById('selected-coefficients');
-  if(strip)strip.innerHTML=point?`<span>C<sub>L</sub> <b>${numberText(point.cl,5)}</b></span><span>C<sub>D</sub> <b>${numberText(point.cd,6)}</b></span><span>C<sub>M,c/4</sub> <b>${numberText(point.cm,5)}</b></span><small>Moment about (0.25c, 0). ${validCfdPolarPoint(point)?'Convergence gate passed':escapeHtml(point.status||'Diagnostic result; convergence unconfirmed')}</small>`:'No computed coefficients yet.';
+  const evidence=pointEvidence(point);
+  if(strip)strip.innerHTML=point?`<span>C<sub>L</sub> <b>${numberText(evidence.cl,5)}</b></span><span>C<sub>D</sub> <b>${numberText(evidence.cd,6)}</b></span><span>C<sub>M,c/4</sub> <b>${numberText(evidence.cm,5)}</b></span><small>Moment about (0.25c, 0). ${escapeHtml(evidence.label+(evidence.ok?"":" · "+(point.status||"Unconfirmed")))}</small>`:'No computed coefficients yet.';
   renderSelectedGeometry();
   const cp = point?.cp || {};
   const cpPoint = p => Array.isArray(p) ? { x: Number(p[0]), y: Number(p[1]) } : { x: Number(p.x), y: Number(p.cp) };
@@ -2664,9 +2691,9 @@ function renderTable() {
   if (!rows.length) { el["points-body"].innerHTML = '<tr><td colspan="6" class="table-empty">No computed points were returned.</td></tr>'; return; }
   el["points-body"].innerHTML = rows.map(r => {
     const checked = validCfdPolarPoint(r);
-    const warning = !checked || (r.status && !["converged","completed","ok"].includes(String(r.status).toLowerCase()));
+    const warning = !pointEvidence(r).ok;
     const status = r.backend==="lbm" ? (window.AirfoilLBM?.statusLabel(r) || String(r.status || "Computed")) : r.backend==="lowspeed" ? (checked ? `Steady stop at step ${r.diagnostics?.steps ?? "?"} · unvalidated` : r.status==="not_converged" ? `${String(r.diagnostics?.solver_outcome||"not steady").toLowerCase()} · diagnostic only` : (r.status || "Computed")) : r.status==="experimental_physical_state"?experimentalStateLabel(r):isCfdBackend(r.backend) && checked ? isPhysicalPoint(r) ? "Sampling qualified · stall unvalidated" : "Continuity/force gated · unvalidated" : !checked && ["converged","completed","ok"].includes(String(r.status || "completed").toLowerCase()) ? "Unverified CFD" : (r.status || "Computed");
-    return `<tr><td>${escapeHtml(labelBackend(r.backend))}</td><td>${numberText(Number(r.alpha_deg), 2)}</td><td>${numberText(r.cl)}</td><td>${numberText(r.cd, 5)}</td><td>${numberText(r.cm)}</td><td><span class="status-tag ${warning ? "warning" : ""}">${escapeHtml(status)}</span></td></tr>`;
+    return `<tr><td>${escapeHtml(labelBackend(r.backend))}</td><td>${numberText(Number(r.alpha_deg), 2)}</td><td>${numberText(r.cl)}</td><td>${numberText(r.cd, 5)}</td><td>${numberText(r.cm)}</td><td><span class="status-tag ${warning ? "warning" : ""}">${escapeHtml(pointEvidence(r).label==="Review plateau"?"Review plateau":status)}</span></td></tr>`;
   }).join("");
   const describe = value => Array.isArray(value) ? value.join("; ") : typeof value === "object" ? JSON.stringify(value) : String(value);
   const notes = [...new Set((state.result?.results || []).flatMap(r => {
@@ -2906,13 +2933,16 @@ function applySavedRequestToForm(saved) {
   el["lowspeed-steady-tol"].value=String(flow.lowspeed_steady_tol??1e-6);
   el["lowspeed-turb-steady-tol"].value=String(flow.lowspeed_turb_steady_tol??1e-7);
   el["lowspeed-gpu"].checked=flow.lowspeed_gpu===true;
-  offer("lowspeed-start",flow.lowspeed_start,"auto");
-  offer("lowspeed-mut-base",flow.lowspeed_turb_mut_base,"auto");
-  el["rans-acceleration"].checked=flow.rans_acceleration===true;
+  offer("lowspeed-march",flow.lowspeed_march,"steady");
   offer("rans-method",flow.rans_method,"standard");
   const sweep=saved?.sweep||{};el["sweep-enabled"].checked=sweep.enabled===true;
   if(sweep.enabled===true)for(const key of ["start","stop","step"])if(finite(Number(sweep[key])))el[`alpha-${key}`].value=String(sweep[key]);
-  if(Number(flow.trip_upper)>=0&&Number(flow.trip_lower)>=0){
+  el["water-factor"].value=String(flow.cav_stage_clock_margin??.99);
+  el["guarded-start"].checked=flow.guarded_warm_start!==false;
+  el["jx-trip-pair"].checked=flow.jxfoil_prescribed===true;
+  el["transition-mode"].value="default";
+  if(Number(flow.trip_upper)>=0&&Number(flow.trip_lower)>=0&&
+      (el.backend.value!=="jxfoil"||flow.jxfoil_prescribed===true)){
     el["transition-mode"].value="forced";el["trip-upper"].value=String(flow.trip_upper??"");el["trip-lower"].value=String(flow.trip_lower??"");
   }
   el["trailing-edge-thickness"].value=finite(Number(flow.cfd_te_thickness))&&Number(flow.cfd_te_thickness)>0?String(flow.cfd_te_thickness):"";
@@ -2964,7 +2994,9 @@ async function openSavedJob(id=el["recent-select"].value,{restoreForm=true,rethr
     if(["queued","running","cancelling"].includes(job.status))state.finishAnalysis=beginOperation("analysis","Julia analysis running…",[[el["run-button"],"Analysis running…"]]);
     state.job=job;state.result=job.result||null;renderSelection();renderPolars();renderTable();jobStatus(job);
     const savedAt=new Date(job.saved_at||job.updated_at||"");
-    el["recent-status"].textContent=job.restored?`Reopened saved result${Number.isNaN(savedAt.getTime())?"":` from ${savedAt.toLocaleString([],{hour12:false})}`} (read-only; Run analysis computes it again).`:
+    // A low-speed result from before the steady mode: say that a new run uses another method.
+    const timeMarched=formUpdated&&(saved.flow||{}).lowspeed_march==null&&results.some(p=>p.backend==="lowspeed"&&p.diagnostics&&p.diagnostics.march!=="steady");
+    el["recent-status"].textContent=job.restored?`Reopened saved result${Number.isNaN(savedAt.getTime())?"":` from ${savedAt.toLocaleString([],{hour12:false})}`} (read-only; Run analysis computes it again${timeMarched?" with the steady mode, now the default; this result came from the time march":""}).`:
       ["queued","running","cancelling"].includes(job.status)?"Attached to the running job: live charts continue.":"Opened a job from this server session.";
     pollTelemetry(id,generation);pollJob(id,generation);return job;
   } catch(err) {displayError(err);if(rethrow)throw err;} finally {done();}
@@ -2994,6 +3026,7 @@ el.backend.addEventListener("change", () => {
 el["transition-mode"].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();});
 ["trip-upper","trip-lower"].forEach(id=>el[id].addEventListener("input",invalidatePreviewMesh));
 el.mach.addEventListener("input", () => { state.machEdited = true; updateSetup(); invalidatePreviewMesh(); });
+el["jx-trip-pair"].addEventListener("change", updateSetup);
 el["sweep-enabled"].addEventListener("change", updateSetup);
 el["cfd-gpu"].addEventListener("change", updateSetup);
 el["cfd-viscosity-model"].addEventListener("change", ()=>{el["cfd-viscosity-model"].dataset.chosen="1";updateSetup();});
@@ -3019,12 +3052,11 @@ el["gurney-refine"].addEventListener("change", () => {updateSetup();});
 ["streamline-align","streamline-mode","streamline-admission","streamline-fallback"].forEach(id=>el[id].addEventListener("change", () => {updateSetup();invalidatePreviewMesh();}));
 el["lowspeed-gpu"].addEventListener("change",()=>updateSetup());
 el["lowspeed-resolution"].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();});
-el["rans-acceleration"].addEventListener("change",()=>updateSetup());
 el["rans-method"].addEventListener("change",()=>{
-  // Implicit Newton (CPU): 300 fine-level steps by default; the earlier step count returns with another method.
+  // Implicit Newton (CPU): 600 fine-level steps by default; the earlier step count returns with another method.
   if(el["rans-method"].value==="newton"){
     if(Number(el["cfd-steps"].value)>600)state.stepsBeforeNewton=el["cfd-steps"].value;
-    el["cfd-steps"].value="300";
+    el["cfd-steps"].value="600";
   }else if(state.stepsBeforeNewton!=null){
     if(Number(el["cfd-steps"].value)<=600)el["cfd-steps"].value=state.stepsBeforeNewton;
     state.stepsBeforeNewton=null;

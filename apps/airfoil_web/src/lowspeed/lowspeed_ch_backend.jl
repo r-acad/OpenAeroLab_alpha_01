@@ -2,7 +2,7 @@
 # The low-speed CFD's C+H path (23 Oct 2026, the Gurney flap; the flap as a BAFFLE since 28 Oct 2026). Included inside
 # CFDBackend after lowspeed_backend.jl. PBCav's conforming C + H ("strip") free-air mesh (the strip block in the free-air path,
 # the column remap with a graded strip, and W6b) runs with lowspeed_ch_worker.jl, from the SAME pinned, read-only snapshot and
-# manifest as the sharp-trailing-edge cases (lowspeed_backend.jl: the pin table; S1030_FLAPREF, a43013d1, since 30 Oct 2026).
+# manifest as the sharp-trailing-edge cases (lowspeed_backend.jl).
 # AIRFOIL_LOWSPEED_CH_SNAPSHOT still overrides the path for a test.
 #
 # THE GURNEY FLAP IS A BAFFLE (the user's rulings of 27 Oct 2026; design GURNEY_BAFFLE_DESIGN.md, the solver's records
@@ -59,19 +59,16 @@ default) or "ch_native" (the native finite trailing edge on C+H, a like-for-like
 function lowspeed_ch_configuration(flow::AbstractDict)
     topo = String(_get(flow, "lowspeed_topology", "auto"))
     topo in ("auto", "sharp", "ch_native") || throw(ArgumentError("lowspeed_topology must be auto, sharp or ch_native"))
+    march = lowspeed_march(flow)
     res = String(_get(flow, "lowspeed_resolution", LOWSPEED_DEFAULTS["lowspeed_resolution"]))
     haskey(LOWSPEED_CH_MESHES, res) || throw(ArgumentError("lowspeed_resolution must be standard or fine (or smoke for tests)"))
     _number(flow, "cfd_te_thickness", 0.0; lo=0.0, hi=0.05) > 0 && throw(ArgumentError(gurney_enabled(flow) ?
         "The Gurney flap and the CFD trailing-edge thickness override both set the trailing edge: clear the CFD trailing-edge thickness (the flap is a baffle on the section's own finite trailing edge, which it keeps)." :
         "the low-speed CFD's C+H path takes the native trailing edge: clear the CFD trailing-edge thickness override"))
     g = gurney_request(flow)
-    # the hidden start and mu_t-base controls (C+H path only): defaults are the Gurney flap's (ramp, committed) with a flap and the
-    # control's (projection, extrapolated: the solver's defaults, nothing named) without one
-    start = String(_get(flow, "lowspeed_start", "ramp"))
-    start in ("projection", "ramp") || throw(ArgumentError("lowspeed_start must be projection or ramp"))
-    mutb = String(_get(flow, "lowspeed_turb_mut_base", "committed"))
-    mutb in ("extrapolated", "committed") || throw(ArgumentError("lowspeed_turb_mut_base must be extrapolated or committed"))
-    accel = RANSAcceleration.policy(_boolean(flow,"rans_acceleration",false),:lowspeed_ch)
+    # the time march's start (the steady mode has its own, lifting start)
+    start = march == "steady" ? "lifting" : String(_get(flow, "lowspeed_start", "ramp"))
+    start in ("lifting", "projection", "ramp") || throw(ArgumentError("lowspeed_start must be projection or ramp"))
     cfgd = Dict{String,Any}("topology"=>"ch", "ch_source"=>g !== nothing ? "gurney" : "native", "resolution"=>res,
         "mesh"=>LOWSPEED_CH_MESHES[res].mesh, "dn1"=>LOWSPEED_CH_MESHES[res].dn1, "mesh_label"=>LOWSPEED_CH_MESHES[res].label,
         "reynolds"=>_number(flow, "reynolds", 3e6; lo=1e4, hi=1e8),
@@ -82,9 +79,9 @@ function lowspeed_ch_configuration(flow::AbstractDict)
         "turb_steady_tol"=>_number(flow, "lowspeed_turb_steady_tol", LOWSPEED_DEFAULTS["lowspeed_turb_steady_tol"]; lo=1e-9, hi=1e-3),
         "wall_cap"=>_number(flow, "lowspeed_wall_cap_s", 7200.0; lo=30.0, hi=14400.0),
         "max_steps"=>_integer(flow, "lowspeed_max_steps", LOWSPEED_DEFAULTS["lowspeed_max_steps"]; lo=1, hi=20000),
-        "live_every"=>0, "gpu"=>lowspeed_gpu(flow), "start"=>start, "mut_base"=>mutb,
-        "iteration_controls"=>lowspeed_iteration_controls(flow),
-        "rans_acceleration"=>accel.enabled, "rans_acceleration_method"=>accel.method, "pseudo_dt"=>accel.pseudo_dt)
+        "live_every"=>0, "gpu"=>lowspeed_gpu(flow), "start"=>start, "mut_base"=>"committed",
+        "iteration_controls"=>lowspeed_iteration_controls(flow))
+    march == "steady" && (cfgd["march"] = march)
     g === nothing || (cfgd["baffle"] = Dict{String,Any}("side"=>g.mode, "h"=>g.height))
     # 30 Oct 2026: the refinement of the plate's free edge and its shear layer (PBCav's PB_BAFFLE_REFINE); named in the
     # configuration only when asked for, so that every request without it is configured exactly as before
@@ -94,13 +91,13 @@ end
 
 """The C+H snapshot's commit, after the same checks as the sharp snapshot (HEAD at the pin, every solver file unmodified).
 With `baffle=true` (a Gurney flap) the snapshot must also have the interior-wall support (src/pbcav/baffle.jl): the previous
-pin (AIRFOIL_LOWSPEED_PIN=s1024) cannot run the flap and says so rather than failing in its worker."""
+version of a test's own (AIRFOIL_LOWSPEED_CH_SNAPSHOT) may be unable to run the flap and says so rather than failing in its worker."""
 function _lowspeed_ch_snapshot_check(; baffle::Bool=false, refine::Bool=false)
     snap, head = _lowspeed_snapshot_verify(lowspeed_ch_snapshot(), haskey(ENV, "AIRFOIL_LOWSPEED_CH_SNAPSHOT"), "low-speed C+H solver")
     baffle && !isfile(joinpath(snap, "src", "pbcav", "baffle.jl")) && throw(ArgumentError(
-        "The Gurney flap is a baffle (an interior wall of PBCav's C+H mesh), and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) has no interior-wall support (src/pbcav/baffle.jl). Use the pinned snapshot $(LOWSPEED_PINS["s1028"].snapshot) (commit $(LOWSPEED_PINS["s1028"].commit))."))
+        "The Gurney flap is a baffle (an interior wall of PBCav's C+H mesh), and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) has no interior-wall support (src/pbcav/baffle.jl). Use the pinned snapshot $(lowspeed_pin().snapshot) (commit $(lowspeed_pin().commit))."))
     refine && !occursin("PB_BAFFLE_REFINE", read(joinpath(snap, "src", "pbcav", "knobs.jl"), String)) && throw(ArgumentError(
-        "The Gurney flap's mesh refinement (gurney_refine standard or fine) is PBCav's PB_BAFFLE_REFINE, and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) does not have it. Use the pinned snapshot $(LOWSPEED_PINS["s1030"].snapshot) (commit $(LOWSPEED_PINS["s1030"].commit)), or send gurney_refine off."))
+        "The Gurney flap's mesh refinement (gurney_refine standard or fine) is PBCav's PB_BAFFLE_REFINE, and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) does not have it. Use the pinned snapshot $(lowspeed_pin().snapshot) (commit $(lowspeed_pin().commit)), or send gurney_refine off."))
     snap, head
 end
 
@@ -149,7 +146,7 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
         "PB_MESH_TE_DS"=>@sprintf("%.12e", (qualified ? 1.01 : 1.5)*gap/(2nb)), "PB_MESH_TE_TOPOLOGY"=>"strip",
         "PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_STRIP"=>"graded",
         "PB_TURBULENCE"=>"sst", "PB_SST_TU_INF"=>string(ls["tu"]), "PB_SST_MUT_RATIO"=>string(ls["mut_ratio"]),
-        "PB_DT"=>string(ls["pseudo_dt"]), "PB_STEADY_TOL"=>string(ls["steady_tol"]), "PB_TURB_STEADY_TOL"=>string(ls["turb_steady_tol"]), "PB_MAX_STEPS"=>string(ls["max_steps"]),
+        "PB_DT"=>string(LOWSPEED_PSEUDO_DT), "PB_STEADY_TOL"=>string(ls["steady_tol"]), "PB_TURB_STEADY_TOL"=>string(ls["turb_steady_tol"]), "PB_MAX_STEPS"=>string(ls["max_steps"]),
         "PB_WALL_CAP"=>string(ls["wall_cap"]), "PB_N_OUTER_MAX"=>"40", "PB_VORTEX"=>"point", "PB_VORTEX_EVERY"=>"10",
         "PB_VORTEX_RELAX"=>"0.5",
         # Matched full-state NACA4412 C+H GPU steps reduced late linear work and rejections at au=0.95.
@@ -161,11 +158,10 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
         merge!(kn,Dict("PB_MESH_REMAP_KEEP"=>"2,24","PB_MESH_REMAP_LAW"=>"128,1.10,5",
             "PB_MESH_REMAP_WAKE"=>"300,500","PB_MESH_LEVEL"=>ls["resolution"]=="fine" ? "2" : "1"))
     end
-    # the ramp start (the Gurney flap's; the control only when asked) and the mu_t base (named whenever it is not the default,
-    # and always with a flap, so that a point's receipt shows it)
+    # the steady mode (the default) with its lifting start; or the time march with its ramp start (projection when asked)
+    get(ls, "march", "time") == "steady" && merge!(kn, Dict{String,String}(LOWSPEED_STEADY_KNOBS), Dict{String,String}("PB_START"=>"kutta"))
     get(ls, "start", "projection") == "ramp" && merge!(kn, Dict{String,String}("PB_START"=>"ramp", "PB_START_RAMP"=>LOWSPEED_CH_RAMP))
-    (haskey(ls, "baffle") || get(ls, "mut_base", "extrapolated") != "extrapolated") &&
-        (kn["PB_TURB_MUT_BASE"] = String(get(ls, "mut_base", "extrapolated")))
+    kn["PB_TURB_MUT_BASE"] = String(ls["mut_base"])
     # the Gurney flap: a baffle on the native mesh (snap=exact, straighten=0.5 deg, shear=0.1: the solver's defaults, which give
     # the user's plate exactly: perpendicular to the chord, tip at h)
     haskey(ls, "baffle") && (kn["PB_BAFFLE"] = "gurney:side=" * String(ls["baffle"]["side"]) * ",h=" * string(Float64(ls["baffle"]["h"])))
@@ -178,8 +174,7 @@ end
 function _lowspeed_ch_input(snap, head, foil, ls, knobs, alpha, dir; mesh_only::Bool=false, streamline=nothing)
     cfg = Dict{String,Any}("snapshot"=>snap, "commit"=>head, "foil"=>replace(String(foil), '\\'=>'/'), "knobs"=>knobs,
         "resolution"=>ls["resolution"], "reynolds"=>ls["reynolds"], "alpha"=>Float64(alpha),
-        "outdir"=>replace(String(dir), '\\'=>'/'), "rans_acceleration"=>ls["rans_acceleration"],
-        "rans_acceleration_method"=>ls["rans_acceleration_method"],
+        "outdir"=>replace(String(dir), '\\'=>'/'),
         "snapshot_interval_seconds"=>get(ls,"snapshot_interval_seconds",600.))
     mesh_only && (cfg["mesh_only"] = true)
     # streamline alignment (opt-in, development): the hashed JXfoil path file and the morph (streamline_backend.jl)
@@ -288,7 +283,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     cfg_path = joinpath(dir, "input.toml")
     open(io -> TOML.print(io, cfg), cfg_path, "w")
     startword = haskey(cfg,"warm_start") ? "checked previous-angle state offered (worker verifies compatibility)" :
-        ls["start"] == "ramp" ? "ramp start (far field accelerated over t = $(LOWSPEED_CH_RAMP_T) c/U)" : "projection start"
+        ls["start"] == "lifting" ? "steady mode from a lifting start" : ls["start"] == "ramp" ? "ramp start (far field accelerated over t = $(LOWSPEED_CH_RAMP_T) c/U)" : "projection start"
     _deliver_log(log, @sprintf("Starting low-speed CFD on C+H (PBCav %s from %s, pressure-based incompressible, fully turbulent SST, Tu %.3g%%, mu_t/mu %.3g, %s%s) %s; %s; %s base cells per half; wall cap %.0f s.",
                                head[1:min(8, end)], snap, 100ls["tu"], ls["mut_ratio"], startword,
                                haskey(ls, "baffle") ? @sprintf(", Gurney baffle %s h/c %.4g%s, PB_TURB_MUT_BASE=%s", ls["baffle"]["side"], ls["baffle"]["h"],
@@ -305,7 +300,7 @@ end
 URANS development point validation/gurney_urans_20261027/README.md, run on the EARLIER reshaped-mesh plate, so it is a statement
 about the physics of this flap, not about this mesh)."""
 const GURNEY_UNSTEADY_CAVEAT = "Steady RANS caveat: a Gurney flap sheds (the trailing-edge wake behind a bluff plate is unsteady, St about 0.15 on the plate height), and this steady pseudo-time march suppresses the shedding: the plate's back-face suction is a bound, not a time average, and the plate's drag increment is a lower bound in that sense. Development evidence (apps/airfoil_web/validation/gurney_urans_20261027/README.md, a 2 %c flap on NACA 0012 at Re 3e6, alpha 4, run time-accurately at small dt on the earlier reshaped-mesh plate): the wake sheds, and the time-mean C_D rose to 22 % above the steady value (a lower bound on the saturated shedding). Development, not validated."
-const GURNEY_RUN_CAVEATS = "One mesh: grid independence is not established; before quoting a Gurney C_D, select Fine in the app (one nested level above Standard, PB_MESH_LEVEL=2, the plate re-placed by the same rule) and run to the steady stop. Near stall, steady branches can depend on the start: run one high-alpha point from both starts (the ramp and the projection) and compare."
+const GURNEY_RUN_CAVEATS = "One mesh: grid independence is not established; before quoting a Gurney C_D, select Fine in the app (one nested level above Standard, PB_MESH_LEVEL=2, the plate re-placed by the same rule) and run to the steady stop. Near stall, steady branches can depend on the start: run one high-alpha point with both solution methods (steady mode and time march) and compare."
 
 """The ramp start's record from the loads history (dt column) and the result: the first and smallest dt, the steps below the base
 dt, and the rejections; and, for a flap, the statement that the loads before t = T are not meaningful. Stated limitation of the
@@ -375,12 +370,13 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"]), snapshot $(meta["snapshot"])), IN DEVELOPMENT and NOT YET VALIDATED.",
         "Finite trailing edge on PBCav's conforming C+H free-air mesh (C block around the foil, H block behind the straight base; the base is a no-slip wall and its pressure and friction are in the loads). The sharp-trailing-edge and the C+H cases run the same PBCav commit ($(head[1:min(8, end)]), the baffle snapshot on Julia 1.13.2).",
         "Fully turbulent k-omega SST (SST-2003m; no transition model): freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"]). " *
-            (meta["start_mode"] == "warm" ? "Checked previous-angle state; the ramp is skipped for this point. " :
+            (meta["start_mode"] == "warm" ? "Checked previous-angle state; the start is skipped for this point. " :
+             meta["start_mode"] == "lifting" ? "Lifting potential-flow start, first on the mesh's coarsening. " :
              meta["start_mode"] == "ramp" ? @sprintf("Ramp start (PB_START=ramp): the far field is accelerated from %.3g U to U over t = %.3g c/U (the projected start is singular at the plate's tip and the base corners); the loads before t = %.3g include the accelerating domain's uniform pressure gradient and are not meaningful. ", fnum(get(meta, "ramp_r0", 1.0)), rampT, rampT) :
              "Plain projection start (PBCav's Kutta start refuses a mesh with a base); ") *
-            (meta["start_mode"] == "warm" ? "The point vortex begins at the previous angle's circulation." : "The point vortex relaxes the circulation from zero."),
-        "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). Adaptive backward-Euler pseudo-time (requested maximum dt $(ls["pseudo_dt"]) c/U) to the solver's own steady stop." *
-            (ls["rans_acceleration"] ? " Larger pseudo-time ceiling is experimental; compare convergence and wall time before relying on a speedup." : ""),
+            (meta["start_mode"] == "warm" ? "The point vortex begins at the previous angle's circulation." :
+             meta["start_mode"] == "lifting" ? "The point vortex begins at the circulation that makes the speeds equal on both sides of the wake." : "The point vortex relaxes the circulation from zero."),
+        "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). " * lowspeed_march_note(ls),
         "Mesh: $(ls["mesh_label"]); $(knobs["PB_MESH_TE_BASE"]) base cells per half. PBCav audit gates failed: $(isempty(meta["mesh_gate_failures"]) ? "none" : join(meta["mesh_gate_failures"], "; ")); the app's C+H air gates: $(gates["passed"] ? "all pass" : "failed " * join(gates["failed"], "; ")). Grid independence is not established.",
         isempty(geometry["change"]) ? "The CFD geometry is the source section with its native finite trailing edge." : geometry["change"] * ".",
         "Fields: the 'mach' column holds the speed |U|/U_inf (incompressible); density and temperature are 1; nut is mu_t/mu. Full C and H block snapshots follow the selected wall-clock output interval; the final field is saved separately."]
@@ -411,9 +407,7 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
             "solver_outcome"=>outcome, "steps"=>meta["steps"], "max_steps"=>meta["max_steps"], "wall_cap_s"=>fnum(meta["wall_cap"]),
             "warm_start_source"=>get(meta,"warm_start_source",""),
             "march_wall_seconds"=>fnum(meta["march_wall_seconds"]), "point_wall_seconds"=>elapsed, "threads"=>meta["threads"],
-            "time_mode"=>"steady", "clock"=>"steady adaptive pseudo-time (backward Euler, maximum dt $(ls["pseudo_dt"]) c/U)",
-            "rans_acceleration"=>ls["rans_acceleration"], "rans_acceleration_method"=>ls["rans_acceleration_method"],
-            "requested_pseudo_dt"=>ls["pseudo_dt"],
+            "time_mode"=>"steady", "clock"=>lowspeed_clock(ls), "march"=>get(ls, "march", "time"),
             "convergence_guard"=>Dict("status"=>steady ? "solver_steady_stop" : assessment["status"], "reason"=>convergence),
             "convergence_assessment"=>assessment,
             "steady_assessment"=>assessment,

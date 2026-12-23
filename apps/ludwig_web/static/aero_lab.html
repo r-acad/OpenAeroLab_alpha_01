@@ -61,6 +61,7 @@
 <section id="parameters-model" class="parameter-panel" data-parameter-panel="model" aria-label="Model"><h2 class="parameter-heading">Model</h2><div class="group-body">
         <label class="field"><span>Model file</span><input id="model-file" type="file" accept=".stl,.obj,.glb,model/stl,model/obj,model/gltf-binary"><small>STL, OBJ or GLB. Dimensions are metres after scaling.</small></label>
         <p id="model-state" class="inline-status" role="status">Choose a model to begin, or open a saved study under Study.</p>
+        <button id="review-case-link" type="button" class="secondary-button">Review setup →</button>
         <h3 class="parameter-subtitle">Scale, rotate and place</h3><div class="three-fields"><label class="field"><span>Scale X</span><input id="scale-x" type="number" min="0.00001" max="100000" step="any" value="1"></label><label class="field"><span>Y</span><input id="scale-y" type="number" min="0.00001" max="100000" step="any" value="1"></label><label class="field"><span>Z</span><input id="scale-z" type="number" min="0.00001" max="100000" step="any" value="1"></label></div>
         <div class="three-fields"><label class="field"><span>Rotate X °</span><input id="rotate-x" type="number" min="-360" max="360" step="any" value="0"></label><label class="field"><span>Y °</span><input id="rotate-y" type="number" min="-360" max="360" step="any" value="0"></label><label class="field"><span>Z °</span><input id="rotate-z" type="number" min="-360" max="360" step="any" value="0"></label></div>
         <div class="three-fields"><label class="field"><span>Offset X, m</span><input id="move-x" type="number" min="-10000" max="10000" step="any" value="0"></label><label class="field"><span>Y, m</span><input id="move-y" type="number" min="-10000" max="10000" step="any" value="0"></label><label class="field"><span>Z, m</span><input id="move-z" type="number" min="-10000" max="10000" step="any" value="0"></label></div>
@@ -130,6 +131,16 @@
               <div id="cut-list" class="cut-list"><span class="empty-note">Default X, Y and Z midplanes will be recorded.</span></div>
               <button id="add-cut" type="button" class="text-button">+ Add plane</button>
               <p class="hint">Positions are metres from the domain origin. A plane placed with the movable section under Display can be added with Record plane.</p>
+              <div role="region" class="lab-review" id="case-review" aria-label="Run readiness">
+                <h3>Run readiness</h3>
+                <p id="case-status" role="status"></p>
+                <div class="review-buttons"><button id="case-action" type="button">Check model</button></div>
+                <h3>Setup comparison</h3>
+                  <div class="review-grid" id="case-summary"></div>
+                  <p id="case-diff"></p>
+                  <div class="review-buttons"><button id="case-pin" type="button">Pin setup</button><button type="button" id="case-clear" hidden>Clear</button><button id="case-report" type="button">Export review</button></div>
+                  <small>Pin a reference for this tab. The report includes settings and a readiness check. Use Study to save the model.</small>
+              </div>
               <div class="step-actions"><button id="run-solver" type="button" class="primary-button" disabled>Run solver</button><button id="cancel-job" type="button" class="secondary-button cancel-button" disabled>Cancel</button></div>
               <p class="hint">Run needs a created mesh and an output folder. Each run gets its own dated subfolder.</p>
             </div></section>

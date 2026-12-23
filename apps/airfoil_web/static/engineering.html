@@ -1,0 +1,26 @@
+<div class="top">
+<nav aria-label="Engineering tools"><button data-tab="design" class="selected">Design search</button><button data-tab="ac" id="cases" hidden>Operating range</button><button data-tab="trans" id="aero" hidden>Transonic</button><button data-tab="evidence">Solver evidence</button></nav>
+<div class="actions"><button id="take" title="Use the current Lab section in a design study">Use Lab airfoil</button><button id="example" hidden>Load example</button></div>
+</div>
+<main>
+<section id="design">
+<form id="settings"><fieldset id="fields">
+<div class="bar"><h2>Design brief</h2><button type="button" id="open" class="sub">Open JSON</button></div>
+<input type="file" id="json" accept=".json" hidden><input type="file" id="dat" accept=".dat,.txt,.json" hidden>
+<label>Application<select id="kind"><option value="Water">Hydrofoil · water</option><option value="Air">Low speed · air</option><option value="Laminar">Natural transition · air</option></select></label>
+<div class="pair"><label>Section<select id="section"><option value="naca">NACA 4-digit</option><option value="dat">DAT or NURBS</option></select></label>
+<label id="code">NACA<input id="naca" maxlength="4" value="2412"></label><label id="upload" hidden>Contour<button type="button" id="browse">Load file</button></label>
+<label>Chord · mm<input type="number" step="any" id="chord" required></label></div>
+<div id="conditions" class="pair"></div>
+<details><summary>Fluid and transition</summary><div id="fluid" class="pair"></div></details>
+<details id="optim"><summary>Geometry and search</summary><p>Enter a variation to test its centre and both extremes. Zero keeps that variable fixed.</p><div id="shape" class="pair"></div></details>
+<label>Numerical check<select id="mode"><option value="Explore">Explore · single start</option><option value="Design">Design · two starts</option><option value="Verify">Verify · three starts</option></select></label>
+<p id="estimate"></p><button id="submit" class="primary">Evaluate section</button>
+</fieldset><button type="button" id="stop" hidden>Stop after this case</button><div id="progress" role="status"></div>
+</form>
+<div class="work"><div class="bar"><div><div class="eyebrow">01 &nbsp; / &nbsp; Matched lift</div><h1 id="heading">Section comparison</h1></div>
+<div class="actions" id="downloads" hidden><button id="save">Save JSON</button><button id="csv">CSV</button><button id="print">Print</button></div></div>
+<div id="result"></div></div></section>
+<section id="ac" hidden></section><section id="trans" hidden></section><section id="evidence" hidden></section>
+<footer>2D sections · Engineering screening only. Check loads, pressure and operating limits against independent evidence before release.</footer>
+</main>

@@ -14,6 +14,7 @@ include(joinpath("api", "job_progress.jl"))
 include("protocol.jl")
 using .AirfoilWire
 include(joinpath("backends", "jx_backend.jl"))
+include(joinpath("engineering","fidelity.jl"))
 using .AirfoilJXBackend
 # The NURBS section designer: the curve model of the adjoint section optimiser and its CAD export.
 include(joinpath("geometry", "nurbs_airfoil.jl"))
@@ -62,6 +63,10 @@ const PRIVATE_ROOT = normpath(get(ENV, "LUDWIG_PRIVATE_ROOT",
 const STATIC_DIR = joinpath(APP_DIR, "static")
 const SOLVER_GUIDE_DIR = joinpath(ROOT, "apps", "ludwig_web", "static")
 const STATIC_FILES = Dict(
+    "scripts/engineering.js"=>"scripts/engineering.js",
+    "styles/engineering.css"=>"styles/engineering.css",
+    "engineering.html"=>"engineering.html",
+    "scripts/analysis_review.js"=>"scripts/analysis_review.js",
     "index.html" => "index.html", "favicon.svg" => "favicon.svg",
     "styles/app.css" => "styles/app.css", "styles/ergonomics.css" => "styles/ergonomics.css",
     "styles/output_controls.css"=>"styles/output_controls.css", "scripts/output_controls.js"=>"scripts/output_controls.js",
@@ -151,19 +156,37 @@ end
 # always does. A request or saved study that names that value loads and the key is dropped; any other value is refused,
 # so that nothing runs as something else than it says.
 const REMOVED_FLOW_KEYS = Dict{String,Any}("cfd_te_topology"=>"auto", "cfd_mesh"=>"aplus_nested_refined",
-    "lowspeed_topology"=>"auto", "cfd_irsj"=>false, "cfd_sfd_enabled"=>false, "lbm_wall_model"=>false,
-    "cfd_n_base"=>nothing)
-function _drop_removed_options!(flow::AbstractDict)
+    "lowspeed_topology"=>"auto", "cfd_irsj"=>false, "cfd_sfd_enabled"=>false, "lbm_wall_model"=>false, "lowspeed_turb_mut_base"=>"committed",
+    "rans_acceleration"=>false, "cfd_n_base"=>nothing)
+function _drop_removed_options!(flow::AbstractDict; refused::Function=(key,value)->throw(ArgumentError(
+        "$key = $value is no longer an option of Airfoil Lab. Set the case up again from the page.")))
     for key in sort!(collect(keys(flow)))
         haskey(REMOVED_FLOW_KEYS, key) || startswith(key, "cfd_implicit_") || continue
         value = flow[key]
         current = get(REMOVED_FLOW_KEYS, key, nothing)
         current !== nothing && value == current ||
-            (key == "cfd_mesh" && value == "marched" && get(flow, "rans_method", "") == "newton") ||
-            throw(ArgumentError("$key = $value is no longer an option of Airfoil Lab. Set the case up again from the page."))
+            (key == "cfd_mesh" && value == "marched" && get(flow, "rans_method", "") == "newton") || refused(key, value)
         delete!(flow, key)
     end
     flow
+end
+"""A saved study opens even when it names options that Airfoil Lab no longer has (only a run request with one is refused): they are left out of
+its setup. Returns the notes that the page shows with the opened study."""
+function _retire_saved_options!(flow::AbstractDict, backends)
+    gone = String[]; notes = String[]
+    _drop_removed_options!(flow; refused=(key, value)->push!(gone, "$key = $value"))
+    method = get(flow, "rans_method", "standard")
+    method in CFDBackend.RANSAcceleration.METHODS || (push!(gone, "rans_method = $method"); delete!(flow, "rans_method"))
+    for (key, known) in (("cfd_resolution", ("standard", "fine", "very_fine")), ("lowspeed_resolution", keys(CFDBackend.LOWSPEED_MESHES)))
+        haskey(flow, key) && !(flow[key] in known) && (push!(gone, "$key = $(flow[key])"); delete!(flow, key))
+    end
+    if "lowspeed" in backends && !haskey(flow, "lowspeed_march")
+        foreach(key->delete!(flow, key), CFDBackend.LOWSPEED_TIME_MARCH_KEYS); flow["lowspeed_march"] = "steady"
+        push!(notes, "This study names no low-speed solution method: it now uses the steady mode, the default, which reaches the same steady flow faster. The time march can be chosen under Solution method.")
+        get(flow, "lowspeed_resolution", "") == "fine" && push!(notes, "The Fine mesh of a sharp trailing edge now has 127,232 cells.")
+    end
+    isempty(gone) || pushfirst!(notes, "Left out, because Airfoil Lab no longer has them: $(join(gone, ", ")). Check the setup before running it.")
+    notes
 end
 function _validated_case(data; geometry_only::Bool=false)
     data isa AbstractDict || throw(ArgumentError("request must be a map"))
@@ -224,6 +247,13 @@ function _validated_case(data; geometry_only::Bool=false)
         location<=1||throw(ArgumentError("$key must be a chord fraction in[0,1]"))
         flow_out[key]=location
     end
+    for flag in ("jxfoil_prescribed","guarded_warm_start")
+        get(flow_out,flag,false) isa Bool || throw(ArgumentError("$flag must be true or false."))
+    end
+    if get(flow_out,"jxfoil_prescribed",false)
+        "jxfoil" in backend_names || throw(ArgumentError("JXfoil must be selected for prescribed JXfoil transition."))
+        SectionFidelity.trips(flow_out)
+    end
     material=lowercase(String(get(flow_out,"cav_fluid","water")))
     domain=lowercase(String(get(flow_out,"cav_domain","tunnel")))
     material in ("water","air") || throw(ArgumentError("cav_fluid must be water or air"))
@@ -235,17 +265,6 @@ function _validated_case(data; geometry_only::Bool=false)
     if method!="standard"
         "transonic" in backend_names || throw(ArgumentError("This method selects the compressible CFD backend"))
         String(get(flow_out,"cfd_time_mode","steady"))=="steady" || throw(ArgumentError("This iteration method requires steady mode"))
-    end
-    if haskey(flow_out,"rans_acceleration")
-        flow_out["rans_acceleration"] isa Bool || throw(ArgumentError("rans_acceleration must be boolean"))
-        if flow_out["rans_acceleration"]
-            any(b->b in ("transonic","cavitation","lowspeed"),backend_names) ||
-                throw(ArgumentError("RANS acceleration requires a steady RANS backend"))
-            "transonic" in backend_names && String(get(flow_out,"cfd_time_mode","steady"))!="steady" &&
-                throw(ArgumentError("RANS acceleration requires steady compressible pseudo-time"))
-            "cavitation" in backend_names && !(material=="air" && String(get(flow_out,"cav_air_mode","steady"))=="steady") &&
-                throw(ArgumentError("RANS acceleration requires steady Species air; it is unavailable for phase-change and physical-time runs"))
-        end
     end
     if "cavitation" in backend_names && domain=="underwater"
         material=="water" || throw(ArgumentError("underwater requires water"))
@@ -855,12 +874,14 @@ function _run_job_controlled(id::String)
                 q["comparison_role"] = "incompressible reference"
                 q["message"] = string(get(q,"message",""), " JXfoil ran at Mach 0 as an incompressible reference; CFD uses the requested Mach.")
             end
-            if backend=="jxfoil" && (haskey(case["flow"],"trip_upper")||haskey(case["flow"],"trip_lower"))
+            if backend=="jxfoil" && !get(case["flow"],"jxfoil_prescribed",false) && (haskey(case["flow"],"trip_upper")||haskey(case["flow"],"trip_lower"))
                 q["message"]=string(get(q,"message","")," Prescribed trip controls apply to the other selected solvers; this JXfoil clone retains its native transition model.")
             end
             haskey(q,"cm") || (q["cm"] = get(q, "cm_c4", nothing))
             haskey(q,"fields") || (q["fields"] = Dict{String,Any}())
             haskey(q,"status") || (q["status"] = "completed")
+            SectionFidelity.annotate!(q)
+            SectionAssessment.annotate!(q,case)
             alpha = get(q, "alpha_deg", "?")
             if backend == "transonic" && alpha isa Real && get(q,"mesh",nothing) isa AbstractDict
                 meshes[@sprintf("%.6f",Float64(alpha))] = _asset_urls(q["mesh"],id,outdir)
@@ -890,9 +911,14 @@ function _run_job_controlled(id::String)
                 # In a two-backend job, JXfoil supplies an explicitly labeled
                 # incompressible reference while CFD uses the requested Mach.
                 reference_only = "transonic" in backends && case["flow"]["mach"] > 1e-6
-                AirfoilJXBackend.solve_sweep(paired === nothing ? foil : AirfoilJXBackend.JXfoil.Airfoil(paired["name"], paired["x"], paired["y"]), case["alphas"];
-                    reynolds=case["flow"]["reynolds"], ncrit=case["flow"]["ncrit"],
-                    mach=reference_only ? 0.0 : case["flow"]["mach"])
+                section=paired === nothing ? foil : AirfoilJXBackend.JXfoil.Airfoil(paired["name"], paired["x"], paired["y"])
+                jm=reference_only ? 0.0 : case["flow"]["mach"]
+                if get(case["flow"],"jxfoil_prescribed",false)
+                    SectionFidelity.tripped_sweep(section,case["alphas"],case["flow"];mach=jm)
+                else
+                    AirfoilJXBackend.solve_sweep(section,case["alphas"];
+                        reynolds=case["flow"]["reynolds"],ncrit=case["flow"]["ncrit"],mach=jm)
+                end
             elseif backend=="xfoil"
                 AirfoilXfoilBackend.run_case(case,foil,outdir;
                     geometry_override=paired === nothing ? nothing :
@@ -954,7 +980,7 @@ function _run_job_controlled(id::String)
                         publish_results!()
                     elseif event == "lbm_frame" && angle isa Real
                         live = Dict{String,Any}("alpha_deg"=>angle, "iteration"=>get(ev,"iteration",nothing))
-                        for k in ("velocity", "vorticity", "numeric")   # pictures ("lbmapp") or numeric fields ("lbmio")
+                        for k in ("velocity", "vorticity", "numeric")   # numeric fields
                             haskey(ev, k) && (live[k] = _asset_urls(ev[k],id,outdir))
                         end
                         lbm_live[@sprintf("%.6f",Float64(angle))] = live
@@ -964,8 +990,8 @@ function _run_job_controlled(id::String)
                     msg = if event == "iteration"
                         "$backend at α=$(angle)°: iteration $(get(ev,"iteration","?"))/$(get(ev,"total_iterations","?")), CL=$(get(ev,"cl","?")), CD=$(get(ev,"cd","?"))"
                     elseif event == "gpu_wait" || (event == "running" && haskey(ev, "gpu_wait"))
-                        # the opt-in low-speed GPU run queues for the shared GPU lock (gpu_lock.jl)
-                        "$backend at α=$(angle)°: waiting for the GPU (held by $(get(ev, "owner", get(ev, "gpu_wait", "another owner"))))"
+                        # a run on the GPU queues for the shared GPU lock (gpu_lock.jl)
+                        "$backend at α=$(angle)°: waiting for the GPU (held by $(get(ev, "owner", get(ev, "gpu_wait", "another owner")))). To use the CPU, cancel and clear Run on GPU."
                     elseif event == "gpu_acquired"
                         "$backend at α=$(angle)°: GPU lock taken; starting on the GPU"
                     elseif event == "running"
@@ -1189,6 +1215,9 @@ end
 
 include(joinpath("api", "studies.jl"))
 include(joinpath("api", "nurbs.jl"))
+include(joinpath("engineering","SectionDesign.jl"))
+include(joinpath("engineering","pressure_metrics.jl"))
+include(joinpath("engineering","assessment.jl"))
 
 function app_handler(req::HTTP.Request)
     uri = HTTP.URI(req.target)
@@ -1196,7 +1225,9 @@ function app_handler(req::HTTP.Request)
     startswith(path,"/common-static/") && method == "GET" && return WorkbenchStatic.response(path)
     fmt = _fmt(req)
     try
-        if startswith(path,"/api/airfoil/studies/")
+        if startswith(path,"/api/airfoil/design/")
+            return Base.invokelatest(SectionDesign.handle,req,split(path,'/')[end])
+        elseif startswith(path,"/api/airfoil/studies/")
             return _airfoil_study_route(req,path)
         elseif startswith(path,"/api/airfoil/nurbs/")
             return _airfoil_nurbs_route(req,path)
@@ -1213,7 +1244,7 @@ function app_handler(req::HTTP.Request)
             payload=_output_folders(String(get(HTTP.queryparams(uri),"path","")))
             return HTTP.Response(200,["Content-Type"=>"application/json; charset=utf-8","Cache-Control"=>"no-store"],JSON3.write(payload))
         elseif method == "GET" && path == "/api/health"
-            return _response(200, Dict("ok"=>true,"api_revision"=>30,"protocols"=>["msgpack","bson"],
+            return _response(200, Dict("ok"=>true,"api_revision"=>31,"protocols"=>["msgpack","bson"],
                 "rans_methods"=>collect(CFDBackend.RANSAcceleration.METHODS),
                 "result_storage"=>Dict("study_folder_default"=>true,"timestamped_job_folders"=>true,"timestamp_timezone"=>"UTC"),
                 "job_control"=>Dict("cancel"=>true,"cooperative_grace_seconds"=>30),

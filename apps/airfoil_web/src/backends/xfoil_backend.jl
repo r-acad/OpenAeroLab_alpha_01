@@ -80,19 +80,37 @@ function _polar(path,alpha)
     result
 end
 
-function _cp(path)
+# A truncated CPWR can still have a recognisable nose and two nonempty faces.
+# The prescribed PPAR N sets the expected record count. Preserve both the file
+# and the polar on rejection, including when a subsequent attempt succeeds.
+function _cp(path;expected=240)
+    missing_curve()=Dict("upper"=>Any[],"lower"=>Any[])
     rows=Dict{String,Any}[]
-    if isfile(path)
-        for line in eachline(path)
-            columns=split(line);length(columns)>=2||continue
-            x=tryparse(Float64,columns[1]);p=tryparse(Float64,columns[end])
-            x!==nothing && p!==nothing && isfinite(x)&&isfinite(p) && -.1<=x<=1.1 || continue
-            push!(rows,Dict{String,Any}("x"=>x,"cp"=>p))
-        end
+    isfile(path)||return missing_curve()
+    for line in eachline(path)
+        line=strip(line)
+        (isempty(line)||startswith(line,"#"))&&continue
+        columns=split(line)
+        length(columns)==2 || return missing_curve()
+        x,p=tryparse.(Float64,columns)
+        x!==nothing && p!==nothing && isfinite(x)&&isfinite(p) && -.1<=x<=1.1 || return missing_curve()
+        push!(rows,Dict{String,Any}("x"=>x,"cp"=>p))
     end
-    length(rows)>=8 || return Dict("upper"=>Any[],"lower"=>Any[])
+    length(rows)==expected || return missing_curve()
     le=argmin([r["x"] for r in rows])
-    upper=rows[1:le];lower=rows[le:end]
+    8<=le<=length(rows)-7 && rows[le]["x"]<=.02 &&
+        min(rows[1]["x"],rows[end]["x"])>=.98 || return missing_curve()
+    # CPWR rounds x. An even, symmetric mesh may straddle the nose with two
+    # distinct pressures at the same printed minimum. Keep one on each face.
+    minima=findall(r->r["x"]==rows[le]["x"],rows)
+    if length(minima)==2
+        minima[2]==le+1 && length(rows)-le>=8 || return missing_curve()
+        all(i->rows[i]["x"]>rows[i+1]["x"],1:le-1) &&
+            all(i->rows[i]["x"]<rows[i+1]["x"],le+1:length(rows)-1) || return missing_curve()
+    elseif length(minima)>2
+        return missing_curve()
+    end
+    upper=rows[1:le];lower=rows[last(minima):end]
     sort!(upper;by=r->r["x"]);sort!(lower;by=r->r["x"])
     Dict("upper"=>upper,"lower"=>lower)
 end
@@ -151,6 +169,8 @@ function run_case(case,foil,outdir;log=_->nothing,progress=_->nothing,timeout=45
             candidate=_polar(joinpath(work,"polar.txt"),alpha);candidate_cp=_cp(joinpath(work,"cp.txt"))
             accepted=isempty(result["stop_reason"]) && result["exit_code"]==0 && candidate!==nothing &&
                 !isempty(candidate_cp["upper"])&&!isempty(candidate_cp["lower"])
+            result["complete_pressure_file"]=!isempty(candidate_cp["upper"])&&!isempty(candidate_cp["lower"])
+            result["matching_polar_row"]=candidate!==nothing
             result["accepted_converged_polar_entry"]=accepted;result["attempt"]=attempt
             result["initialization"]=continuation ? "independent zero-to-target continuation with<=1deg increments" : "independent freestream target"
             push!(attempts,result);selected_dir=work
@@ -166,7 +186,7 @@ function run_case(case,foil,outdir;log=_->nothing,progress=_->nothing,timeout=45
             "source_geometry_sha256"=>bytes2hex(sha256(read(joinpath(selected_dir,"geometry.dat")))),
             "cfd_geometry_modified"=>modified,"geometry_match_scope"=>modified ? "CFD trailing-edge override changes CFD geometry; XFOIL retains native source contour, so no matched-geometry parity claim" : "same analytic NACA definition or native source contour; solver computational panelings differ",
             "attempts"=>attempts,"converged"=>chosen!==nothing,
-            "convergence_evidence"=>"fresh finite matching-alpha polar row and nonempty Cp from a normally exited actual executable; no aerodynamic or stall validation certificate")
+            "convergence_evidence"=>"fresh finite matching-alpha polar row and complete 240-node Cp from a normally exited actual executable; no aerodynamic or stall validation certificate")
         if geometry_override!==nothing
             provenance["geometry_match_scope"]=geometry_override.scope
             provenance["geometry_pairing"]=geometry_override.pairing

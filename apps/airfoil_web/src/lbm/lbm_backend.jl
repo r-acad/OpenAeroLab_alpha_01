@@ -2,10 +2,9 @@
 # lbm_backend.jl -- app orchestration of the "LBM 3D (LUDWIG)" backend (27 Oct 2026). Included inside CFDBackend after
 # lbm_geometry.jl and lbm_case.jl. The HTTP process loads no LBM code: Create mesh is pure geometry here (the section,
 # its extrusion and STL, and a replica of the solver's single-level lattice arithmetic); Run starts lbm_worker.jl, which
-# takes the shared GPU lock and runs the pinned LUDWIG snapshot's src/main.jl as it is. The solver profile (lbm_case.jl:
-# "lbmio", the lbm-io-opts snapshot, or "lbmapp", the first path) decides the outputs: "lbmio" gives numeric mid-plane
-# fields (the app's viewer files num/<field>/s<step>.f16 and a fixed-scale video) and the solver's own build-only domain
-# check; "lbmapp" gives the solver's slice pictures.
+# takes the shared GPU lock and runs the pinned LUDWIG copy's src/main.jl as it is (lbm_case.jl). The results are numeric
+# mid-plane fields (the app's viewer files num/<field>/s<step>.f16 and a fixed-scale video); the domain check is the
+# solver's own build-only mode.
 #
 # Request keys (flow map; all optional, defaults in AirfoilLBMCase.LBM_DEFAULTS): lbm_span_ratio, lbm_cells_per_chord
 # (finest-level cells per chord), lbm_ctu, lbm_ramp_ctu, lbm_frames, lbm_upstream, lbm_downstream, lbm_height,
@@ -48,30 +47,29 @@ function lbm_capabilities()
     capacity = AirfoilLBMCase.lbm_gpu_capacity()
     Dict{String,Any}("label"=>LBM_LABEL,
     "solver"=>"LUDWIG lattice-Boltzmann, D3Q27 cumulant or D3Q39 entropic (development; not validated for airfoils)",
-    "lattices"=>["d3q27", "d3q39"], "d3q39_max_levels"=>AirfoilLBMCase.lbm_pamr() ? AirfoilLBMCase.LBM_LEVELS_MAX : 1, "d3q39_max_mach"=>1.6,
-    "commit"=>AirfoilLBMCase.lbm_commit()[1:8], "snapshot"=>AirfoilLBMCase.lbm_snapshot(), "profile"=>AirfoilLBMCase.lbm_profile_name(),
-    "profile_label"=>AirfoilLBMCase.lbm_profile().label,
-    "mid_plane"=>AirfoilLBMCase.lbm_io() ? "numeric fields (|u|/U, vorticity, Cp, u, w, v) on fixed colour scales" : "the solver's slice pictures",
+    "lattices"=>["d3q27", "d3q39"], "d3q39_max_levels"=>AirfoilLBMCase.LBM_LEVELS_MAX, "d3q39_max_mach"=>1.6,
+    "commit"=>AirfoilLBMCase.LBM_COMMIT_PINNED[1:8], "snapshot"=>AirfoilLBMCase.lbm_snapshot(), "profile"=>AirfoilLBMCase.LBM_PROFILE,
+    "profile_label"=>AirfoilLBMCase.LBM_PROFILE_LABEL,
+    "mid_plane"=>"numeric fields (|u|/U, vorticity, Cp, u, w, v) on fixed colour scales",
     "available"=>isfile(joinpath(AirfoilLBMCase.lbm_snapshot(), "src", "main.jl")), "defaults"=>AirfoilLBMCase.LBM_DEFAULTS,
     "gpu"=>"NVIDIA GPU through the shared GPU lock (the run waits while another owner holds it)",
     "memory_limit_gb"=>max(0.0, capacity.total_gb-1.0),
     "target_limit_gb"=>capacity.budget_gb,
     "gpu_memory_gb"=>capacity.total_gb,
     "gpu_free_gb"=>capacity.free_gb,"gpu_available"=>get(capacity,:available,true),
-    "levels"=>AirfoilLBMCase.lbm_pamr() ? AirfoilLBMCase.LBM_LEVELS_MAX : 1,
+    "levels"=>AirfoilLBMCase.LBM_LEVELS_MAX,
     "friction_note"=>AirfoilLBMCase.LBM_FRICTION_NOTE, "wall_position_note"=>AirfoilLBMCase.LBM_WALL_POSITION_NOTE,
-    "z_walls"=>AirfoilLBMCase.lbm_zwalls() ? ["slip", "no_slip"] : ["slip"],
-    "level_viscosity"=>AirfoilLBMCase.lbm_levelvisc(), "level_viscosity_tooltip"=>AirfoilLBMCase.LBM_LEVELVISC_TOOLTIP,
-    "time_fix"=>get(AirfoilLBMCase.lbm_profile(), :timefix, false) === true,
-    "z_walls_note"=>"D3Q27: " * ((AirfoilLBMCase.lbm_zwalls() ? "" : "no-slip needs the solver update (lbm-zwalls). ") * AirfoilLBMCase.LBM_ZWALLS_NOTE) * " D3Q39: one-level cases use the legacy mirror-slip walls; the newer z_walls option is not implemented for this lattice.",
-    "estimate"=>Dict{String,Any}("bytes_per_cell"=>AirfoilLBMCase.lbm_io() ? AirfoilLBMCase.LBM_BYTES_PER_CELL_IO : AirfoilLBMCase.LBM_BYTES_PER_CELL_APP,
+    "z_walls"=>["slip", "no_slip"],
+    "level_viscosity"=>true, "level_viscosity_tooltip"=>AirfoilLBMCase.LBM_LEVELVISC_TOOLTIP,
+    "time_fix"=>true,
+    "z_walls_note"=>"D3Q27: " * AirfoilLBMCase.LBM_ZWALLS_NOTE * " D3Q39: one-level cases use the legacy mirror-slip walls; the newer z_walls option is not implemented for this lattice.",
+    "estimate"=>Dict{String,Any}("bytes_per_cell"=>AirfoilLBMCase.LBM_BYTES_PER_CELL,
         "fixed_gb"=>AirfoilLBMCase.LBM_FIXED_GB, "mlups"=>AirfoilLBMCase.LBM_MLUPS, "amr_bytes_per_cell"=>AirfoilLBMCase.LBM_AMR_BYTES_PER_CELL,
         "amr_bytes_per_wall_cell"=>AirfoilLBMCase.LBM_AMR_BYTES_PER_WALL_CELL,
         "amr_step_model"=>Dict{String,Any}("rate_per_s"=>[AirfoilLBMCase.LBM_MLUPS*1e6, 67.4e6, 28.5e6, 28.5e6], "fixed_s"=>[0.0, 0.0452, 0.143, 0.286],
             "per"=>"solver step (one coarsest-level step); work = sum over levels of cells x 2^(level-1)"),
         "export_seconds_per_node"=>AirfoilLBMCase.LBM_EXPORT_SECONDS_PER_NODE, "basis"=>"measured on the integration cases (27 Oct 2026)"),
-    "refinement"=>AirfoilLBMCase.lbm_pamr() ? "1-$(AirfoilLBMCase.LBM_LEVELS_MAX) levels with periodic-Y AMR (the span snapped to whole coarsest blocks)" :
-                  "single level only until the solver's periodic-Y AMR is pinned for the app (branch lbm-periodic-amr)",
+    "refinement"=>"1-$(AirfoilLBMCase.LBM_LEVELS_MAX) levels with periodic-Y AMR (the span snapped to whole coarsest blocks)",
     "video"=>isfile(AirfoilLBMCase.lbm_ffmpeg()) ? "ffmpeg H.264 MP4" : "ffmpeg missing: frames only")
 end
 
@@ -149,17 +147,16 @@ function _lbm_build(source::AbstractDict, path::AbstractString, flow::AbstractDi
     est["fits"] || throw(ArgumentError(@sprintf(
         "This LBM case needs about %.1f GB of GPU memory (%s; %s cells, %d x %d x %d), above the %.0f GB limit of the %.0f GB card: reduce the cells per chord, the span or the domain.",
         est["memory_gb"], est["memory_basis"], _lbm_count(est["cells"]), lat.nx, lat.ny, lat.nz, est["memory_limit_gb"], est["gpu_memory_gb"])))
-    io = AirfoilLBMCase.lbm_io()
-    write(joinpath(dir, "config.yaml"), AirfoilLBMCase.lbm_case_yaml(s, alpha; note=note, io=io, export_window=window))
+    write(joinpath(dir, "config.yaml"), AirfoilLBMCase.lbm_case_yaml(s, alpha; note=note, export_window=window))
     yplus = est["yplus_estimate"]
     notes = String[
         s["levels"] == 1 ?
-            "LBM 3D (LUDWIG, snapshot $(AirfoilLBMCase.lbm_commit()[1:8]), profile $(AirfoilLBMCase.lbm_profile_name())): $(uppercase(s["lattice"])) $(s["lattice"] == "d3q39" ? "entropic" : "cumulant") lattice Boltzmann on ONE uniform level, $(N) cells per chord; development path, not validated for airfoils." :
+            "LBM 3D (LUDWIG, snapshot $(AirfoilLBMCase.LBM_COMMIT_PINNED[1:8]), profile $(AirfoilLBMCase.LBM_PROFILE)): $(uppercase(s["lattice"])) $(s["lattice"] == "d3q39" ? "entropic" : "cumulant") lattice Boltzmann on ONE uniform level, $(N) cells per chord; development path, not validated for airfoils." :
             @sprintf("LBM 3D (LUDWIG, snapshot %s, profile %s): %s %s lattice Boltzmann on %d levels with periodic-Y AMR, %d cells per chord at the finest level (%.4g at the coarsest); every level spans the period; a %d-block finest shell around the body, the wake refined to level %d. Development path; %s",
-                     AirfoilLBMCase.lbm_commit()[1:8], AirfoilLBMCase.lbm_profile_name(), uppercase(s["lattice"]), s["lattice"] == "d3q39" ? "entropic" : "cumulant", s["levels"], N, s["coarsest_cells_per_chord"], s["shell_blocks"], s["levels"] - 1,
+                     AirfoilLBMCase.LBM_COMMIT_PINNED[1:8], AirfoilLBMCase.LBM_PROFILE, uppercase(s["lattice"]), s["lattice"] == "d3q39" ? "entropic" : "cumulant", s["levels"], N, s["coarsest_cells_per_chord"], s["shell_blocks"], s["levels"] - 1,
                      s["lattice"] == "d3q39" ? "D3Q39 AMR and airfoil predictions are not validated." : "airfoil predictions are not validated."),
         @sprintf("The section is extruded along the span (the solver's Y axis) by %d finest cells = %.4g c (requested %.4g c, snapped to whole %s of %d cells); both span faces are periodic (%s).", s["span_cells"], s["span"], s["span_ratio_requested"],
-                 s["levels"] == 1 ? "8-cell blocks" : "coarsest-level blocks", s["span_quantum_cells"], AirfoilLBMCase.lbm_uses_pamr(s) ? "advanced.boundary.periodic_y_amr" : "advanced.boundary.periodic_y"),
+                 s["levels"] == 1 ? "8-cell blocks" : "coarsest-level blocks", s["span_quantum_cells"], "advanced.boundary.periodic_y_amr"),
         @sprintf("Domain: %.3g c upstream of the body, %.3g c downstream, %.3g c above and below; inlet: velocity; outlet: extrapolation with a 0.2 c sponge; top and bottom: %s.", s["upstream"], s["downstream"], s["height"],
                  s["z_walls"] == "no_slip" ? "NO-SLIP walls (stationary halfway bounce-back, no sponge)" :
                  s["zwalls_option"] ? "SLIP walls (advanced.boundary.z_walls: an exact specular reflection, no z-face sponge)" :
@@ -174,8 +171,7 @@ function _lbm_build(source::AbstractDict, path::AbstractString, flow::AbstractDi
         s["lattice"] == "d3q39" ? "Surface-force friction drag and effective curved-wall location have not yet been measured for D3Q39; treat coefficients as development results." : AirfoilLBMCase.LBM_FRICTION_NOTE,
         s["lattice"] == "d3q39" ? "The D3Q27 laminar-channel wall audit does not establish D3Q39 wall accuracy; validate the wall and convergence before using these results." : AirfoilLBMCase.LBM_WALL_POSITION_NOTE,
         "Force coefficients: the solver's surface integration over the triangles inside the periodic span, reference area chord x span; CM is not reported (the solver's moment centre is not the quarter chord of the rotated section).",
-        io ? "Mid-plane results are the solver's own numeric fields on the XZ plane through mid-span (advanced.slice.export_data: the cell values of its finest level, no interpolation), shown and filmed on FIXED colour scales: |u|/U, vorticity (counter-clockwise positive), Cp against the inlet state, u/U, w/U and the spanwise v/U." :
-             "Mid-plane results are the solver's own slice images (XZ plane through mid-span); the solver writes no numeric slice data, so the fields are pictures with their own colour scales."]
+        "Mid-plane results are the solver's own numeric fields on the XZ plane through mid-span (advanced.slice.export_data: the cell values of its finest level, no interpolation), shown and filmed on FIXED colour scales: |u|/U, vorticity (counter-clockwise positive), Cp against the inlet state, u/U, w/U and the spanwise v/U."]
     gur === nothing || push!(notes, @sprintf("Gurney flap: a THICK plate (%.3g cells = %.4g c) perpendicular to the chord at the trailing edge, h/c = %.4g, %s; its back face on the base line x = x_TE (the immersed boundary needs a resolvable thickness, unlike the zero-thickness plate of the other CFD backends).",
                                              s["plate_cells"], s["plate_thickness"], gur.height, gur.mode))
     sp === nothing || push!(notes, @sprintf("Spoiler: a flat plate %.3g cells (%.4g c) thick hinged on the upper surface at x/c = %.3g, length %.3g c, deflected %.3g deg from the local surface tangent; its rear face runs from the hinge, its front face meets the surface %.4g c upstream; the cove under it is fluid.",
@@ -188,7 +184,7 @@ function _lbm_build(source::AbstractDict, path::AbstractString, flow::AbstractDi
             join([@sprintf("Level %d: tau %.6f%s, %.3g x the physical viscosity", t.level, t.tau, t.floored ? " (floored at tau_min)" : "", t.ratio) for t in lt], "; ") * "." :
             "Level viscosity: the solver's legacy level rule gives each coarse level 4^(L-l) x the physical viscosity (measured 4.005 x one level up: the level-viscosity record). " *
             join([@sprintf("Level %d: tau %.6f, %.3g x physical", t.level, t.tau, t.ratio) for t in lt], "; ") * "." *
-            (s["levelvisc_option"] ? " The experimental option \"Physical viscosity on coarse levels\" lowers it (off by default)." : " The solver snapshot has no option to change it."))
+            " The experimental option \"Physical viscosity on coarse levels\" lowers it (off by default).")
     end
     s["levels"] > 1 && push!(notes, @sprintf("Cells per level (coarsest first; an ESTIMATE scaled from the one measured periodic-AMR case, record T8; the solver's own build gives the counts): %s; about %.1f GB and %.2g s per finest-level step.",
                                              join(_lbm_count.(level_cells), " / "), est["memory_gb"], est["seconds_per_step"]))
@@ -213,7 +209,7 @@ function _lbm_build(source::AbstractDict, path::AbstractString, flow::AbstractDi
         "stl"=>Dict("file"=>stl, "triangles"=>length(T), "vertices"=>length(V), "closed"=>closed.closed,
                     "side_triangles"=>emeta["side_triangles"], "cap_triangles"=>emeta["cap_triangles"]),
         "settings"=>s, "estimate"=>est, "notes"=>notes, "config"=>joinpath(dir, "config.yaml"),
-        "profile"=>AirfoilLBMCase.lbm_profile_name(), "commit"=>AirfoilLBMCase.lbm_commit())
+        "profile"=>AirfoilLBMCase.LBM_PROFILE, "commit"=>AirfoilLBMCase.LBM_COMMIT_PINNED)
     write(joinpath(dir, "lbm_lattice.msgpack"), AirfoilWire.encode(_lbm_clean(payload), :msgpack))
     (payload=payload, settings=s, lattice=lat, estimate=est, notes=notes)
 end
@@ -229,7 +225,7 @@ _lbm_clean(x) = x
 
 """Create mesh for the LBM backend: the section, its STL and the lattice, at the form's angle, in a few seconds (no
 solver process: the lattice is the replica of the solver's arithmetic, checked against the solver's own domain record at
-Run, and on the "lbmio" profile also by the API-only domain check, the solver's build-only mode)."""
+Run, and by the API-only domain check, the solver's build-only mode)."""
 function preview_lbm_mesh(path::AbstractString, flow::AbstractDict, outdir::AbstractString; source::AbstractDict=Dict())
     alpha = _number(flow, "alpha_deg", 0.0; lo=-30, hi=30)
     b = _lbm_build(source, path, flow, alpha, outdir; note="Create mesh preview (not run)")
@@ -258,7 +254,7 @@ function _lbm_release_if_pid!(pid::Integer)
     true
 end
 
-"Run the worker and turn its lines into job events (ITERATION, GPU_WAIT/GPU_ACQUIRED, LBM_FRAME, log lines)."
+"Run the worker and turn its lines into job events (ITERATION, GPU_WAIT/GPU_ACQUIRED, LBM_NFRAME, log lines)."
 function _lbm_log_process(cmd::Cmd, dir::AbstractString, progress::Function, log::Function, alpha::Float64, total::Integer)
     AirfoilJobControl.check_cancelled()
     logpath = joinpath(dir, "worker.log")
@@ -291,9 +287,6 @@ function _lbm_log_process(cmd::Cmd, dir::AbstractString, progress::Function, log
                 gpu_wait[] = nothing
                 _deliver_log(log, "GPU lock taken: $(line[14:end]).")
                 progress(Dict("event"=>"gpu_acquired", "backend"=>"lbm", "alpha_deg"=>alpha, "owner"=>String(line[14:end])))
-            elseif length(v) == 4 && v[1] == "LBM_FRAME" && tryparse(Int, v[2]) !== nothing
-                progress(Dict{String,Any}("event"=>"lbm_frame", "backend"=>"lbm", "alpha_deg"=>alpha, "iteration"=>parse(Int, v[2]),
-                    "velocity"=>joinpath(dir, v[3]), "vorticity"=>joinpath(dir, v[4])))
             elseif length(v) == 8 && v[1] == "LBM_NFRAME" && tryparse(Int, v[2]) !== nothing
                 st = parse(Int, v[2]); nums = tryparse.(Float64, v[3:8])
                 if all(x -> x !== nothing, nums)
@@ -349,20 +342,18 @@ function _lbm_title(source, s, alpha, flow)
 end
 
 function _lbm_point(case, path, flow, alpha, dir, progress, log)
-    profile = AirfoilLBMCase.lbm_profile_name()
-    snap, head = AirfoilLBMCase.lbm_snapshot_check(profile)
+    snap, head = AirfoilLBMCase.lbm_snapshot_check()
     source = _get(case, "airfoil", Dict())
     jobid = basename(dirname(dirname(normpath(dir))))
     suffix = replace(first(jobid, 8) * "_" * replace(basename(dir), r"[^A-Za-z0-9]+" => "_"), r"_+" => "_")
     b = _lbm_build(source, path, flow, alpha, dir; note="app job $(jobid), point $(basename(dir))")
     s = b.settings; est = b.estimate
     progress(Dict{String,Any}("event"=>"lbm_lattice", "backend"=>"lbm", "alpha_deg"=>Float64(alpha), "lbm"=>b.payload))
-    s["cpu_run"] && !AirfoilLBMCase.lbm_io(profile) && throw(ArgumentError("lbm_cpu_run needs the lbm-io-opts solver profile (the first snapshot's CPU backend does not march)"))
     cap = s["wall_cap_s"] > 0 ? s["wall_cap_s"] : s["domain_check"] ? 1800.0 : clamp(4est["total_seconds"], 1800.0, 172800.0)
     cfg = Dict{String,Any}("outdir"=>replace(dir, '\\' => '/'), "domain_check"=>s["domain_check"], "case_suffix"=>suffix,
         "estimated_memory_gb"=>est["memory_gb"],
         "steps"=>s["steps"], "steps_per_ctu"=>s["steps_per_ctu"], "wall_cap_s"=>cap, "threads"=>LBM_THREADS,
-        "max_lock_wait_s"=>s["max_lock_wait_s"], "lock_settle_s"=>s["lock_settle_s"], "u_lattice"=>s["u_lattice"], "profile"=>profile, "cpu_run"=>s["cpu_run"],
+        "max_lock_wait_s"=>s["max_lock_wait_s"], "lock_settle_s"=>s["lock_settle_s"], "u_lattice"=>s["u_lattice"], "profile"=>AirfoilLBMCase.LBM_PROFILE, "cpu_run"=>s["cpu_run"],
         "title"=>_lbm_title(source, s, alpha, flow))
     open(io -> TOML.print(io, cfg), joinpath(dir, "input.toml"), "w")
     L = b.lattice.levels
@@ -372,8 +363,7 @@ function _lbm_point(case, path, flow, alpha, dir, progress, log)
     _deliver_log(log, @sprintf("Starting LBM 3D (LUDWIG %s): %s (%d cells per chord%s, span %d cells), %d steps (%.3g CTU, %.0f steps per CTU), %d mid-plane frames; estimated %.1f GB GPU memory and %.0f min (%s). %s",
         head[1:8], grid, s["cells_per_chord"], L > 1 ? " at the finest level" : "", s["span_cells"],
         s["steps"], s["ctu"], s["steps_per_ctu"], s["frames"], est["memory_gb"], est["total_seconds"]/60, est["basis"],
-        s["domain_check"] ? (AirfoilLBMCase.lbm_io(profile) ? "DOMAIN CHECK ONLY: the solver's build-only mode builds its domain on the CPU (no GPU, no march)." :
-                                                            "DOMAIN CHECK ONLY: the solver builds its domain on the CPU and is stopped (no GPU, no march).") :
+        s["domain_check"] ? "DOMAIN CHECK ONLY: the solver's build-only mode builds its domain on the CPU (no GPU, no march)." :
         s["cpu_run"] ? "CPU RUN (a test): the solver marches on its CPU backend, without the GPU lock." : "It queues for the shared GPU lock."))
     julia = joinpath(Sys.BINDIR, Base.julia_exename())
     cmd = Cmd(`$julia --startup-file=no $(lbm_worker_path()) $(joinpath(dir, "input.toml"))`;
@@ -389,7 +379,7 @@ function _lbm_point(case, path, flow, alpha, dir, progress, log)
     _collect_lbm_output(dir, Float64(alpha), b, r, time() - t0)
 end
 
-"""The solver's mid-span obstacle plane (num/mask.u8, "lbmio") against the app's replica mask window (lbm_geometry.jl
+"""The solver's mid-span obstacle plane (num/mask.u8) against the app's replica mask window (lbm_geometry.jl
 obstacle_window): compared cell by cell when the plane is the single level's own cell grid; also the solver's solid
 cells outside the window. Returns nothing without a plane."""
 function _lbm_mask_compare(dir, grid, b)
@@ -428,8 +418,8 @@ function _lbm_mask_compare(dir, grid, b)
         "rule"=>"the solver's obstacle flags on its mid-span XZ plane (lbm-io-opts) against the app's replica of its voxelization")
 end
 
-"""The lattice of the solver's own records against the app's replica: the plane header's coarse grid and mesh offset
-("lbmio") or amr_viz/amr_data.json ("lbmapp"); returns (checks, offset difference, match)."""
+"""The lattice of the solver's own records against the app's replica: the plane header's coarse grid and mesh offset,
+or amr_viz/amr_data.json when no plane was read; returns (checks, offset difference, match)."""
 function _lbm_lattice_checks(sl::AbstractDict, b)
     lat = b.lattice
     cg = get(sl, "coarse_grid_cells", nothing)
@@ -443,9 +433,8 @@ function _lbm_lattice_checks(sl::AbstractDict, b)
     checks, offset_err, all(v[1] == v[2] for v in values(checks)) && isfinite(offset_err) && offset_err < 1e-6
 end
 
-"""The point of a domain check (API-only, the app's tests): the solver's own domain record ("lbmio": its build-only
-summary and step-0 mid-span obstacle plane; "lbmapp": amr_data.json and the step-0 slice pictures) against the app's
-lattice replica and mask; no flow, no coefficients."""
+"""The point of a domain check (API-only, the app's tests): the solver's own domain record (its build-only
+summary and step-0 mid-span obstacle plane) against the app's lattice replica and mask; no flow, no coefficients."""
 function _collect_lbm_domain_check(dir, alpha, b, r, elapsed)
     sl = Dict{String,Any}(string(k)=>v for (k, v) in get(r, "lattice_solver", Dict()))
     checks, offset_err, match_ = _lbm_lattice_checks(sl, b)
@@ -453,10 +442,9 @@ function _collect_lbm_domain_check(dir, alpha, b, r, elapsed)
     grid = get(numeric, "grid", nothing)
     mask = _lbm_mask_compare(dir, grid, b)
     build = get(r, "build_only", Dict())
-    io = !isempty(build)
     ny = b.lattice.ny
     obstacle3d = nothing
-    if io && !isempty(get(build, "levels", Any[]))
+    if !isempty(get(build, "levels", Any[]))
         lv = build["levels"][end]          # the finest level (the only one on a single-level case)
         solid_plane = mask === nothing ? nothing : get(mask, "solver_solid", nothing)
         obstacle3d = Dict{String,Any}("obstacle_cells"=>lv["obstacle_cells"], "plane_solid_x_span"=>solid_plane === nothing ? nothing : solid_plane*ny,
@@ -482,10 +470,9 @@ function _collect_lbm_domain_check(dir, alpha, b, r, elapsed)
     Dict{String,Any}("backend"=>"lbm", "alpha_deg"=>alpha, "status"=>"domain_check", "cl"=>nothing, "cd"=>nothing, "cm"=>nothing,
         "convergence"=>(match_ ? @sprintf("Domain check: the solver's own domain (%d x %d x %d cells, mesh offset within %.1e) matches the app's lattice.", b.lattice.nx, b.lattice.ny, b.lattice.nz, offset_err) :
                                  "Domain check: the solver's domain DIFFERS from the app's lattice: $(checks), offset difference $(offset_err).") * masktxt * spantxt,
-        "validation"=>"domain check only (no flow)", "fields"=>Dict{String,Any}("kind"=>io ? "lbm_numeric" : "lbm_images"), "lbm"=>lbm,
+        "validation"=>"domain check only (no flow)", "fields"=>Dict{String,Any}("kind"=>"lbm_numeric"), "lbm"=>lbm,
         "standoff_warnings"=>standoff, "level_floors"=>floors,
-        "notes"=>vcat(b.notes, [io ? "DOMAIN CHECK: the solver's build-only mode built its domain on the CPU and stopped before any time step; not a flow result." :
-                                     "DOMAIN CHECK: the solver built its domain on the CPU and was stopped before marching; not a flow result."],
+        "notes"=>vcat(b.notes, ["DOMAIN CHECK: the solver's build-only mode built its domain on the CPU and stopped before any time step; not a flow result."],
                       isempty(standoff) ? String[] : ["DOMAIN CHECK FAILED: a refined level reaches the solver's farfield wall buffer: " * first(standoff)],
                       ["Solver: " * f for f in floors]),
         "iteration_history"=>Any[], "cp"=>Dict("upper"=>Any[], "lower"=>Any[]),
@@ -494,7 +481,7 @@ function _collect_lbm_domain_check(dir, alpha, b, r, elapsed)
             "offset_max_difference"=>offset_err, "matches"=>match_ && mask_ok && isempty(standoff), "lattice_matches"=>match_, "mask_matches"=>mask_ok,
             "standoff_clear"=>isempty(standoff),
             "mask_check"=>mask === nothing ? nothing : Dict(k=>v for (k, v) in mask if k != "solver_cells"), "obstacle_check"=>obstacle3d,
-            "build_only"=>build, "point_wall_seconds"=>elapsed, "case_dir"=>r["case_dir"], "profile"=>get(r, "profile", "lbmapp")))
+            "build_only"=>build, "point_wall_seconds"=>elapsed, "case_dir"=>r["case_dir"], "profile"=>get(r, "profile", AirfoilLBMCase.LBM_PROFILE)))
 end
 
 "Window statistics of the force history after the ramp: the last third (at least 3 samples)."
@@ -601,7 +588,7 @@ function _collect_lbm_output(dir, alpha, b, r, elapsed)
     push!(notes, isempty(numeric) ? "Solver case: $(r["case_dir"]) (pinned LBM snapshot, commit $(first(String(r["commit"]), 8))); the solver's full-size slice PNGs for every frame are kept there." :
         "Solver case: $(r["case_dir"]) (pinned LBM snapshot, commit $(first(String(r["commit"]), 8)), profile $(get(r, "profile", "?"))); the solver's numeric mid-plane files (.lbmslice, Float32, every frame) are kept there.")
     lbm = merge(Dict{String,Any}(b.payload), Dict{String,Any}("frames"=>frames, "videos"=>videos, "startup_slices"=>startup,
-        "numeric"=>numeric, "posters"=>posters, "mask_check"=>mask, "profile"=>get(r, "profile", "lbmapp"),
+        "numeric"=>numeric, "posters"=>posters, "mask_check"=>mask, "profile"=>get(r, "profile", AirfoilLBMCase.LBM_PROFILE),
         "performance"=>perf, "solver_lattice"=>solver_lattice, "lattice_matches_solver"=>match_, "case_dir"=>r["case_dir"],
         "solver_summary"=>get(r, "solver_summary", Dict()), "window"=>Dict(string(k)=>v for (k, v) in pairs(w)), "settled"=>settled,
         "config"=>joinpath(dir, "config.yaml")))
@@ -628,7 +615,7 @@ function _collect_lbm_output(dir, alpha, b, r, elapsed)
                      "LBM solver steps: one solver step is one coarsest-level step = $(2^(b.lattice.levels - 1)) finest steps; physical time is computed from the step count",
             "friction_drag_note"=>(s["lattice"] == "d3q39" ? "D3Q39 surface-force friction drag has not yet been measured." : AirfoilLBMCase.LBM_FRICTION_NOTE),
             "wall_position_note"=>(s["lattice"] == "d3q39" ? "D3Q39 curved-wall position has not yet been measured." : AirfoilLBMCase.LBM_WALL_POSITION_NOTE),
-            "profile"=>get(r, "profile", "lbmapp"), "cpu_run"=>get(r, "cpu_run", false), "z_walls"=>get(s, "z_walls", "slip"), "levels"=>s["levels"], "level_viscosity"=>get(s, "level_viscosity", "legacy"), "mask_check"=>mask === nothing ? nothing : Dict(k=>v for (k, v) in mask if k != "solver_cells"),
+            "profile"=>get(r, "profile", AirfoilLBMCase.LBM_PROFILE), "cpu_run"=>get(r, "cpu_run", false), "z_walls"=>get(s, "z_walls", "slip"), "levels"=>s["levels"], "level_viscosity"=>get(s, "level_viscosity", "legacy"), "mask_check"=>mask === nothing ? nothing : Dict(k=>v for (k, v) in mask if k != "solver_cells"),
             "offset_max_difference"=>offset_err,
             "convergence_guard"=>Dict("status"=>settled ? "lbm_window_settled" : "lbm_window_unsettled", "reason"=>convergence)))
 end

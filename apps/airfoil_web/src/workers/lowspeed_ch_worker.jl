@@ -14,7 +14,7 @@
 # (mesh_full/mesh_preview.msgpack with kind "structured_blocks", fields_blocks(.._full).msgpack with one structured_cells
 # field per block, surface_cp.csv for the foil faces, base_cp.csv for the base faces, baffle.csv for the plate's faces, the
 # solver's loads_history.csv and surface.csv, and result.toml). No live field snapshots are written (the app's live viewer is
-# single-block). The snapshot is never written to. The CPU is the default backend; the GPU (opt-in, PB_BACKEND=cuda) is used
+# single-block). The snapshot is never written to. The backend is the CPU, or the GPU when asked for (PB_BACKEND=cuda), used
 # only after taking the shared GPU lock (gpu_lock.jl).
 #
 # THE GURNEY FLAP IS A BAFFLE (the user's rulings of 27 Oct 2026): a zero-thickness plate normal to the chord at the trailing
@@ -65,7 +65,7 @@ end
 haskey(ENVK, "PB_START") || (ENVK["PB_START"] = "projection")   # the plain projection start unless the app asked for the ramp
 const KNOBS, KNOB_SOURCE = PBCav.read_knobs(ENVK)
 println(PBCav.knob_receipt(KNOBS, KNOB_SOURCE, ENVK))
-# GPU (opt-in, 24 Oct 2026; the request's lowspeed_gpu): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
+# GPU (24 Oct 2026; the request's lowspeed_gpu, which the page ticks when the machine has one): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
 # adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_LINE_SOLVER=pcr, PB_DOT=tree, the
 # preconditioner and k-omega in Float64; the Float32 forms stay gated by the snapshot). The mesh is built on the CPU and
 # published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only).
@@ -318,13 +318,13 @@ end
         NI, NJ, NIS, NS, MESHC.nc, BLOCKS.NIF, NS, CALL.dn1, isempty(GATE_FAILURES) ? "all pass" : "FAIL " * join(GATE_FAILURES, "; "))
 flush(stdout)
 
-# ---- the backend: the CPU, or (opt-in) the GPU after its shared private lock -----------
+# ---- the backend: the CPU, or (on request) the GPU after its shared private lock ---------
 include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
 const GPU_LOCK = GPU_REQUESTED ? AirfoilGPULock.acquire!("output $(OUT)") : nothing
 GPU_REQUESTED && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
 GPU_REQUESTED && @eval using CUDA
 const BACKEND = GPU_REQUESTED ?
-    (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false)"); CUDA.CUDABackend()) : CPU()
+    (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false). ", AirfoilGPULock.CPU_HINT); CUDA.CUDABackend()) : CPU()
 GPU_REQUESTED && PBCav.pb_graph_backend!(f -> CUDA.capture(f), CUDA.instantiate, CUDA.launch)
 GPU_REQUESTED && println("PB BACKEND: cuda, ", CUDA.name(CUDA.device()), "; CUDA.jl ", pkgversion(CUDA), ", runtime ",
                          CUDA.runtime_version(), "; the mesh is built on the CPU and moved")
@@ -342,6 +342,8 @@ const cfg = PBCav.freeair_config(k; backend=BACKEND)
 const SST = cfg.turbulence === :sst
 println(PBCav.freeair_config_line(cfg, fs, k))
 const RAMP = get(k, "PB_START", :projection) === :ramp ? k["PB_START_RAMP"] : nothing
+# PB_MARCH=steady (the app's default since 23 Dec 2026; freeair_drive!'s own calls): a lifting start, the coarsened mesh first, then this mesh
+const STEADY_MODE = get(k, "PB_MARCH", :time) === :steady
 const st = PBCav.allocate_state(MESH; backend=BACKEND)
 const Ux, Uy = PBCav.uinf(fs)
 const w = PBCav.pbwork(MESH, bc, cfg)
@@ -387,18 +389,19 @@ function checked_warm_state!()
 end
 const WARM = checked_warm_state!()
 const RUNKW = WARM !== nothing || RAMP === nothing ? (;) : (; ramp=RAMP)
-if WARM === nothing && RAMP === nothing
+if WARM === nothing && RAMP === nothing && !STEADY_MODE
     PBCav.init_state!(st, MESH, (x, y) -> (Ux, Uy, fs.p_inf); backend=BACKEND)
     SST && PBCav.init_turbulence!(st, MESH, bc, cfg; work=w)
 end
-const ps = WARM !== nothing ? nothing : RAMP === nothing ? PBCav.project_start!(st, MESH, bc, cfg; work=w) : PBCav.ramp_start!(st, MESH, bc, cfg, fs, RAMP; work=w)
+const G0 = WARM !== nothing ? WARM.gamma : STEADY_MODE ? PBCav.lifting_circulation(MESH, bc, cfg, fs; work=w) : 0.0
+const ps = WARM !== nothing ? nothing : STEADY_MODE ? PBCav.vortex_projection_start!(st, MESH, bc, cfg, fs, G0; work=w) : RAMP === nothing ? PBCav.project_start!(st, MESH, bc, cfg; work=w) : PBCav.ramp_start!(st, MESH, bc, cfg, fs, RAMP; work=w)
 WARM===nothing && (st.dt=min(cfg.dt,get(k,"PB_START_DT",cfg.dt)))
 println("PB START STEP: initial dt ",st.dt,"; adaptive ceiling ",cfg.dt)
-const START_TAIL = RAMP === nothing ? "" :
+const START_TAIL = STEADY_MODE ? @sprintf(", lifting start: G %.6f", G0) : RAMP === nothing ? "" :
     @sprintf(", start ramp: the far field from %.4g U to U over t = %.4g c/U (r = r0 + (1 - r0)(1 - cos(pi t/T))/2)", RAMP.r0, RAMP.T)
 WARM === nothing && @printf("PB FREEAIR START: projection FCG %d, rel %.2e, max |div F|/V %.3e -> %.3e%s\n", ps.fcg, ps.rel, ps.div_before, ps.div_after, START_TAIL)
 flush(stdout)
-const pv = k["PB_VORTEX"] === :point ? PBCav.PointVortex(; relax=k["PB_VORTEX_RELAX"], every=k["PB_VORTEX_EVERY"], G=WARM === nothing ? 0.0 : WARM.gamma) : nothing
+const pv = k["PB_VORTEX"] === :point ? PBCav.PointVortex(; relax=k["PB_VORTEX_RELAX"], every=k["PB_VORTEX_EVERY"], G=G0) : nothing
 const MAXS = k["PB_MAX_STEPS"]
 const T_MARCH = time()
 const SNAPSHOTS=FullFieldArtifact.FieldSnapshots.Schedule(get(CFG,"snapshot_interval_seconds",600.))
@@ -458,8 +461,23 @@ const CANCEL_FILE=get(ENV,"AIRFOIL_CANCEL_FILE","")
 cancel_requested(s)=!isempty(CANCEL_FILE)&&isfile(CANCEL_FILE)
 const CONTROLLER=Dict{String,Any}()
 const CONTROL_KW=isdefined(PBCav,:write_freeair_checkpoint) ? (;control=CONTROLLER,stop_requested=cancel_requested) : (;)
+coarse_step(s, r, led) = r.step % 25 == 0 && (@printf("PB progress: start on the coarsened mesh, step %d, wall %.0f s, CL %.5f, CD %.6f, steady residual %.3e\n",
+                                                     r.step, time() - T_MARCH, r.CL, r.CD, r.steady); flush(stdout))
+const COARSE_START = if STEADY_MODE
+    println(PBCav.steady_mode_line())
+    q = WARM === nothing ? PBCav.steady_coarse_start!(st, MESH, BLOCKS, bc, cfg, fs, pv; baffle=PLAN, work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=MAXS,
+            steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], on_step=coarse_step, stop_requested=cancel_requested) :
+        (used=false, why="a saved flow at a near incidence", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
+    println(PBCav.coarse_start_line(q)); flush(stdout); q
+else
+    nothing
+end
 const R = try
-    PBCav.freeair_run!(st, MESH, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=MAXS,
+    STEADY_MODE ?
+        PBCav.freeair_steady!(st, MESH, bc, cfg, fs; wall_cap=max(1.0, k["PB_WALL_CAP"] - (time() - T_MARCH)), vortex=pv, max_steps=MAXS,
+                       steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w,
+                       on_step=app_step,CONTROL_KW...) :
+        PBCav.freeair_run!(st, MESH, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=MAXS,
                        steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w,
                        on_step=app_step,CONTROL_KW..., RUNKW...)
 finally
@@ -563,21 +581,20 @@ open(joinpath(OUT, "base_cp.csv"), "w") do io
     end
 end
 const CPB = isempty(BASEQ) ? NaN : sum(SD.Cp[q]*SD.ds[q] for q in BASEQ)/sum(SD.ds[q] for q in BASEQ)
-const START_TEXT = RAMP === nothing ? "projection (plain; Kutta refuses a base)" :
+const START_TEXT = STEADY_MODE ? "lifting potential flow, equal speeds on both sides of the wake" : RAMP === nothing ? "projection (plain; Kutta refuses a base)" :
     @sprintf("ramp (the far field accelerated from %.4g U to U over t = %.4g c/U; Kutta refuses a base and a baffle)", RAMP.r0, RAMP.T)
 result = merge(MESH_RESULT, Dict{String,Any}(
     "source_sha256"=>SOURCE_SHA, "native_load_mode"=>NATIVE_LOAD.mode, "native_host_bundle_sha256"=>NATIVE_LOAD.provenance.bundle_sha256,
     "solver"=>"PBCav $(PBCav.PBCAV_VERSION)", "snapshot"=>SNAP, "threads"=>Threads.nthreads(), "topology"=>"conformal_C_H_v1",
-    "rans_acceleration"=>Bool(get(CFG,"rans_acceleration",false)),
-    "rans_acceleration_method"=>String(get(CFG,"rans_acceleration_method","standard")),
+    "march"=>STEADY_MODE ? "steady" : "time",
     "requested_pseudo_dt"=>parse(Float64,String(CFG["knobs"]["PB_DT"])),
     "outcome"=>string(R.outcome), "exit_code"=>PBCav.freeair_exit_code(R.outcome), "steps"=>R.nstep, "max_steps"=>MAXS,
     "t_ctu"=>R.t, "march_wall_seconds"=>R.wall, "worker_wall_seconds"=>time() - T_START,
     "cl"=>L.CL, "cd"=>L.CD, "cm"=>L.CM, "cd_pressure"=>L.CDp, "cd_friction"=>L.CDf, "cl_pressure"=>L.CLp, "cl_friction"=>L.CLf,
     "base_cp_mean"=>CPB, "base_faces"=>length(BASEQ),
-    "gamma"=>pv === nothing ? 0.0 : pv.G, "gamma_kutta_start"=>0.0, "start"=>WARM === nothing ? START_TEXT : "checked warm state",
+    "gamma"=>pv === nothing ? 0.0 : pv.G, "gamma_kutta_start"=>STEADY_MODE && WARM === nothing ? G0 : 0.0, "start"=>WARM === nothing ? START_TEXT : "checked warm state",
     "warm_start_source"=>WARM === nothing ? "" : WARM.source,
-    "start_mode"=>WARM !== nothing ? "warm" : RAMP === nothing ? "projection" : "ramp",
+    "start_mode"=>WARM !== nothing ? "warm" : STEADY_MODE ? "lifting" : RAMP === nothing ? "projection" : "ramp",
     "ramp_T"=>WARM !== nothing || RAMP === nothing ? 0.0 : RAMP.T,
     "ramp_r0"=>WARM !== nothing || RAMP === nothing ? 1.0 : RAMP.r0,
     "turb_mut_base"=>hasproperty(cfg, :turb_mut_base) ? string(cfg.turb_mut_base) : "extrapolated",
@@ -593,6 +610,12 @@ result = merge(MESH_RESULT, Dict{String,Any}(
     "n_foil"=>BLOCKS.NIF, "n_wake"=>BLOCKS.NIW, "knob_receipt"=>PBCav.knob_receipt(KNOBS, KNOB_SOURCE, ENVK),
     "mesh_gates"=>Dict(n=>p for (n, _, _, p) in GATES), "config_line"=>PBCav.freeair_config_line(cfg, fs, k),
     "full_field_cells"=>total, "full_field_mesh_sha256"=>MESH_SHA, "full_field_iteration"=>NSTEP))
+if STEADY_MODE
+    result["krylov_iterations"] = R.steady.krylov; result["closing_steps"] = R.steady.closing; result["steady_restarts"] = R.steady.restarts
+    for f in (:used, :why, :cells, :steps, :krylov, :wall)
+        result["coarse_start_" * string(f)] = getproperty(COARSE_START, f)
+    end
+end
 if PLAN !== nothing      # each plate's share of the loads (PB BAFFLE LOADS) and its two sides' mean Cp
     result["baffle_loads"] = [Dict{String,Any}("plate"=>r.plate, "side"=>String(r.side), "faces"=>r.faces, "dCL"=>r.dCL, "dCD"=>r.dCD,
         "dCLp"=>r.dCLp, "dCDp"=>r.dCDp, "dCLf"=>r.dCLf, "dCDf"=>r.dCDf, "Cp_front_mean"=>r.Cp_front, "Cp_back_mean"=>r.Cp_back) for r in BLOADS]

@@ -41,6 +41,27 @@ case(;study="",parent="")=Dict{String,Any}("airfoil"=>Dict("kind"=>"naca4","id"=
     @test L.registered_directory(root,id)==target
 end
 
+@testset "An old study opens with a notice; only a run with a withdrawn option is refused" begin
+    path=joinpath(ENV["LUDWIG_PRIVATE_ROOT"],"old.ludwig-study")
+    A._study_save(Dict("path"=>path,"etag"=>nothing,"request"=>case()))
+    document=A.JSON3.read(read(path,String),Dict{String,Any})
+    function reopened(backends,flow)
+        document["request"]=merge(document["request"],Dict("backends"=>backends,"flow"=>merge(Dict("reynolds"=>3e6,"alpha_deg"=>4.,"mach"=>0.3),flow)))
+        write(path,A.JSON3.write(document));A._study_load(path)
+    end
+    low=Dict{String,Any}("lowspeed_start"=>"projection","lowspeed_turb_mut_base"=>"extrapolated","lowspeed_resolution"=>"demo")
+    result=reopened(["lowspeed"],low);flow=result["study"]["request"]["flow"]
+    @test flow["lowspeed_march"]=="steady" && !any(haskey(flow,key) for key in keys(low))
+    @test length(result["notes"])==2 && occursin("lowspeed_turb_mut_base = extrapolated",result["message"]) && occursin("steady mode",result["message"])
+    compressible=Dict{String,Any}("rans_method"=>"irsj","rans_acceleration"=>true,"cfd_implicit_cfl"=>5)
+    result=reopened(["transonic"],compressible);flow=result["study"]["request"]["flow"]
+    @test !any(haskey(flow,key) for key in keys(compressible)) && all(occursin(key,result["message"]) for key in keys(compressible))
+    @test isempty(reopened(["lowspeed"],Dict("lowspeed_march"=>"time","lowspeed_cpl_au"=>.95))["notes"])
+    for flow in (low,compressible)
+        @test_throws ArgumentError A._validated_case(merge(case(),Dict("backends"=>[haskey(flow,"rans_method") ? "transonic" : "lowspeed"],"flow"=>merge(case()["flow"],flow))))
+    end
+end
+
 @testset "Actual API save, enqueue, reopen, cancel and download use registered folders" begin
     # Queue-only test: no CFD, panel run, subprocess or GPU is started.
     A.WORKER_STARTED[]=true

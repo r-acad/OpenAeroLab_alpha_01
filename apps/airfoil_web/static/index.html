@@ -28,6 +28,8 @@
   <script src="/common-static/workbench.js" defer></script>
   <script src="/static/scripts/workflow_help.js" defer></script>
   <script src="/static/scripts/workflow.js" defer></script>
+  <script src="/static/scripts/engineering.js" defer></script>
+  <script src="/static/scripts/analysis_review.js" defer></script>
 </head>
 <body data-workbench="airfoil">
   <a class="skip-link" href="#results">Skip to results</a>
@@ -52,12 +54,14 @@
   <button type="button" class="workflow-tab workflow-step" data-workflow-target="outputs" role="tab"><span class="step-number">5</span> Run and outputs</button>
   <button id="menu-results" type="button" class="workflow-tab workflow-step" data-workflow-target="result-controls" role="tab" disabled><span class="step-number">6</span> Results</button>
   <span class="workflow-separator" aria-hidden="true"></span>
+  <button type="button" class="workflow-tab workflow-secondary" id="menu-design" data-workflow-target="engineering" role="tab">Design</button>
   <button id="menu-project" type="button" class="workflow-tab workflow-secondary" data-workflow-target="study" role="tab" aria-controls="workflow-study">Study</button>
   <button id="menu-view" type="button" class="workflow-tab workflow-secondary" data-workflow-target="display" role="tab" hidden>Display</button>
   <button id="menu-validation" type="button" class="workflow-tab workflow-secondary" data-workflow-target="validation" role="tab">Validation</button>
   <button id="menu-help" type="button" class="workflow-tab workflow-secondary" data-workflow-target="help" role="tab">Help</button>
 </nav>
     <div class="study-strip panel" aria-label="Current study"><strong id="study-name">Untitled study</strong><span id="study-status" role="status" aria-live="polite"></span></div>
+    <section id="engineering-workspace" data-airfoil-panel="engineering" data-parameter-title="Design" hidden></section>
     <div class="workspace">
       <aside class="setup-column panel" aria-label="Analysis setup">
         <div class="solver-bar">
@@ -69,6 +73,7 @@
         <div class="setup-groups">
           <div data-airfoil-panel="model" data-parameter-title="1 · Airfoil"><section class="setup-group" aria-labelledby="airfoil-heading">
             <h2 id="airfoil-heading">Airfoil coordinates</h2>
+            <button type="button" class="text-button" id="screen-airfoil">Compare this section in Design →</button>
             <div class="form-grid">
               <label class="field"><span>Source</span>
                 <select id="source-kind">
@@ -161,6 +166,7 @@
               <label class="field"><span>Upper trip x/c</span><input id="trip-upper" type="number" value="0.05" min="0" max="1" step="0.01"></label>
               <label class="field"><span>Lower trip x/c</span><input id="trip-lower" type="number" value="0.05" min="0" max="1" step="0.01"></label>
             </div>
+            <label id="jx-trip-line" class="switch-line hidden"><span>Apply both trips to JXfoil too</span><input type="checkbox" role="switch" id="jx-trip-pair"></label>
             <p id="flow-hint" class="hint">Ncrit applies to XFOIL and JXfoil boundary layers.</p>
             <section class="workflow-section" aria-labelledby="sweep-heading">
               <h3 id="sweep-heading">Alpha sweep</h3>
@@ -170,6 +176,7 @@
                 <label class="field"><span>Stop, &deg;</span><input id="alpha-stop" type="number" value="12" min="-30" max="30" step="0.25"></label>
                 <label class="field"><span>Step, &deg;</span><input id="alpha-step" type="number" value="2" step="0.25"></label>
               </div>
+              <label id="guarded-start-line" class="switch-line hidden" title="If the preceding angle fails steady checks, start the next point cold. Only applies to solvers that accept warm starts."><span>Reuse only qualified steady solutions</span><input id="guarded-start" type="checkbox" role="switch" checked></label>
               <p id="sweep-count" class="hint hidden"></p>
             </section>
             <details id="advanced-flow" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
@@ -208,13 +215,13 @@
             <h2 id="solver-heading">Solver settings</h2>
             <p id="backend-note" class="hint">The default low-speed solver creates the mesh and saves final fields.</p>
             <div id="rans-method-line" class="hidden">
-              <label class="field"><span>Steady solution method</span><select id="rans-method"><option value="standard">Standard explicit</option><option value="irsj">Implicit residual smoothing · experimental</option><option value="newton">Implicit Newton (CPU) · development</option></select></label>
+              <label class="field"><span>Steady solution method</span><select id="rans-method"><option value="standard">Standard explicit</option><option value="newton">Implicit Newton (CPU) · development</option></select></label>
               <p id="rans-method-note" class="experimental-note" role="status"></p>
             </div>
             <div id="lowspeed-controls" class="hidden">
-              <p class="experimental-note">Low-speed CFD uses an incompressible pressure-based solver with fully turbulent SST in free air. CPU execution uses the configured thread count; GPU execution is optional. Mach is ignored. The solver remains in development; inspect mesh quality and convergence.</p>
-              <label class="check-line" title="Opt-in: run the low-speed CFD on the GPU (CUDA) with the solver's adopted CUDA free-air speed settings. The run queues for the machine's shared GPU lock and waits while another owner holds it; the CPU stays the default."><input id="lowspeed-gpu" type="checkbox"><span>Run on GPU (CUDA)</span></label>
-              <p id="lowspeed-gpu-note" class="hint hidden">GPU (CUDA), opt-in: the mesh is built on the CPU and shown first; the run then waits for the shared GPU lock (the job status says who holds it) and marches on the GPU with the solver's adopted CUDA speed settings (Float64). The CPU remains the default.</p>
+              <p class="experimental-note">Low-speed CFD uses an incompressible pressure-based solver with fully turbulent SST in free air. It runs on the GPU when the machine has one, otherwise on the CPU with the configured thread count. Mach is ignored. The solver remains in development; inspect mesh quality and convergence.</p>
+              <label class="check-line" title="Run the low-speed CFD on the GPU (CUDA). Selected when the machine has an NVIDIA GPU; the run waits while another solver holds the GPU. Clear it to run on the CPU."><input id="lowspeed-gpu" type="checkbox"><span>Run on GPU (CUDA)</span></label>
+              <p id="lowspeed-gpu-note" class="hint hidden">GPU (CUDA): the mesh is built on the CPU and shown first; the run then waits for the shared GPU lock (the job status says who holds it) and marches on the GPU with the solver's adopted CUDA speed settings (Float64).</p>
               <p id="lowspeed-note" class="hint">Defaults: Tu 1%, μt/μ 10. Looser steady limits may stop earlier; inspect mesh quality, residuals and loads before interpreting coefficients.</p>
             </div>
             <div id="lbm-controls" class="hidden">
@@ -267,6 +274,7 @@
                   </div>
                 </div>
                 <div id="cav-conventional-controls" class="form-grid">
+                  <label id="water-factor-field" class="field hidden"><span>Water time-step factor</span><input id="water-factor" type="number" value="0.99" min="0.5" max="1" step="any" aria-describedby="water-factor-hint"><small id="water-factor-hint" class="hint">Default 0.99. Try 0.90 if steps often need retries. Compare at the same physical time.</small></label>
                   <label class="field"><span>Warmup steps</span><input id="cav-warm-steps" type="number" value="300000" min="0" step="10000"></label>
                   <label id="cav-duration-field" class="field"><span>Duration, CTU</span><input id="cav-duration" type="number" value="10" min="0.001" step="any"></label>
                   <label class="field"><span>Output frames</span><input id="cav-frames" type="number" value="30" min="2" max="500" step="1"></label>
@@ -275,10 +283,6 @@
               </div>
             </div>
             <details id="advanced-solver" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <div id="rans-acceleration-line" class="hidden">
-                <label class="check-line" title="Experimental steady RANS convergence acceleration. The selected solver method is recorded in the result."><input id="rans-acceleration" type="checkbox"><span>Try steady RANS acceleration (experimental)</span></label>
-                <p id="rans-acceleration-note" class="hint"></p>
-              </div>
               <div class="form-grid">
                 <label id="cfd-block-field" class="field hidden"><span>Statistics block, CTU</span><input id="cfd-block-ctu" type="number" min="0.001" max="1000" step="any" value="5"></label>
                 <label id="cfd-rk-field" class="field toggle-field hidden"><span>Conservative RK weights</span><input id="cfd-rk" type="checkbox" checked></label>
@@ -288,8 +292,7 @@
               <div class="form-grid" data-workflow-physics="lowspeed">
                 <label class="field"><span>Momentum steady limit</span><input id="lowspeed-steady-tol" type="number" value="1e-6" min="1e-9" max="1e-3" step="any" title="PB_STEADY_TOL. The original default is 1e-6; a larger value may stop earlier and needs independent checks."></label>
                 <label class="field"><span>SST steady limit</span><input id="lowspeed-turb-steady-tol" type="number" value="1e-7" min="1e-9" max="1e-3" step="any" title="PB_TURB_STEADY_TOL. The original default is 1e-7; a larger value may stop earlier and needs independent checks."></label>
-                <label class="field"><span>C+H starting flow</span><select id="lowspeed-start"><option value="auto" selected>Automatic (gradual start)</option><option value="projection">Projected start</option></select></label>
-                <label class="field"><span>C+H base turbulence</span><select id="lowspeed-mut-base"><option value="auto" selected>Automatic (committed)</option><option value="extrapolated">Extrapolated</option></select></label>
+                <label class="field"><span>Solution method</span><select id="lowspeed-march"><option value="steady" selected>Steady mode (fast)</option><option value="time">Time march (slow, for comparison)</option></select></label>
               </div>
               <div id="cav-fs-extent" class="hidden"><h3>Water and air extent</h3><div class="form-grid">
                 <label class="field"><span>Water depth / chord</span><input id="cav-water-depth" type="number" value="4" min="0.1" step="any"></label>

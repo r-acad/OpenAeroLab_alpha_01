@@ -93,6 +93,28 @@ function time_statistics(history; burn_in_ctu=nothing, block_duration_ctu::Real=
         stats[key*"_half_mean_drift"]=drift
         stats[key*"_half_mean_drift_limit"]=limit
     end
+    # Keep force qualification separate. A stable force trace can coexist with
+    # a growing cavity. Compare four equal time intervals, independent of stride.
+    if any(row->row isa AbstractDict && haskey(row,"vapor_volume"),history)
+        entry(row,k)=row isa AbstractDict ? get(row,k,nothing) : nothing
+        vap=[entry(row,"vapor_volume") for row in history]
+        closure=[entry(row,"phase_volume_closure") for row in history]
+        if all(x->x isa Real && !(x isa Bool) && isfinite(x) && x>=0,Iterators.flatten((vap,closure)))
+            values["volume"]=Float64.(vap)
+            span=duration/4
+            quarters=[mean_interval("volume",start+i*span,start+(i+1)*span) for i in 0:3]
+            v=sum(quarters)/4
+            spread=v>0 ? (maximum(quarters)-minimum(quarters))/v : 0.
+            stats["cavity"]=Dict{String,Any}("mean_volume"=>v,"quarter_means"=>quarters,
+                "relative_spread"=>spread,"limit"=>.15,
+                "max_closure"=>maximum(closure),
+                "status"=>maximum(closure)>64eps(Float32) ? "conservation" :
+                    !sampling_adequate ? "short_record" : v==0 ? "no_vapor" :
+                    spread>.15 ? "changing" : "within_band")
+        else
+            stats["cavity"]=Dict("status"=>"invalid_inventory")
+        end
+    end
     stats["stationarity_passed"]=stationary
     stats["block_independence_screen_passed"]=independent
     stats["physical_mean_eligible"]=sampling_adequate && stationary && independent && time_step_refined

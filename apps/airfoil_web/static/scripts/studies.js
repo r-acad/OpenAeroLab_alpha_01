@@ -27,8 +27,11 @@ window.AirfoilStudies = (() => {
     $('study-load-results').disabled=!resultLink;
     for(const id of ['study-new','study-open','study-save','study-save-as'])$(id).disabled=busy;
   }
+  // A default that depends on the machine: applied to the open form unless a study was loaded or the user has edited it.
+  function setDefault(id,value) { defaults[id]=value;if(!dirty&&!path)restoreControls({[id]:value}); }
   function markDirty() { if(restoring)return;dirty=true;edits++;status('Unsaved changes'); }
   function detach() {
+    el['cfd-viscosity-model'].dataset.chosen='';   // the next setup's own viscosity law, or its default
     state.datImportGeneration=(state.datImportGeneration||0)+1;
     clearTimeout(state.pollTimer);clearTimeout(state.historyTimer);state.pollGeneration++;
     state.previewAbort?.abort();clearTimeout(state.previewTimer);state.previewGeneration++;
@@ -60,6 +63,7 @@ window.AirfoilStudies = (() => {
     restoring=true;
     try {
         detach();restoreControls(defaults);path=null;etag=null;resultLink=null;
+        window.SectionEngineering?.restore(null);
         window.WingLegends?.restore(null);
       state.machEdited=false;state.reynoldsEdited=false;
       updateSetup();window.AirfoilWorkflow?.revealAdvanced({collapse:true});scheduleGeometryPreview();await window.AirfoilBenchmarks.restore(null);
@@ -78,6 +82,7 @@ window.AirfoilStudies = (() => {
       applySavedRequestToForm(study.request);
       restoreControls(study.controls);
       const foil=study.request.airfoil;
+      window.SectionEngineering?.restore(study.view?.engineering);
       state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:{x:study.geometry.x,y:study.geometry.y}}:null;
       // A section made in the NURBS designer: its definition stays with the coordinates and the designer shows it.
       if(foil.kind==='dat'&&foil.nurbs&&window.AirfoilNurbsDesigner?.restore(foil.nurbs)){state.embeddedAirfoil.nurbs=foil.nurbs;el['source-kind'].value='nurbs';}
@@ -136,7 +141,8 @@ window.AirfoilStudies = (() => {
       }
       const link=state.job?.id?{job_id:state.job.id}:resultLink;
       const data=await api('save',{path:destination,etag:expected,request,controls,results:link,
-        view:{tab:state.activeTab,workflow_panel:window.AirfoilWorkflow?.selected,benchmark_id:window.AirfoilBenchmarks.selectedId,color_scales:window.WingLegends?.capture()}});
+        view:{tab:state.activeTab,workflow_panel:window.AirfoilWorkflow?.selected,engineering:window.SectionEngineering?.capture(),
+          benchmark_id:window.AirfoilBenchmarks.selectedId,color_scales:window.WingLegends?.capture()}});
       path=data.path;etag=data.etag;resultLink=data.study.results;dirty=edits!==revision;
       status(data.message+(dirty?' Newer edits still need saving.':''));return true;
     } catch(error){displayError(error);status(error.message);return false;}
@@ -162,5 +168,5 @@ window.AirfoilStudies = (() => {
     if(event.key.toLowerCase()==='o'){event.preventDefault();showOpen();}
   });
   status('New study. Study → Save study chooses its home folder and stores the setup and source geometry.');
-  return {save,openPath,newStudy,showOpen,loadResults,markDirty,captureControls,get path(){return path;},get dirty(){return dirty;}};
+  return {save,openPath,newStudy,showOpen,loadResults,markDirty,captureControls,setDefault,get path(){return path;},get dirty(){return dirty;}};
 })();

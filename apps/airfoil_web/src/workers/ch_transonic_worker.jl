@@ -17,10 +17,6 @@ function _ch_worker_settings(cfg::AbstractDict)
     temperature=Float64(get(cfg,"freestream_temperature_k",288.15))
     viscosity!="sutherland" || (isfinite(temperature) && 100<=temperature<=2000) ||
         throw(ArgumentError("The Sutherland law needs a freestream static temperature of 100 to 2000 K"))
-    irsj=Bool(get(cfg,"irsj",false))
-    !(irsj && physical) || throw(ArgumentError("Implicit residual smoothing (IRS-J) applies to steady pseudo-time only; the physical-time step refuses it"))
-    !(irsj && viscosity!="constant_kinematic") ||
-        throw(ArgumentError("Implicit residual smoothing (IRS-J) forms its coefficient with a constant kinematic viscosity; it is not available with the $viscosity law"))
     String(get(cfg,"resolution","standard")) in ("standard","fine","very_fine") ||
         throw(ArgumentError("C+H resolution must be standard, fine, or very_fine"))
     for key in ("sst_nonorth_correction","characteristic_i_outlet","refresh_flow_bc_before_sst","sfd_enabled")
@@ -54,7 +50,7 @@ function _ch_worker_settings(cfg::AbstractDict)
     window=Int(get(cfg,"convergence_window",2000));window>=100 || throw(ArgumentError("convergence_window must be at least 100 iterations"))
     (mach=mach,reynolds=re,alpha=alpha,steps=steps,cfl=cfl,stride=stride,
         gpu=Bool(cfg["gpu"]),wall_seconds=wall_seconds,max_pseudo_dt=maxdt,
-        auto_stop=Bool(get(cfg,"auto_stop",true)),window=window,irsj=irsj,
+        auto_stop=Bool(get(cfg,"auto_stop",true)),window=window,
         physical=physical,duration_ctu=duration,burnin_ctu=burnin,block_ctu=block,force_sample_dt_ctu=sample,
         viscosity=viscosity,temperature_k=temperature,trip_upper=trip_upper,trip_lower=trip_lower)
 end
@@ -291,12 +287,6 @@ function _ch_transonic_worker(cfg_path::AbstractString)
     tripped && println("C+H trips: ",trip_faces["upper_laminar_faces"]," upper and ",trip_faces["lower_laminar_faces"],
         " lower foil faces ahead of the trip have no SST production; fully turbulent from x/c=",
         trip_faces["upper_turbulent_from_x"]," (upper) and ",trip_faces["lower_turbulent_from_x"]," (lower)");flush(stdout)
-    if settings.irsj
-        # Steady pseudo-time only: the physical-time pair steps refuse a block with irsj set.
-        P.STEADY_IRSJ[]=true
-        for s in (c,h);s.irsj=Int32(1);end
-        println("C+H j-line implicit residual smoothing (IRS-J): on (steady local pseudo-time; both blocks)");flush(stdout)
-    end
     flow=P.build_pair(c,h);coupled=S.build_coupled(flow;tu_inf=Float64(get(cfg,"tu_inf",.001)),mu_t_ratio=Float64(get(cfg,"mu_t_ratio",.1)),
         intermittency=tripped)
     # A physical-time run starts from the freestream, as the single-block worker's does: a steady checkpoint is neither
@@ -515,9 +505,8 @@ function _ch_transonic_worker(cfg_path::AbstractString)
         "sutherland_constant_k"=>settings.viscosity=="sutherland" ? 110.4 : 0.,
         "viscosity_scope"=>settings.viscosity=="constant_kinematic" ? "constant kinematic viscosity U_inf c/Re in the gas and SST equations" :
             "molecular viscosity mu = rho_inf nu_inf f(T) in the gas stresses and heat flux, the SST diffusion, blending functions and wall omega, and both clocks; f = 1 for constant dynamic",
-        "reconstruction"=>1,"full_viscous_stress"=>true,"irsj"=>settings.irsj,
-        "rans_acceleration"=>Bool(get(cfg,"rans_acceleration",false)),
-        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","standard")),
+        "reconstruction"=>1,"full_viscous_stress"=>true,
+        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","standard explicit")),
         "mach"=>settings.mach,"reynolds"=>settings.reynolds,"alpha_deg"=>settings.alpha,"cfl"=>settings.cfl,
         "geometry"=>metadata,"mesh_cells"=>field.total,"mesh_sha256"=>field.meshsha,
         "warm_start_source"=>warm_source,

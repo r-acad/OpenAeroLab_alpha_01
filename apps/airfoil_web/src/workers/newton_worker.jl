@@ -5,7 +5,10 @@
 #
 # Solver set-up: that of the benchmark drivers of 13-14 Nov 2026 (thermal MUSCL with the chord-scaled smooth limiter,
 # full viscous terms, SST with Tu 0.1 % and an eddy-viscosity ratio 0.1, far-field point vortex relaxed towards the lift,
-# levels 4-2-1, CFL ramp to 1000, GMRES to 0.3 with 60 vectors).
+# levels 4-2-1, CFL ramp to 1000, GMRES to 0.3 with 60 vectors), with the face flux input.toml names
+# (newton_kinetic_flux, its shear floor newton_kinetic_shear_floor on the fine level and one floor per level in
+# newton_kinetic_shear_floor_levels). They are constants of the loaded solver, set by the environment newton_backend.jl
+# starts this process with; the worker checks them and refuses to run with others.
 #
 # PROGRESS. `MESH_READY,mesh_preview.msgpack` after the mesh files are written, then one line per diagnostic row of
 # the march (every second step, the first and the last step of a level):
@@ -22,10 +25,12 @@
 #   cm                moment about the quarter chord from the same wall pressure and friction, nose-up positive
 # All six residuals of every row, with the level, the CFL and the linear iterations, are in newton_history.csv.
 #
-# STATUS. The march stops a level when CL and CD have stayed within a relative tolerance over a window of steps. The
-# result is marked settled (convergence_guard.status = "early_stop_eligible", so the point comes out "completed") only
-# if that happened on the fine level; otherwise the status is "loads_not_settled" and the point is "not_converged".
-# The six equation residuals are recorded, without qualified limits; they do not enter the status.
+# STATUS. The march stops a level when CL and CD have stayed within a relative tolerance over a window of steps; on the
+# fine level the largest of the four flow residuals must also have fallen below newton_res_tol times its value on the
+# freshly initialised level. The result is marked converged (convergence_guard.status = "early_stop_eligible", so the
+# point comes out "completed") only if both held on the fine level. Otherwise the point is "not_converged" and the status
+# says which one failed: "loads_not_settled" or "residual_above_limit" (settled loads, residual too high). The two
+# turbulence residuals are recorded and do not enter the status.
 
 const NEWTON_EQUATIONS=["mass","momentum_x","momentum_y","energy","k","omega"]
 
@@ -37,20 +42,41 @@ function _newton_iteration_line(n::Integer,total::Integer,six,cl,cd,mass,cm)
     @sprintf("ITERATION,%d,%d,%.12g,%.12g,%.12g,%.12g,%.12g,%.12g,%.12g",n,total,r.scaled,r.linf,r.l2,cl,cd,mass,cm)
 end
 
-"""The stop guard of a Newton point. `settled` is the march's own report for the fine level (loads_stable); nothing
-else can make a point eligible."""
-function _newton_guard(settled::Bool;steps::Integer,budget::Integer,load_tol::Real,window::Integer)
-    criterion="CL and CD spans over the last $window Newton steps below $load_tol, relative to max(|CL|, 0.1) and max(|CD|, 0.001), on the fine mesh level"
+"""The face flux this process has loaded. A flux or shear floor other than the one the configuration names is refused:
+the solver reads them once, when it is loaded, so the run would not be the one input.toml describes."""
+function _newton_loaded_flux(M,cfg)
+    levels=length(cfg["newton_levels"])
+    floors=M.KINETIC_SHEAR_FLOOR_SCHEDULED ? Float64.(M.KINETIC_SHEAR_FLOOR_LEVELS) : fill(Float64(M.KINETIC_SHEAR_FLOOR),levels)
+    loaded=(name=M.kinetic_flux_name(),shear_floor=last(floors),shear_floor_levels=floors)
+    wanted=(name=String(cfg["newton_kinetic_flux"]),shear_floor=Float64(cfg["newton_kinetic_shear_floor"]),
+        shear_floor_levels=Float64.(cfg["newton_kinetic_shear_floor_levels"]))
+    loaded==wanted && length(floors)==levels && M.KINETIC_ENTROPY_FLOOR<0 || throw(ArgumentError(
+        "input.toml asks for the face flux $(wanted.name) with shear floors $(join(wanted.shear_floor_levels,", ")) on its $levels levels ($(wanted.shear_floor) on the fine one); this process has loaded $(loaded.name) with shear floors $(join(floors,", "))"*
+        (M.KINETIC_ENTROPY_FLOOR<0 ? "" : " and an entropy floor")*
+        ". Start the worker with LUDWIG_KINETIC_FLUX, LUDWIG_KINETIC_SHEAR_FLOOR and LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS set to the values of input.toml, as newton_backend.jl does."))
+    loaded
+end
+
+"""The stop guard of a Newton point. `converged` is the march's own report for the fine level (loads_stable: settled loads
+and, with `res_tol`, a flow residual below it); nothing else can make a point eligible. `loads_settled` is the loads test
+alone and `residual` the largest flow residual over its cold value at the final state: they say which condition failed."""
+function _newton_guard(converged::Bool;loads_settled::Bool,residual::Real,steps::Integer,budget::Integer,load_tol::Real,
+                       window::Integer,res_tol::Real)
+    criterion="CL and CD spans over the last $window Newton steps below $load_tol, relative to max(|CL|, 0.1) and max(|CD|, 0.001), and the largest flow residual below $res_tol of its cold value, on the fine mesh level"
+    reached=@sprintf("%.2g",residual)
     Dict{String,Any}(
-        "status"=>settled ? "early_stop_eligible" : "loads_not_settled",
-        "early_stop_eligible"=>settled,
-        "reason"=>settled ?
-            "CL and CD settled on the fine mesh after $steps steps ($criterion). The six equation residuals are recorded without qualified limits." :
-            "CL and CD did not settle within the $budget fine-level steps allowed ($criterion). Fields and coefficients are a saved diagnostic state.",
-        "termination"=>settled ? "loads_settled" : "iteration_limit",
-        "stopped_early"=>settled && steps<budget,"auto_stop_enabled"=>true,
-        "criterion"=>criterion,
-        "scope"=>"load history of the fine mesh level only; not equation convergence, mesh independence or validation")
+        "status"=>converged ? "early_stop_eligible" : loads_settled ? "residual_above_limit" : "loads_not_settled",
+        "early_stop_eligible"=>converged,
+        "reason"=>converged ?
+            "CL and CD settled and the flow residuals fell to $reached of their cold values on the fine mesh after $steps steps ($criterion)." :
+            loads_settled ?
+            "CL and CD settled, but the largest flow residual stands at $reached of its cold value after the $steps fine-level steps allowed ($criterion). Fields and coefficients are a saved diagnostic state." :
+            "CL and CD did not settle within the $budget fine-level steps allowed; the largest flow residual stands at $reached of its cold value ($criterion). Fields and coefficients are a saved diagnostic state.",
+        "termination"=>converged ? "converged" : "iteration_limit",
+        "stopped_early"=>converged && steps<budget,"auto_stop_enabled"=>true,
+        "criterion"=>criterion,"loads_settled"=>loads_settled,"flow_residual_over_cold"=>Float64(residual),
+        "flow_residual_limit"=>Float64(res_tol),
+        "scope"=>"load history and flow-equation residuals of the fine mesh level only; not mesh independence or validation")
 end
 
 "Cell (i, k) of the strip in the solver's base-as-wall layout that is cell (k, j) of the app's strip layout (NS cross cells)."
@@ -145,8 +171,12 @@ function _newton_worker(cfg_path::AbstractString)
     window=Tuple(Int.(cfg["newton_window"]))
     length(levels)==length(nsteps)==length(cflmax)==length(load_tol)==length(window) && last(levels)==1 ||
         throw(ArgumentError("the Newton level settings must have one entry per level and end on the fine mesh"))
+    res_tol=Float64(cfg["newton_res_tol"])
+    res_tol>0 || throw(ArgumentError("newton_res_tol must be positive"))
     viscosity_model=String(cfg["viscosity_model"])
-    println("NEWTON: Implicit Newton (CPU, Float64), $(Threads.nthreads()) threads; development method, not validated");flush(stdout)
+    flux=_newton_loaded_flux(M,cfg)
+    println("NEWTON: Implicit Newton (CPU, Float64), $(Threads.nthreads()) threads; development method, not validated")
+    println("NEWTON face flux: $(flux.name), shear floor $(flux.shear_floor) (levels: $(join(flux.shear_floor_levels,", "))); fine-level residual limit $res_tol of the cold value");flush(stdout)
 
     # ---- mesh: the mesh Create mesh shows -----------------------------------------------------------------
     af=haskey(cfg,"naca4_code") ? CMeshGen.naca4_points(cfg["naca4_code"]) : CMeshGen.read_airfoil_dat(cfg["geometry"])
@@ -209,7 +239,8 @@ function _newton_worker(cfg_path::AbstractString)
     marching=time()
     kwargs=(;levels,nsteps,cflmax,load_tol,window,lintol=Float64(cfg["newton_lintol"]),maxit=Int(cfg["newton_maxit"]),
         growth=Float64(cfg["newton_growth"]),every=Int(cfg["newton_every"]),
-        vortex_relax=Float64(cfg["newton_vortex_relax"]),quiet=true,on_row)
+        vortex_relax=Float64(cfg["newton_vortex_relax"]),quiet=true,on_row,
+        res_tol=ntuple(k->k==length(levels) ? res_tol : Inf,length(levels)))      # coarse levels: settled loads alone
     blocks=try
         if two
             pending=Ref{Any}(nothing)
@@ -230,13 +261,14 @@ function _newton_worker(cfg_path::AbstractString)
     summary=blocks.run.summary;c=blocks.c;h=blocks.h
     isempty(history) && error("the Newton march recorded no step")
     fine=summary["levels"][end]
-    settled=fine["loads_stable"]===true
+    converged=fine["loads_stable"]===true;loads_settled=fine["loads_settled"]===true
     total_steps=last(history).iteration
     total_steps==sum(Int(l["steps"]) for l in summary["levels"]) ||
         error("the progress counter ($total_steps) differs from the steps of the levels")
     for l in summary["levels"]
-        @printf("NEWTON level 1/%d: %d cells, %d steps, loads settled=%s, %.1f s, CL=%.6f CD=%.6f\n",
-            l["coarsening"],l["cells"],l["steps"],string(l["loads_stable"]),l["seconds"],l["CL"],l["CD"])
+        @printf("NEWTON level 1/%d: %d cells, %d steps, loads settled=%s%s, %.1f s, CL=%.6f CD=%.6f\n",
+            l["coarsening"],l["cells"],l["steps"],string(l["loads_settled"]),
+            l["settled_step"]>0 ? " (first at step $(l["settled_step"]))" : "",l["seconds"],l["CL"],l["CD"])
     end
     flush(stdout)
 
@@ -325,7 +357,9 @@ function _newton_worker(cfg_path::AbstractString)
     @printf("NEWTON fields saved: %d cells, final n=%d\n",cells,total_steps);flush(stdout)
 
     # ---- result -------------------------------------------------------------------------------------------
-    guard=_newton_guard(settled;steps=Int(fine["steps"]),budget=nsteps[end],load_tol=load_tol[end],window=window[end])
+    flow_residual=maximum(over_cold[1:4])
+    guard=_newton_guard(converged;loads_settled,residual=flow_residual,steps=Int(fine["steps"]),budget=nsteps[end],
+        load_tol=load_tol[end],window=window[end],res_tol)
     tail=history[max(1,end-window[end]÷Int(cfg["newton_every"])):end]
     cl_span=maximum(r.cl for r in tail)-minimum(r.cl for r in tail)
     cd_span=maximum(r.cd for r in tail)-minimum(r.cd for r in tail)
@@ -342,24 +376,27 @@ function _newton_worker(cfg_path::AbstractString)
         Bool(get(cfg,"fully_turbulent",false)) ? "Fully turbulent SST on the whole surface." :
             "Forced trips on the surface at x/c $(cfg["trip_upper"]) (upper) and $(cfg["trip_lower"]) (lower)"*(two ? "; the strip behind the base has no trip." : "."),
         cold_start,
-        settled ? "CL and CD settled on the fine mesh (the method's stopping rule). That is a load-history statement: the six equation residuals are recorded without qualified limits, and mesh independence is not shown." :
-            "CL and CD did not settle within the fine-level step budget: this point is not converged. The saved fields and coefficients are a diagnostic state.",
+        converged ? "CL and CD settled on the fine mesh and the four flow residuals fell below $res_tol of their cold values (the method's stopping rule). Mesh independence is not shown." :
+            guard["reason"]*" This point is not converged.",
+        "Face flux: $(flux.name), shear floor $(flux.shear_floor).",
         physical_sanity ? "Loose force bounds passed; compare Cp and loads with XFoil/reference data." :
             "Loose force bounds failed; do not use these coefficients as a polar datum."]
     meta=Dict{String,Any}("cl"=>cl,"cd"=>cd,"cm"=>cm,"steps"=>total_steps,"max_steps"=>sum(nsteps),
-        # The status of this point is the march's own load rule, see the file header.
+        # The status of this point is the march's own rule, see the file header.
         "rans_method"=>NEWTON_METHOD,
-        "rans_acceleration"=>true,"rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","newton")),
-        "irsj"=>false,"warm_start_source"=>"",
+        "kinetic_flux"=>flux.name,"kinetic_shear_floor"=>flux.shear_floor,"newton_res_tol"=>res_tol,
+        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","newton")),
+        "warm_start_source"=>"",
         "warm_start_requested"=>String(get(cfg,"warm_start_requested","")),"start"=>cold_start,
         "polar_mesh_anchor_deg"=>get(cfg,"polar_mesh_anchor_deg",cfg["cfd_farfield_angle_deg"]),
         "time_mode"=>"steady","clock"=>"steady pseudo-time (implicit Newton march, local CFL ramp to $(Int(cflmax[end])))",
         "elapsed_ctu"=>0.0,"field_time_scope"=>"final steady iterate",
-        "convergence_guard"=>guard,"numerically_stationary"=>settled,"aerodynamic_converged"=>settled,
-        "steady_assessment"=>Dict{String,Any}("status"=>guard["status"],"criteria_passed"=>settled,
-            "reason"=>guard["reason"],"scope"=>guard["scope"],"gates"=>Dict("loads_stable"=>settled)),
-        "convergence_summary"=>settled ?
-            "CL and CD settled on the fine mesh (relative span below $(load_tol[end]) over $(window[end]) Newton steps); the six equation residuals are recorded without qualified limits; mesh independence and physical validation remain unverified" :
+        "convergence_guard"=>guard,"numerically_stationary"=>converged,"aerodynamic_converged"=>converged,
+        "steady_assessment"=>Dict{String,Any}("status"=>guard["status"],"criteria_passed"=>converged,
+            "reason"=>guard["reason"],"scope"=>guard["scope"],
+            "gates"=>Dict("loads_stable"=>loads_settled,"flow_residual_below_limit"=>flow_residual<res_tol)),
+        "convergence_summary"=>converged ?
+            "CL and CD settled on the fine mesh (relative span below $(load_tol[end]) over $(window[end]) Newton steps) with the four flow residuals below $res_tol of their cold values; mesh independence and physical validation remain unverified" :
             "not converged: "*guard["reason"],
         "validation_summary"=>"development result, not validated (Implicit Newton, marched mesh)",
         "point_notes"=>notes,
@@ -373,6 +410,7 @@ function _newton_worker(cfg_path::AbstractString)
         "residual_scope"=>"Newton march: residual_scaled is the RMS continuity residual (freestream-scaled), residual_l2 the largest of the four flow-equation RMS residuals, residual_linf the larger of the k and omega equation RMS residuals; all six are in newton_history.csv",
         "residual_ratio"=>over_cold[1],"residual_reference_iteration"=>0,
         "residual_reference_scope"=>"continuity RMS residual relative to the freshly initialised fine level (uniform freestream)",
+        "flow_residual_over_cold"=>flow_residual,
         "mass_net_frac"=>Float64(summary["final_mass_imbalance"]),
         "mass_net_scope"=>"|sum of the final continuity residual| / (rho_inf*U_inf*chord), both blocks; unsigned",
         "mass_residual_peak_cell"=>[peak.i,peak.j],"mass_residual_fraction_near_peak"=>near/ncell,
@@ -387,7 +425,7 @@ function _newton_worker(cfg_path::AbstractString)
         "estimated_yplus"=>metadata["estimated_yplus"],"mesh_mode"=>NEWTON_MESH,
         "geometry"=>metadata,"trip_upper"=>cfg["trip_upper"],"trip_lower"=>cfg["trip_lower"],
         "mach"=>mach,"reynolds"=>re,"alpha_deg"=>alpha,
-        "stationarity_scope"=>"Newton march: CL and CD spans over the last $(window[end]) fine-level steps, relative to max(|CL|, 0.1) and max(|CD|, 0.001), below $(load_tol[end]); there is no separate mean-shift test (the mean limits repeat the span limits); not equation convergence",
+        "stationarity_scope"=>"Newton march: CL and CD spans over the last $(window[end]) fine-level steps, relative to max(|CL|, 0.1) and max(|CD|, 0.001), below $(load_tol[end]); there is no separate mean-shift test (the mean limits repeat the span limits). The equation residuals have their own limit, newton_res_tol",
         "stationarity_window_iterations"=>window[end],
         "stationarity_cl_span_limit"=>cl_limit,"stationarity_cd_span_limit"=>cd_limit,
         "stationarity_cl_mean_limit"=>cl_limit,"stationarity_cd_mean_limit"=>cd_limit,
@@ -396,9 +434,15 @@ function _newton_worker(cfg_path::AbstractString)
         "physical_sanity"=>physical_sanity,"physical_sanity_scope"=>"loose force bounds only; not experimental validation",
         "cp_csv"=>basename(cpfile),"iteration_csv"=>"iteration_history.csv","newton_history_csv"=>"newton_history.csv",
         "newton"=>Dict{String,Any}(
-            "blocks"=>two ? 2 : 1,"fine_loads_stable"=>settled,
+            "blocks"=>two ? 2 : 1,"fine_loads_stable"=>loads_settled,"fine_converged"=>converged,
+            # the flux and SST form this process has loaded (development switches of the solver included)
+            "kinetic_flux"=>flux.name,"kinetic_shear_floor"=>flux.shear_floor,"kinetic_shear_floor_levels"=>flux.shear_floor_levels,
+            "sst_variant"=>M.SST_VARIANT==1 ? "tmr1994" : "default","sst_a1"=>M.SST_A1_F64,
+            "sst_limiter_band"=>M.SST_LIMITER_BAND_F64,"turbulence_advection"=>M.TURB_ADVECTION_EXP ? "exponential" : "upwind",
+            "res_tol"=>res_tol,"res_tol_scope"=>"fine level: the largest of the four flow residuals over its cold value; the coarse levels stop on settled loads alone",
             "levels"=>[Dict{String,Any}("coarsening"=>Int(l["coarsening"]),"cells"=>Int(l["cells"]),"steps"=>Int(l["steps"]),
-                "step_budget"=>nsteps[k],"loads_stable"=>l["loads_stable"]===true,"extrapolations"=>Int(l["extrapolations"]),
+                "step_budget"=>nsteps[k],"loads_stable"=>l["loads_settled"]===true,"loads_settled_step"=>Int(l["settled_step"]),
+                "extrapolations"=>Int(l["extrapolations"]),
                 "seconds"=>Float64(l["seconds"]),"cl"=>Float64(l["CL"]),"cd"=>Float64(l["CD"]),
                 "cold_reference_six"=>Float64.(l["cold_reference_six"])) for (k,l) in enumerate(summary["levels"])],
             "equation_names"=>NEWTON_EQUATIONS,"final_six_residuals"=>six,"final_six_over_cold"=>over_cold,
@@ -407,7 +451,9 @@ function _newton_worker(cfg_path::AbstractString)
             "vortex_circulation"=>Float64(c.gam),"limiter_cells_below_0.99"=>limited,
             "solve_seconds"=>Float64(summary["solve_seconds"]),"march_wall_seconds"=>marching,"mesh_seconds"=>tmesh,
             "threads"=>Threads.nthreads(),
-            "settings"=>Dict{String,Any}(k=>cfg[k] for k in ("newton_levels","newton_nsteps","newton_cflmax","newton_load_tol",
+            "settings"=>Dict{String,Any}(k=>cfg[k] for k in ("newton_kinetic_flux","newton_kinetic_shear_floor",
+                "newton_kinetic_shear_floor_levels","newton_res_tol",
+                "newton_levels","newton_nsteps","newton_cflmax","newton_load_tol",
                 "newton_window","newton_lintol","newton_maxit","newton_growth","newton_every","newton_vortex_relax",
                 "limiter","limiter_smooth_coefficient","tu_inf","mu_t_ratio","te_ds","wake_aspect","requested_cfd_steps")),
             "source_sha256"=>get(cfg,"numerical_source_sha256",Dict{String,Any}())),
@@ -418,8 +464,8 @@ function _newton_worker(cfg_path::AbstractString)
     end
     merge!(meta,files)
     open(joinpath(outdir,"result.toml"),"w") do io;TOML.print(io,meta);end
-    @printf("NEWTON final: Cl=%+.6f Cd=%+.6f Cm=%+.6f; %d steps (%s); loads settled on the fine level=%s; residuals/cold %s; %.1f s\n",
-        cl,cd,cm,total_steps,join((string(l["steps"]) for l in summary["levels"]),"+"),string(settled),
+    @printf("NEWTON final: Cl=%+.6f Cd=%+.6f Cm=%+.6f; %d steps (%s); loads settled on the fine level=%s, converged=%s; residuals/cold %s; %.1f s\n",
+        cl,cd,cm,total_steps,join((string(l["steps"]) for l in summary["levels"]),"+"),string(loads_settled),string(converged),
         string(round.(over_cold;sigdigits=3)),time()-started)
     println("NEWTON worker complete")
     nothing

@@ -93,13 +93,13 @@ end
     @test isempty(intersect(ids,["cfd-mesh","gas-mesh-field","cfd-te-topology","cfd-te-topology-field","cfd-n-base","base-faces-field",
         "lowspeed-topology","implicit-method-options","saved-flow-overrides","clear-saved-flow-overrides","research-settings-note"]))
     @test !any(startswith("implicit-"),ids)
-    @test options("rans-method")==["standard","irsj","newton"]
+    @test options("rans-method")==["standard","newton"]
     @test options("lowspeed-resolution")==["auto","fine"]
     @test [m.captures[1] for m in eachmatch(r"data-validation=\"([^\"]+)\"",html)]==["rae2822-case9","oat15a-2.5","naca0012-stall"]
     @test !occursin("data-open-tab",html) && !occursin("data-command",html) && !occursin("research_settings",html)
     @test !occursin(r"(?i)a-plus|aplus",html)
-    @test options("lowspeed-start")==["auto","projection"]
-    @test options("lowspeed-mut-base")==["auto","extrapolated"]
+    @test options("lowspeed-march")==["steady","time"]
+    @test isempty(intersect(ids,["lowspeed-start","lowspeed-mut-base","rans-acceleration","rans-acceleration-line","rans-acceleration-note"]))
     @test options("gurney-refine")==["auto","standard","fine"]
     @test !occursin(r"(?i)>[^<>]*legacy[^<>]*<",html)
     @test !occursin("campaign",html)

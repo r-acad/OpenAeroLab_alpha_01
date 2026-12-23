@@ -86,7 +86,7 @@ function appFunction(name){
 }
 // workflow.js asks app.js which low-speed path applies, so that function exists before the workflow script runs.
 context.gurneyEnabled=()=>document.getElementById('gurney-enabled').checked;
-for(const name of ['lowspeedUsesCh','newtonMethodSelected'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['lowspeedUsesCh','newtonMethodSelected','defaultViscosity'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 // The buttons that end the Mesh and Run steps press the existing buttons: count those presses.
 const pressed={};
 for(const id of ['create-mesh','run-button'])document.getElementById(id).addEventListener('click',()=>{pressed[id]=(pressed[id]||0)+1;});
@@ -113,11 +113,11 @@ ok(advancedGroups.every(node=>!node.open),'Advanced groups are closed by default
 ok($('display-every').closest('details')===$('advanced-outputs')&&$('output-report').closest('details')===$('advanced-outputs')&&!document.querySelector('.output-makie-options'),'History cadence and reports join the Advanced group of Run and outputs');
 ok($('output-profile').closest('details')===null&&$('output-folder').closest('details')===null,'Everyday output choices stay in view');
 // Removed controls and options are absent from the page.
-for(const id of ['cfd-resolution','refine-mesh','open-saved-airfoil','transport','lbm-wall-model','tab-button-campaign','tab-campaign','setup-method','cfd-mesh','cfd-te-topology','cfd-n-base','lowspeed-topology','implicit-method-options','implicit-basis','saved-flow-overrides','clear-saved-flow-overrides','research-settings-note'])ok(!$(id),'Removed element is absent: '+id);
+for(const id of ['cfd-resolution','refine-mesh','open-saved-airfoil','transport','lbm-wall-model','lowspeed-start','lowspeed-mut-base','rans-acceleration','rans-acceleration-line','rans-acceleration-note','tab-button-campaign','tab-campaign','setup-method','cfd-mesh','cfd-te-topology','cfd-n-base','lowspeed-topology','implicit-method-options','implicit-basis','saved-flow-overrides','clear-saved-flow-overrides','research-settings-note'])ok(!$(id),'Removed element is absent: '+id);
 const values=id=>$(id).options.map(node=>node.value).join();
 ok(values('backend')==='lowspeed,transonic,cavitation,lbm,jxfoil,xfoil,both,cfd_both,xfoil_cfd_both,xfoil_lowspeed'&&$('backend').options.every(node=>!node.disabled),'Solver selector offers the runnable solvers only');
-ok(values('rans-method')==='standard,irsj,newton','The iteration methods are the standard one, residual smoothing and Implicit Newton');
-ok(values('lowspeed-resolution')==='auto,fine'&&values('lowspeed-start')==='auto,projection'&&values('lowspeed-mut-base')==='auto,extrapolated','Low-speed options that equal the automatic choice or are withdrawn are not offered');
+ok(values('rans-method')==='standard,newton','The iteration methods are the standard one and Implicit Newton');
+ok(values('lowspeed-resolution')==='auto,fine'&&values('lowspeed-march')==='steady,time'&&$('lowspeed-march').value==='steady','Low-speed: the steady mode is selected, and the time march is the one alternative');
 ok(values('gurney-refine')==='auto,standard,fine','One flap-tip default');
 ok(all(document).filter(node=>node.tagName==='OPTION'||node.tagName==='LABEL').every(node=>!/legacy/i.test(node.textContent)),'No control label or option says legacy');
 for(const [id,node] of before)ok($(id)===node,'Existing control/listener node retained: '+id);
@@ -218,13 +218,13 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{refineLevels:['auto','standard','fine']}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','lowspeedChFlow','updateSetup','updateLowspeedSetup','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
 
 (async()=>{
   const studies=window.AirfoilStudies;
-  const removedKeys=flow=>Object.keys(flow).filter(key=>['cfd_mesh','cfd_te_topology','cfd_n_base','cfd_irsj','cfd_sfd_enabled','lowspeed_topology'].includes(key)||key.startsWith('cfd_implicit_'));
+  const removedKeys=flow=>Object.keys(flow).filter(key=>['cfd_mesh','cfd_te_topology','cfd_n_base','cfd_irsj','cfd_sfd_enabled','lowspeed_topology','lowspeed_start','lowspeed_turb_mut_base','rans_acceleration'].includes(key)||key.startsWith('cfd_implicit_'));
   let opened,captured;
   const studyService=async(url,options)=>{
     const value=JSON.parse(options.body);
@@ -236,22 +236,22 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   state.job=null;state.result=null;state.preview=null;state.liveField=null;state.embeddedAirfoil=null;
   const closed={x:[1,.5,0,.5,1],y:[0,.05,0,-.05,0]},blunt={x:[1,.5,0,.5,1],y:[.002,.05,0,-.05,-.002]};
   // A study with current settings opens, repeats its request and saves it again.
-  const current={airfoil:{kind:'naca4',id:'2412'},backends:['transonic'],flow:{mach:.3,reynolds:3e6,alpha_deg:4,cfd_resolution:'fine',cfd_steps:5000,cfd_time_mode:'steady',rans_method:'irsj',cfd_gpu:true}};
+  const current={airfoil:{kind:'naca4',id:'2412'},backends:['transonic'],flow:{mach:.3,reynolds:3e6,alpha_deg:4,cfd_resolution:'fine',cfd_steps:5000,cfd_time_mode:'steady',rans_method:'standard',cfd_gpu:true}};
   opened={request:structuredClone(current),controls:{},geometry:blunt,results:null,view:{}};
   ok(await studies.openPath('C:\\studies\\current.ludwig-study'),'A study with current settings opens');
-  ok($('rans-method').value==='irsj'&&$('preview-resolution').value==='fine'&&$('cfd-steps').value==='5000','The saved request restores the method, the mesh resolution and the step limit');
+  ok($('rans-method').value==='standard'&&$('preview-resolution').value==='fine'&&$('cfd-steps').value==='5000','The saved request restores the method, the mesh resolution and the step limit');
   let run=vm.runInContext('collectCase()',context),preview=vm.runInContext('previewCase(true)',context);
   for(const key of ['mach','reynolds','alpha_deg','cfd_resolution','cfd_steps','cfd_time_mode','rans_method','cfd_gpu'])ok(run.flow[key]===current.flow[key],'Run repeats the saved '+key);
   ok(removedKeys(run.flow).length===0&&removedKeys(preview.flow).length===0,'Run and Create mesh send no removed option');
-  ok(run.flow.cfd_transition_model==='fully_turbulent'&&run.flow.cfd_viscosity_model==='constant_kinematic','A NACA four-digit section has a finite trailing edge: it runs on C+H, without a topology choice');
-  ok(await studies.save()&&captured.request.flow.rans_method==='irsj'&&removedKeys(captured.request.flow).length===0,'Saving stores the same current request');
+  ok(run.flow.cfd_transition_model==='fully_turbulent'&&run.flow.cfd_viscosity_model==='sutherland','A NACA four-digit section has a finite trailing edge: it runs on C+H, without a topology choice');
+  ok(await studies.save()&&captured.request.flow.rans_method==='standard'&&removedKeys(captured.request.flow).length===0,'Saving stores the same current request');
   // A study saved with options that were removed: the page applies what it still has and sends none of the rest.
   // (The server refuses such a study when it is opened; this is the page's behaviour if one reaches it.)
   opened={request:{airfoil:{kind:'naca4',id:'2412'},backends:['transonic'],flow:{mach:.3,reynolds:3e6,alpha_deg:4,cfd_mesh:'aplus_uniform_quality',cfd_te_topology:'aplus',cfd_n_base:6,cfd_resolution:'fine',
       cfd_steps:5000,cfd_time_mode:'steady',rans_method:'jfnk_native',cfd_implicit_basis:60,cfd_implicit_preconditioner:'kinetic_block_adi',cfd_gpu:true}},
     controls:{'cfd-mesh':'aplus_uniform_quality','cfd-te-topology':'aplus','cfd-n-base':'6','implicit-basis':'60','rans-method':'jfnk_native'},geometry:blunt,results:null,view:{}};
   ok(await studies.openPath('C:\\studies\\removed_options.ludwig-study'),'A study saved with removed options does not break the page');
-  ok($('rans-method').value==='standard'&&values('rans-method')==='standard,irsj,newton','A removed iteration method leaves the selector at its default and adds no option');
+  ok($('rans-method').value==='standard'&&values('rans-method')==='standard,newton','A removed iteration method leaves the selector at its default and adds no option');
   ok(!all(document).some(node=>node.tagName==='OPTION'&&(node.dataset.savedSetting||/^Saved setting/.test(node.textContent))),'No option is created for a saved value that was removed');
   run=vm.runInContext('collectCase()',context);preview=vm.runInContext('previewCase(true)',context);
   ok(removedKeys(run.flow).length===0&&removedKeys(preview.flow).length===0&&run.flow.rans_method==='standard','The rebuilt request carries no removed option');
@@ -374,28 +374,32 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   context.fetch=studyService;context.displayError=error=>{throw error;};
   ok(await studies.save()&&!studies.dirty,'The edited study saves before another one is opened');
   // A low-speed study saved with the coarse mesh and an explicit topology, both removed: the offered values are used.
-  opened={request:{airfoil:{kind:'naca4',id:'0012'},backends:['lowspeed'],flow:{reynolds:3e6,alpha_deg:4,lowspeed_resolution:'demo',lowspeed_topology:'ch_native',lowspeed_start:'projection',lowspeed_turb_mut_base:'extrapolated',gurney_height:.02,gurney_mode:'lower',gurney_refine:'fine'}},
+  opened={request:{airfoil:{kind:'naca4',id:'0012'},backends:['lowspeed'],flow:{reynolds:3e6,alpha_deg:4,lowspeed_resolution:'demo',lowspeed_topology:'ch_native',lowspeed_march:'time',lowspeed_start:'projection',lowspeed_turb_mut_base:'extrapolated',gurney_height:.02,gurney_mode:'lower',gurney_refine:'fine'}},
     controls:{'lowspeed-resolution':'demo','lowspeed-topology':'ch_native'},geometry:blunt,results:null,view:{workflow_panel:'flap'}};
   ok(await studies.openPath('C:\\studies\\removed_lowspeed.ludwig-study'),'A low-speed study saved with removed options opens on the page');
   while(frames.length)frames.shift()();
   ok(workflow.selected==='model','A study saved on the former Flap tab opens on Airfoil, where the flap now is');
   ok($('lowspeed-resolution').value==='auto'&&values('lowspeed-resolution')==='auto,fine','The removed coarse mesh leaves the resolution at its default and adds no option');
-  ok($('lowspeed-start').value==='projection'&&$('lowspeed-mut-base').value==='extrapolated'&&$('gurney-refine').value==='fine'&&$('gurney-enabled').checked,'Saved values that are still offered are restored');
+  ok($('lowspeed-march').value==='time'&&$('gurney-refine').value==='fine'&&$('gurney-enabled').checked,'Saved values that are still offered are restored');
   ok($('advanced-mesh').open&&$('advanced-solver').open,'The restored non-default settings open their Advanced groups');
   let rebuilt=build();
   ok(rebuilt.run.flow.lowspeed_resolution===undefined&&rebuilt.run.flow.lowspeed_topology===undefined&&rebuilt.preview.flow.lowspeed_topology===undefined,'The rebuilt low-speed request names neither the removed mesh nor a topology');
-  ok(rebuilt.run.flow.gurney_height===.02&&rebuilt.run.flow.gurney_refine==='fine'&&rebuilt.run.flow.lowspeed_start==='projection'&&rebuilt.run.flow.lowspeed_turb_mut_base==='extrapolated','Flap and C+H settings of the reopened study are sent again');
-  ok(await studies.newStudy()===undefined&&$('lowspeed-resolution').value==='auto'&&$('rans-method').value==='standard'&&advancedGroups.every(node=>!node.open),'A new study returns to the defaults with every Advanced group closed');
-  // Low-speed: the C+H start and base settings are not sent for a sharp trailing edge (the sharp path refuses them).
-  $('source-kind').value='naca4';$('naca-code').value='0012';$('backend').value='lowspeed';$('lowspeed-start').value='projection';$('lowspeed-mut-base').value='extrapolated';
+  ok(rebuilt.run.flow.gurney_height===.02&&rebuilt.run.flow.gurney_refine==='fine'&&removedKeys(rebuilt.run.flow).length===0&&rebuilt.run.flow.lowspeed_march==='time','The flap settings and the method of the reopened study are sent again; its removed start and base settings are not');
+  ok(await studies.newStudy()===undefined&&$('lowspeed-resolution').value==='auto'&&$('lowspeed-march').value==='steady'&&$('rans-method').value==='standard'&&advancedGroups.every(node=>!node.open),'A new study returns to the defaults with every Advanced group closed');
+  // A law chosen by one setup (here by the reopened study or a published case) does not reach the next new study.
+  $('cfd-viscosity-model').dataset.chosen='1';await studies.newStudy();
+  ok(!$('cfd-viscosity-model').dataset.chosen,'A new study starts with the default viscosity law of its method');
+  // Low-speed: the solution method is always sent by name, on sharp and blunt trailing edges alike.
+  $('source-kind').value='naca4';$('naca-code').value='0012';$('backend').value='lowspeed';$('lowspeed-march').value='time';
   state.preview={geometry:closed};rebuilt=build();
-  ok(rebuilt.run.flow.lowspeed_start===undefined&&rebuilt.run.flow.lowspeed_turb_mut_base===undefined&&rebuilt.preview.flow.lowspeed_start===undefined&&rebuilt.preview.flow.lowspeed_turb_mut_base===undefined,'Stale C+H keys are not sent for a sharp section');
-  ok($('lowspeed-start').closest('label').hidden&&$('lowspeed-mut-base').closest('label').hidden&&$('lowspeed-resolution').options.find(option=>option.value==='fine').hidden,'A sharp section shows neither the C+H settings nor the Fine mesh');
+  ok(rebuilt.run.flow.lowspeed_march==='time'&&rebuilt.preview.flow.lowspeed_march==='time','The time march is requested by name for a sharp section');
+  ok(!$('lowspeed-resolution').options.find(option=>option.value==='fine').hidden&&/1.7 times/.test($('lowspeed-resolution').options.find(option=>option.value==='fine').textContent),'A sharp section offers its own Fine mesh');
   state.preview={geometry:blunt};rebuilt=build();
-  ok(rebuilt.run.flow.lowspeed_start==='projection'&&rebuilt.run.flow.lowspeed_turb_mut_base==='extrapolated'&&rebuilt.preview.flow.lowspeed_start==='projection','The same settings are sent for a blunt section, which runs on C+H');
-  ok(!$('lowspeed-start').closest('label').hidden&&!$('lowspeed-resolution').options.find(option=>option.value==='fine').hidden,'A blunt section shows the C+H settings and the Fine mesh');
+  ok(rebuilt.run.flow.lowspeed_march==='time','The same method is sent for a blunt section, which runs on C+H');
+  $('lowspeed-march').value='steady';rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_march==='steady'&&rebuilt.preview.flow.lowspeed_march==='steady'&&/four times/.test($('lowspeed-resolution').options.find(option=>option.value==='fine').textContent),'The steady mode is the default and is named; a blunt section offers the nested Fine mesh');
   ok(rebuilt.run.flow.ncrit===undefined&&rebuilt.run.flow.display_every===undefined&&rebuilt.run.display_every===100,'Low-speed sends no Ncrit; the history cadence travels once, at the top level');
-  $('lowspeed-start').value='auto';$('lowspeed-mut-base').value='auto';state.preview=null;
+  state.preview=null;
   // One mesh resolution control, used by Create mesh and by Run.
   $('backend').value='transonic';$('mach').value='0.5';$('rans-method').value='standard';$('preview-resolution').value='very_fine';rebuilt=build();
   ok(rebuilt.run.flow.cfd_resolution==='very_fine'&&rebuilt.preview.flow.cfd_resolution==='very_fine','Compressible Run and Create mesh use the one resolution control');

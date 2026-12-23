@@ -5,7 +5,10 @@
 # (apps/airfoil_web/src/geometry/nurbs_airfoil.jl), and the same curve opened to a 0.006-chord base by Airfoil Lab's set_trailing_edge.
 using Test, Random, Serialization
 const REPOSITORY=normpath(joinpath(@__DIR__,"..",".."))
-const SCRATCH=normpath(joinpath(get(ENV,"LUDWIG_PRIVATE_ROOT",joinpath(REPOSITORY,"..","02_PRIVATE_PROJECT_DEVELOPMENT")),"TEMP_DELETEABLE","airfoil_bspline_tests"))
+# Scratch: the private development tree's TEMP_DELETEABLE when that tree exists (LUDWIG_PRIVATE_ROOT, or the folder beside the
+# repository), otherwise the system's temporary directory, so that a plain clone never gains a folder beside itself.
+const PRIVATE_TEMP=normpath(joinpath(get(ENV,"LUDWIG_PRIVATE_ROOT",joinpath(REPOSITORY,"..","02_PRIVATE_PROJECT_DEVELOPMENT")),"TEMP_DELETEABLE"))
+const SCRATCH=isdir(PRIVATE_TEMP) ? joinpath(PRIVATE_TEMP,"airfoil_bspline_tests") : tempdir()
 mkpath(SCRATCH); const TMP=mktempdir(SCRATCH)
 include(joinpath(REPOSITORY,"src","cmesh","cmesh_gen.jl")); const C=CMeshGen
 include(joinpath(REPOSITORY,"apps","airfoil_web","src","geometry","nurbs_airfoil.jl")); const A=AirfoilNurbs

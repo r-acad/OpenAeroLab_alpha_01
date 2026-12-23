@@ -16,7 +16,18 @@ const NEWTON_MESH="marched"
 const NEWTON_MESH_SIZES=Dict("standard"=>(768,128,96),"fine"=>(1152,192,128),"very_fine"=>(1536,256,160))
 const NEWTON_FINE_STEP_CAP=600
 const NEWTON_COARSE_STEPS=200
-const NEWTON_DEFAULT_STEPS=300
+const NEWTON_DEFAULT_STEPS=600
+# The face flux of the app's Newton runs and its shear floor on the levels 4, 2, 1 (23 Dec 2026): the low-Mach kinetic flux
+# of the project's papers. The fine level's floor, 0.15, sets the answer; the coarse levels only provide its start and
+# converge in fewer steps with 0.3. The solver library's own default stays the half-range flux; its flux is a constant read
+# from the environment when the solver is loaded, so the worker process is started with these values
+# (_newton_solver_environment) and refuses to run with any other flux than the one input.toml names.
+const NEWTON_KINETIC_FLUX="lowmach_shear"
+const NEWTON_SHEAR_FLOORS=(0.3,0.3,0.15)
+# Residual condition of the fine level: settled loads count as converged only when the largest of the four flow residuals
+# has also fallen below this fraction of its value on the freshly initialised level. 1e-7 is not reached by every case
+# within the step limit: NACA 0012 at Mach 0.5 stays at 1.4e-7 to 7e-7 with loads that no longer change (23 Dec 2026).
+const NEWTON_RESIDUAL_TOLERANCE=1e-6
 
 _newton_selected(flow)=String(_get(flow,"rans_method","standard"))==NEWTON_METHOD
 
@@ -29,7 +40,7 @@ function newton_check_request(flow::AbstractDict,backends)
         "The Implicit Newton method and its marched mesh are not available to the Species / cavitation backend. Run the Implicit Newton method with the compressible backend alone."))
     String(_get(flow,"cfd_time_mode","steady"))=="steady" || throw(ArgumentError(
         "The Implicit Newton method is a steady method. Select Steady pseudo-time."))
-    model=lowercase(String(_get(flow,"cfd_viscosity_model","constant_kinematic")))
+    model=lowercase(String(_get(flow,"cfd_viscosity_model","sutherland")))
     model in ("constant_kinematic","sutherland","constant_dynamic") ||
         throw(ArgumentError("cfd_viscosity_model must be constant_kinematic, sutherland, or constant_dynamic"))
     String(_get(flow,"cfd_resolution","standard")) in keys(NEWTON_MESH_SIZES) ||
@@ -198,16 +209,18 @@ function _newton_config(case,path,flow,alpha,dir;mesh_anchor=nothing,warmdir=not
         "time_mode"=>"steady",
         # The method runs on the CPU in Float64 whatever the request's GPU switch says; the key is read at worker load.
         "gpu"=>false,"precision"=>"float64","requested_gpu"=>_boolean(flow,"cfd_gpu",false),
-        "rans_method"=>NEWTON_METHOD,"rans_acceleration"=>true,
+        "rans_method"=>NEWTON_METHOD,
         "rans_acceleration_method"=>RANSAcceleration.NEWTON_LABEL,
         "newton_topology"=>section.blunt ? "c_plus_h" : "c",
+        "newton_kinetic_flux"=>NEWTON_KINETIC_FLUX,"newton_kinetic_shear_floor"=>last(NEWTON_SHEAR_FLOORS),
+        "newton_kinetic_shear_floor_levels"=>collect(NEWTON_SHEAR_FLOORS),
         "n_foil"=>n_foil,"n_wake"=>n_wake,"n_normal"=>n_normal,"te_ds"=>1e-3,"wake_aspect"=>200.0,
         "cfd_te_thickness"=>section.thickness,"source_te_gap"=>section.source_gap,"cfd_te_gap"=>section.gap,
         # Forced trips on the surface (C block), the app's defaults when none are given; the strip has no trip.
         "trip_upper"=>fully ? -0.05 : _number(flow,"trip_upper",0.03;lo=0.0,hi=1.0),
         "trip_lower"=>fully ? -0.05 : _number(flow,"trip_lower",0.05;lo=0.0,hi=1.0),
         "fully_turbulent"=>fully,
-        "viscosity_model"=>lowercase(String(_get(flow,"cfd_viscosity_model","constant_kinematic"))),
+        "viscosity_model"=>lowercase(String(_get(flow,"cfd_viscosity_model","sutherland"))),
         "freestream_temperature_k"=>_number(flow,"cfd_freestream_temperature_k",288.15;lo=100.0,hi=2000.0),
         "tu_inf"=>0.001,"mu_t_ratio"=>0.1,
         "limiter"=>"venkat_chord","limiter_smooth_coefficient"=>0.2,
@@ -215,6 +228,7 @@ function _newton_config(case,path,flow,alpha,dir;mesh_anchor=nothing,warmdir=not
         "steps"=>fine_steps,"requested_cfd_steps"=>requested_steps,
         "newton_levels"=>[4,2,1],"newton_nsteps"=>[NEWTON_COARSE_STEPS,NEWTON_COARSE_STEPS,fine_steps],
         "newton_cflmax"=>[1e3,1e3,1e3],"newton_load_tol"=>[1e-3,3e-4,1e-4],"newton_window"=>[10,15,20],
+        "newton_res_tol"=>NEWTON_RESIDUAL_TOLERANCE,        # fine level; the coarse levels stop on settled loads alone
         "newton_lintol"=>0.3,"newton_maxit"=>60,"newton_growth"=>1.5,"newton_every"=>2,"newton_vortex_relax"=>0.3,
         "numerical_source_sha256"=>RANSAcceleration.numerical_source_receipt())
     if section.naca
@@ -239,6 +253,12 @@ function _newton_threads()
     occursin(r"^(auto|[1-9][0-9]{0,2})$",value) ? String(value) : string(max(1,Sys.CPU_THREADS>=4 ? Sys.CPU_THREADS÷2 : Sys.CPU_THREADS))
 end
 
+"""Environment of the worker process: the face flux and shear floors of its configuration, whatever the server's own
+environment holds. The entropy floor would change that flux; it is taken out."""
+_newton_solver_environment(cfg)=("LUDWIG_KINETIC_FLUX"=>cfg["newton_kinetic_flux"]=="half_range" ? "" : cfg["newton_kinetic_flux"],
+    "LUDWIG_KINETIC_SHEAR_FLOOR"=>string(cfg["newton_kinetic_shear_floor"]),
+    "LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS"=>join(cfg["newton_kinetic_shear_floor_levels"],','),"LUDWIG_KINETIC_ENTROPY_FLOOR"=>nothing)
+
 function _newton_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;mesh_anchor=nothing)
     cfg=_newton_config(case,path,flow,alpha,dir;mesh_anchor,warmdir)
     two=cfg["newton_topology"]=="c_plus_h"
@@ -250,7 +270,8 @@ function _newton_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;mes
     julia=joinpath(Sys.BINDIR,Base.julia_exename())
     worker=joinpath(@__DIR__,"cfd_backend.jl")
     threads=_newton_threads()
-    cmd=`$julia --project=$SRC --startup-file=no -t $threads $worker --newton-worker $cfg_path`
+    cmd=addenv(`$julia --project=$SRC --startup-file=no -t $threads $worker --newton-worker $cfg_path`,
+        _newton_solver_environment(cfg)...)
     ok=_log_process(cmd,joinpath(dir,"solver.log"),progress,log,"transonic",Float64(alpha);
         residual_kind="Newton march: RMS continuity residual, freestream-scaled; all six equations in newton_history.csv",
         every_history_row=true)
@@ -261,8 +282,8 @@ function _newton_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;mes
 end
 
 """The point dictionary of a two-block Newton run, from the files the app's C+H points have. The status follows the
-march's own rule only: "completed" when the worker recorded that CL and CD settled on the fine level
-(convergence_guard.status = "early_stop_eligible"), "not_converged" otherwise."""
+march's own rule only: "completed" when the worker recorded that CL and CD settled on the fine level with the flow
+residuals below their limit (convergence_guard.status = "early_stop_eligible"), "not_converged" otherwise."""
 function _collect_newton_pair_output(dir,alpha)
     meta=TOML.parsefile(joinpath(dir,"result.toml"))
     mesh,fields,cp,history=_read_block_point_files(dir,meta)

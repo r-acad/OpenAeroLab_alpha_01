@@ -37,20 +37,6 @@ end
     end
 end
 
-"""j-line implicit residual smoothing of one block's four gas residuals (opt-in IRS-J, 21 Oct 2026): the native
-`_k_irsj!` exactly as the single-block `step_ka!` applies it, with the block's frozen local clock. Each grid line is
-smoothed within its own block with zero-residual ghosts at both ends (the wall, the C/H interfaces, the outer
-boundary), so the steady fixed point is unchanged; `prepare_dt_ka!` sizes the clock on the streamwise restriction
-(s.irsj == 1) and the SST positivity clock still caps it. The SST residuals are not smoothed."""
-function _irsj_smooth!(s)
-    sston=s.sst ? Int32(1) : Int32(0)
-    for a in P.residuals(s)
-        G._k_irsj!(s.backend)(a,s.irs_c,s.irs_d,s.ux,s.uy,s.T,s.nut,s.Sjx,s.Sjy,s.vol,s.dtf,s.nu_lam,sston,
-            s.am,Int32(0),s.am_ref,0.0f0,Int32(s.NI),Int32(s.NJ),Int32(s.g);ndrange=(s.NI,))
-    end
-    nothing
-end
-
 """Local-clock SSPRK relaxation of the admitted shared six-equation residual.
 
 The cell clocks vary, so this update has no single elapsed physical time and no
@@ -62,8 +48,6 @@ function step!(p::SteadyPair,cfl::Real;max_pseudo_dt::Real=Inf,clock_margin::Rea
     admit(p)
     isfinite(cfl) && 0<cfl<=.5 && max_pseudo_dt>0 && isfinite(clock_margin) && 0<clock_margin<=1 && max_retries>=0 || throw(ArgumentError("Invalid local relaxation setting"))
     f=p.coupled;blocks=(f.c,f.h)
-    irsj=f.c.solver.irsj==1
-    f.c.solver.irsj==f.h.solver.irsj && f.c.solver.irsj in (0,1) || throw(ArgumentError("IRS-J must be set on both blocks or neither"))
     saved=S.backup(f)
     previous_dt=(f.c.solver.last_global_dt,f.h.solver.last_global_dt)
     for retry in 0:max_retries
@@ -86,9 +70,6 @@ function step!(p::SteadyPair,cfl::Real;max_pseudo_dt::Real=Inf,clock_margin::Rea
                     copyto!(s.dtf,d)
                 end
                 stage_observer===nothing || stage_observer(f,stage,:residual)
-                if irsj
-                    for q in blocks;_irsj_smooth!(q.solver);end
-                end
                 for q in blocks;P.update!(q.solver,weight,other);end
                 for q in blocks
                     s=q.solver

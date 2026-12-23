@@ -23,7 +23,7 @@ mkpath(SCRATCH)
         resolved_flap=B._lowspeed_resolve_flow(source,path,flap)
         c=B.lowspeed_configuration(resolved);g=B.lowspeed_configuration(resolved_flap)
         @test (c["mesh"],c["start"],c["mut_base"])==(g["mesh"],g["start"],g["mut_base"])
-        @test c["start"]=="ramp" && c["mut_base"]=="committed"
+        @test c["start"]=="lifting" && c["mut_base"]=="committed"
         @test haskey(g,"baffle") && !haskey(c,"baffle")
         @test read(path)==original
         x=copy(af.x);y=copy(af.y)

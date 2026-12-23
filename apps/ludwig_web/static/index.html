@@ -12,13 +12,57 @@
 </head>
 <body data-workbench="home"><header class="home-topbar"><a href="/">OpenAeroLab</a><label>Theme <select id="theme-mode"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">System</option></select></label></header>
   <main class="shell">
-    <header class="masthead"><div class="symbol" aria-hidden="true"><span></span><span></span><span></span></div><div><p class="eyebrow">OpenAeroLab</p><h1>Choose a workbench</h1><p class="intro">Build a case, inspect the mesh, run a solver, and examine its flow fields.</p></div></header>
+    <header class="masthead"><p class="eyebrow">Design &amp; analysis</p><h1>Choose a workbench</h1><p class="intro">Start with a section, compare design options or set up a 3D flow study.</p></header>
     <section class="workbenches" aria-label="Workbenches">
-      <a class="card aero" href="/aero-lab"><div class="card-art" aria-hidden="true"><div class="object"></div><div class="plane"></div></div><div class="card-copy"><span class="kind">3D / LBM</span><h2>Aero Lab</h2><p>Place imported geometry in a fluid domain, inspect the AMR mesh and memory estimate, then monitor surface and cut plane fields.</p><span class="open">Open Aero Lab <span aria-hidden="true">↗</span></span></div></a>
-      <a class="card foil" href="/airfoil-lab"><div class="card-art" aria-hidden="true"><svg viewBox="0 0 300 120"><path d="M25 67 C72 38 160 45 274 62 C176 67 80 81 25 67Z"/></svg></div><div class="card-copy"><span class="kind">2D / airfoils</span><h2>Airfoil Lab</h2><p>Create section meshes and compare JXfoil, pressure, compressible, cavitation, and LBM analyses.</p><span class="open">Open Airfoil Lab <span aria-hidden="true">↗</span></span></div></a>
+      <a class="card" href="/airfoil-lab">
+        <svg viewBox="0 0 320 158" aria-hidden="true">
+          <g stroke="currentColor" opacity=".48" fill="none">
+            <path d="M0 18 C80 17 45 7 115 9 S230 33 320 26 M0 145 Q160 143 320 130"/>
+            <path d="M0 30 C80 29 45 19 115 21 S230 45 320 38 M0 133 Q160 131 320 118"/>
+            <path d="M0 42 C80 41 45 31 115 33 S230 57 320 50 M0 121 Q160 119 320 106"/>
+            <path d="M0 54 C80 53 45 43 115 45 S230 69 320 62 M0 109 Q160 107 320 94"/>
+            <path d="M0 66 C80 65 45 55 115 57 S230 81 320 74 M0 97 Q160 95 320 82"/>
+          </g>
+          <path d="M44 85 C50 43 174 60 282 81 Q41 103 44 85Z" stroke="currentColor" fill="var(--header)" stroke-width="2"/>
+          <path d="M44 85 L50 43 174 60 282 81" fill="none" stroke="currentColor" stroke-dasharray="3 4"/>
+          <g fill="currentColor"><circle cx="44" cy="85" r="3"/><circle cx="50" cy="43" r="3"/><circle cx="174" cy="60" r="3"/><circle cx="282" cy="81" r="3"/></g>
+        </svg>
+        <div class="card-copy"><span class="kind">2D · Section analysis</span><h2>Airfoil Lab</h2><p>Draw or import a section, inspect the mesh and compare solver results across angles of attack.</p><span class="open">Open Airfoil Lab ↗</span></div>
+      </a>
+      <a class="card" href="/airfoil-lab#design">
+        <svg viewBox="0 0 320 158" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M39 88 C41 18 174 43 281 85 Q34 112 39 88Z" opacity=".46" stroke-dasharray="4 3"/>
+            <path d="M39 88 C41 44 174 46 281 85 Q34 101 39 88Z" stroke-width="2.4"/>
+            <path d="M39 88 C41 59 174 63 281 85 Q34 127 39 88Z" opacity=".65"/>
+            <path d="M116 29 v93 m-4 -89 4 -4 4 4 M112 118 l4 4 4 -4 M98 38 h35 M98 103 h35" opacity=".8"/>
+          </g>
+        </svg>
+        <div class="card-copy"><span class="kind">2D · Air &amp; water</span><h2>Design search</h2><p>Vary the shape, check the operating range and see which options meet your limits. Send a candidate to Airfoil Lab.</p><span class="open">Compare designs ↗</span></div>
+      </a>
+      <a class="card" href="/aero-lab">
+        <svg viewBox="0 0 320 158" aria-hidden="true">
+          <g stroke="currentColor" fill="none" stroke-linejoin="round">
+            <path d="M36 58 128 15 284 51 192 94Z M36 58 v51 l156 36 92 -43 V51 M192 94 v51 M128 15 v51 l156 36 M128 66 36 109" opacity=".5" stroke-dasharray="4 3"/>
+            <path d="M74 83 180 32 238 49 166 104Z" fill="currentColor" fill-opacity=".12"/>
+            <path transform="translate(74 83) scale(1.00)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(85.78 77.33) scale(0.96)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(97.56 71.66) scale(0.92)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(109.34 65.99000000000001) scale(0.88)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(121.12 60.32) scale(0.84)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(132.9 54.65) scale(0.80)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(144.68 48.980000000000004) scale(0.76)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(156.45999999999998 43.31) scale(0.72)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(168.24 37.64) scale(0.68)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path transform="translate(180.01999999999998 31.97) scale(0.64)" d="M0 0 C8 -16 60 5 92 21 Q0 11 0 0Z"/>
+            <path d="M111 132 V55 l90 -40 v77 Z" fill="currentColor" fill-opacity=".14"/>
+          </g>
+        </svg>
+        <div class="card-copy"><span class="kind">3D · Flow simulation</span><h2>Aero Lab</h2><p>Position a model, check mesh and memory limits, then inspect surface fields and cut planes.</p><span class="open">Open Aero Lab ↗</span></div>
+      </a>
     </section>
-    <p class="solver-guide-link"><a href="/solvers">Explore all solvers, mathematical methods, applicability, and maturity →</a></p>
-    <footer>Studies and solver results stay on this computer. Open a workbench, define the model and analysis, then inspect the saved fields.</footer>
+    <nav aria-label="Shortcuts"><a href="/airfoil-lab#study">Airfoil studies</a><a href="/aero-lab#study">3D studies</a><a href="/airfoil-lab#validation">Validation cases</a><a href="/solvers">Solver guide →</a></nav>
+    <footer>Studies and results stay on this computer. Use Ctrl + K inside either lab to find a control.</footer>
   </main>
 </body>
 </html>

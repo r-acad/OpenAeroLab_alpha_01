@@ -7,9 +7,9 @@
    - Create mesh: the 3D geometry with the domain box, periodic faces and mid-span plane (Babylon), the mid-span lattice
      (cells, 8-cell blocks and the solver's solid cells), the section with its thick Gurney plate or spoiler;
    - results: the mid-plane fields with a frame slider and player, the MP4 videos with download links, the live frames of
-     a running case. On the lbm-io-opts solver profile ("lbmio") they are the solver's NUMERIC mid-span plane (|u|/U,
-     vorticity, Cp, u, w, v) drawn cell by cell on fixed, editable colour ranges with a value probe; on the first profile
-     ("lbmapp") the solver's slice pictures with the section drawn over them. A domain check ("lbmio") compares the
+     a running case. They are the solver's NUMERIC mid-span plane (|u|/U,
+     vorticity, Cp, u, w, v) drawn cell by cell on fixed, editable colour ranges with a value probe (studies saved by
+     the first solver copy hold slice pictures instead, drawn with the section over them). A domain check compares the
      solver's own mid-span obstacle mask with the app's in the lattice view. */
 (() => {
   const $ = id => document.getElementById(id);
@@ -219,7 +219,7 @@
     for (const o of Array.from(sel.options || sel.children || [])) o.disabled = Number(o.value) > maxLevels;
     if (Number(sel.value) > maxLevels) sel.value = "1";
     sel.disabled = maxLevels === 1;
-    sel.title = maxLevels === 1 ? "The selected LBM solver profile supports one uniform level. Choose the pinned lbmtau profile for periodic-Y AMR." :
+    sel.title = maxLevels === 1 ? "This server offers one uniform level." :
       `Grid levels with periodic-Y AMR (1 to ${maxLevels}): cells per chord is the finest level's; each coarser level halves it; the span snaps to whole coarsest blocks.`;
     updateSetup();
   }
@@ -650,7 +650,7 @@
     }
   }
   // ------------------------------------------------------------------------------------------------ results: numeric mid-plane
-  /* "lbmio" profile: the solver's own numeric mid-span plane, converted by the worker into Float16 files (n1 x n2 values,
+  /* The solver's own numeric mid-span plane, converted by the worker into Float16 files (n1 x n2 values,
      i along x fastest, NaN outside the fluid) plus a uint8 mask (0 fluid, 1 solid, 2 no level). Drawn cell by cell on a
      FIXED colour range per field (editable; reset to the field's default), with the section outline and a value probe. */
   const DIV_STOPS = [[40, 70, 140], [110, 155, 210], [245, 245, 245], [225, 130, 100], [150, 35, 45]];   // = lbm_render.jl

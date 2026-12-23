@@ -13,6 +13,25 @@ remain available. Aero Lab uses `/api/aero/*`, with runs and uploads in the
 sibling private `02_PRIVATE_PROJECT_DEVELOPMENT/results/aero_lab` directory.
 The server binds only to loopback.
 
+## Navigation and review
+
+The home page opens section analysis, [design search](../airfoil_web/README.md#design-search)
+and 3D flow. It also links to saved studies, validation cases and the solver
+guide. Press **Ctrl + K** or **Cmd + K** inside either lab to find an available
+control. Use the arrow keys to select a match and Enter to open it.
+
+In Airfoil Lab, check the point count, solvers and output location under
+**Run and outputs**. **Results** lists points that need review, compares
+solvers at a shared angle and exports the filtered list as CSV. Consult the
+native diagnostics before relying on any result.
+
+In Aero Lab, use **Review setup** or **Run and outputs** for the current
+readiness check. Pin a setup, edit a setting and return to see the differences.
+The pin lasts for this tab. The review JSON includes the current summary,
+the pin if present, and full request settings when the request is valid.
+An outdated mesh requires a rebuild. A missing memory estimate is unknown.
+Use **Study** to save the model and reopen the case.
+
 ## Aero Lab
 
 Aero Lab runs 3D external flow around an imported model. The page has no

@@ -14,7 +14,7 @@
 #   * after the march, the final state is exported in the app's artifact formats (mesh_full/mesh_preview.msgpack with
 #     MESH_READY printed before marching, field_full.msgpack and field_samples.csv in "structured_cells" j-major order,
 #     surface_cp.csv, the solver's own loads_history.csv and surface.csv, and result.toml).
-# The snapshot is never written to. The backend is KernelAbstractions' CPU() by default; the GPU (opt-in, PB_BACKEND=cuda
+# The snapshot is never written to. The backend is KernelAbstractions' CPU(), or the GPU when asked for (PB_BACKEND=cuda
 # in the input's knobs) is used only after taking the shared GPU lock (gpu_lock.jl).
 # =====================================================================================================================
 using TOML
@@ -63,7 +63,7 @@ for (k, v) in get(CFG, "knobs", Dict{String,Any}())     # the backend's named se
 end
 const KNOBS, KNOB_SOURCE = PBCav.read_knobs(ENVK)
 println(PBCav.knob_receipt(KNOBS, KNOB_SOURCE, ENVK))
-# GPU (opt-in, 24 Oct 2026; the request's lowspeed_gpu): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
+# GPU (24 Oct 2026; the request's lowspeed_gpu, which the page ticks when the machine has one): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
 # adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_LINE_SOLVER=pcr, PB_DOT=tree, the
 # preconditioner and k-omega in Float64; the Float32 forms stay gated by the snapshot). The mesh is built on the CPU and
 # published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only).
@@ -134,13 +134,13 @@ end
         NI, NJ, MESHC.nc, BLOCKS.NIF, BLOCKS.NIW, CALL.dn1, isempty(GATE_FAILURES) ? "all pass" : "FAIL " * join(GATE_FAILURES, "; "))
 flush(stdout)
 
-# ---- the backend: the CPU, or (opt-in) the GPU after its shared private lock -----------
+# ---- the backend: the CPU, or (on request) the GPU after its shared private lock ---------
 include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
 const GPU_LOCK = GPU_REQUESTED ? AirfoilGPULock.acquire!("output $(OUT)") : nothing
 GPU_REQUESTED && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
 GPU_REQUESTED && @eval using CUDA
 const BACKEND = GPU_REQUESTED ?
-    (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false)"); CUDA.CUDABackend()) : CPU()
+    (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false). ", AirfoilGPULock.CPU_HINT); CUDA.CUDABackend()) : CPU()
 GPU_REQUESTED && PBCav.pb_graph_backend!(f -> CUDA.capture(f), CUDA.instantiate, CUDA.launch)
 GPU_REQUESTED && println("PB BACKEND: cuda, ", CUDA.name(CUDA.device()), "; CUDA.jl ", pkgversion(CUDA), ", runtime ",
                          CUDA.runtime_version(), "; the mesh is built on the CPU and moved")
@@ -265,8 +265,25 @@ const CANCEL_FILE=get(ENV,"AIRFOIL_CANCEL_FILE","")
 cancel_requested(s)=!isempty(CANCEL_FILE)&&isfile(CANCEL_FILE)
 const CONTROLLER=Dict{String,Any}()
 const CONTROL_KW=isdefined(PBCav,:write_freeair_checkpoint) ? (;control=CONTROLLER,stop_requested=cancel_requested) : (;)
+# PB_MARCH=steady (the app's default since 23 Dec 2026; freeair_drive!'s own calls): a cold start first solves the coarsened mesh; a warm one starts from its state
+const STEADY_MODE = get(k, "PB_MARCH", :time) === :steady
+coarse_step(s, r, led) = r.step % 25 == 0 && (@printf("PB progress: start on the coarsened mesh, step %d, wall %.0f s, CL %.5f, CD %.6f, steady residual %.3e\n",
+                                                     r.step, time() - T_MARCH, r.CL, r.CD, r.steady); flush(stdout))
+const COARSE_START = if STEADY_MODE
+    println(PBCav.steady_mode_line())
+    q = isempty(WARM_SOURCE) ? PBCav.steady_coarse_start!(st, MESH, BLOCKS, bc, cfg, fs, pv; work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=MAXS,
+            steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], on_step=coarse_step, stop_requested=cancel_requested) :
+        (used=false, why="a saved flow at a near incidence", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
+    println(PBCav.coarse_start_line(q)); flush(stdout); q
+else
+    nothing
+end
 const R = try
-    PBCav.freeair_run!(st, MESH, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=MAXS,
+    STEADY_MODE ?
+        PBCav.freeair_steady!(st, MESH, bc, cfg, fs; wall_cap=max(1.0, k["PB_WALL_CAP"] - (time() - T_MARCH)), vortex=pv, max_steps=MAXS,
+                       steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w,
+                       on_step=app_step,CONTROL_KW...) :
+        PBCav.freeair_run!(st, MESH, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=MAXS,
                        steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w,
                        on_step=app_step,CONTROL_KW...)
 finally
@@ -349,8 +366,7 @@ const CLp = L.CLp; const CLf = L.CLf
 result = Dict{String,Any}(
     "source_sha256"=>SOURCE_SHA, "native_load_mode"=>NATIVE_LOAD.mode, "native_host_bundle_sha256"=>NATIVE_LOAD.provenance.bundle_sha256,
     "solver"=>"PBCav $(PBCav.PBCAV_VERSION)", "commit"=>CFG["commit"], "snapshot"=>SNAP, "threads"=>Threads.nthreads(),
-    "rans_acceleration"=>Bool(get(CFG,"rans_acceleration",false)),
-    "rans_acceleration_method"=>String(get(CFG,"rans_acceleration_method","standard")),
+    "march"=>STEADY_MODE ? "steady" : "time",
     "requested_pseudo_dt"=>Float64(CFG["dt"]),
     "outcome"=>string(R.outcome), "exit_code"=>PBCav.freeair_exit_code(R.outcome), "steps"=>R.nstep, "max_steps"=>MAXS,
     "t_ctu"=>R.t, "march_wall_seconds"=>R.wall, "worker_wall_seconds"=>time() - T_START,
@@ -374,6 +390,13 @@ result = Dict{String,Any}(
     "mesh_audit_line"=>PBCav.mesh_audit_line(AUDIT), "config_line"=>PBCav.freeair_config_line(cfg, fs, k),
     "full_field_cells"=>FULL["cell_count"], "full_field_mesh_sha256"=>FULL["mesh_sha256"], "full_field_iteration"=>NSTEP,
     "sample_stride"=>STRIDE, "sampled_ni"=>length(SI), "sampled_nj"=>length(SJ))
+if STEADY_MODE
+    result["krylov_iterations"] = R.steady.krylov; result["closing_steps"] = R.steady.closing
+    result["steady_restarts"] = R.steady.restarts
+    for f in (:used, :why, :cells, :steps, :krylov, :wall)
+        result["coarse_start_" * string(f)] = getproperty(COARSE_START, f)
+    end
+end
 for (key, v) in collect(result)
     v isa AbstractFloat && !isfinite(v) && (result[key] = string(v))
 end

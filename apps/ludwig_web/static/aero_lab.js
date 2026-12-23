@@ -162,7 +162,89 @@
     node.textContent=parts.length?parts.join(' · '):'Open a study with results, or read saved result files under Results. Creating a mesh alone does not produce flow fields.';
     node.title=node.textContent;
   }
+  // Explain the existing run guard. A review never submits or changes a case.
+  let pinnedSetup=null,reviewFrame=null;
+  function runReview() {
+    const job=state.job, status=job?.status, stale=state.draftDirty||state.surfaceRefinementPending;
+    let config=null,reason="";
+    try {config=caseSettings();} catch(err){reason=err.message;}
+    const missingFolder=!config?.outputs?.folder?.trim();
+    const blocked=$('run-solver').disabled||missingFolder;
+    let advice;
+    if(state.uploading||state.importing)advice=["Preparing the model. Wait for the import to finish."];
+    else if(activeStatuses.has(status))advice=["Active job · "+status.replaceAll('_',' ')+". Follow progress in the viewer."];
+    else if(!$('run-solver').disabled&&missingFolder)advice=["Choose an output folder before running.","run","Set output folder"];
+    else if(!blocked)advice=["Ready to run. Check the requested outputs and run length."];
+    else if(modelTools?.isInteracting())advice=["Finish moving the model.","model","Model"];
+    else if(!state.modelId)advice=["Import a model or open a study.","model","Choose model"];
+    else if(reason)advice=[reason];
+    else if(stale)advice=["Settings changed. Build a new mesh before running.","mesh","Review mesh"];
+    else if(gpuFit(job)===false)advice=["Mesh exceeds the selected GPU budget. Check cell size, levels and memory target.","mesh","Adjust budget"];
+    else if(job?.actual?.run_blocked_by_mesh_quality||job?.actual?.quality?.runnable===false&&status==='mesh_ready'&&!state.outputStorageBlocked)advice=["Review the geometry and mesh quality warnings.","mesh","Inspect mesh"];
+    else if(state.outputStorageBlocked)advice=["The selected outputs exceed available storage. Reduce frequency or change the output location."];
+    else if(!state.jobId||status!=='mesh_ready')advice=[(status?"Last job · "+status.replaceAll('_',' ')+". ":"")+"Create a mesh for the next run.","mesh","Mesh settings"];
+    else advice=["Check the active solver and mesh warnings."];
+    const value=(id,unit="")=>$(id).value?$(id).value+unit:"—";
+    const current=!stale&&state.jobId&&job;
+    const memory=current?(job.actual?.memory_gb??(job.estimate?.measured===false?null:job.estimate?.memory_gb)):null;
+    const budget=solverChoice()?.octree?null:selectedGpuBudget(current||null);
+    const fields={
+      Model:state.originalFile?.name||state.modelId||"None",
+      Solver:$('solver').selectedOptions[0]?.textContent.trim()||"—",
+      Boundary:$('boundary').selectedOptions[0]?.textContent.trim()||"—",
+      ...(solverChoice()?.thermal?{Mach:value("flow-mach"),Temperature:value("flow-temperature"," K")}:{Speed:value("velocity"," m/s")}),"Density":value("density"," kg/m³"),
+      "Angle / sideslip":value("flow-alpha","°")+" / "+($("boundary").value==="symmetry"?"0°":value("flow-beta","°")),
+      "Surface cell":value("surface-dx"," m"),Levels:value("levels"),
+      Steps:value("steps"),"Cut planes":state.cuts.length?String(state.cuts.length):"Default midplanes",
+      Cells:current?fmt(job.actual?.cells??job.estimate?.cells):"—",
+      [current&&finite(job.actual?.memory_gb)?"Memory":"Estimated memory"]:finite(memory)?fmt(memory)+" GB":"—",
+      ...(!solverChoice()?.octree?{"GPU budget":finite(budget)?fmt(budget)+" GB":"Unknown"}:{})
+    };
+    return {checked:new Date().toISOString(),ready:!blocked,notes:advice[0],step:advice[1],action:advice[2],
+      fields,settings:config,jobStatus:status||null,meshOutdated:Boolean(stale)};
+  }
+  function showReview(){
+    reviewFrame=null;
+    const r=runReview(),status=$('case-status'),next=$('case-action');
+    status.dataset.ready=String(r.ready);
+    if(status.textContent!==r.notes)status.textContent=r.notes;
+    next.hidden=!r.step;
+    if(r.step){next.textContent=r.action;next.onclick=()=>window.LudwigAeroLayout?.selectParameters(r.step,r.step==="run"?"output-folder":undefined);}
+    const box=$('case-summary');box.textContent='';
+    let count=0;
+    for(const key of new Set([...Object.keys(r.fields),...Object.keys(pinnedSetup?.fields||{})])){
+      const cell=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');
+      label.textContent=key;value.textContent=r.fields[key]??"—";cell.append(label,value);
+      if(pinnedSetup&&pinnedSetup.fields[key]!==r.fields[key]){
+        count++;cell.dataset.changed='true';const before=document.createElement('small');
+        before.textContent='Was '+(pinnedSetup.fields[key]??"—");cell.append(before);
+      }
+      box.append(cell);
+    }
+    $('case-pin').textContent=pinnedSetup?'Replace pin':'Pin setup';
+    $('case-clear').hidden=!pinnedSetup;
+    $('case-diff').textContent=pinnedSetup?count+(count===1?' displayed value changed since ':' displayed values changed since ')+new Date(pinnedSetup.checked).toLocaleTimeString()+
+      (JSON.stringify(r.settings)!==JSON.stringify(pinnedSetup.settings)?'. Full case settings differ.':''):'';
+  }
+  $('review-case-link').onclick=()=>{window.LudwigAeroLayout?.selectParameters('run');$('case-review').scrollIntoView({block:'nearest'});};
+  $('case-pin').onclick=()=>{pinnedSetup=JSON.parse(JSON.stringify(runReview()));showReview();};
+  $('case-clear').onclick=()=>{pinnedSetup=null;showReview();};
+  $('case-report').onclick=()=>{
+    const report={format:"OpenAeroLab run review",version:1,current:runReview(),reference:pinnedSetup};
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:"application/json"}));
+    link.download="aero-run-review.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  };
+  function scheduleReview(){
+    if(reviewFrame===null)reviewFrame=requestAnimationFrame(showReview);
+  }
+  document.addEventListener("change",scheduleReview);
+  document.addEventListener("input",scheduleReview);
+  function openStudyLink(){if(window.location?.hash==="#study")window.LudwigAeroLayout?.selectParameters('study');}
+  window.addEventListener('hashchange',openStudyLink);
+  window.addEventListener('load',openStudyLink);
   function updateActions() {
+    scheduleReview();
     const requestedEdge=Number($('surface-triangle-max-edge-mm')?.value)/1000,builtEdge=Number(state.activeConfig?.surface_triangle_max_edge_m)||0;
     state.surfaceRefinementPending=Boolean(state.jobId&&state.activeConfig?.solver!=='q19_octree'&&requestedEdge>0&&Math.abs(requestedEdge-builtEdge)>1e-10*Math.max(1,requestedEdge,builtEdge));
     if($('mesh-visibility')){$('mesh-visibility').setAttribute('aria-pressed',String(state.meshVisible!==false));$('mesh-visibility').textContent=state.meshVisible===false?'Show mesh':'Hide mesh';}

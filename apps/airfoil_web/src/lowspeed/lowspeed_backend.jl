@@ -1,40 +1,26 @@
 # App orchestration of the "lowspeed" backend: version 2's pressure-based incompressible solver (PBCav) in free air.
 # Included inside CFDBackend. The HTTP process loads no PBCav code: each point runs lowspeed_worker.jl in a separate
 # Julia process from a manifest-verified vendored PBCav snapshot, or a historical worktree.
-# S1030_FLAPREF is based on a43013d1 with the local changes recorded in its manifest. PB_BAFFLE_REFINE adds tip and
-# flap-height wake rows and thins the finite-TE H block only when requested with a Gurney baffle. S1028_APPBAF at af9beda1
-# and S1024_A2_JL113 at b7a7b29b remain available for historical tests.
+# The vendored solver (solvers/pbcav_s1030) is based on a43013d1 with the local changes recorded in its manifest.
 
 isdefined(@__MODULE__, :RANSConvergence) ||
     include(joinpath(@__DIR__, "..", "backends", "rans_convergence.jl"))
 
-"The PBCav snapshots and their upstream base commits, with the manifest of each. The vendored snapshot also has separately
-recorded local changes. The pin
-in force is AIRFOIL_LOWSPEED_PIN (default s1030). AIRFOIL_LOWSPEED_SNAPSHOT overrides the path of the snapshot for a test (no
-manifest check); the commit is then read from that worktree and recorded."
+"The vendored PBCav snapshot, its upstream base commit and its manifest (it has separately recorded local changes).
+AIRFOIL_LOWSPEED_SNAPSHOT overrides the path of the snapshot for a test (no manifest check); the commit is then read from that worktree
+and recorded."
 const LOWSPEED_VENDOR_SNAPSHOT = normpath(joinpath(@__DIR__, "..", "..", "..", "..", "solvers", "pbcav_s1030"))
-const LOWSPEED_LEGACY_ROOT = normpath(get(ENV, "LUDWIG_LEGACY_SNAPSHOT_ROOT",
-    joinpath(@__DIR__, "..", "..", "..", "..", "..", "02_PRIVATE_PROJECT_DEVELOPMENT", "legacy_snapshots")))
-const LOWSPEED_PINS = Dict(
-    # 30 Oct 2026: opt-in flap tip, root and wake redistribution (PB_BAFFLE_REFINE); all other knobs keep their defaults
-    "s1030"=>(snapshot=LOWSPEED_VENDOR_SNAPSHOT, commit="a43013d1", manifest="lowspeed_snapshot_manifest_s1030.toml"),
-    # 28 Oct 2026: the baffle snapshot, pbcav af9beda1 (interior walls, PB_BAFFLE; the ramp start; PB_TURB_MUT_BASE)
-    "s1028"=>(snapshot=joinpath(LOWSPEED_LEGACY_ROOT, "S1028_APPBAF"), commit="af9beda1", manifest="lowspeed_snapshot_manifest.toml"),
-    # 24 Oct 2026, the previous pin (no baffle support): reachable for a test only, with its own manifest and the same checks
-    "s1024"=>(snapshot=joinpath(LOWSPEED_LEGACY_ROOT, "S1024_A2_JL113"), commit="b7a7b29b", manifest="lowspeed_snapshot_manifest_s1024_b7a7b29b.toml"))
-"""The pin in force: AIRFOIL_LOWSPEED_PIN (s1030 by default; s1028 and s1024 for historical tests). Unknown names are refused."""
-function lowspeed_pin()
-    name = get(ENV, "AIRFOIL_LOWSPEED_PIN", "s1030")
-    haskey(LOWSPEED_PINS, name) || throw(ArgumentError("AIRFOIL_LOWSPEED_PIN must be one of $(join(sort(collect(keys(LOWSPEED_PINS))), ", ")) (got $name)"))
-    LOWSPEED_PINS[name]
-end
-const LOWSPEED_SNAPSHOT_DEFAULT = LOWSPEED_PINS["s1030"].snapshot
-const LOWSPEED_COMMIT_PINNED = LOWSPEED_PINS["s1030"].commit
+const LOWSPEED_PIN = (snapshot=LOWSPEED_VENDOR_SNAPSHOT, commit="a43013d1", manifest="lowspeed_snapshot_manifest_s1030.toml")
+lowspeed_pin() = LOWSPEED_PIN
+const LOWSPEED_SNAPSHOT_DEFAULT = LOWSPEED_PIN.snapshot
+const LOWSPEED_COMMIT_PINNED = LOWSPEED_PIN.commit
 """The merged head's W6b settings and the measured CPU launch mode, named explicitly in every low-speed point.
+PB_CPL_AU and PB_CPL_RESTART are the time march's (HL2, 23 Dec 2026: 1,674 s against 2,424 s with 0.8 and 30, the same loads); the steady
+mode names its own (LOWSPEED_STEADY_KNOBS).
 The GPU override keeps its registered fixed launch mode."""
-const LOWSPEED_W6B_KNOBS = ("PB_CPL_AU"=>"0.8", "PB_CPL_RESTART"=>"30", "PB_CPL_MAXIT"=>"300", "PB_CPL_VISC_NONORTH"=>"jacobian", "PB_TURB_OMEGA_BOUND"=>"0.2", "PB_CPU_LAUNCH"=>"balanced", "PB_TURB_STEP_RELAX"=>"0.5")
+const LOWSPEED_W6B_KNOBS = ("PB_CPL_AU"=>"0.99", "PB_CPL_RESTART"=>"120", "PB_CPL_MAXIT"=>"300", "PB_CPL_VISC_NONORTH"=>"jacobian", "PB_TURB_OMEGA_BOUND"=>"0.2", "PB_CPU_LAUNCH"=>"balanced", "PB_TURB_STEP_RELAX"=>"0.5")
 lowspeed_snapshot() = normpath(get(ENV, "AIRFOIL_LOWSPEED_SNAPSHOT", lowspeed_pin().snapshot))
-"""The GPU option (opt-in request key lowspeed_gpu, 24 Oct 2026; the CPU stays the default): the snapshot's CUDA backend with
+"""The GPU option (request key lowspeed_gpu; a request without it runs on the CPU, the page selects it when there is a GPU): the snapshot's CUDA backend with
 W7's adopted speed settings for CUDA free air (PB_SPEED=auto: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2,
 PB_LINE_SOLVER=pcr, PB_DOT=tree, PB_CPU_LAUNCH=fixed; the preconditioner and k-omega stay Float64 -- the Float32 forms are
 gated by the snapshot, knobs.jl SPEED_GATED_F32). The worker takes the shared GPU lock (gpu_lock.jl,
@@ -46,6 +32,40 @@ function lowspeed_gpu(flow::AbstractDict)
     flow["lowspeed_gpu"] isa Bool || throw(ArgumentError("lowspeed_gpu must be boolean"))
     flow["lowspeed_gpu"]
 end
+
+"""How a point reaches the steady state (request key lowspeed_march). "steady", the default since 23 Dec 2026: the snapshot's PB_MARCH=steady
+(steady_march.jl), coupled pseudo-steps with a local step, Anderson acceleration and a start from the coarsened mesh's solution. "time": the
+backward-Euler march it replaced, kept for comparison; the equations, the mesh and the steady stop are the same, and so are the loads."""
+const LOWSPEED_STEADY_KNOBS = ("PB_MARCH"=>"steady", "PB_CPL_AU"=>"0.95", "PB_CPL_RESTART"=>"60")
+"Settings of the time march, which the steady mode does not read."
+const LOWSPEED_TIME_MARCH_KEYS = ("lowspeed_turb_step_relax", "lowspeed_cpl_maxit", "lowspeed_start")
+"""The request's way to the steady state: "steady" or "time". Without the key it is "steady", unless the request sets something that only the time
+march has: such a request was written for the time march and stays one."""
+function lowspeed_march(flow::AbstractDict)
+    march = get(flow, "lowspeed_march", any(key->haskey(flow, key), LOWSPEED_TIME_MARCH_KEYS) ? "time" : "steady")
+    march in ("time", "steady") || throw(ArgumentError("lowspeed_march must be steady or time"))
+    march == "steady" && for key in LOWSPEED_TIME_MARCH_KEYS
+        haskey(flow, key) && throw(ArgumentError("$key belongs to the low-speed time march: remove it, or set lowspeed_march = time"))
+    end
+    String(march)
+end
+"Every low-speed name that a request may use; another one is a spelling mistake and is refused, so that it cannot run as something else than meant."
+const LOWSPEED_REQUEST_KEYS = ("lowspeed_march", "lowspeed_resolution", "lowspeed_gpu", "lowspeed_tu", "lowspeed_mut_ratio", "lowspeed_steady_tol",
+    "lowspeed_turb_steady_tol", "lowspeed_wall_cap_s", "lowspeed_max_steps", "lowspeed_live_every", "lowspeed_initial_job_id", "lowspeed_cpl_au",
+    "lowspeed_cpl_restart", "lowspeed_turb_step_tol", "lowspeed_turb_step_maxit", LOWSPEED_TIME_MARCH_KEYS...)
+"Names in a resolved case only: the topology, which the backend chooses from the section."
+const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology",)
+lowspeed_check_names(flow::AbstractDict) = for key in keys(flow)
+    startswith(String(key), "lowspeed_") && !(key in LOWSPEED_REQUEST_KEYS || key in LOWSPEED_RESOLVED_KEYS) &&
+        throw(ArgumentError("$key is not a low-speed option; the options are $(join(LOWSPEED_REQUEST_KEYS, ", "))"))
+end
+"The method line of a result."
+lowspeed_clock(ls) = get(ls, "march", "time") == "steady" ? "steady pseudo-steps (coupled solve, local step)" :
+    "steady adaptive pseudo-time (backward Euler, maximum dt $(LOWSPEED_PSEUDO_DT) c/U)"
+lowspeed_march_note(ls) = get(ls, "march", "time") == "steady" ?
+    "Steady mode: coupled pseudo-steps with a local step and convergence acceleration, to the solver's own steady stop." :
+    "Adaptive backward-Euler pseudo-time (requested maximum dt $(LOWSPEED_PSEUDO_DT) c/U) to the solver's own steady stop."
+const LOWSPEED_PSEUDO_DT = 0.25
 
 "Advanced preconditioner and nonlinear SST controls, recorded explicitly when a study overrides them."
 function lowspeed_iteration_controls(flow::AbstractDict)
@@ -76,8 +96,9 @@ lowspeed_hardware(ls) = get(ls, "gpu", false) ?
 const LOWSPEED_MESHES = Dict(
     "standard"=>(mesh="384,128,7e-6,1.18,80,96", le_ds=2e-4,
               label="Standard: 384 foil cells, 128 remapped normal cells, 96 cells per wake leg; first wall spacing 7e-6 c"),
-    "fine"=>(mesh="384,128,7e-6,1.18,80,96", le_ds=2e-4,
-              label="Fine stall study: 384 foil x 128 remapped normal cells + 2 x 96 wake, first wall spacing 7e-6 c, leading-edge interval 2e-4 c"),
+    # the refined mesh of the high-lift study HL2 (23 Dec 2026): 127,232 cells
+    "fine"=>(mesh="640,134,1e-6,1.20,80,128", le_ds=1e-4,
+              label="Fine: 640 foil cells, 142 remapped normal cells, 128 cells per wake leg; first wall spacing 1e-6 c, leading-edge interval 1e-4 c"),
     # API-only smoke mesh for the app's own tests; coarse wall (y+ >> 1 at high Re): not a result mesh.
     "smoke"=>(mesh="64,40,1e-3,1.30,40,16", le_ds=0.0,
                label="Smoke test only: 64 foil x 40 normal cells + 2 x 16 wake, 3,840 cells, first wall spacing 1e-3 c"))
@@ -92,10 +113,9 @@ The topology follows the section: a finite trailing edge (and every Gurney flap)
 (lowspeed_ch_configuration), a closed one the sharp-trailing-edge path. The backend records its choice in the resolved
 flow as lowspeed_topology (_lowspeed_resolve_flow); a request cannot name it."""
 function lowspeed_configuration(flow::AbstractDict)
+    lowspeed_check_names(flow)
     _lowspeed_ch_selected(flow) && return lowspeed_ch_configuration(flow)
-    for key in ("lowspeed_start", "lowspeed_turb_mut_base")     # 28 Oct 2026: hidden C+H controls (the Gurney baffle's start and mu_t base)
-        haskey(flow, key) && throw(ArgumentError("$key applies to the low-speed CFD's C+H path only (a finite trailing edge, or a Gurney flap)"))
-    end
+    haskey(flow, "lowspeed_start") && throw(ArgumentError("lowspeed_start applies to the low-speed CFD's C+H path only (a finite trailing edge, or a Gurney flap)"))
     res = String(_get(flow, "lowspeed_resolution", LOWSPEED_DEFAULTS["lowspeed_resolution"]))
     haskey(LOWSPEED_MESHES, res) || throw(ArgumentError("lowspeed_resolution must be standard or fine (or smoke for tests)"))
     re = _number(flow, "reynolds", 3e6; lo=1e4, hi=1e8)
@@ -108,14 +128,15 @@ function lowspeed_configuration(flow::AbstractDict)
     _number(flow, "cfd_te_thickness", 0.0; lo=0.0, hi=0.05) > 0 && throw(ArgumentError(
         "the low-speed CFD uses a sharp-trailing-edge free-air C-mesh: clear the CFD trailing-edge thickness override (cfd_te_thickness) to run it"))
     live = _integer(flow, "lowspeed_live_every", LOWSPEED_DEFAULTS["lowspeed_live_every"]; lo=0, hi=1000000)
-    accel = RANSAcceleration.policy(_boolean(flow,"rans_acceleration",false),:lowspeed)
-    Dict{String,Any}("resolution"=>res, "mesh"=>LOWSPEED_MESHES[res].mesh, "le_ds"=>LOWSPEED_MESHES[res].le_ds,
+    march = lowspeed_march(flow)
+    settings = Dict{String,Any}("resolution"=>res, "mesh"=>LOWSPEED_MESHES[res].mesh, "le_ds"=>LOWSPEED_MESHES[res].le_ds,
         "snapshot_interval_seconds"=>_number(flow,"snapshot_interval_seconds",600.;lo=0,hi=86400),
         "mesh_label"=>LOWSPEED_MESHES[res].label,
         "reynolds"=>re, "tu"=>tu, "mut_ratio"=>mr, "steady_tol"=>steady_tol, "turb_steady_tol"=>turb_steady_tol,
         "wall_cap"=>cap, "max_steps"=>ms, "live_every"=>live, "gpu"=>lowspeed_gpu(flow),
-        "iteration_controls"=>lowspeed_iteration_controls(flow),
-        "rans_acceleration"=>accel.enabled, "rans_acceleration_method"=>accel.method, "pseudo_dt"=>accel.pseudo_dt)
+        "iteration_controls"=>lowspeed_iteration_controls(flow))
+    march == "steady" && (settings["march"] = march)      # absent for the time march
+    settings
 end
 
 lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-based, new)",
@@ -127,12 +148,14 @@ lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-bas
     "snapshot"=>lowspeed_snapshot(), "available"=>isfile(joinpath(lowspeed_snapshot(), "src", "pbcav", "PBCav.jl")),
     "turbulence"=>"fully turbulent k-omega SST (SST-2003m)", "threads"=>LOWSPEED_THREADS, "gpu"=>false,
     "gpu_option"=>Dict{String,Any}("request_key"=>"lowspeed_gpu", "default"=>false, "knobs"=>Dict(LOWSPEED_GPU_KNOBS),
-        "lock"=>AirfoilGPULock.LOCK_DIR, "note"=>"opt-in; the worker waits for the shared GPU lock and never breaks it"),
+        "lock"=>AirfoilGPULock.LOCK_DIR, "note"=>"the page selects it when the machine has a GPU; the worker waits for the shared GPU lock and never breaks it"),
+    "march_option"=>Dict{String,Any}("request_key"=>"lowspeed_march", "choices"=>["steady","time"], "default"=>"steady",
+        "knobs"=>Dict(LOWSPEED_STEADY_KNOBS), "note"=>"steady: the same equations, mesh and steady stop as the time march, reached by pseudo-steps"),
     "mach"=>"ignored (incompressible)", "resolutions"=>Dict(k=>v.label for (k, v) in LOWSPEED_MESHES),
     "krylov"=>Dict{String,Any}("request_keys"=>["lowspeed_cpl_restart","lowspeed_cpl_maxit"],
         "restart_bounds"=>[1,120], "maxit_bounds"=>[1,10000], "true_residual_required"=>true,
         "defaults"=>Dict(route=>Dict("restart"=>restart,"maxit"=>300) for (route,restart) in
-            (("native",30),("sharp",30),("ch_native",60)))),
+            (("steady",60),("time_sharp",120),("time_ch",60)))),
     "defaults"=>LOWSPEED_DEFAULTS)
 
 function _lowspeed_snapshot_mismatches(snap::AbstractString, manifest::AbstractDict; vendored::Bool)
@@ -264,18 +287,16 @@ end
 function _lowspeed_input(snap, head, foil, ls, alpha, dir; mesh_only::Bool=false, warm_start=nothing)
     cfg = Dict{String,Any}("snapshot"=>snap, "commit"=>head, "foil"=>replace(String(foil), '\\'=>'/'),
         "mesh"=>ls["mesh"], "le_ds"=>ls["le_ds"], "resolution"=>ls["resolution"], "tu"=>ls["tu"], "mut_ratio"=>ls["mut_ratio"],
-        "dt"=>ls["pseudo_dt"], "steady_tol"=>ls["steady_tol"], "turb_steady_tol"=>ls["turb_steady_tol"], "max_steps"=>ls["max_steps"], "wall_cap"=>ls["wall_cap"],
-        "rans_acceleration"=>ls["rans_acceleration"], "rans_acceleration_method"=>ls["rans_acceleration_method"],
+        "dt"=>LOWSPEED_PSEUDO_DT, "steady_tol"=>ls["steady_tol"], "turb_steady_tol"=>ls["turb_steady_tol"], "max_steps"=>ls["max_steps"], "wall_cap"=>ls["wall_cap"],
         "n_outer_max"=>40, "vortex_every"=>10, "vortex_relax"=>0.5, "reynolds"=>ls["reynolds"], "alpha"=>Float64(alpha),
         "outdir"=>replace(String(dir), '\\'=>'/'), "live_every"=>ls["live_every"],
         "snapshot_interval_seconds"=>get(ls,"snapshot_interval_seconds",600.),
         "knobs"=>Dict{String,Any}(k=>v for (k, v) in LOWSPEED_W6B_KNOBS))
     get(ls, "gpu", false) && merge!(cfg["knobs"], Dict{String,Any}(LOWSPEED_GPU_KNOBS))   # the GPU (opt-in); absent: unchanged
+    get(ls, "march", "time") == "steady" && merge!(cfg["knobs"], Dict{String,Any}(LOWSPEED_STEADY_KNOBS))
     merge!(cfg["knobs"],get(ls,"iteration_controls",Dict{String,String}()))
-    if ls["resolution"] in ("standard","fine")
-        merge!(cfg["knobs"], Dict{String,Any}(
-            "PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"128,1.12,5"))
-    end
+    ls["resolution"] == "standard" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"128,1.12,5"))
+    ls["resolution"] == "fine" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"142,0,0", "PB_MESH_TE_DS"=>"5e-4"))
     warm_start === nothing || (cfg["warm_start"] = String(warm_start))
     mesh_only && (cfg["mesh_only"] = true)
     cfg
@@ -326,6 +347,7 @@ function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=no
     open(io -> TOML.print(io, cfg), cfg_path, "w")
     _deliver_log(log, @sprintf("Starting low-speed CFD (PBCav %s, pressure-based incompressible, fully turbulent SST, Tu %.3g%%, mu_t/mu %.3g) %s; %s; wall cap %.0f s.",
                                head[1:min(8, end)], 100ls["tu"], ls["mut_ratio"], lowspeed_hardware(ls), ls["mesh_label"], ls["wall_cap"]))
+    get(ls, "march", "time") == "steady" && _deliver_log(log, "Fast steady mode: the same equations and steady stop as the time march, reached by pseudo-steps.")
     cmd = _lowspeed_cmd(snap, cfg_path)
     started = time()
     ok = _log_process(cmd, joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
@@ -428,8 +450,7 @@ function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
     notes = String[
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"])), IN DEVELOPMENT and NOT YET VALIDATED.",
         "Fully turbulent k-omega SST (SST-2003m; no transition model): freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"]). XFOIL comparisons should use fixed transition near the leading edge.",
-        "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). Adaptive backward-Euler pseudo-time (requested maximum dt $(ls["pseudo_dt"]) c/U) to the solver's own steady stop." *
-            (ls["rans_acceleration"] ? " Larger pseudo-time ceiling is experimental; compare convergence and wall time before relying on a speedup." : ""),
+        "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). " * lowspeed_march_note(ls),
         isempty(String(get(meta,"warm_start_source",""))) ? "Kutta potential-flow start." :
             "Started from the previous polar angle's checked full solver state; source $(meta["warm_start_source"]).",
         "Mesh: $(ls["mesh_label"]). PBCav mesh audit reference gates: $(isempty(meta["mesh_gate_failures"]) ? "all pass" : join(meta["mesh_gate_failures"], "; ")). Grid independence is not established.",
@@ -464,9 +485,7 @@ function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
             "solver_outcome"=>outcome, "steps"=>meta["steps"], "max_steps"=>meta["max_steps"], "wall_cap_s"=>fnum(meta["wall_cap"]),
             "warm_start_source"=>get(meta,"warm_start_source",""),
             "march_wall_seconds"=>fnum(meta["march_wall_seconds"]), "point_wall_seconds"=>elapsed, "threads"=>meta["threads"],
-            "time_mode"=>"steady", "clock"=>"steady adaptive pseudo-time (backward Euler, maximum dt $(ls["pseudo_dt"]) c/U)",
-            "rans_acceleration"=>ls["rans_acceleration"], "rans_acceleration_method"=>ls["rans_acceleration_method"],
-            "requested_pseudo_dt"=>ls["pseudo_dt"],
+            "time_mode"=>"steady", "clock"=>lowspeed_clock(ls), "march"=>get(ls, "march", "time"),
             "convergence_guard"=>Dict("status"=>steady ? "solver_steady_stop" : assessment["status"], "reason"=>convergence),
             "convergence_assessment"=>assessment,
             "steady_assessment"=>assessment,

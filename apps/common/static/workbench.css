@@ -91,3 +91,43 @@ body[data-workbench=home] .open,body[data-workbench=home] .kind{color:var(--acce
 @media(max-width:1100px){body[data-workbench=airfoil] .workspace,body[data-workbench=aero] .layout{grid-template-columns:300px minmax(0,1fr)}.brand-copy>span{display:none}.top-menu>summary{padding:8px 10px}.header-meta{gap:7px}}
 @media(max-width:780px){body[data-workbench] .masthead{flex-wrap:wrap;height:auto}.header-meta{flex-wrap:wrap}.top-menu .menu-popover{position:fixed;left:8px;right:8px;top:var(--aero-menu-bottom,110px);width:auto;max-height:65dvh}.top-menu>summary{padding:8px}.header-notices{gap:3px}}
 @media(max-width:680px){body[data-workbench] .app-shell{height:auto;display:block;overflow:visible}body[data-workbench=airfoil] .workspace,body[data-workbench=aero] .layout{display:block}body[data-workbench] .setup,body[data-workbench] .setup-column{max-height:48dvh;margin:0;min-height:230px}.setup-groups{overflow:auto;flex:1}.results-column{min-height:520px}.header-meta{width:auto;margin-left:auto}.brand-copy h1{font-size:15px}.menu-bar{position:sticky;top:0}.workbenches{grid-template-columns:1fr}}
+
+/* Workflow helpers shared by both labs */
+body[data-workbench] .wb-find{white-space:nowrap;min-height:28px;padding:4px 10px;background:var(--panel-2);color:var(--teal-dark);border:1px solid var(--line);border-radius:6px;cursor:pointer;font:600 12px "Segoe UI",sans-serif}
+.wb-picker{width:min(560px,94vw);padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:0 12px 64px #0005}
+.wb-picker::backdrop{background:#07162699}
+.wb-picker form{display:flex;align-items:end;gap:12px}
+.wb-picker label{flex:1;display:grid;gap:8px;font-weight:650}
+.wb-picker input,.wb-picker button{font:inherit;color:var(--ink);padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--control);min-width:0}
+.wb-options{max-height:48vh;overflow:auto;margin:12px 0}
+.wb-picker .wb-options button{display:flex;text-align:left;width:100%;cursor:pointer;border:none;background:transparent;font-size:14px}
+.wb-options span{width:128px;flex-shrink:0;color:var(--muted);font-size:12px}
+.wb-picker .wb-options button:is(.current,:hover){background:var(--soft);box-shadow:inset 3px 0 var(--teal)}
+.wb-picker small{color:var(--muted)}
+body.show-engineering .workspace{display:none!important}
+#engineering-workspace:not([hidden]){display:block;min-height:0;overflow:auto;padding:0 clamp(12px,2.4vw,36px) 20px;scrollbar-gutter:stable;background:var(--app-bg)}
+body[data-workbench] .workflow-tab[data-workflow-target="engineering"]:not(.is-active){color:var(--teal-dark);font-weight:750}
+.lab-review{border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:10px 12px;margin:9px 0;overflow-wrap:anywhere;color:var(--ink);font:12px/1.5 "Segoe UI",sans-serif}
+.lab-review h3,.lab-review summary{margin:0 0 6px;font-size:13px;font-weight:660;cursor:pointer;color:var(--ink)}
+.lab-review p{margin:5px 0;color:var(--muted)}
+.lab-review strong{font-weight:650}
+.lab-review .review-warn{color:var(--warn)}
+.lab-review .review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.lab-review .review-grid span{color:var(--muted);display:block;font-size:11px}
+.lab-review button,.lab-review select{max-width:100%;white-space:normal;text-align:left;cursor:pointer;padding:6px 9px;margin:4px 4px 0 0;border-radius:6px;border:1px solid var(--line);background:var(--paper);color:var(--teal-dark);font:600 12px "Segoe UI",sans-serif}
+.lab-review button:disabled{opacity:.5;cursor:default}
+.lab-review button:not(:disabled):hover,.wb-find:hover{border-color:var(--teal)}
+.lab-review select{width:100%;margin-bottom:5px}
+.lab-review table{border-collapse:collapse;font-size:12px;width:100%}
+.lab-review th,.lab-review td{padding:5px 2px;text-align:right;font-variant-numeric:tabular-nums}
+.lab-review td:first-child,.lab-review th:first-child{text-align:left}
+.lab-review th{color:var(--muted);font-weight:500}
+@media print{body.show-engineering .app-shell,body.show-engineering,body.show-engineering #engineering-workspace{display:block!important;height:auto!important;overflow:visible!important}body.show-engineering :is(.masthead,.workflow-bar,.study-strip){display:none!important}}
+body[data-workbench] .study-strip .text-button{color:var(--teal-dark);background:var(--paper);border:1px solid var(--line);border-radius:6px;cursor:pointer;padding:4px 9px;font:inherit}
+#engineering-workspace[hidden]{display:none!important}
+#case-review .review-grid>div{min-width:0;overflow-wrap:anywhere}
+#case-review .review-grid [data-changed]{border-left:2px solid var(--warn);padding-left:6px}
+#case-review small{display:block;color:var(--muted)}
+#case-review p{margin:6px 0}
+#case-review [data-ready=true]{color:var(--ok)}
+#case-review .review-buttons{display:flex;flex-wrap:wrap;gap:6px}

@@ -22,6 +22,7 @@ using .CFDMassDiagnostics
 include(joinpath(@__DIR__, "..", "diagnostics", "equation_residuals.jl"))
 using .EquationResidualProbe
 include(joinpath(@__DIR__, "..", "diagnostics", "time_statistics.jl"))
+include(joinpath(@__DIR__, "..", "diagnostics", "tunnel_window.jl"))
 using .CFDTimeStatistics
 
 const ROOT = normpath(joinpath(@__DIR__, "..", "..", "..", ".."))
@@ -446,7 +447,11 @@ function _transonic_point(case, path, flow, alpha, dir, progress, log, warmdir=n
             storage
         end,
         "viscosity_model"=>begin
-            model = lowercase(String(_get(flow, "cfd_viscosity_model", "constant_kinematic")))
+            # Sutherland air where the iteration has it: the explicit steady CPU iteration has constant kinematic only. Species has one law,
+            # constant kinematic, whatever the request's key says (the key belongs to the compressible run of a combined request).
+            has_laws = _boolean(flow,"cfd_gpu",true) || String(_get(flow,"cfd_time_mode","steady"))=="physical"
+            model = species_backend ? "constant_kinematic" :
+                lowercase(String(_get(flow, "cfd_viscosity_model", has_laws ? "sutherland" : "constant_kinematic")))
             model in ("constant_kinematic", "sutherland", "constant_dynamic") ||
                 throw(ArgumentError("cfd_viscosity_model must be constant_kinematic, sutherland, or constant_dynamic"))
             model
@@ -474,17 +479,6 @@ function _transonic_point(case, path, flow, alpha, dir, progress, log, warmdir=n
         occursin(r"^[0-9]{4}$",code) || throw(ArgumentError("invalid NACA four-digit code"))
         cfg["naca4_code"] = parse(Int,code)
     end
-    # The shared acceleration setting selects IRS-J for the compressible solver (steady only) and is reported in the
-    # result receipt.
-    accel = RANSAcceleration.policy(_boolean(flow,"rans_acceleration",false),
-        species_backend ? :species_air : :compressible;
-        physical=species_backend ?
-            !(String(_get(flow,"cav_fluid","water"))=="air" && String(_get(flow,"cav_air_mode","steady"))=="steady") :
-            cfg["time_mode"]=="physical")
-    cfg["rans_acceleration"] = accel.enabled
-    cfg["rans_acceleration_method"] = accel.method
-    accel.irsj && (cfg["irsj"] = true)
-    accel.species_line && (cfg["species_steady_line"] = true)
     # Hidden mesh knob (21 Oct 2026): the stall layer (stall_layer_mesh.jl); absence leaves the mesh intact.
     _boolean(flow,"cfd_stall_layer",false) && (cfg["stall_layer"] = true)
     _get(flow,"cfd_le_ds_scale",nothing) === nothing ||
@@ -896,12 +890,36 @@ function _collect_cavitation_output(cav_out, dir, alpha, sigma, mach, reynolds, 
                          "history"=>times),
         "diagnostics"=>Dict("sigma"=>sigma, "mach"=>mach, "reynolds"=>reynolds,
                             "warm_steps"=>nwarm, "duration_ctu"=>duration,
+                            "tunnel_window"=>_tunnel_report(only(csvs),times,duration,frames),
                             "frames"=>frames, "channel_height"=>height,"driver_input"=>realization,
                             "realized_geometry"=>realized_geometry,"realized_operating_point"=>realized_operating,"realized_model_banners"=>model_banners),
         "artifacts"=>Dict("history_csv"=>only(csvs), "wallcp_csv"=>wallcp,
                           "driver_input"=>joinpath(dir,"cavitation_driver_input.toml"),"log"=>joinpath(dir, "solver.log")),
         "notes"=>["Conservative Species cavitation solver in a pressure-outlet channel.",
                     "Flow-field images show transported vapor fraction, streamwise velocity and pressure coefficient; the Makie panel adds density, Mach and vorticity when rendering succeeds."])
+end
+
+# Optional conservative polar continuation. Only the immediately preceding
+# steady point is considered. A checkpoint remains subject to worker identity checks.
+function _next_warm_start(backend,point,dir,previous,guarded)
+    backend in ("lowspeed","transonic") || return nothing
+    file=joinpath(dir,"state_checkpoint.jls")
+    !guarded && return isfile(file) ? dir : previous
+    point isa AbstractDict && get(point,"status","")=="completed" && isfile(file) && filesize(file)>0 || return nothing
+    finite_number(x)=x isa Real && !(x isa Bool) && isfinite(x)
+    all(k->finite_number(get(point,k,nothing)),("cl","cd","cm")) && point["cd"]>0 || return nothing
+    d=get(point,"diagnostics",nothing)
+    d isa AbstractDict && get(d,"time_mode","")=="steady" && get(d,"physical_time",false)===false || return nothing
+    guard=get(d,"convergence_guard",nothing)
+    guard isa AbstractDict || return nothing
+    if backend=="lowspeed"
+        assessment=get(d,"steady_assessment",nothing)
+        assessment isa AbstractDict && get(assessment,"converged",false)===true &&
+            get(guard,"status","")=="solver_steady_stop" || return nothing
+    else
+        get(guard,"status","")=="early_stop_eligible" && get(d,"physical_sanity",false)===true || return nothing
+    end
+    dir
 end
 
 """Run each requested incidence with the actual CMESH2D or conservative Species driver.
@@ -920,6 +938,8 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
     mkpath(outdir)
     points = Dict{String,Any}[]
     warmdir = initial_warmdir
+    # a point starts from the previous one only if that one passed its steady checks; guarded_warm_start = false offers any saved state
+    guarded=get(flow,"guarded_warm_start",true)===true && backend in ("lowspeed","transonic")
     for (i, alpha) in enumerate(alphas)
         AirfoilJobControl.check_cancelled()
         dir = joinpath(outdir, backend, @sprintf("%03d_alpha_%+.3f", i, alpha))
@@ -940,7 +960,11 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
                     throw(ArgumentError("The worker refused the required checked initial flow; inspect solver.log for its compatibility reason. A cold fallback is not accepted."))
             end
             push!(points, point)
-            backend in ("lowspeed", "transonic") && isfile(joinpath(dir, "state_checkpoint.jls")) && (warmdir = dir)
+            warmdir=_next_warm_start(backend,point,dir,warmdir,guarded)
+            if guarded
+                point["continuation"]=warmdir===nothing ? "Reset to cold" : "Offered subject to worker checks"
+                i<length(alphas) && _deliver_log(log,"Next polar point: "*point["continuation"])
+            end
             progress(Dict("event"=>"point_complete", "backend"=>backend, "alpha_deg"=>alpha,
                           "point"=>points[end]))
             _deliver_log(log, @sprintf("Completed %s point %d/%d at alpha %.3f deg",
@@ -948,6 +972,7 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
         catch err
             AirfoilJobControl.check_cancelled()
             i==1 && initial_warmdir!==nothing && rethrow()
+            guarded && (warmdir=_next_warm_start(backend,nothing,dir,warmdir,true))
             push!(points, Dict{String,Any}("backend"=>backend, "alpha_deg"=>alpha,
                                           "status"=>"failed", "error"=>sprint(showerror, err),
                                           "artifacts"=>Dict("log"=>joinpath(dir,"solver.log"))))
@@ -1044,7 +1069,7 @@ function _transonic_worker(cfg_path::AbstractString)
     time_mode in ("steady","physical") || throw(ArgumentError("time_mode must be steady or physical"))
     physical = time_mode == "physical"
     gpu = Bool(cfg["gpu"])
-    method=String(get(cfg,"rans_method",get(cfg,"irsj",false) ? "irsj" : "standard"))
+    method=String(get(cfg,"rans_method","standard"))
     method in RANSAcceleration.METHODS || throw(ArgumentError("Unknown RANS method: $method"))
     method=="newton" && throw(ArgumentError("The Implicit Newton method runs in its own worker (--newton-worker); this worker would substitute the explicit iteration"))
     # Physical mode uses the same KA integrator on CPU and GPU. The older
@@ -1163,14 +1188,6 @@ function _transonic_worker(cfg_path::AbstractString)
     end
     s.recon = Int32(1)    # WENO5-Z with sensor blend; production Case 9 path.
     s.fullvisc = Int32(1) # Full stress tensor; required by the validated clean-foil polar.
-    if Bool(get(cfg,"irsj",false))
-        # The solver's existing IRS-J: the pseudo-time step follows the streamwise restriction and
-        # per-column tridiagonal solves absorb the wall-normal stiffness. It smooths the residual,
-        # so a converged steady state is unchanged; physical time keeps its global explicit step.
-        physical && throw(ArgumentError("Implicit residual smoothing applies to steady pseudo-time only"))
-        s.irsj = Int32(1)
-        println("CMESH2D j-line implicit residual smoothing (IRS-J): on (steady pseudo-time)")
-    end
     @printf("CMESH2D numerics: WENO5-Z, full viscous stress, CFL=%.3f, clock=%s, SFD=%s\n",
             cfg["cfl"], time_mode, physical ? "off" : "at n=$(cfg["sfd_start"])")
     flush(stdout)
@@ -1610,7 +1627,7 @@ function _transonic_worker(cfg_path::AbstractString)
             g=s.g,cfl=cfg["cfl"],nu_lam=s.nu_lam,sst=s.sst,
             viscosity_model=viscosity_model,rho_inf=s.rho_inf,
             sutherland_ratio=s.suth,
-            irsj=s.irsj == Int32(1),sfd=s.sfd == Int32(1),
+            sfd=s.sfd == Int32(1),
             sfd_alpha=s.sfd_alpha,sfd_chi=s.sfd_chi)
     end
     peak_dt=mass_balance["peak_dynamics"]
@@ -1784,9 +1801,7 @@ function _transonic_worker(cfg_path::AbstractString)
     end
     meta = Dict{String,Any}("cl"=>cl,"cd"=>cd,"cm"=>cm,"steps"=>actual_steps,
         "rans_method"=>method,"steady_assessment"=>final_assessment,
-        "rans_acceleration"=>Bool(get(cfg,"rans_acceleration",false)),
-        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","standard")),
-        "irsj"=>s.irsj==Int32(1),
+        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","standard explicit")),
         "stage_profile"=>Dict("enabled"=>profile_stages,"samples"=>profile_samples,
             "flow_seconds"=>profile_flow_seconds,"sst_seconds"=>profile_sst_seconds,
             "scope"=>"CUDA synchronized flow and SST stages; opt-in timing changes synchronization and is diagnostic only"),

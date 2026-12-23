@@ -17,7 +17,7 @@ function _ch_transonic_config(case,path,flow,alpha,dir)
     time_mode=String(_get(flow,"cfd_time_mode","steady"))
     time_mode in ("steady","physical") || throw(ArgumentError("cfd_time_mode must be steady or physical"))
     physical=time_mode=="physical"
-    viscosity=lowercase(String(_get(flow,"cfd_viscosity_model","constant_kinematic")))
+    viscosity=lowercase(String(_get(flow,"cfd_viscosity_model","sutherland")))
     viscosity in ("constant_kinematic","sutherland","constant_dynamic") ||
         throw(ArgumentError("cfd_viscosity_model must be constant_kinematic, sutherland, or constant_dynamic"))
     # Prescribed trips are applied unless the request states the fully turbulent model; absent trips are none.
@@ -64,14 +64,7 @@ function _ch_transonic_config(case,path,flow,alpha,dir)
         cfg["naca4_code"]=parse(Int,String(_get(source,"id","")))
     end
     _get(flow,"cfd_ch_h_cross",nothing)===nothing || (cfg["cfd_ch_h_cross"]=String(_get(flow,"cfd_ch_h_cross","default")))
-    accel=RANSAcceleration.policy(_boolean(flow,"rans_acceleration",false),:compressible_ch;physical)
-    cfg["rans_acceleration"]=accel.enabled
-    cfg["rans_acceleration_method"]=accel.method
-    accel.irsj && (cfg["irsj"]=true)
     RANSAcceleration.configure_compressible!(cfg,flow;coupled=true)
-    # IRS-J forms its smoothing coefficient with a constant kinematic viscosity (CMeshSolverKA refuses it with a law).
-    cfg["irsj"] && viscosity!="constant_kinematic" && throw(ArgumentError(
-        "Implicit residual smoothing (IRS-J) is available with constant kinematic viscosity only. Select the Standard iteration for the $(replace(viscosity,'_'=>' ')) law."))
     # Opt-in stall-study keys (21 Oct 2026): written only when requested, so a default job's input is unchanged.
     _boolean(flow,"cfd_stall_layer",false) && (cfg["cfd_stall_layer"]=true)
     _get(flow,"cfd_le_ds_scale",nothing)===nothing ||

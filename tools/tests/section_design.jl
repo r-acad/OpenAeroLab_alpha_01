@@ -1,0 +1,75 @@
+using Test, JSON3
+include(joinpath(@__DIR__,"../../apps/airfoil_web/src/server.jl"))
+const S=AirfoilWeb.SectionDesign
+const water=merge(S.loads_at(S.EXAMPLE,36.),(;trip=.01,water=true,minx=0.,band=.01))
+function trial(;ok=true,plateau=false,cd=.006,cp=-.2,cl=water.target,re=water.re)
+    s=(xc=[.01,.5,1.],ue=[sqrt(1-cp),1.,.8])
+    (;provenance=(;converged=ok,status=ok ? :converged : :cl_not_reached,
+        selection=plateau ? :accepted_plateau_state : :exact,iterations=10,selected_residual=.00002,failure_message=""),
+        cl,alpha_deg=1.,reynolds=re,cd,cm_c4=-.06,top_xtr=.01,bot_xtr=.01,upper=s,lower=s,ncrit=9.)
+end
+screen(fn,mode="Design")=S.analyse(nothing,water,mode;initial=.5,solver=(f,p,a)->fn(a))
+@testset "Recovery, original failures, stability, evidence" begin
+    good=screen(a->trial(),"Verify")
+    @test good.eligible && length(good.attempts)==3 && good.quality=="Indicative"
+    @test !screen(a->trial(cd=a==.5 ? .006 : .0065)).eligible
+    @test !screen(a->trial(cp=-water.shallow)).eligible
+    @test !screen(a->trial(plateau=true)).eligible
+    @test !screen(a->trial(cl=.123)).ok
+    @test !screen(a->trial(re=123.)).ok
+    @test !screen(a->trial(cd=NaN)).ok
+    @test length(screen(a->error("no retry")).attempts)==1
+    bad=screen(a->trial(ok=false))
+    @test !bad.ok && length(bad.attempts)==2
+    for badfield in ((;selected_residual=NaN),(;selection=:rejected_implausible_branch),
+                     (;selection=:rejected_unverified_branch),(;status=:unknown))
+        invalid=trial(ok=false)
+        refused=screen(a->a==.5 ? merge(invalid,(;provenance=merge(invalid.provenance,badfield))) : trial())
+        @test !refused.ok && length(refused.attempts)==1
+    end
+    @test !screen(a->merge(trial(),(;top_xtr=1.1))).ok
+    retry=screen(a->trial(ok=a!=0),"Verify")
+    @test retry.recovered && retry.eligible && retry.evidence=="Recovered"
+    @test [a.seed for a in retry.attempts]==[.5,1.,0.,1.5]
+    @test !JSON3.read(JSON3.write(retry)).attempts[3].converged
+    @test S.decision((cp=0.,),merge(water,(shallow=.01,)))=="Sensitive"
+    @test S.decision((cp=0.,),merge(water,(shallow=-.01,)))=="Sensitive"
+end
+@testset "Final 40 diagnostics" begin
+    rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]
+    test(r=rows,final=last(rows);native=true)=S.history(r,final;steps=81,native)
+    @test test().qualified && test().missing==[:cm,:alpha]
+    @test !test(rows[1:39]).qualified && !test(rows[2:end]).qualified
+    @test !test(;native=false).qualified
+    for v in ((;mass=.0011),(;cl=.506),(;cd=.01021),(;cp=-.811),(;six=[1.,1.,1.,1.,NaN,1.]))
+        @test !test(rows,merge(last(rows),v)).qualified
+    end
+    rows[24]=merge(rows[24],(;cl=.48))
+    @test !test().qualified
+end
+
+@testset "Public design choices and strict eligibility" begin
+    x=S.PRESET
+    dummy(f,p,m)=(;ok=true,eligible=true,drag=p.v,reason="Clear",quality="Indicative",margin=.02)
+    @test S.inputs(JSON3.read(JSON3.write(x)))==x
+    @test_throws ArgumentError S.inputs(merge(x,(;section="unknown")))
+    @test_throws ArgumentError S.inputs(merge(x,(;depth=.2,heave=.4)))
+    @test S.conditions(x)[2].v≈18.52
+    a=merge(x,(;kind="Air",rho=1.225,speed=30.,nu=15.,trip=.05,cl=.45))
+    @test S.conditions(S.inputs(a))[2].re≈900000
+    @test_throws ArgumentError S.inputs(merge(a,(;kind="Laminar")))
+    @test_throws ArgumentError S.inputs(merge(a,(;dc=.5)))
+    @test !only(S.design(merge(x,(;minth=11.9,manufacture=3.));solve=dummy).candidates).eligible
+    study=S.design(merge(x,(;sizechange=4.,camber=10.,flaprange=2.,manufacture=1.));solve=dummy)
+    @test length(study.candidates)==27 && all(c->length(c.rows)==9,study.candidates)
+    @test study.candidates[1].thick==100 && study.candidates[1].flap==0
+    lost(f,p,m)=p.kn==36. ? (;ok=false,eligible=false,reason="Missing",quality="Invalid") : dummy(f,p,m)
+    @test only(S.design(x;solve=lost).candidates).group=="Excluded"
+    @test [r.group for r in S.rank([(;worst=w,eligible=w>=1.) for w in (.8,1.,1.02,1.021)])]==
+        ["Excluded","Shortlist","Shortlist","Eligible"]
+    raw=S.export_shape(a,1,"dat")
+    @test only(S.design(merge(a,(section="dat",dat=raw));solve=dummy).candidates).eligible
+    @test occursin("END-ISO-10303-21",S.export_shape(a,1,"step"))
+    @test_throws ArgumentError S.export_shape(a,2,"step")
+    @test isnothing(S.load_catalog(joinpath(@__DIR__,"no-catalog")))
+end

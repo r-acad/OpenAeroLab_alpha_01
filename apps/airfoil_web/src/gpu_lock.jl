@@ -39,13 +39,18 @@ only (24 Oct 2026: the one functional test taken between two A2 arms, whose chai
 releasing it); run.cmd never sets it."""
 default_poll() = clamp(something(tryparse(Float64, get(ENV, "AIRFOIL_GPU_LOCK_POLL", "60")), 60.0), 1.0, 600.0)
 
-"""    acquire!(what; dir, poll=default_poll(), report=60, io=stdout, max_wait=Inf) -> GPULock
+"How a run asked for on the GPU can go ahead without it."
+const CPU_HINT = "To run on the CPU instead, clear Run on GPU (request key lowspeed_gpu)."
+"The longest wait for the lock: 60 min (AIRFOIL_GPU_LOCK_MAX_WAIT, in seconds), so that a stale lock cannot hold up the app's job queue for ever."
+default_max_wait() = max(1.0, something(tryparse(Float64, get(ENV, "AIRFOIL_GPU_LOCK_MAX_WAIT", "3600")), 3600.0))
+
+"""    acquire!(what; dir, poll=default_poll(), report=60, io=stdout, max_wait=default_max_wait()) -> GPULock
 
 Take the GPU lock, waiting while another owner holds it. A GPU_WAIT line is printed on the first refusal, whenever the
 holder changes, and at least `report` s after the previous one. Registers an atexit hook that releases the lock if the
 process exits without calling `release!`."""
 function acquire!(what::AbstractString; dir::AbstractString=LOCK_DIR, poll::Real=default_poll(), report::Real=60,
-                  io::IO=stdout, max_wait::Real=Inf)
+                  io::IO=stdout, max_wait::Real=default_max_wait())
     owner = "Airfoil Lab low-speed CFD worker (app server job): $(what); pid $(getpid()); started $(utc_now())"
     t0 = time(); last_holder = ""; last_print = -Inf
     while true
@@ -67,7 +72,7 @@ function acquire!(what::AbstractString; dir::AbstractString=LOCK_DIR, poll::Real
             println(io, "GPU_WAIT,", replace(h, ',' => ';')); flush(io)
             last_holder = h; last_print = time()
         end
-        time() - t0 > max_wait && error("waited $(round(Int, time() - t0)) s for the GPU lock (held by $(holder(dir)))")
+        time() - t0 > max_wait && error("waited $(round(Int, time() - t0)) s for the GPU lock (held by $(holder(dir))). ", CPU_HINT)
         sleep(poll)
     end
 end
@@ -76,14 +81,14 @@ end
 
 With the lock held, run the solver's own GPU gate (PBCav.gpu_gate refuses while a julia process is on the GPU, e.g. the
 previous owner's process still exiting). While it refuses, print a GPU_WAIT line and retry every `poll` s; after `tries`
-refusals rethrow (the worker then exits and its atexit hook releases the lock)."""
+refusals fail with the gate's reason (the worker then exits and its atexit hook releases the lock)."""
 function gate_wait(gate; tries::Integer=10, poll::Real=60, io::IO=stdout)
     for attempt in 1:tries
         try
             return gate()
         catch err
-            attempt == tries && rethrow()
             msg = first(split(sprint(showerror, err), '\n'))
+            attempt == tries && error(msg, " ", CPU_HINT)
             println(io, "GPU_WAIT,the lock is ours but the solver's GPU gate refuses: ", replace(msg, ',' => ';')); flush(io)
             sleep(poll)
         end

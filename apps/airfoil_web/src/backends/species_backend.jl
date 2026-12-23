@@ -514,10 +514,7 @@ function _species_worker(cfg_path)
         eos_precision=Symbol(settings["cav_eos_precision"]),nut_density=Symbol(settings["cav_nut_density"]),
         reboud_n=settings["cav_reboud_n"],sst_correction_limit=settings["cav_sst_correction_limit"],trip_x,trip_width=settings["cav_trip_width"])
     steady=material=="air" && cfg["cav_air_mode"]=="steady"
-    line=Bool(get(cfg,"species_steady_line",false))
-    line && !steady && throw(ArgumentError("Species line-implicit acceleration requires steady air"))
-    workspace=steady ? CMeshCavSpecies.build_species_steady(c;line) : nothing
-    line && println("Species wall-normal line-implicit steady relaxation: on")
+    workspace=steady ? CMeshCavSpecies.build_species_steady(c) : nothing
     @printf("Conservative Species initialized on %s: %s, %s; %d cells; %s\n",
         cfg["gpu"] ? "GPU" : "CPU",material,domain,met.NI*met.NJ,steady ? "steady pseudo-time (no physical clock)" : "physical time")
     println("BOUNDARY: ",metadata["outer_boundary_condition"])
@@ -537,7 +534,7 @@ function _species_worker(cfg_path)
         CMeshCavSpecies.step_species_ka!(c,Float32(cfg["cfl"]);admission=:deferred)
     march=_species_march(cfg,c,steady,speed;advance!,sample)
     exported=_export_species_fields(c,built,cfg,march.steps,p_ref,speed)
-    meta=_species_result_meta(cfg,settings,metadata,c,tem,march,steady,line,trip_x,speed,a2m;cm_last=exported.cm)
+    meta=_species_result_meta(cfg,settings,metadata,c,tem,march,steady,trip_x,speed,a2m;cm_last=exported.cm)
     merge!(meta,Dict{String,Any}("mesh_node_x_sha256"=>xhash,"mesh_node_y_sha256"=>yhash,
         "mesh_cells"=>met.NI*met.NJ,"full_field_mesh_sha256"=>exported.field["mesh_sha256"]))
     open(joinpath(out,"result.toml"),"w") do io;TOML.print(io,meta);end
@@ -560,6 +557,8 @@ function _species_mass_residual(carriers,speed)
     (raw,worst,sqrt(squares/cells),net/(Float64(first(carriers).rho_inf)*speed))
 end
 
+include(joinpath(@__DIR__,"..","diagnostics","species_volume.jl"))
+
 """March a Species cache to the step limit, the requested physical time or the steady guard, and write
 iteration_history.csv. `advance!()` takes one accepted step of the cache `c` (one block, or the C+H pair);
 `sample()` returns `(raw, scaled, l2, mass_net, cl, cd, cm)` of the committed state."""
@@ -569,8 +568,9 @@ function _species_march(cfg,c,steady,speed;advance!,sample)
         residual_scaled_limit=cfg["mass_ceiling"],mass_net_limit=cfg["mass_net_limit"]))
     history=Dict{String,Any}[];elapsed=0.0;started=time();steps=0
     last=(raw=Inf32,scaled=Inf,l2=Inf,mass_net=Inf,cl=0.,cd=0.,cm=0.)
+    measure_vapor=!steady && get(cfg,"cav_fluid","")=="water"
     open(joinpath(cfg["outdir"],"iteration_history.csv"),"w") do io
-        println(io,"iteration,residual_linf,residual_scaled,residual_l2,cl,cd,cm,mass_net_frac,t_ctu")
+        println(io,"iteration,residual_linf,residual_scaled,residual_l2,cl,cd,cm,mass_net_frac,t_ctu",measure_vapor ? ",vapor_volume,phase_volume_closure" : "")
         for n in 1:cfg["steps"]
             advance!()
             steady || (elapsed=c.elapsed*speed)
@@ -580,7 +580,13 @@ function _species_march(cfg,c,steady,speed;advance!,sample)
                 push!(history,Dict{String,Any}("iteration"=>n,"residual_linf"=>last.raw,"residual_scaled"=>last.scaled,
                     "residual"=>last.scaled,"residual_l2"=>last.l2,"cl"=>Float64(last.cl),"cd"=>Float64(last.cd),
                     "cm"=>last.cm,"mass_net_frac"=>last.mass_net,"t_ctu"=>elapsed))
-                println(io,join((n,last.raw,last.scaled,last.l2,last.cl,last.cd,last.cm,last.mass_net,elapsed),','));flush(io)
+                if measure_vapor
+                    inventory=SpeciesVolume.inventory(c)
+                    history[end]["vapor_volume"]=inventory.volume
+                    history[end]["phase_volume_closure"]=inventory.closure
+                end
+                println(io,join((n,last.raw,last.scaled,last.l2,last.cl,last.cd,last.cm,last.mass_net,elapsed),','),
+                    measure_vapor ? string(",",inventory.volume,",",inventory.closure) : "");flush(io)
                 println("ITERATION,",join((n,cfg["steps"],last.scaled,last.raw,last.l2,last.cl,last.cd,last.mass_net),','));flush(stdout)
                 if !steady
                     @printf("PHYSICAL_TIME,%d,%.12g,%.12g,%.12g\n",n,elapsed,cfg["cav_duration_ctu"],Float64(s.last_global_dt)*speed)
@@ -600,7 +606,7 @@ end
 """The result.toml entries every Species worker writes: coefficients (the physical-time mean when the record
 qualifies), the residuals of the last sample, the guard, the realised model and the clock. `cm_last` is the moment
 of the exported final state. The caller adds the entries of its mesh (one block, or the C+H pair)."""
-function _species_result_meta(cfg,settings,metadata,c,tem,march,steady,line,trip_x,speed,a2m;cm_last)
+function _species_result_meta(cfg,settings,metadata,c,tem,march,steady,trip_x,speed,a2m;cm_last)
     material=cfg["cav_fluid"];domain=cfg["cav_domain"];last=march.last
     time_stats=steady ? Dict{String,Any}("available"=>false,"reason"=>"steady pseudo-time has no physical averaging clock") :
         _species_time_statistics(march.history;requested_duration_ctu=cfg["cav_duration_ctu"],
@@ -633,9 +639,7 @@ function _species_result_meta(cfg,settings,metadata,c,tem,march,steady,line,trip
             "rho_v_sat"=>Float64(tem.rho_v_sat),"a2l"=>Float64(tem.a2l),"lq"=>Float64(tem.lq),
             "kprod"=>Float64(tem.kprod),"kdest"=>Float64(tem.kdest)),
         "clock"=>steady ? "steady pseudo-time" : "physical time", "elapsed_ctu"=>march.elapsed,
-        "rans_acceleration"=>Bool(get(cfg,"rans_acceleration",false)),
-        "rans_acceleration_method"=>String(get(cfg,"rans_acceleration_method","standard")),
-        "species_steady_line"=>line,
+        "rans_acceleration_method"=>"standard",
         "wall_seconds"=>time()-march.started,
         "energy_model"=>material=="air" ? "isothermal air, no total-energy transport" : "barotropic liquid/vapour",
         "validation"=>"experimental shared-mesh Species backend; aerodynamic and stall parity unestablished")

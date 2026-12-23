@@ -6,6 +6,92 @@ The app uses the repository's solver `src/` and bundled `solvers/` sources. Save
 studies use their own folder for new results; unsaved studies and lookup records
 use the sibling private development directory (or `LUDWIG_PRIVATE_ROOT`).
 
+## Design search
+
+Open **Design** or follow **Design search** from the Workbench home page.
+Choose a NACA four-digit section, import a DAT or Lab NURBS definition, or use
+**Compare this section in Design** from the Airfoil step. The outline preview
+uses the same nominal geometry as the search. Set the chord in millimetres.
+Water uses knots and lift per metre of span. Air uses metres per second and
+section lift coefficient. Switching fluid resets the flow defaults, so check
+the speed, trip, density and viscosity before evaluating.
+
+Open **Geometry and search** to vary thickness, camber and flap angle.
+A zero variation holds that input fixed. The search compares the centre and
+both extremes of each range. The build tolerance varies the thickness again
+for each candidate. **Explore** starts once, **Design** starts twice and
+**Verify** starts three times. The engine can retry eligible failures. Inspect
+the recorded attempts, load error and pressure or transition margin for the
+limiting point. A failed, incomplete or uncertain point can exclude a shape.
+Stopping a search discards its unfinished ranking.
+
+The shortlist groups eligible designs within 2% of the lowest worst drag per
+metre. Treat them as tied at screening precision. JXfoil uses incompressible
+flow and matched lift here. A pressure margin screens the risk of cavitation.
+It cannot predict vapour volume, erosion, ventilation or full-boat performance.
+Numerical agreement alone cannot establish physical accuracy.
+
+Use **Use in Airfoil Lab** for the nominal coordinates. Copying Reynolds number
+and angle also turns off the angle sweep. Recheck Mach, trip, chord and solver
+settings. A fitted editable outline needs another analysis. Use DAT for the
+sampled coordinates or STEP for CAD. A saved Lab study includes the design
+brief. The Design JSON preserves the calculated snapshot and restores its
+inputs for a fresh run. The CSV includes rejected samples.
+
+**Recheck in JXfoil** copies a selected nominal outline into the Lab with the
+calculated angle, Reynolds number, Ncrit 9, zero Mach and the requested trips.
+The run checks the supplied angle. Compare its resulting lift with the required
+lift before using a pressure margin. The DAT importer normalizes coordinates,
+which can matter for deflected profiles.
+
+### Reviewing 2D results
+
+In Flow, choose **Prescribed trips** for a JXfoil case. When comparing with
+another solver, use **Apply both trips to JXfoil too** to request the same
+two locations. Each must be greater than zero and at most one chord. One
+leaves the face free. The explicit route starts each angle independently.
+A natural transition can occur earlier. The results list flags a transition
+later than requested by over 0.00001 chord. Coordinates and strip activity
+matter near the stagnation point. Default JXfoil runs keep their original
+natural transition and initialization behavior.
+
+In a compatible CFD sweep, **Reuse only qualified steady solutions** permits
+the previous angle to offer its saved state after a steady, qualified result
+with finite loads and positive drag. A failed, missing or transient point
+resets the next angle to a cold start. Existing worker checks can still
+refuse a checkpoint. Explicit first starts and cold Newton runs retain their
+own rules.
+
+In Results, **Check computed points** lists native status, diagnostic warnings
+and a CSV export. For steady flows the pressure integral over the shared
+sampled chord is compared with CL cos(alpha) + CD sin(alpha). Review a gap
+greater than the larger of 0.02 and 5% of the absolute normal coefficient.
+Shear, missing edges and sample spacing can contribute. A pressure curve needs
+eight finite samples per face, coverage from 0.02 to 0.98 chord, distinct
+abscissae and gaps at most 0.1 chord. A snapshot cannot verify a time mean.
+
+JXfoil's projected panels can contain inviscid fill. The separate viscous
+station check warns about limited coverage even when the plot is complete.
+XFOIL needs a fresh matching polar and 240 pressure records. Adjacent tied
+nose locations on an otherwise monotone contour retain their own pressures.
+For a two-block Species calculation, inspect the retry count, accepted steps,
+interface flux and mass balances as well as physical duration. These checks
+help identify suspect points. They do not certify convergence, stall,
+cavitation onset or agreement with measured data.
+
+For free-fluid Species water with a finite trailing edge, **Water time-step
+factor** adjusts the initial proposal relative to the source, viscous and
+SST limits. It accepts 0.5 to 1 and defaults to 0.99. If a run repeatedly
+shortens its steps, compare 0.90 at the same physical duration. The later
+stage checks remain active. Fewer attempts alone cannot establish a faster
+or more accurate solution.
+
+With no local catalog, the general search remains available. The optional
+catalog and its matching checksum live under the configured private root in
+`apps/airfoil_web/engineering/`. Local examples, reference measurements and
+stored range comparisons appear only when that catalog loads. Keep studies
+and exports containing local geometry or measurements private.
+
 ## Workflow
 
 Choose the **Solver** first. Its selector stays above the setup steps, and every
@@ -54,13 +140,16 @@ Compressible solver for a steady result).
 
 Options that earlier versions offered are gone from the page and the server:
 the mesh profile choice, the single-block base-fan (A+) topology, the base-face
-count, the uniform A+ profiles, the three research implicit methods and their
-settings, the coarse low-speed mesh and the explicit low-speed topology. A
-saved study or request that names one of them with the
+count, implicit residual smoothing, the choice of the eddy viscosity at a blunt
+base, the uniform A+ profiles, the three research implicit methods and their
+settings, the coarse low-speed mesh and the explicit low-speed topology. A run
+request that names one of them with the
 value the app now always uses (`cfd_te_topology="auto"`,
 `cfd_mesh="aplus_nested_refined"`, `lowspeed_topology="auto"`, a `false`
-switch) loads and the key is dropped. Any other value is refused with a message
-that names the key and the value; nothing is run as something else.
+switch) is accepted and the key is dropped. Any other value is refused with a
+message that names the key and the value; nothing is run as something else. A
+saved study always opens: options that are gone are left out of its setup, and
+the study's status line names them.
 
 The small **i** buttons open contextual help using the mouse or keyboard;
 controls also have hover tooltips. Help lists the steps above and opens the
@@ -168,59 +257,51 @@ The routes are `POST /api/airfoil/nurbs/fit`, `trailing-edge`, `apply` and
 `export`; `tools/tests/airfoil_nurbs.jl` checks the curve, the fits, the files
 and the routes.
 
-## Steady RANS acceleration
+## Low-speed steady solution
 
-The automatic low-speed steady path damps each nonlinear SST update with a
-factor of 0.5. This removes a diagnosed alternating turbulence iteration while
-retaining the same steady fixed point. Momentum and SST stopping limits remain
-1e-6 and 1e-7; nearly constant force coefficients alone do not pass the stop.
-The native reference driver retains its historical setting unless
-`PB_TURB_STEP_RELAX=0.5` is selected explicitly for a steady run.
+The low-speed solver reaches the steady flow in one of two ways, selected by
+**Solution method** in the Advanced group (request key `lowspeed_march`):
 
-C+H runs use SIMPLEC preconditioner factor 0.95. A matched GPU continuation
-from the same NACA4412 state reduced linear work and rejected steps compared
-with 0.8 while preserving matched-time coefficients to roundoff. This is a
-measured convergence setting, not an aerodynamic validation. The advanced
-API key `lowspeed_cpl_au` permits controlled comparisons.
+- **Steady mode** (`steady`, the default): coupled pseudo-steps with a local
+  step size, its own turbulence step and convergence acceleration, started from
+  the solution on the mesh with every second line where that mesh has at least
+  15,000 cells. Behind a blunt edge or a Gurney flap the step has a lower limit
+  of 0.3 of the edge or flap height over the flow speed, so that it does not
+  follow the vortex shedding.
+- **Time march** (`time`): the earlier backward-Euler march with a step of at
+  most 0.25 c/U, kept for comparison.
 
-Automatic clean and Gurney C+H runs use FGMRES restart 60 with at most 300
-iterations per linear solve. App sharp C and the native reference driver retain
-restart 30 and maximum 300. Matched frozen-system CPU and one-step GPU
-comparisons support the larger C+H subspace; each airfoil run still requires
-its own convergence assessment. The linear true-residual target, outer checks
-and strict steady limits remain unchanged. The restart uses more memory: at
-about 175,000 cells, the two Krylov basis arrays alone use about 485 MiB instead
-of 244 MiB.
+Both solve the same equations on the same mesh and stop at the same limits:
+1e-6 for momentum, 1e-7 for the turbulence equations and 1e-6 for the
+circulation. Nearly constant force coefficients alone do not pass the stop. On
+NACA 0012 at 14 degrees and Re 6 million (73,728 cells, same GPU) the steady
+mode took 134 s including the program start, and the time march 1,674 s; lift
+and drag agreed to seven digits. This is a measure of speed, not a validation.
 
-Advanced API keys `lowspeed_cpl_restart` (integer 1–120) and
-`lowspeed_cpl_maxit` (integer 1–10000) override these defaults. They are recorded
-in `input.toml` and the actual solver receipt, and retained as saved request
-overrides. API revision 26 advertises their bounds and per-route defaults in
-`lowspeed.krylov`; the current web client requires that revision for new runs.
-Exact native continuation requires matching settings and solver source.
+A steady solution need not exist near stall or behind a thick edge. The run
+then ends without a steady stop and says so.
 
-The Solver pane offers **Steady solution method** for compressible CFD and
-**Try steady RANS acceleration (experimental)** for pressure/Species cases.
-Acceleration is off by default and does not appear for physical-time,
-phase-change water, panel, or LBM runs. The case flow key is
-`rans_acceleration=true`; the selected method and its enabled state are saved
-in the solver's `input.toml` and result diagnostics.
+**Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
+normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard
+C+H mesh once more.
 
-| RANS route | Accelerated setting |
-| --- | --- |
-| Compressible single C block, CPU or GPU | j-line implicit residual smoothing (IRS-J); steady local pseudo-time only. |
-| Compressible C+H, CPU or GPU | IRS-J on both blocks. |
-| Low-speed sharp C and C+H | The pressure solver already uses implicit backward Euler. The option raises its requested pseudo-time ceiling from 0.25 to 0.5 c/U; nonlinear rejected steps are reduced and later regrown by the solver. |
-| Steady Species air | Wall-normal line-implicit relaxation. |
+Advanced API keys: `lowspeed_cpl_au` (preconditioner factor) and
+`lowspeed_cpl_restart` (1 to 120) apply to both methods. `lowspeed_cpl_maxit`
+(1 to 10000), `lowspeed_turb_step_relax` and `lowspeed_start` (`ramp` or
+`projection`, blunt edges only) belong to the time march: a request with one of
+them and no `lowspeed_march` is a time march, and the steady mode refuses them.
+A `lowspeed_` name that is not an option is refused as well. The values used are
+recorded in `input.toml` and in the solver's receipt.
 
-The setting changes convergence behavior, not the physical-time integrator or
-the convergence criteria. One-step and three-step smoke cases verify method
-selection and worker execution; they do not establish faster time to a
-converged solution. Compare residuals, force stability, rejected steps, wall
-time and final loads against the standard setting on the same mesh before
-using a result. On a low-speed C+H startup smoke case the 0.5 c/U request was
-reduced to 0.015625 c/U after five rejected trials, one more rejection than
-the 0.25 c/U control; the setting is particularly case dependent there.
+The page selects the GPU when the machine has one. An API request runs on the
+CPU unless it says `lowspeed_gpu=true`. A run on the GPU waits while another
+solver holds it, for at most an hour (`AIRFOIL_GPU_LOCK_MAX_WAIT`, in seconds);
+to go ahead on the CPU, cancel it and clear **Run on GPU**.
+
+In a sweep, an angle starts from the previous one only if that one passed its
+steady checks; `guarded_warm_start=false` offers any saved state.
+
+The former acceleration switch (`rans_acceleration`) is gone from every solver.
 
 ## Published comparison cases
 
@@ -237,17 +318,16 @@ burn-in). The section has a finite trailing edge, so these cases run on the
 two-block C+H mesh.
 
 The compressible C+H driver has three options beside its default (steady,
-fully turbulent SST, constant kinematic viscosity):
+fully turbulent SST, Sutherland air viscosity):
 
 - Prescribed trips (`trip_upper`, `trip_lower`, per side; 0 or the Native
   transition setting: none). Both SST productions are zero ahead of the trip
   station of each side, rise linearly over 0.02c and are unchanged behind it,
   as in the single-block solver. The strip block behind the base has no trip.
   The result records the trips applied and the surface faces they made laminar.
-- Viscosity law (`cfd_viscosity_model`): Sutherland or constant dynamic in the
-  gas stresses and heat flux and in the SST diffusion, blending functions and
-  wall omega. Residual smoothing (IRS-J) is available with constant kinematic
-  viscosity only.
+- Viscosity law (`cfd_viscosity_model`): constant dynamic in the gas stresses
+  and heat flux and in the SST diffusion, blending functions and wall omega, as
+  Sutherland is, or constant kinematic.
 - Physical time (`cfd_time_mode="physical"`): one global timestep for both
   blocks, started from the freestream. The run ends at `cfd_duration_ctu` or at
   the step limit; forces are sampled at least every `cfd_force_sample_dt_ctu`
@@ -365,21 +445,15 @@ of iteration-history updates. Final fields are retained even without convergence
 ## Steady solution methods
 
 For **Compressible CFD**, choose **Steady pseudo-time** and the **Steady
-solution method** in Solver settings. There are three: the standard explicit
-iteration, implicit residual smoothing (IRS-J, experimental; single C block and
-C+H, CPU or GPU) and Implicit Newton (CPU, development, below). The request key
-is `rans_method` with `standard`, `irsj` or `newton`; any other name is refused.
+solution method** in Solver settings. There are two: the standard explicit
+iteration and Implicit Newton (CPU, development, below). The request key is
+`rans_method` with `standard` or `newton`; any other name is refused.
 
 Diagnostics separates stable loads from settled equations. Full fields and
 surface Cp remain available after an incomplete run. Checked restart files
 require matching mesh, physical settings and solver source, including
 reconstruction, metrics and the velocity lattice; checkpoints without those
 source identities are refused and start cold.
-
-The pressure-based low-speed solver is already implicit. Its acceleration
-checkbox raises the requested pseudo-time ceiling while retaining automatic
-rejection and retry. A native steady stop is accepted only after final equation
-and mass-balance checks; stable coefficients alone do not make a run converged.
 
 ### Implicit Newton (CPU) on the marched mesh
 
@@ -408,12 +482,18 @@ whatever the GPU switch says.
   NACA four-digit sections have a finite trailing edge.
 - Start: cold at every angle, three mesh levels (every fourth node, every
   second node, all nodes). No checkpoint is read or written.
-- Steps: `cfd_steps` limits the fine level, at most 600 (the page sets 300);
+- Steps: `cfd_steps` limits the fine level, at most 600, the default;
   each coarse level takes at most 200.
 - Transition: forced trips on the surface (`trip_upper`, `trip_lower`, the
   app's defaults when absent); the strip behind a finite base has no trip.
-  Viscosity: Sutherland, constant dynamic or constant kinematic. Constant
+  Viscosity: Sutherland (the default), constant dynamic or constant kinematic. Constant
   kinematic is covered by the method's small tests only.
+- Face flux: the low-Mach kinetic flux `lowmach_shear` with shear floor 0.15 on
+  the fine level and 0.3 on the two coarse ones, which only provide its start.
+  The solver library's own default is the half-range flux; the app starts the
+  worker with the flux it names, and the worker refuses to run with another
+  one. `kinetic_flux` and `kinetic_shear_floor` are in `result.toml` and in the
+  point's diagnostics.
 - History: one row every second step with a single counter over the three
   levels. The plotted residual is the RMS continuity residual divided by the
   freestream density; `residual_l2` is the largest of the four flow-equation
@@ -421,16 +501,18 @@ whatever the GPU switch says.
   residuals (the march computes no maximum norm). `newton_history.csv` holds
   all six, the mesh level, the CFL and the linear iterations of every row.
   The history interval of the output settings does not thin these rows.
-- Status: a point is **completed** only when the march reports that CL and CD
-  settled on the fine level (relative span below 1e-4 over 20 steps); its stop
-  guard then reads `early_stop_eligible`. Otherwise the guard reads
-  `loads_not_settled` and the point is **not_converged**; its fields and
-  coefficients remain a saved diagnostic state. The six equation residuals are
-  recorded without qualified limits and do not enter the status.
+- Status: a point is **completed** only when, on the fine level, CL and CD have
+  settled (relative span below 1e-4 over 20 steps) and the largest of the four
+  flow-equation residuals has fallen below 1e-6 of its value on the freshly
+  initialised level (`newton_res_tol` in `result.toml`); its stop guard then
+  reads `early_stop_eligible`. Otherwise the guard reads `loads_not_settled` or,
+  with settled loads, `residual_above_limit`, and the point is
+  **not_converged**; its fields and coefficients remain a saved diagnostic
+  state. The two turbulence residuals are recorded and do not enter the status.
 - Files: one block writes the files of the single-block compressible points;
   two blocks write the files of the C+H points (`fields_blocks*.msgpack`,
   `field_C_full`, `field_H_full`, `wall_force_faces.csv`).
-- `LUDWIG_NEWTON_THREADS` limits the worker's threads (default: all).
+- `LUDWIG_NEWTON_THREADS` sets the worker's threads (default: one per physical core).
 
 ## Source layout
 
@@ -484,3 +566,15 @@ Run `julia tools/tests/lowspeed_native_cache.jl` for CPU component checks of all
 state arrays and diagnostics against direct/legacy loading, source invalidation,
 both actual worker loading prefixes and absence of CUDA loading. The small
 host workload is not an airfoil convergence or full GPU performance benchmark.
+
+## Solver evidence
+
+Open **Design → Solver evidence** or use `/airfoil-lab#evidence` to inspect installed comparisons. The optional local measurements live beside the design catalog in `engineering/evidence.json` with a companion `evidence.sha256`. Missing or unreadable local evidence leaves design tools available. Each comparison applies only to its stated section, solver, flow and measured quantity.
+
+For new points **Results → Operating limits** separates the native numerical result from agreement with available measurements. The point CSV records the decision, reasons and comparison differences. A review means check the reason before use. Screening means the numerical checks passed without a matching physical comparison. A comparison is local to the stated reference. Use repeat calculations at the required lift, grid and time resolution to decide whether small design differences matter.
+
+- Low-speed and panel forces use the 80-grit measured curve for the supported NACA 0012 case. Mach number, geometry, roughness and transition assumptions can differ. Pressure uses measured tap locations only. A peak between taps can be missed.
+- Steady transonic comparisons report upper-surface sonic recompression only when resolved. Review unresolved crossings, local pressure errors and changes with mesh refinement. Settled loads alone do not ensure small equation residuals.
+- Free-fluid water runs using the conservative Species solver now save vapor volume at the same times as the force record, summing physical cells across the blocks. Four equal time intervals in the averaging window are integrated with the actual step times. Review spread above 15% of mean volume. This screen stays separate from the existing force sampling qualification. A final pressure field is instantaneous.
+- Tunnel water results add a separate four-chord-time summary from the full inventory when the record covers at least 12 chord times with an integer cadence of at least 10 frames per chord time. For example, select 12 chord times and 120 frames. The final four intervals use the saved end-of-frame values. Missing ledgers, time mismatches and short histories remain visible. Pressure averages use the recorded wall stations when available.
+- The operating check never revises a native stop reason, replaces a missing measurement, or turns a nearby case into a validated range. Its thresholds are practical review triggers.

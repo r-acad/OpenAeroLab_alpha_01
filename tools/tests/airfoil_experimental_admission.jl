@@ -27,28 +27,31 @@ message(f)=try f();"" catch err;sprint(showerror,err) end
     end
 end
 
-@testset "Iteration methods: the three the page offers, nothing else" begin
-    @test B.RANSAcceleration.METHODS==("standard","irsj","newton")
+@testset "Iteration methods: the two the page offers, nothing else" begin
+    @test B.RANSAcceleration.METHODS==("standard","newton")
     health=A.AirfoilWire.decode(copy(A.app_handler(A.HTTP.Request("GET","/api/health")).body),:msgpack)
-    @test health["rans_methods"]==["standard","irsj","newton"]
-    for method in ("standard","irsj","newton")
+    @test health["rans_methods"]==["standard","newton"]
+    for method in ("standard","newton")
         @test A._validated_case(request(Dict("rans_method"=>method)))["flow"]["rans_method"]==method
     end
-    for method in ("line_implicit","jfnk_native","jfnk_krylov","unknown")
+    for method in ("irsj","line_implicit","jfnk_native","jfnk_krylov","unknown")
         text=message(()->A._validated_case(request(Dict("rans_method"=>method))))
-        @test occursin("rans_method must be one of standard, irsj, newton",text)&&occursin(method,text)
+        @test occursin("rans_method must be one of standard, newton",text)&&occursin(method,text)
     end
     cfg=Dict{String,Any}("steps"=>5000,"time_mode"=>"steady")
-    B.RANSAcceleration.configure_compressible!(cfg,Dict("rans_method"=>"irsj"))
-    @test cfg["irsj"]===true&&cfg["rans_acceleration"]===true&&!any(startswith("implicit_"),keys(cfg))
-    @test_throws ArgumentError B.RANSAcceleration.configure_compressible!(Dict{String,Any}("time_mode"=>"physical"),Dict("rans_method"=>"irsj"))
+    B.RANSAcceleration.configure_compressible!(cfg,Dict("rans_method"=>"newton"))
+    @test cfg["rans_method"]=="newton"&&cfg["rans_acceleration_method"]==B.RANSAcceleration.NEWTON_LABEL&&!any(startswith("implicit_"),keys(cfg))
+    @test_throws ArgumentError B.RANSAcceleration.configure_compressible!(Dict{String,Any}("time_mode"=>"physical"),Dict("rans_method"=>"newton"))
+    # the acceleration switch is gone: its off value loads, on is refused
+    @test !haskey(A._validated_case(request(Dict("rans_acceleration"=>false)))["flow"],"rans_acceleration")
+    @test occursin("no longer an option",message(()->A._validated_case(request(Dict("rans_acceleration"=>true)))))
 end
 
 @testset "Withdrawn options: the value the app now always uses loads, any other value is refused" begin
     plain=A._validated_case(request())["flow"]
     @test isempty(intersect(keys(plain),keys(A.REMOVED_FLOW_KEYS)))        # the server adds none of them
     for (key,value) in (("cfd_te_topology","auto"),("cfd_mesh","aplus_nested_refined"),("lowspeed_topology","auto"),
-                        ("cfd_irsj",false),("cfd_sfd_enabled",false),("lbm_wall_model",false))
+                        ("cfd_irsj",false),("cfd_sfd_enabled",false),("lbm_wall_model",false),("lowspeed_turb_mut_base","committed"))
         accepted=A._validated_case(request(Dict{String,Any}(key=>value)))
         @test !haskey(accepted["flow"],key)
         @test accepted["flow"]==plain
@@ -57,14 +60,14 @@ end
     for (key,value) in (("cfd_te_topology","aplus"),("cfd_mesh","aplus_uniform_quality"),("cfd_mesh","aplus_uniform_fixed"),
                         ("cfd_mesh","cavitation_aplus_farfield"),("cfd_mesh","legacy_sharp_cmesh"),("cfd_mesh","marched"),
                         ("cfd_n_base",4),("cfd_irsj",true),("cfd_sfd_enabled",true),("lbm_wall_model",true),
-                        ("lowspeed_topology","sharp"),("lowspeed_topology","ch_native"),
+                        ("lowspeed_topology","sharp"),("lowspeed_topology","ch_native"),("lowspeed_turb_mut_base","extrapolated"),
                         ("cfd_implicit_cfl",10.),("cfd_implicit_globalization","pseudo_transient"))
         text=message(()->A._validated_case(request(Dict{String,Any}(key=>value))))
         @test occursin("$key = $value is no longer an option of Airfoil Lab",text)
     end
     # A study round trip keeps a current request unchanged.
-    saved=A.JSON3.read(A.JSON3.write(A._clean(A._validated_case(request(Dict("rans_method"=>"irsj"))))),Dict{String,Any})
-    @test A._validated_case(saved)["flow"]["rans_method"]=="irsj"
+    saved=A.JSON3.read(A.JSON3.write(A._clean(A._validated_case(request(Dict("rans_method"=>"newton"))))),Dict{String,Any})
+    @test A._validated_case(saved)["flow"]["rans_method"]=="newton"
     @test message(()->A._validated_case(request(Dict("lowspeed_resolution"=>"demo");backends=["lowspeed"])))==
         "ArgumentError: lowspeed_resolution must be standard or fine (or smoke for tests)"
 end
@@ -99,7 +102,6 @@ end
     @test run(tunnel_air)=="ArgumentError: "*B.SPECIES_CH_TUNNEL_AIR
     @test run(steady_air)=="ArgumentError: "*B.SPECIES_CH_STEADY_AIR
     @test B.species_finite_edge_refusal(steady_air;run=false)===nothing
-    @test occursin("the C+H pair runs in physical time",run(merge(water,Dict("rans_acceleration"=>true))))
     @test occursin("cfd_n_foil sizes the single C block",run(merge(water,Dict("cfd_n_foil"=>128))))
     # The page states the same two refusals in the same words.
     page=read(joinpath(REPOSITORY,"apps","airfoil_web","static","scripts","app.js"),String)
@@ -111,8 +113,8 @@ end
     config(extra=Dict{String,Any}())=B._ch_transonic_config(naca,path,merge(naca["flow"],Dict{String,Any}("cfd_gpu"=>false),extra),4.,mktempdir(SCRATCH))
     # A request without the options is the driver's previous configuration: steady, constant kinematic, fully turbulent.
     plain=config()
-    @test (plain["time_mode"],plain["viscosity_model"],plain["transition_model"],plain["trip_upper"],plain["trip_lower"])==("steady","constant_kinematic","fully_turbulent",0.,0.)
-    @test plain["history_stride"]==25&&!haskey(plain,"duration_ctu")&&!haskey(plain,"freestream_temperature_k")
+    @test (plain["time_mode"],plain["viscosity_model"],plain["transition_model"],plain["trip_upper"],plain["trip_lower"])==("steady","sutherland","fully_turbulent",0.,0.)
+    @test plain["history_stride"]==25&&!haskey(plain,"duration_ctu")&&plain["freestream_temperature_k"]==288.15
     @test !B._ch_worker_settings(plain).physical
     # Trips are applied per side unless the request states the fully turbulent model, which records them as requested.
     tripped=config(Dict{String,Any}("trip_upper"=>.07,"trip_lower"=>.2))
@@ -127,18 +129,13 @@ end
     @test law["viscosity_model"]=="sutherland" && law["freestream_temperature_k"]==271.0 && B._ch_worker_settings(law).temperature_k==271.0
     @test config(Dict{String,Any}("cfd_viscosity_model"=>"constant_dynamic"))["viscosity_model"]=="constant_dynamic"
     @test occursin("must be constant_kinematic, sutherland, or constant_dynamic",message(()->config(Dict{String,Any}("cfd_viscosity_model"=>"power_law"))))
-    # IRS-J forms its coefficient with a constant kinematic viscosity: refused with a law, by the app and by the worker.
-    @test occursin("constant kinematic viscosity only",message(()->config(Dict{String,Any}("cfd_viscosity_model"=>"sutherland","rans_method"=>"irsj"))))
-    @test occursin("IRS-J",message(()->B._ch_worker_settings(merge(law,Dict{String,Any}("irsj"=>true)))))
     # Physical time: its duration settings travel, smart stop is off, and the steady accelerations are refused.
     timed=config(Dict{String,Any}("cfd_time_mode"=>"physical","cfd_duration_ctu"=>40.,"cfd_burnin_ctu"=>10.,"cfd_block_ctu"=>2.))
     @test (timed["time_mode"],timed["duration_ctu"],timed["burnin_ctu"],timed["block_ctu"],timed["force_sample_dt_ctu"],timed["auto_stop"],timed["history_stride"])==("physical",40.,10.,2.,.1,false,400)
     settings=B._ch_worker_settings(timed)
-    @test settings.physical && settings.duration_ctu==40.0 && settings.burnin_ctu==10.0 && !settings.irsj
+    @test settings.physical && settings.duration_ctu==40.0 && settings.burnin_ctu==10.0
     @test occursin("Burn-in",message(()->config(Dict{String,Any}("cfd_time_mode"=>"physical","cfd_duration_ctu"=>5.,"cfd_burnin_ctu"=>5.))))
-    @test occursin("steady",message(()->config(Dict{String,Any}("cfd_time_mode"=>"physical","rans_method"=>"irsj"))))
-    @test occursin("steady pseudo-time only",message(()->config(Dict{String,Any}("cfd_time_mode"=>"physical","rans_acceleration"=>true))))
-    @test occursin("steady pseudo-time only",message(()->B._ch_worker_settings(merge(timed,Dict{String,Any}("irsj"=>true)))))
+    @test occursin("steady",message(()->config(Dict{String,Any}("cfd_time_mode"=>"physical","rans_method"=>"newton"))))
     @test occursin("trip locations",message(()->B._ch_worker_settings(merge(plain,Dict{String,Any}("trip_upper"=>1.5)))))
     @test occursin("time_mode",message(()->B._ch_worker_settings(merge(plain,Dict{String,Any}("time_mode"=>"dual")))))
 end
@@ -165,7 +162,7 @@ end
         @test (cfg["trip_upper"],cfg["trip_lower"],cfg["transition_model"])==(.07,.07,"prescribed_trips")
         @test cfg["viscosity_model"]=="sutherland"&&cfg["freestream_temperature_k"]==271.
         @test cfg["time_mode"]==(item["unsteady"] ? "physical" : "steady")&&cfg["mach"]==.73&&cfg["reynolds"]==3e6&&cfg["resolution"]=="fine"
-        item["unsteady"] && @test (cfg["duration_ctu"],cfg["burnin_ctu"],cfg["auto_stop"],cfg["irsj"])==(100.,20.,false,false)
+        item["unsteady"] && @test (cfg["duration_ctu"],cfg["burnin_ctu"],cfg["auto_stop"])==(100.,20.,false)
         @test B._ch_worker_settings(cfg).physical==item["unsteady"]
     end
     for preset in A.CavitationReferences.catalog()

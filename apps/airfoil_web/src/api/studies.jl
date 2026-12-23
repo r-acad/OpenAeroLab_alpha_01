@@ -87,12 +87,17 @@ function _study_result_link(value)
     Dict("job_id"=>id,"directory"=>directory,"url"=>"/api/jobs/$id")
 end
 
-function _study_validate_document(document)
+function _study_validate_document(document; notes=nothing)      # notes: a vector, when an older study is opened (server.jl, _retire_saved_options!)
     document isa AbstractDict && get(document,"schema","") == AIRFOIL_STUDY_SCHEMA ||
         throw(ArgumentError("This is not an Airfoil Lab study. Open Aero Lab studies in Aero Lab."))
     get(document,"version",0) == 1 || throw(ArgumentError("Unsupported Airfoil study version"))
     request = get(document,"request",nothing)
     request isa AbstractDict || throw(ArgumentError("Study has no analysis setup"))
+    if notes !== nothing && get(request,"flow",nothing) isa AbstractDict
+        flow = Dict{String,Any}(String(k)=>v for (k,v) in pairs(request["flow"])); names = get(request,"backends",nothing)
+        append!(notes,_retire_saved_options!(flow,names isa AbstractVector ? names : []))
+        request = merge(request,Dict("flow"=>flow))
+    end
     geometry = get(document,"geometry",nothing)
     geometry isa AbstractDict || throw(ArgumentError("Study has no embedded source geometry"))
     coordinates = AirfoilJXBackend.study_coordinates(geometry)
@@ -123,12 +128,12 @@ function _study_load(path)
     filesize(path)<=AIRFOIL_STUDY_LIMIT || throw(ArgumentError("Study exceeds 8 MB"))
     bytes = read(path)
     etag = bytes2hex(sha256(bytes))
-    document = _study_validate_document(JSON3.read(String(bytes),Dict{String,Any}))
+    notes = String[]; document = _study_validate_document(JSON3.read(String(bytes),Dict{String,Any});notes)
     link = document["results"]
     available = link !== nothing && (_get_job(link["job_id"]) !== nothing || isfile(joinpath(_safe_job_dir(link["job_id"]),JOB_RECORD_FILE)))
     _study_remember(path,document)
     Dict("ok"=>true,"path"=>path,"etag"=>etag,"study"=>document,"results_available"=>available,
-        "message"=>link !== nothing && !available ? "Setup loaded. Linked results are missing from this installation; no analysis was started. Results location: $(link["directory"])" : "Study loaded")
+        "notes"=>notes,"message"=>join(vcat(link !== nothing && !available ? "Setup loaded. Linked results are missing from this installation; no analysis was started. Results location: $(link["directory"])" : "Study loaded",notes)," · "))
 end
 
 function _study_save(data)

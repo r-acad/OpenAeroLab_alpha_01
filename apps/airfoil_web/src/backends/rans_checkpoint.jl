@@ -8,7 +8,7 @@ const RANS_RESTART_FIELDS = (:rho, :ux, :uy, :T, :tk, :tom, :nut, :tnl)
 
 function _rans_restart_identity(cfg, mesh_path, topology)
     keys = ("mach", "reynolds", "time_mode", "viscosity_model", "mesh_mode",
-            "trip_upper", "trip_lower", "fully_turbulent", "irsj",
+            "trip_upper", "trip_lower", "fully_turbulent",
             "sst_wall_metric_correction", "sst_nonorth_correction",
             "refresh_flow_bc_before_sst", "characteristic_i_outlet",
             "rk_weight_closure", "tu_inf", "mu_t_ratio", "freestream_temperature_k")

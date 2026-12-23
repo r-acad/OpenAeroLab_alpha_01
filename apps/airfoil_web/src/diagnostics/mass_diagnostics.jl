@@ -142,7 +142,7 @@ the flow state remains Float32 in both cases.
 """
 function assess_peak_dynamics(i::Integer,j::Integer,a::NamedTuple;
                               g::Integer,cfl::Real,nu_lam::Real,sst::Bool,
-                              irsj::Bool,sfd::Bool,sfd_alpha::Real,sfd_chi::Real,
+                              sfd::Bool,sfd_alpha::Real,sfd_chi::Real,
                               viscosity_model::AbstractString="constant_kinematic",
                               rho_inf::Real=1.0,sutherland_ratio::Real=0.0)
     ia=i+g; ja=j+g
@@ -169,8 +169,8 @@ function assess_peak_dynamics(i::Integer,j::Integer,a::NamedTuple;
         Float64(nu_lam)
     end
     nueff=nu_molecular+(sst ? Float64(a.nut[ia,ja]) : 0.0)
-    acoustic=Float64(cfl)*volume/max(irsj ? lami : lami+lamj,1e-30)
-    dn=volume/max(irsj ? max(siw,sie) : max(siw,sie,sjs,sjn),1e-30)
+    acoustic=Float64(cfl)*volume/max(lami+lamj,1e-30)
+    dn=volume/max(max(siw,sie,sjs,sjn),1e-30)
     viscous=nueff > 0 ? 0.2dn^2/nueff : Inf
     actual=Float64(a.dtf[i,j])
     filter_type=eltype(a.sb_r)

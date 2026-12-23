@@ -39,7 +39,7 @@ const NEWTON_FLOW=Dict{String,Any}("rans_method"=>"newton")
     R=B.RANSAcceleration
     @test "newton" in R.METHODS
     cfg=R.configure_compressible!(Dict{String,Any}("steps"=>300,"time_mode"=>"steady"),Dict("rans_method"=>"newton"))
-    @test cfg["rans_method"]=="newton"&&cfg["rans_acceleration_method"]==R.NEWTON_LABEL&&!cfg["irsj"]
+    @test cfg["rans_method"]=="newton"&&cfg["rans_acceleration_method"]==R.NEWTON_LABEL
     @test !haskey(cfg,"implicit_cfl")&&!haskey(cfg,"sfd_start")
     @test_throws ArgumentError R.configure_compressible!(Dict{String,Any}("steps"=>300,"time_mode"=>"physical"),Dict("rans_method"=>"newton"))
     @test_throws ArgumentError R.configure_compressible!(Dict{String,Any}("steps"=>300,"time_mode"=>"steady"),Dict("rans_method"=>"newton");coupled=true)
@@ -58,9 +58,8 @@ end
     # a study saved by the earlier page (the method with its mesh name) still loads; the name is dropped
     @test !haskey(A._validated_case(request(Dict("rans_method"=>"newton","cfd_mesh"=>"marched")))["flow"],"cfd_mesh")
     # the marched mesh cannot be asked for with another method
-    for method in ("standard","irsj")
-        @test occursin("cfd_mesh = marched is no longer an option",message(()->A._validated_case(request(Dict("rans_method"=>method,"cfd_mesh"=>"marched")))))
-    end
+    @test occursin("cfd_mesh = marched is no longer an option",message(()->A._validated_case(request(Dict("rans_method"=>"standard","cfd_mesh"=>"marched")))))
+    @test_throws ArgumentError A._validated_case(request(Dict("rans_method"=>"irsj")))     # removed method, 23 Dec 2026
     @test_throws ArgumentError A._validated_case(request(merge(NEWTON_FLOW,Dict("cfd_time_mode"=>"physical"))))
     @test_throws ArgumentError A._validated_case(request(NEWTON_FLOW;backends=["lowspeed"]))
     @test_throws ArgumentError A._validated_case(request(NEWTON_FLOW;backends=["transonic","cavitation"]))
@@ -95,6 +94,28 @@ end
     @test cfg["newton_load_tol"]==[1e-3,3e-4,1e-4]&&cfg["newton_window"]==[10,15,20]
     @test cfg["newton_lintol"]==.3&&cfg["newton_maxit"]==60&&cfg["newton_growth"]==1.5
     @test cfg["newton_every"]==2&&cfg["newton_vortex_relax"]==.3
+    # the face flux and the residual limit are named, and the worker process is started with that flux whatever the
+    # server's own environment holds
+    @test cfg["newton_kinetic_flux"]=="lowmach_shear"&&cfg["newton_kinetic_shear_floor"]==.15&&cfg["newton_res_tol"]==1e-6
+    @test cfg["newton_kinetic_shear_floor_levels"]==[.3,.3,.15]              # the last level's floor is the fine mesh's
+    withenv("LUDWIG_KINETIC_FLUX"=>"roe","LUDWIG_KINETIC_SHEAR_FLOOR"=>"0.7","LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS"=>"1,1,0.3",
+            "LUDWIG_KINETIC_ENTROPY_FLOOR"=>"0.5") do
+        show_env="for k in sort!(filter(startswith(\"LUDWIG_KINETIC\"),collect(keys(ENV))));print(k,'=',ENV[k],';');end"
+        child=addenv(`$(joinpath(Sys.BINDIR,Base.julia_exename())) --startup-file=no -e $show_env`,B._newton_solver_environment(cfg)...)
+        @test read(child,String)=="LUDWIG_KINETIC_FLUX=lowmach_shear;LUDWIG_KINETIC_SHEAR_FLOOR=0.15;LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS=0.3,0.3,0.15;"
+    end
+    @test Dict(B._newton_solver_environment(merge(cfg,Dict("newton_kinetic_flux"=>"half_range"))))["LUDWIG_KINETIC_FLUX"]==""
+    # the worker refuses another flux than the one its input names
+    loaded(;name="lowmach_shear",floor=.15,levels=[.3,.3,.15],entropy=-1.)=(;kinetic_flux_name=()->name,KINETIC_SHEAR_FLOOR=floor,
+        KINETIC_SHEAR_FLOOR_SCHEDULED=!isempty(levels),KINETIC_SHEAR_FLOOR_LEVELS=levels,KINETIC_ENTROPY_FLOOR=entropy)
+    @test B._newton_loaded_flux(loaded(),cfg)==(name="lowmach_shear",shear_floor=.15,shear_floor_levels=[.3,.3,.15])
+    one_floor=merge(cfg,Dict("newton_kinetic_shear_floor_levels"=>[.15,.15,.15]))
+    @test B._newton_loaded_flux(loaded(levels=Float64[]),one_floor).shear_floor_levels==[.15,.15,.15]
+    @test occursin("asks for the face flux lowmach_shear with shear floors 0.3, 0.3, 0.15 on its 3 levels (0.15 on the fine one); this process has loaded half_range with shear floors 0.3, 0.3, 0.3",
+        message(()->B._newton_loaded_flux(loaded(name="half_range",floor=.3,levels=Float64[]),cfg)))
+    for other in (loaded(name="roe"),loaded(levels=Float64[]),loaded(levels=[1.,1.,.15]),loaded(levels=[.3,.3,.3]),loaded(levels=[.3,.15]),loaded(entropy=.5))
+        @test_throws ArgumentError B._newton_loaded_flux(other,cfg)
+    end
     @test cfg["limiter"]=="venkat_chord"&&cfg["limiter_smooth_coefficient"]==.2
     @test cfg["tu_inf"]==.001&&cfg["mu_t_ratio"]==.1
     @test cfg["trip_upper"]==.03&&cfg["trip_lower"]==.05&&!cfg["fully_turbulent"]     # the app's defaults
@@ -106,7 +127,7 @@ end
     @test parsed["gpu"]===false&&parsed["newton_nsteps"]==[200,200,600]&&parsed["newton_load_tol"]==[1e-3,3e-4,1e-4]
 
     without_steps=delete!(copy(flow),"cfd_steps")
-    @test B._newton_config(SHARP_CASE,SHARP,without_steps,2.,DIR)["newton_nsteps"]==[200,200,300]
+    @test B._newton_config(SHARP_CASE,SHARP,without_steps,2.,DIR)["newton_nsteps"]==[200,200,600]
     @test B._newton_config(SHARP_CASE,SHARP,merge(flow,Dict("cfd_steps"=>150)),2.,DIR)["newton_nsteps"]==[200,200,150]
     for (resolution,sizes) in (("standard",(768,128,96)),("fine",(1152,192,128)),("very_fine",(1536,256,160)))
         c=B._newton_config(SHARP_CASE,SHARP,merge(flow,Dict("cfd_resolution"=>resolution)),2.,DIR)
@@ -125,6 +146,7 @@ end
     # topology from the section after the app's conditioning
     naca=B._newton_config(NACA_CASE,SHARP,flow,2.,DIR)        # the equation NACA sections have a finite trailing edge
     @test naca["newton_topology"]=="c_plus_h"&&naca["naca4_code"]==12&&naca["cfd_te_gap"]>1e-3
+    @test naca["newton_kinetic_flux"]=="lowmach_shear"&&naca["newton_kinetic_shear_floor"]==.15&&naca["newton_res_tol"]==1e-6
     thick=B._newton_config(SHARP_CASE,SHARP,merge(flow,Dict("cfd_te_thickness"=>.005)),2.,DIR)
     @test thick["newton_topology"]=="c_plus_h"&&thick["cfd_te_thickness"]==.005&&isapprox(thick["cfd_te_gap"],.005;atol=1e-9)
     # every point starts cold; an offered checkpoint is recorded, not used
@@ -207,15 +229,19 @@ end
         Set((hn[i,kk],hn[i+1,kk],hn[i,kk+1],hn[i+1,kk+1]))==Set((X[k,j],X[k+1,j],X[k,j+1],X[k+1,j+1]))
     end for k in 1:nw,j in 1:ns)
 
-    # a point is eligible only when the march reports settled loads on the fine level
-    settled=B._newton_guard(true;steps=120,budget=300,load_tol=1e-4,window=20)
-    open_=B._newton_guard(false;steps=300,budget=300,load_tol=1e-4,window=20)
-    @test settled["status"]=="early_stop_eligible"&&settled["early_stop_eligible"]&&settled["stopped_early"]&&settled["termination"]=="loads_settled"
+    # a point is eligible only when the march reports settled loads and a flow residual below its limit on the fine level
+    guard(converged;kw...)=B._newton_guard(converged;budget=300,load_tol=1e-4,window=20,res_tol=1e-6,kw...)
+    settled=guard(true;loads_settled=true,residual=8e-8,steps=120)
+    open_=guard(false;loads_settled=false,residual=3e-3,steps=300)
+    high=guard(false;loads_settled=true,residual=4e-6,steps=300)
+    @test settled["status"]=="early_stop_eligible"&&settled["early_stop_eligible"]&&settled["stopped_early"]&&settled["termination"]=="converged"
     @test open_["status"]=="loads_not_settled"&&!open_["early_stop_eligible"]&&!open_["stopped_early"]&&open_["termination"]=="iteration_limit"
+    @test high["status"]=="residual_above_limit"&&!high["early_stop_eligible"]&&high["loads_settled"]&&high["termination"]=="iteration_limit"
+    @test high["flow_residual_over_cold"]==4e-6&&high["flow_residual_limit"]==1e-6&&occursin("4e-06 of its cold value",high["reason"])
     # the job outcome follows the point status the march reported
     point(status,guard)=Dict{String,Any}("backend"=>"transonic","status"=>status,"cl"=>.3,"cd"=>.01,
         "diagnostics"=>Dict{String,Any}("rans_method"=>"newton","time_mode"=>"steady","convergence_guard"=>guard))
-    done=point("completed",settled);unfinished=point("not_converged",open_)
+    done=point("completed",settled)
     @test A._point_outcome([done])[1]=="completed"
-    @test A._point_outcome([unfinished])[1]!="completed"
+    @test all(g->A._point_outcome([point("not_converged",g)])[1]!="completed",(open_,high))
 end

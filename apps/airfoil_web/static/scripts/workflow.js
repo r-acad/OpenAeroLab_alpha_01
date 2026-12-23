@@ -72,6 +72,9 @@
     const button=buttons.find(node=>node.dataset.workflowTarget===name),panel=panels[name];
     if(!button||!usable(button)||!panel)return;
     selected=name;
+    document.body.classList.toggle("show-engineering",name==="engineering");
+    if(name==="engineering")window.SectionEngineering?.open();
+    else if(window.SectionEngineering)window.dispatchEvent(new Event("resize"));
     for(const [key,node] of Object.entries(panels))node.hidden=key!==name;
     for(const node of buttons){const active=node===button;node.classList.toggle("is-active",active);node.setAttribute("aria-selected",String(active));node.tabIndex=active?0:-1;}
     $("airfoil-parameter-title").textContent=panel.dataset.parameterTitle||name;
@@ -115,13 +118,9 @@
     for(const id of ["create-mesh","create-mesh-step"])$(id).hidden=!meshed;
     field("preview-resolution").hidden=!(gas||cav)||underwater;
     field("lowspeed-resolution").hidden=!low;
-    // On a sharp trailing edge the low-speed Fine mesh is the Standard mesh (the same generator settings): it is offered
-    // where it changes the mesh, on C+H.
     for(const option of el["lowspeed-resolution"].options)if(option.value==="fine"){
-      option.hidden=!lowCh&&el["lowspeed-resolution"].value!=="fine";
-      option.textContent=lowCh?"Fine (four times the cells, slower)":"Fine (the Standard mesh on a sharp trailing edge)";
+      option.textContent=lowCh?"Fine (four times the cells, slower)":"Fine (1.7 times the cells, thinner wall cells)";
     }
-    for(const id of ["lowspeed-start","lowspeed-mut-base"])field(id).hidden=!lowCh;
     field("trailing-edge-thickness").hidden=!(gas||cav);
     field("gurney-refine").hidden=!low||!$("gurney-enabled").checked;
     const streamline=field("streamline-align");

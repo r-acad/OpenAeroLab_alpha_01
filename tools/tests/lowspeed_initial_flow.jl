@@ -150,22 +150,31 @@ end
         const INITIAL_TEST_WARMS=Any[]
         const INITIAL_TEST_REQUIRED=Bool[]
         const INITIAL_TEST_REFUSE=Ref(false)
+        const INITIAL_TEST_CONVERGED=Ref(true)
         function _lowspeed_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;warm_required::Bool=false)
             push!(INITIAL_TEST_WARMS,warmdir)
             push!(INITIAL_TEST_REQUIRED,warm_required)
             write(joinpath(dir,"state_checkpoint.jls"),"generated fake fixture")
-            Dict{String,Any}("status"=>"completed","alpha_deg"=>alpha,
-                "diagnostics"=>Dict("warm_start_source"=>INITIAL_TEST_REFUSE[] ? "" : joinpath(warmdir,"state_checkpoint.jls")))
+            used=INITIAL_TEST_REFUSE[]||warmdir===nothing ? "" : joinpath(warmdir,"state_checkpoint.jls")
+            Dict{String,Any}("status"=>"completed","alpha_deg"=>alpha,"cl"=>1.0,"cd"=>0.01,"cm"=>0.0,
+                "diagnostics"=>Dict{String,Any}("warm_start_source"=>used,"time_mode"=>"steady",
+                    "convergence_guard"=>Dict("status"=>INITIAL_TEST_CONVERGED[] ? "solver_steady_stop" : "not_converged"),
+                    "steady_assessment"=>Dict("converged"=>INITIAL_TEST_CONVERGED[])))
         end
     end
     f=fixture_job();firstdir=joinpath(f.root,"lowspeed","002_alpha_+12.000")
     case=A._validated_case(request());case["airfoil"]["path"]=f.path;case["alphas"]=[12.,13.]
     case["sweep"]=Dict("enabled"=>true,"start"=>12.,"stop"=>13.,"step"=>1.)
-    output=B.run_case(case,"lowspeed",mktempdir(SCRATCH);initial_warmdir=firstdir)
-    @test length(output["points"])==2
-    @test B.INITIAL_TEST_WARMS[1]==firstdir
-    @test basename(B.INITIAL_TEST_WARMS[2])=="001_alpha_+12.000"
-    @test B.INITIAL_TEST_REQUIRED==[true,false]
+    # (converged first point, guarded_warm_start in the request or not) => is its state offered to the second angle?
+    for (converged,guard,offered) in ((true,nothing,true),(false,nothing,false),(false,false,true))
+        empty!(B.INITIAL_TEST_WARMS);empty!(B.INITIAL_TEST_REQUIRED);B.INITIAL_TEST_CONVERGED[]=converged
+        guard===nothing ? delete!(case["flow"],"guarded_warm_start") : (case["flow"]["guarded_warm_start"]=guard)
+        output=B.run_case(case,"lowspeed",mktempdir(SCRATCH);initial_warmdir=firstdir)
+        @test length(output["points"])==2
+        @test B.INITIAL_TEST_WARMS[1]==firstdir
+        @test offered ? basename(B.INITIAL_TEST_WARMS[2])=="001_alpha_+12.000" : B.INITIAL_TEST_WARMS[2]===nothing
+        @test B.INITIAL_TEST_REQUIRED==[true,false]
+    end
     empty!(B.INITIAL_TEST_WARMS);B.INITIAL_TEST_REFUSE[]=true
     err=try B.run_case(case,"lowspeed",mktempdir(SCRATCH);initial_warmdir=firstdir);nothing catch e;e end
     @test err isa ArgumentError

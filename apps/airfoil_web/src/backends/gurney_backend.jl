@@ -119,5 +119,5 @@ gurney_capabilities() = Dict{String,Any}("available"=>true, "version"=>AirfoilGu
     "gate"=>"the solver refuses a plate outside the mesh's admitted range of h (on the demo mesh of NACA 0012: 5.75e-4 to 0.0726 c one side, 1.15e-3 to 0.145 c symmetric); the range for the current mesh is returned by Create mesh",
     "backends"=>Dict("xfoil"=>GURNEY_PANEL_LABEL, "jxfoil"=>GURNEY_PANEL_LABEL,
         "transonic"=>"refused: the baffle exists only in the low-speed solver",
-        "lowspeed"=>"PBCav C+H free-air mesh, the plate a baffle (snapshot $(basename(LOWSPEED_PINS["s1028"].snapshot)), $(LOWSPEED_PINS["s1028"].commit)); ramp start, PB_TURB_MUT_BASE=committed",
+        "lowspeed"=>"PBCav C+H free-air mesh, the plate a baffle ($(basename(LOWSPEED_PIN.snapshot)), $(LOWSPEED_PIN.commit)); steady mode from a lifting start",
         "cavitation"=>"refused: the Species driver builds its own mesh"))

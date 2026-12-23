@@ -437,7 +437,6 @@ function restore!(p,saved,old_dt)
 end
 
 function step!(p::CoupledPair,cfl::Real;max_dt::Real=Inf,max_retries::Int=6,stage_observer=nothing)
-    p.c.solver.irsj==0 && p.h.solver.irsj==0 || throw(ArgumentError("IRS-J is a steady pseudo-time option; the physical step refuses it"))
     admit(p);isfinite(cfl) && 0<cfl<=.5 && max_dt>0 || throw(ArgumentError("Invalid physical clock setting"))
     saved=backup(p);old_dt=(p.c.solver.last_global_dt,p.h.solver.last_global_dt);limit=Float64(max_dt);attempted_dt=NaN
     for retry in 0:max_retries

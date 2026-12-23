@@ -38,8 +38,6 @@ function _species_ch_config(case,path,flow,alpha,dir)
     refusal=species_finite_edge_refusal(flow)
     refusal===nothing || throw(ArgumentError(refusal))
     streamline_enabled(flow) && throw(ArgumentError("Streamline alignment is an option of the compressible and low-speed C+H runs; the Species C+H run uses the unaligned mesh."))
-    _boolean(flow,"rans_acceleration",false) && throw(ArgumentError(
-        "RANS acceleration is the steady Species air iteration on one C block; the C+H pair runs in physical time."))
     resolution=String(_get(flow,"cfd_resolution","standard"))
     resolution in ("standard","fine","very_fine") || throw(ArgumentError("cfd_resolution must be standard, fine, or very_fine"))
     for key in ("cfd_n_foil","cfd_n_wake","cfd_n_normal")
