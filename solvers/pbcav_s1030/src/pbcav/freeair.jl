@@ -274,6 +274,10 @@ function kutta_circulation(m::PBMesh, bc::BCSet, cfg, fs::FreeStream; work, nk::
     (1 <= nk <= m.NIW) || throw(ArgumentError("kutta_circulation: 1 <= nk <= NIW required (got $nk)"))
     cell(i, j) = (i - 1)*m.NJ + j
     pr = [(cell(m.NIW + m.NIF + n, 1), cell(m.NIW + 1 - n, 1)) for n in 1:nk]   # upper and lower cell of the n-th cut face
+    _smooth_wake_circulation(m, bc, cfg, fs, pr; work, prestart)
+end
+"The circulation that makes the velocity equal in the two cells of every pair of `pr` (least squares), and the largest jump at 0 and at it."
+function _smooth_wake_circulation(m::PBMesh, bc::BCSet, cfg, fs::FreeStream, pr; work, prestart=nothing)
     s = allocate_state(m; backend=cfg.backend)
     take() = (u = _host(lev(s.ux, 1)); v = _host(lev(s.uy, 1)); ([u[a] - u[b] for (a, b) in pr], [v[a] - v[b] for (a, b) in pr]))
     vortex_projection_start!(s, m, bc, cfg, fs, 0.0; work, prestart); du0, dv0 = take()
@@ -706,7 +710,7 @@ in PB_OUT_DIR (OMEGA_BOUND_HISTORY_HEADER; loads_history.csv is unchanged); at t
 omega_bound_final_max_cut_over_Q, omega_bound_final_at) and in one line PB FREEAIR OMEGA BOUND with the cut cells. Laminar,
 nothing new is printed; under SST with the bound unable to act the summary line says omega_bound=0 or omega_bound=unsplit(b).
 """
-function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU())
+function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU(), blocks=nothing, baffle=nothing)
     output_dir=k["PB_OUT_DIR"]
     if !isempty(get(k,"PB_RESTART","")) && !isempty(output_dir) &&
             any(name->isfile(joinpath(output_dir,name)),("loads_history.csv","omega_bound_history.csv","surface.csv","baffle.csv"))
@@ -736,9 +740,13 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU())
                        ramp.r0, ramp.T)
     elseif get(k, "PB_START", :projection) === :kutta    # W6: the lifting potential start (opt-in)
         w = pbwork(m, bc, cfg)
-        G0, j0, jG = kutta_circulation(m, bc, cfg, fs; work=w)
-        kut = @sprintf(", start kutta: G_K %.6f (potential C_L %.5f), trailing-edge velocity jump %.4e -> %.4e", G0,
-                       2G0/(fs.U*fs.chord), j0, jG)
+        if get(k, "PB_MARCH", :time) === :steady && bluff_height(m) > 0      # a base or a flap (steady_march.jl)
+            G0 = lifting_circulation(m, bc, cfg, fs; work=w); kut = @sprintf(", lifting start behind a blunt edge: G %.6f (potential C_L %.5f)", G0, 2G0/(fs.U*fs.chord))
+        else
+            G0, j0, jG = kutta_circulation(m, bc, cfg, fs; work=w)
+            kut = @sprintf(", start kutta: G_K %.6f (potential C_L %.5f), trailing-edge velocity jump %.4e -> %.4e", G0,
+                           2G0/(fs.U*fs.chord), j0, jG)
+        end
         ps = vortex_projection_start!(st, m, bc, cfg, fs, G0; work=w)
         # the far field the run starts from: with the point vortex its G is G_K (pv.G below), without it the uniform freestream
         k["PB_VORTEX"] === :point || set_farfield!(bc, m, fs, 0.0; backend)
@@ -775,8 +783,19 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU())
                                                n > 0 ? c.at_i : 0, n > 0 ? c.at_j : 0), ",")); flush(bio))
     end
     r = try
-        freeair_run!(st, m, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=k["PB_MAX_STEPS"],
-                     steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w, on_step=onb, ramp, control, ledger)
+        if get(k, "PB_MARCH", :time) === :steady     # the steady mode (steady_march.jl); a continued run starts from its state
+            tc = time(); println(steady_mode_line())
+            if blocks !== nothing && restored === nothing && k["PB_START"] === :kutta      # a cold start: from the coarsened mesh's solution
+                q = steady_coarse_start!(st, m, blocks, bc, cfg, fs, pv; baffle, work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=k["PB_MAX_STEPS"],
+                                         steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"])
+                println(coarse_start_line(q))
+            end
+            freeair_steady!(st, m, bc, cfg, fs; wall_cap=max(1.0, k["PB_WALL_CAP"] - (time() - tc)), vortex=pv, max_steps=k["PB_MAX_STEPS"],
+                            steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w, on_step=onb, control, ledger)
+        else
+            freeair_run!(st, m, bc, cfg, fs; wall_cap=k["PB_WALL_CAP"], vortex=pv, max_steps=k["PB_MAX_STEPS"],
+                         steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], history=hio, work=w, on_step=onb, ramp, control, ledger)
+        end
     finally
         hio === nothing || close(hio)
         bio === nothing || close(bio)
@@ -806,6 +825,7 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU())
                                cfg.turb_omega_bound, bsteps[], blast[], bcs.n, bcs.ratio, bcs.at) :
                       (cfg.turb_omega_bound > 0 ? @sprintf(" omega_bound=unsplit(%.3g)", cfg.turb_omega_bound) : " omega_bound=0")
     end
+    get(k, "PB_MARCH", :time) === :steady && (tail *= " march=steady")      # t and dt then count continuity pseudo-steps, no physical time
     @printf("PB FREEAIR RESULT: outcome=%s t=%.6g steps=%d wall=%.1f CL=%.6f CD=%.6f CDp=%.6f CDf=%.6f CM=%.6f Gamma=%.6f Gamma_defect=%.3e flux_net=%.3e mass_step_err_max=%.3e rejections=%s%s\n",
             r.outcome, r.t, r.nstep, r.wall, L.CL, L.CD, L.CDp, L.CDf, L.CM, pv === nothing ? 0.0 : pv.G,
             isempty(h) ? NaN : h[end].Gamma_defect, r.fluxes.net, r.ledger.step_err_max, string(r.tally), tail)

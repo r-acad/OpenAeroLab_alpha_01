@@ -137,7 +137,7 @@ if KNOBS["PB_STOP"] === :mesh
     exit(0)
 end
 if FREEAIR                     # the free-air run (src/pbcav/freeair.jl, freeair_drive!; laminar or SST by PB_TURBULENCE)
-    let r = PBCav.freeair_drive!(MESH, KNOBS; backend=BACKEND), code = PBCav.freeair_exit_code(r.outcome)
+    let r = PBCav.freeair_drive!(MESH, KNOBS; backend=BACKEND, blocks=BLOCKS, baffle=BAFFLE_PLAN), code = PBCav.freeair_exit_code(r.outcome)
         println("PB FREEAIR EXIT: ", code, " (outcome ", r.outcome, ")")
         exit(code)
     end

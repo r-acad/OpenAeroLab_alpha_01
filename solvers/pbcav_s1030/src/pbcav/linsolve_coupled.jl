@@ -398,6 +398,47 @@ function cpl_dot(cw::CoupledWork, x, y; backend=CPU())
     _host(view(cw.sc, 1:1))[1]
 end
 
+# ---- the SST limiter's strain dependence in J (cpl_visc_newton, 23 Dec 2026) ----------------------------------------------
+# Where the SST limiter acts, mu_t = a1 rho k/(S F2): the shear stress is a1 rho k whatever the strain rate S. A matrix with mu_t frozen
+# answers a velocity correction with the full mu_t, so in thin cells (a flap's recirculation, a stalled layer) the correction is damped far
+# too much and the lagged iteration crawls, the more the finer the mesh. J here carries d mu_t = -mu_t dS/S of those cells, times the face's
+# viscous traction per unit viscosity. The residual keeps mu_t of the iterate: the converged solution is untouched.
+@kernel function _k_cpl_lim_cell!(c1, c2, c3, gux, guy, gvx, gvy, mut, F2, w, share::Float64)
+    c = @index(Global)
+    @inbounds begin
+        sh = guy[c] + gvx[c]; S2 = 2*(gux[c]^2 + gvy[c]^2) + sh^2
+        q = S2 > 0 && sqrt(S2)*F2[c] > SST_A1*w[c] ? -share*mut[c]/S2 : 0.0
+        c1[c] = 2q*gux[c]; c2[c] = 2q*gvy[c]; c3[c] = q*sh
+    end
+end
+@kernel function _k_cpl_lim_base!(bx, by, u, v, gux, guy, gvx, gvy, own, nei, fa, fw, kx, ky, Sx, Sy)
+    f = @index(Global)
+    @inbounds begin
+        P = own[f]; N = nei[f]; w = fw[f]; w1 = 1 - w
+        gxu = w*gux[P] + w1*gux[N]; gyu = w*guy[P] + w1*guy[N]; gxv = w*gvx[P] + w1*gvx[N]; gyv = w*gvy[P] + w1*gvy[N]
+        bx[f] = fa[f]*(u[N] - u[P]) + kx[f]*gxu + ky[f]*gyu + gxu*Sx[f] + gxv*Sy[f]
+        by[f] = fa[f]*(v[N] - v[P]) + kx[f]*gxv + ky[f]*gyv + gyu*Sx[f] + gyv*Sy[f]
+    end
+end
+@kernel function _k_cpl_lim_face!(fcx, fcy, c1, c2, c3, dux, duy, dvx, dvy, bx, by, own, nei, fw)
+    f = @index(Global)
+    @inbounds begin
+        P = own[f]; N = nei[f]; w = fw[f]
+        dm = w*(c1[P]*dux[P] + c2[P]*dvy[P] + c3[P]*(duy[P] + dvx[P])) + (1 - w)*(c1[N]*dux[N] + c2[N]*dvy[N] + c3[N]*(duy[N] + dvx[N]))
+        fcx[f] += dm*bx[f]; fcy[f] += dm*by[f]
+    end
+end
+_visc_newton(cfg) = cfg.turbulence === :sst && cfg.cpl_visc_newton > 0
+"The limiter's coefficients at the iterate (cpl_freeze!, whose assembly left the iterate's velocity gradients in w)."
+function _cpl_lim_freeze!(cw::CoupledWork, w, m::PBMesh, st::PBState, cfg)
+    be = cfg.backend; T = w.turb
+    L = get!(() -> (c1=similar(w.a), c2=similar(w.a), c3=similar(w.a), bx=similar(w.muf), by=similar(w.muf)), _w7(cw), :lim)
+    _launch!(_k_cpl_lim_cell!, be, m.nc, L.c1, L.c2, L.c3, w.gux, w.guy, w.gvx, w.gvy, lev(st.mut, 1), T.F2, T.w, cfg.cpl_visc_newton)
+    _launch!(_k_cpl_lim_base!, be, m.nf, L.bx, L.by, lev(st.ux, 1), lev(st.uy, 1), w.gux, w.guy, w.gvx, w.gvy, m.own, m.nei, m.fa, m.fw,
+             m.kx, m.ky, m.Sx, m.Sy)
+    nothing
+end
+
 # ---- the operator J -----------------------------------------------------------------------------------------------------
 """
     cpl_apply!(y, x, cw, w, mesh, bc, cfg) -> y
@@ -428,6 +469,10 @@ function _cpl_apply_body!(y, x, cw::CoupledWork, w, m::PBMesh, bc, cfg)
     _mom_face_kernels!(be, m, cfg, w, cw.ups, cw.los, cw.fcx, cw.fcy, cw.Fconv, cw.gux, cw.guy, cw.gvx, cw.gvy, cg, du, dv,
                        cw.bdgs, cw.bfx, cw.bfy, cw.Fbconv, bc.kind, cw.ubl, cw.vbl, lu;
                        lamn=cfg.cpl_visc_nonorth === :deferred ? 0.0 : Float64(cfg.nonorth))
+    if _visc_newton(cfg)
+        L = _w7(cw)[:lim]
+        _launch!(_k_cpl_lim_face!, be, m.nf, cw.fcx, cw.fcy, L.c1, L.c2, L.c3, cw.gux, cw.guy, cw.gvx, cw.gvy, L.bx, L.by, m.own, m.nei, m.fw)
+    end
     pressure_gradients!(cw.gpx, cw.gpy, cw.ggx, cw.ggy, cw.pbl, dp, w, m, bc, cfg; correction=true)
     _launch!(_k_cpl_mom_apply!, be, nc, cfield(y, 1, nc), cfield(y, 2, nc), cw.Hx, cw.Hy, du, dv, w.a, w.msx.upper,
              w.msx.lower, cw.fcx, cw.fcy, cw.bfx, cw.bfy, cw.ggx, cw.ggy, m.cface, m.own, m.nei, Int32(m.nf), m.vol)
@@ -553,7 +598,7 @@ function cpl_apply!(y, x, cw::CoupledWork, w, m::PBMesh, bc, cfg)
     if _graphs_on(cfg) && y === cw.Y
         gx = get!(() -> similar(cw.dx), _w7(cw), :gx)
         copyto!(gx, x)
-        _cpl_graph!((o, i) -> _cpl_apply_body!(o, i, cw, w, m, bc, cfg), cw, (:J, cw.rref, cw.kref, objectid(w.lsq), cfg.cpl_visc_nonorth), cw.Y, gx)
+        _cpl_graph!((o, i) -> _cpl_apply_body!(o, i, cw, w, m, bc, cfg), cw, (:J, cw.rref, cw.kref, objectid(w.lsq), cfg.cpl_visc_nonorth, _visc_newton(cfg)), cw.Y, gx)
     else
         _cpl_apply_body!(y, x, cw, w, m, bc, cfg)
     end
@@ -681,6 +726,7 @@ function cpl_freeze!(cw::CoupledWork, w, m::PBMesh, st::PBState, bc, cfg, t_new:
     _launch!(_k_cpl_mom_res!, be, nc, cfield(cw.R, 1, nc), cfield(cw.R, 2, nc), w.bsx, w.bsy, w.ggx, w.ggy, lev(st.ux, 1),
              lev(st.uy, 1), lev(st.ux, 2), lev(st.uy, 2), w.as_, w.at, w.msx.upper, w.msx.lower, m.cface, m.own, m.nei,
              Int32(m.nf), m.vol)
+    _visc_newton(cfg) && _cpl_lim_freeze!(cw, w, m, st, cfg)
     copyto!(cw.Fconv, lev(st.F, 1)); copyto!(cw.Fbconv, lev(st.Fb, 1))
     copyto!(w.Fprev, lev(st.F, 1)); copyto!(w.Fbprev, lev(st.Fb, 1))
     copyto!(w.msx.diag, w.a)                       # A = a at lambda = 1 (rhie_chow_flux! reads msx.diag)
@@ -890,7 +936,7 @@ function coupled_outer!(st::PBState, m::PBMesh, bc, w, cfg, t_new::Real, theta0:
         end
         resmom = assemble_momentum!(w, m, st, bc, cfg, t_new)
         isfinite(resmom) || return reject(:nonfinite)
-        R = max(resmom/cfg.mom_tol, theta/cfg.theta_tol)
+        R = max(resmom/(cfg.mom_accept*cfg.mom_tol), theta/cfg.theta_tol)
         outer_turb && (R = max(R, rturb))
         push!(Rhist, R); push!(Rm, resmom/cfg.mom_tol); push!(Rt, theta/cfg.theta_tol)
         if nsolve >= 1 && R <= 1
@@ -903,7 +949,9 @@ function coupled_outer!(st::PBState, m::PBMesh, bc, w, cfg, t_new::Real, theta0:
                 # turb_mut = :frozen (W6): the SST terms re-formed at the accepted iterate first, so the k-omega update is
                 # :iterate's (its production from the accepted strain), whatever mu_t the step's solves held
                 cfg.turb_mut === :frozen && (turb_update!(w, m, st, bc, cfg) || return reject(:nonfinite))
+                dtf = st.dt; isnan(cfg.dt_turb) || (st.dt = cfg.dt_turb)      # the steady mode's own k-omega step
                 why = _komega_step_update!(w, m, st, bc, cfg, titer, tres)
+                st.dt = dtf
                 why === :accepted || return reject(why)
             end
             return (true, :accepted, merge((outer=nsolve, R=Rhist, fcg=kits, theta=theta, mom=resmom, mom_pre=resmom, linres=lres, Rm=Rm, Rt=Rt, linf=linf, lin0=lin0), tinfo()))

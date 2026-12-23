@@ -1,0 +1,225 @@
+using Test, LinearAlgebra
+# The steady mode of the free-air run (steady_march.jl; PB_MARCH=steady). CPU, about six minutes with 8 threads.
+#   julia --startup-file=no --threads=8 --project=solvers/pbcav_s1030/src/pbcav tools/tests/pbcav_steady_march.jl
+const SOLVER = get(ENV, "SOLVER", normpath(joinpath(@__DIR__, "..", "..", "solvers", "pbcav_s1030")))
+include(joinpath(SOLVER, "src", "pbcav", "PBCav.jl"))
+using .PBCav
+const P = PBCav
+
+"One free-air case on the smoke mesh coarsened `drop` times: everything a march needs, from the lifting start."
+function case(; drop=1, alpha=4.0, kw=Dict{String,String}())
+    k, src = P.read_knobs(merge(Dict("PB_DOMAIN" => "freeair", "PB_STOP" => "run", "PB_FOIL" => joinpath(SOLVER, "tools", "naca0012_tmr_sharp_app1201.dat"),
+        "PB_MESH" => "64,40,1e-3,1.30,40,16", "PB_MESH_TE_BASE" => "0", "PB_TURBULENCE" => "sst", "PB_SST_TU_INF" => "0.01", "PB_SST_MUT_RATIO" => "10", "PB_DT" => "0.25", "PB_RE" => "6e6",
+        "PB_ALPHA" => string(alpha), "PB_STEADY_TOL" => "1e-6", "PB_TURB_STEADY_TOL" => "1e-7", "PB_N_OUTER_MAX" => "40", "PB_VORTEX" => "point",
+        "PB_CPL_AU" => "0.8", "PB_CPL_VISC_NONORTH" => "jacobian", "PB_TURB_OMEGA_BOUND" => "0.2", "PB_TURB_STEP_RELAX" => "0.5"), kw))
+    b0 = P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="test")); b = b0
+    for _ in 1:drop; b = P.coarsen_blocks(b)[1]; end
+    fs = P.FreeStream(; alpha); m = P.build_faces(b); bc = P.freeair_bcset(m, fs); cfg = P.freeair_config(k); w = P.pbwork(m, bc, cfg); st = P.allocate_state(m)
+    G, _, _ = P.kutta_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
+    (; k, b0, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
+end
+rule(c, r) = (h = r.hist[end]; h.steady <= 1e-6 && max(h.steady_k, h.steady_w) <= 1e-7 && h.Gamma_defect <= 1e-6)
+fields(c) = [Array(getfield(c.st, f)) for f in P.STATE_FIELDS]
+level2(c) = [Array(P.lev(getfield(c.st, f), 2)) for f in P.STEADY_SNAP_FIELDS]
+far(c) = (Array(c.bc.ub), Array(c.bc.vb), Array(c.bc.pb))
+steady(c; wall_cap=120.0, kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w, kw...)
+
+@testset "the steady mode" begin
+@testset "settings" begin
+    base = Dict("PB_DOMAIN" => "freeair", "PB_RE" => "3e6")
+    k, _ = P.read_knobs(base)
+    @test k["PB_MARCH"] === :time
+    cfg = P.freeair_config(k)
+    @test !P.pseudo_local(cfg) && cfg.mom_accept == 1.0 && isnan(cfg.dt_turb)
+    @test P.read_knobs(merge(base, Dict("PB_MARCH" => "steady")))[1]["PB_MARCH"] === :steady
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_MARCH" => "fast")))
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_MARCH" => "steady", "PB_START" => "ramp")))
+    @test_throws ArgumentError P.read_knobs(Dict("PB_DOMAIN" => "tunnel", "PB_MARCH" => "steady"))
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_MARCH" => "steady", "PB_TURB_COUPLING" => "outer")))
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_MARCH" => "steady", "PB_STEADY_TOL" => "0")))
+    ks, ss = P.read_knobs(base); @test !occursin("PB_MARCH", P.knob_receipt(ks, ss, base))           # a default receipt is unchanged
+    kt, st_ = P.read_knobs(merge(base, Dict("PB_MARCH" => "steady"))); @test occursin("PB_MARCH=steady", P.knob_receipt(kt, st_, merge(base, Dict("PB_MARCH" => "steady"))))
+    @test occursin("not read in this mode: PB_START_DT", P.steady_mode_line())
+    c = P.with_config(cfg; pseudo_ec=5.0)
+    @test P.pseudo_local(c) && all(f -> f === :pseudo_ec || isequal(getfield(c, f), getfield(cfg, f)), fieldnames(P.PBConfig))
+end
+
+@testset "Anderson coefficients" begin
+    # x -> A x + b with a few slow modes: the accelerated iteration ends in about as many steps as there are modes, the plain one does not
+    n = 40; Q = Matrix(qr([sin(i*j + 0.3j^2) for i in 1:n, j in 1:n]).Q); lam = zeros(n); lam[1:5] = [0.99, 0.97, 1.02, 0.9, -0.8]
+    A = Q*Diagonal(lam)*Q'; b = [cos(i) for i in 1:n]; xs = (I - A)\b
+    function run(m, steps)
+        x = zeros(n); G = Vector{Float64}[]; F = Vector{Float64}[]
+        for _ in 1:steps
+            g = A*x + b; push!(G, g); push!(F, g - x); length(G) > m && (popfirst!(G); popfirst!(F))
+            a = P._anderson_coefficients([dot(p, q) for p in F, q in F]); @test sum(a) ≈ 1
+            x = sum(a .* G)
+        end
+        norm(x - xs)/norm(xs)
+    end
+    @test run(10, 12) < 1e-6
+    @test run(1, 12) > 1e-2
+    @test P._anderson_coefficients(zeros(3, 3)) == [0.0, 0.0, 1.0]        # nothing moves: the last state is kept
+end
+
+@testset "the same steady state as the time march" begin
+    a = case(); b = case()
+    ra = P.freeair_run!(a.st, a.m, a.bc, a.cfg, a.fs; wall_cap=300.0, vortex=a.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=a.w)
+    rb = P.freeair_steady!(b.st, b.m, b.bc, b.cfg, b.fs; wall_cap=300.0, vortex=b.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=b.w)
+    @test ra.outcome === :STEADY && rb.outcome === :STEADY
+    @test rule(a, ra) && rule(b, rb) && rb.steady.closing >= 2 && b.st.dt == b.cfg.dt
+    @test isapprox(ra.loads.CL, rb.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, rb.loads.CD; rtol=1e-5)
+    ka = sum(r.linear_its for r in ra.hist); println("Krylov iterations: time march $ka in $(ra.nstep) steps, steady mode $(rb.steady.krylov) in $(rb.nstep) steps")
+    @test 2*rb.steady.krylov < ka
+    # the end state passes the time march's own rule at once: it is steady for the installed march too
+    rc = P.freeair_run!(b.st, b.m, b.bc, b.cfg, b.fs; wall_cap=100.0, vortex=b.pv, max_steps=20, steady_tol=1e-6, turb_steady_tol=1e-7, work=b.w)
+    @test rc.outcome === :STEADY && rc.nstep <= 2 && isapprox(rc.loads.CL, rb.loads.CL; rtol=1e-6)
+end
+
+@testset "limits, stops and refusals" begin
+    c = case(); n = Ref(0)
+    r = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=100.0, vortex=c.pv, max_steps=3, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
+    @test r.outcome === :REACHED && r.nstep == 3 && length(r.hist) == 3
+    r = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=100.0, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w, stop_requested=s -> (n[] += 1) >= 2)
+    @test r.outcome === :STOPPED && r.nstep == 2
+    @test_throws ArgumentError P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=0.0, vortex=c.pv, work=c.w)
+    @test_throws ArgumentError P.freeair_steady!(c.st, c.m, c.bc, P.with_config(c.cfg; coupling=:segregated), c.fs; wall_cap=10.0, vortex=c.pv, work=c.w)
+end
+
+@testset "coarsening and prolongation" begin
+    c = case(; drop=0); bc_, ri, rj = P.coarsen_blocks(c.b0)
+    @test (ri, rj) == (2, 2) && bc_.X == c.b0.X[1:2:end, 1:2:end] && bc_.NI == c.b0.NI ÷ 2
+    mc = P.build_faces(bc_); @test isapprox(sum(mc.vol), sum(c.m.vol); rtol=1e-3) && all(>(0), mc.vol)
+end
+
+@testset "the start from the coarsened mesh" begin
+    a = case(; drop=0); ra = steady(a); @test ra.outcome === :STEADY
+    b = case(; drop=0)
+    q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0)
+    @test q.used && q.cells == b.m.nc ÷ 4 && b.pv.G != a.pv.G && occursin("from $(q.cells) cells", P.coarse_start_line(q))
+    x = fields(b); @test all(isfinite, reduce(vcat, vec.(x)))
+    rb = steady(b); println("fine-mesh steps: $(ra.nstep) from the lifting start, $(rb.nstep) from the coarsened mesh ($(q.steps) steps there)")
+    @test rb.outcome === :STEADY && isapprox(ra.loads.CL, rb.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, rb.loads.CD; rtol=1e-5)
+    # not used: nothing touched
+    c = case(; drop=0); x = fields(c); f = far(c); G = c.pv.G
+    for (kw, why) in ((; min_cells=15_000) => "fewer than", (; min_cells=0, max_steps=3) => "ended REACHED")
+        q = P.steady_coarse_start!(c.st, c.m, c.b, c.bc, c.cfg, c.fs, c.pv; work=c.w, wall_cap=120.0, turb_steady_tol=1e-7, kw...)
+        @test !q.used && occursin(why, q.why) && fields(c) == x && far(c) == f && c.pv.G == G && isempty(c.pv.hist)
+        @test occursin("on the full mesh", P.coarse_start_line(q))
+    end
+end
+
+@testset "a stop in the acceleration, the checkpoint and the continued run" begin
+    kn = Dict("PB_MARCH" => "steady"); c = case(; kw=kn); full = case(; kw=kn); rf = steady(full); n = rf.nstep - rf.steady.accelerated ÷ 2
+    led = P.PBLedger(); ctl = Dict{String,Any}(); r = steady(c; max_steps=n, ledger=led, control=ctl)
+    @test r.outcome === :REACHED && r.steady.accelerated > 0
+    @test r.loads.CL ≈ r.hist[end].CL rtol=1e-12                              # the state returned is the last step's own result
+    @test c.pv.hist[end] == (c.st.nstep, c.pv.G) && allunique(first.(c.pv.hist)) && all(>=(0), Array(c.st.mut))
+    mktempdir() do d
+        f = joinpath(d, "a.pbrestart"); P.write_freeair_checkpoint(f, c.m, c.st, c.bc, c.k; vortex=c.pv, control=ctl, ledger=led)
+        e = case(; kw=kn); l2 = P.PBLedger(); q = P.read_freeair_checkpoint!(f, e.m, e.st, e.bc, e.k; ledger=l2)
+        @test fields(e) == fields(c) && far(e) == far(c) && l2.nsteps == c.st.nstep
+        e.pv.G = c.pv.G; append!(e.pv.hist, c.pv.hist); re = steady(e; ledger=l2)
+        @test re.outcome === :STEADY && re.steady.restarts == 0 && isapprox(re.loads.CL, rf.loads.CL; rtol=1e-6) && isapprox(re.loads.CD, rf.loads.CD; rtol=1e-5)
+        t = case(); y = fields(t); @test_throws Exception P.read_freeair_checkpoint!(f, t.m, t.st, t.bc, t.k; ledger=P.PBLedger())        # the time march does not take it
+        @test fields(t) == y
+    end
+end
+
+@testset "the guard and the refused step" begin
+    # a residual limit nothing can meet: back to the start each time, then a refusal with the start's state
+    c = case(); x = level2(c); f = far(c); G = c.pv.G
+    r = steady(c; opt=P.SteadyOptions(; blowup=1e-12, max_restarts=2))
+    @test r.outcome === :NOT_REACHED && r.reason === :diverged && r.steady.restarts == 2 && r.nstep == 3 && r.steady.ec == 1.25
+    @test level2(c) == x && far(c) == f && c.pv.G == G && occursin("diverged 3 times", r.refusal)
+    # a combination that cannot be stepped from: back to the last step's own result with a new window, and still the same steady state
+    a = case(); ra = steady(a); b = case(); hit = Ref(0)
+    r = steady(b; stop_requested=s -> (s.nstep == ra.nstep - 20 && hit[] == 0 && (hit[] = 1; P.lev(s.ux, 2) .= NaN); false))
+    @test hit[] == 1 && r.outcome === :STEADY && r.steady.resets == ra.steady.resets + 1 && sum(values(r.tally)) == 1
+    @test isapprox(r.loads.CL, ra.loads.CL; rtol=1e-6) && isapprox(r.loads.CD, ra.loads.CD; rtol=1e-5)
+    # every step refused
+    e = case(); x = level2(e); r = steady(e; opt=P.SteadyOptions(; accept=1e-12, n_outer_max=1, max_rejections=3))
+    @test r.outcome === :NOT_REACHED && r.nstep == 0 && level2(e) == x && occursin("4 consecutive rejections", r.refusal)
+end
+
+"A C+H case on a small mesh (a coarser one does not resolve the base, and the march then keeps oscillating): the NACA 0012 equation opened linearly to a base of about 0.01 c, clean or with a flap (PB_BAFFLE)."
+function blunt_case(; alpha=4.0, baffle="", drop=0)
+    d = mktempdir(); foil = joinpath(d, "blunt.dat"); xs = [0.5*(1 - cospi(i/200)) for i in 0:200]
+    y(x) = 0.6*(0.2969*sqrt(x) - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4) + 0.005x
+    open(foil, "w") do io
+        println(io, "opened NACA 0012"); foreach(x -> println(io, x, " ", y(x)), reverse(xs)); foreach(x -> println(io, x, " ", -y(x)), xs[2:end])
+    end
+    kn = Dict("PB_DOMAIN" => "freeair", "PB_STOP" => "run", "PB_FOIL" => foil, "PB_MESH" => "96,64,1.5e-4,1.20,40,32", "PB_MESH_LE_DS" => "0", "PB_MESH_TE_BASE" => "16", "PB_MESH_TE_DS" => "3.2e-4",
+        "PB_MESH_TE_TOPOLOGY" => "strip", "PB_MESH_REMAP" => "common", "PB_MESH_REMAP_STRIP" => "graded", "PB_TURBULENCE" => "sst", "PB_SST_TU_INF" => "0.01", "PB_SST_MUT_RATIO" => "10",
+        "PB_DT" => "0.25", "PB_RE" => "3e6", "PB_ALPHA" => string(alpha), "PB_STEADY_TOL" => "1e-6", "PB_TURB_STEADY_TOL" => "1e-7", "PB_N_OUTER_MAX" => "40", "PB_VORTEX" => "point",
+        "PB_CPL_AU" => "0.95", "PB_CPL_RESTART" => "60", "PB_CPL_VISC_NONORTH" => "jacobian", "PB_TURB_OMEGA_BOUND" => "0.2", "PB_TURB_STEP_RELAX" => "0.5", "PB_TURB_MUT_BASE" => "committed", "PB_MARCH" => "steady")
+    isempty(baffle) || (kn["PB_BAFFLE"] = baffle)
+    k, src = P.read_knobs(kn); b, plan = P.apply_baffle(P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="blunt")), k)
+    fs = P.FreeStream(; alpha); m = P.build_faces(b; baffle=plan); bc = P.freeair_bcset(m, fs); cfg = P.freeair_config(k); w = P.pbwork(m, bc, cfg); st = P.allocate_state(m)
+    G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
+    (; k, b, plan, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
+end
+@testset "a blunt trailing edge and a flap" begin
+    sharp = case(); @test P.bluff_height(sharp.m) == 0 && P.lifting_circulation(sharp.m, sharp.bc, sharp.cfg, sharp.fs; work=sharp.w) == P.kutta_circulation(sharp.m, sharp.bc, sharp.cfg, sharp.fs; work=sharp.w)[1]
+    a = blunt_case(); g = blunt_case(; baffle="gurney:side=lower,h=0.02"); println("cells: ", a.m.nc, "; base ", P.bluff_height(a.m), ", flap ", P.bluff_height(g.m), "; start G ", a.pv.G, ", with the flap ", g.pv.G)
+    @test isapprox(P.bluff_height(a.m), 0.01; rtol=0.05) && isapprox(P.bluff_height(g.m), 0.02; rtol=0.05)
+    @test 0.15 < a.pv.G < 0.35 && 0 < g.pv.G < 0.35                                             # a start only: the march finds the circulation
+    # the coarsened blocks: the C block and the strip have half the lines of the full ones, on the same points; the flap keeps its place and height
+    bc, ri, rj, rs = P.coarsen_blocks(g.b); @test (ri, rj, rs) == (2, 2, 2) && bc.NS == g.b.NS ÷ 2 && bc.NIs == g.b.NIs ÷ 2 && bc.Xs == g.b.Xs[1:2:end, 1:2:end] && bc.X == g.b.X[1:2:end, 1:2:end]
+    mc = P.build_faces(bc; baffle=P.coarsen_cuts(collect(P.BaffleCut, g.plan.cuts), ri, rj)); @test isapprox(sum(mc.vol), sum(g.m.vol); rtol=1e-3) && all(>(0), mc.vol)
+    @test P.bluff_height(g.m) - 1e-12 <= P.bluff_height(mc) <= 1.6*P.bluff_height(g.m)
+    # the least step: no cell's pseudo-step is shorter than the floor, unless dtmax is; without a floor the thin cells' are shorter
+    st = a.st; m = a.m; V = Array(m.vol); fl = 0.3*P.bluff_height(m); P.restore_level!(st)
+    dtcell(floor) = (h = P.with_config(a.cfg; pseudo_ec=5.0, pseudo_ev=1e3, pseudo_dtmin=floor); P.assemble_momentum!(a.w, m, st, a.bc, h, st.t); V ./ Array(a.w.at))
+    d0 = dtcell(0.0); d1 = dtcell(fl); @test minimum(d0) < 0.5*fl && minimum(d1) >= fl*(1 - 1e-12) && d1 ≈ max.(d0, fl)
+    x = fields(g); q = P.steady_coarse_start!(g.st, g.m, g.b, g.bc, g.cfg, g.fs, g.pv; baffle=g.plan, work=g.w, wall_cap=200.0, turb_steady_tol=1e-7, min_cells=0, max_steps=3)
+    @test !q.used && occursin("ended REACHED", q.why) && q.cells == g.m.nc ÷ 4 && fields(g) == x
+    be = blunt_case(; baffle="gurney:side=lower,h=0.02"); bcc = P.freeair_bcset(mc, g.fs); wc = P.pbwork(mc, bcc, g.cfg); stc = P.allocate_state(mc); P.vortex_projection_start!(stc, mc, bcc, g.cfg, g.fs, 0.2; work=wc)
+    P.prolong_state!(be.st, be.m, be.bc, be.cfg, be.fs, 0.2, stc, mc, ri, rj; work=be.w, rs)
+    P.vortex_projection_start!(g.st, g.m, g.bc, g.cfg, g.fs, 0.2; work=g.w); u = Array(P.lev(g.st.ux, 2)); v = Array(P.lev(be.st.ux, 2)); V = Array(g.m.vol)
+    @test sqrt(sum(V .* (u .- v).^2)/sum(V .* u.^2)) < 0.01                                       # the prolonged potential flow is the full mesh's own
+    # k, omega and mu_t: a field whose logarithm is linear in the blocks' index space comes back exactly, on the C block and the strip
+    lin(M, r, s) = [exp(1 + 0.02*q(M.ci[c], ri, r) - 0.03*q(M.cj[c], M.cblk[c] == 0 ? rj : rs, r) + s) for c in 1:M.nc]; q(i, r, fine) = fine ? (i + 0.5)/2 : Float64(i)
+    for (n, f) in enumerate((:rk, :rw, :mut)); P.lev(getfield(stc, f), 2) .= lin(mc, false, n); end
+    P.prolong_state!(be.st, be.m, be.bc, be.cfg, be.fs, 0.2, stc, mc, ri, rj; work=be.w, rs)
+    @test all(isapprox(P.lev(getfield(be.st, f), L), lin(be.m, true, n); rtol=1e-10) for (n, f) in enumerate((:rk, :rw, :mut)), L in 1:P.NTIME)
+    # a run stopped close to its end is continued, and a finished one as well: neither is taken for a divergence
+    P.vortex_projection_start!(g.st, g.m, g.bc, g.cfg, g.fs, g.pv.G; work=g.w); near = Ref(false)
+    r1 = steady(g; wall_cap=400.0, on_step=(s, r, l) -> (near[] = r.steady < 1e-3), stop_requested=s -> near[]); rg = steady(g; wall_cap=400.0)
+    println("the flap: ", r1.nstep, " and ", rg.nstep, " steps (", round(r1.wall + rg.wall; digits=1), " s), ", r1.steady.limiter_steps, " and ", rg.steady.limiter_steps, " of them with d mu_t/dS")
+    @test r1.outcome === :STOPPED && r1.steady.limiter_steps > 0 && rg.steady.limiter_steps > 0 && r1.steady.dtfloor ≈ 0.3*P.bluff_height(g.m)
+    @test r1.steady.restarts == 0 && rg.steady.restarts == 0
+    # from the coarsened mesh's solution instead, the same loads: CL 0.8587822, CD 0.02274822 (23 Dec 2026)
+    @test rg.outcome === :STEADY && rule(g, rg) && isapprox(rg.loads.CL, 0.8587822; rtol=1e-6) && isapprox(rg.loads.CD, 0.02274822; rtol=1e-5)
+    ra = steady(g; wall_cap=200.0); println("the steady state continued: ", ra.nstep, " steps, largest residual ", maximum(h.steady for h in ra.hist))
+    @test ra.outcome === :STEADY && ra.steady.restarts == 0 && ra.nstep <= 60 && isapprox(ra.loads.CL, rg.loads.CL; rtol=1e-6)
+    # and the time march agrees: started from the steady state it stops at once with the same loads
+    g.st.dt = g.cfg.dt; t = P.freeair_run!(g.st, g.m, g.bc, g.cfg, g.fs; wall_cap=120.0, vortex=g.pv, max_steps=200, steady_tol=1e-6, turb_steady_tol=1e-7, work=g.w)
+    println("time march from the steady state: ", t.outcome, " after ", t.nstep, " steps"); @test t.outcome === :STEADY && t.nstep <= 2 && isapprox(t.loads.CL, rg.loads.CL; rtol=1e-6) && isapprox(t.loads.CD, rg.loads.CD; rtol=1e-5)
+end
+
+@testset "the SST limiter in the matrix" begin
+    # d mu_t/dS of the limited cells: its action on a velocity correction is the finite difference of the momentum residual with mu_t re-formed
+    c = blunt_case(; baffle="gurney:side=lower,h=0.02"); steady(c; max_steps=40); st = c.st; m = c.m; nc = m.nc
+    P.restore_level!(st); g = P.with_config(c.cfg; cpl_newton=false); g1 = P.with_config(g; cpl_visc_newton=1.0); cw = P.CoupledWork(m, c.w, g)
+    u = P.lev(st.ux, 1); v = P.lev(st.uy, 1); u0 = copy(u); v0 = copy(v); x = zeros(3nc)
+    for i in 1:nc; x[i] = sin(40*m.xc[i])*cos(300*m.yc[i]); x[nc+i] = cos(55*m.xc[i])*sin(250*m.yc[i]); end
+    function R(e, h)                                       # the momentum rows' residual at the velocity u0 with mu_t formed at u0 + e x
+        u .= u0 .+ e .* x[1:nc]; v .= v0 .+ e .* x[nc+1:2nc]; P.turb_update!(c.w, m, st, c.bc, h); u .= u0; v .= v0
+        P.assemble_momentum!(c.w, m, st, c.bc, h, st.t); P.cpl_freeze!(cw, c.w, m, st, c.bc, h, st.t, true); copy(cw.R[1:2nc])
+    end
+    e = 1e-6; fd = (R(e, g) .- R(-e, g)) ./ 2e
+    R(0.0, g); y0 = copy(P.cpl_apply!(zeros(3nc), x, cw, c.w, m, c.bc, g)); r0 = R(0.0, g); r1 = R(0.0, g1); y1 = copy(P.cpl_apply!(zeros(3nc), x, cw, c.w, m, c.bc, g1))
+    lim = count(!iszero, P._w7(cw)[:lim].c3); d = -(y1 .- y0)[1:2nc]; err = norm(d .- fd)/norm(fd)
+    println("limited cells: ", lim, " of ", nc, "; derivative against finite difference: ", err); @test lim > 100 && norm(fd) > 0 && err < 1e-4
+    @test r0 == r1                                                                              # the residual does not know the option
+    @test c.cfg.cpl_visc_newton == 0                                                            # off for the time march; on in the steady mode (the flap's run above)
+end
+
+@testset "laminar, and without the vortex" begin
+    c = case(; alpha=2.0, kw=Dict("PB_TURBULENCE" => "laminar", "PB_RE" => "1000", "PB_TURB_OMEGA_BOUND" => "0", "PB_TURB_STEP_RELAX" => "1", "PB_CPL_AU" => "0.95"))
+    r = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=120.0, vortex=nothing, steady_tol=1e-6, work=c.w)
+    @test r.outcome === :STEADY && all(iszero, Array(c.st.mut)) && r.hist[end].steady <= 1e-6 && r.steady.limiter_steps == 0 && r.steady.dtfloor == 0
+    @test P.steady_coarse_start!(c.st, c.m, c.b, c.bc, c.cfg, c.fs, nothing; work=c.w, wall_cap=1.0).why == "no point vortex"
+end
+end

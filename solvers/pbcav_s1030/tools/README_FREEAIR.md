@@ -63,6 +63,18 @@ receipt prints both settings. Exact continuation requires both to match the
 checkpoint, along with the loaded solver source; an older-source checkpoint
 remains refused after a solver update.
 
+`PB_MARCH` chooses how a steady flow is reached. `time` (the native default)
+marches in physical time, as above. `steady` (what AirfoilLab uses) takes one
+coupled solve per step with a time step set cell by cell, accelerates the
+sequence, and stops on the same two tolerances (`PB_STEADY_TOL`,
+`PB_TURB_STEADY_TOL`), checked over closing steps at `PB_DT`. The converged
+solution is the time march's own. Use `PB_START=kutta` with it: a cold start
+then begins on the coarsened mesh, when that has at least 15,000 cells. The
+solver log lists the mode's settings (`PB STEADY MODE`) and the knobs it does
+not read, and the result line ends with `march=steady`; its `t` counts
+pseudo-time only. A flow that sheds does not settle: study it with
+`PB_MARCH=time`. A checkpoint of one mode is not continued by the other.
+
 The free-air boundary transports outgoing momentum from the upwind interior
 cell while retaining the prescribed far-field normal flux and viscous value.
 Its pressure outlets use Bernoulli pressure and a known freestream plus

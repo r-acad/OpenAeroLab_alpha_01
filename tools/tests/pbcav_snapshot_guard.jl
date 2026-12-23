@@ -10,7 +10,7 @@ end
 
 const S = SnapshotGuardTest
 @testset "Airfoil Lab verifies the vendored PBCav revision" begin
-    withenv("AIRFOIL_LOWSPEED_PIN"=>nothing, "AIRFOIL_LOWSPEED_SNAPSHOT"=>nothing) do
+    withenv("AIRFOIL_LOWSPEED_SNAPSHOT"=>nothing) do
         snapshot, revision = S._lowspeed_snapshot_check()
         @test snapshot == S.LOWSPEED_VENDOR_SNAPSHOT
         @test startswith(revision, S.LOWSPEED_COMMIT_PINNED)

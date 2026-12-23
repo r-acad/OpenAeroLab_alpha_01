@@ -120,7 +120,7 @@ function read_freeair_checkpoint!(path::AbstractString,m::PBMesh,st::PBState,bc:
     if get(k,"PB_VORTEX",:none) === :none
         iszero(circulation) && isempty(vortex_steps) || throw(ArgumentError("Checkpoint has a vortex that this run does not use"))
     else
-        every=Int(k["PB_VORTEX_EVERY"])
+        every=get(k,"PB_MARCH",:time) === :steady ? 1 : Int(k["PB_VORTEX_EVERY"])      # the steady mode updates it every step
         all(step->step%every==0,vortex_steps) || throw(ArgumentError("Checkpoint vortex update steps differ from the configured interval"))
     end
     staged_ledger=nothing

@@ -88,6 +88,8 @@
 #                       wall faces each (mesh_faces.jl's BaffleCut), the i-lines split there; the geometric rule (the node
 #                       nearest h, the optional straightening onto the chord's normal and the exact height, smoothed into the
 #                       neighbourhood), its receipt PB BAFFLE, and the plate's outputs (baffle.csv, PB BAFFLE LOADS)
+#   steady_march.jl     THE STEADY MODE of the free-air run (23 Dec 2026; opt-in): one coupled solve per pseudo-step, a per-cell
+#                       pseudo-time for momentum, Anderson acceleration and a start from the coarsened mesh
 # A STUB IS LOUD. Every function not yet built throws PBNotImplemented naming itself and the stage that builds it, and
 # tools/test_pbcav.jl checks that each one does, so nothing can pass by doing nothing.
 # =====================================================================================================================
@@ -144,5 +146,6 @@ include("io.jl")
 include("freeair.jl")
 include("baffle.jl")
 include("freeair_output.jl")
+include("steady_march.jl")
 
 end # module PBCav

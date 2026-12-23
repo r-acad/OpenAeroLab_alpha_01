@@ -190,7 +190,21 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     dot::Symbol = :chunk
     speed_dev::Bool = false
     domain::Symbol = :unset   # W7, the merge review's M2: :freeair (set by freeair_config) or :unset; no arithmetic
+    # THE STEADY MODE (23 Dec 2026; steady_march.jl; opt-in, every default is the path before it, bit for bit): pseudo_ec and
+    # pseudo_ev, the convective and viscous ratios of the momentum's per-cell pseudo-time (assemble_momentum.jl,
+    # _k_mom_cell_local!; Inf: the global step dt), pseudo_dtmax its largest step; mom_accept, a step is accepted at mom_accept x
+    # mom_tol while its linear solves keep the goal mom_tol; dt_turb, the k-omega update's own step (NaN: dt)
+    pseudo_ec::Float64 = Inf
+    pseudo_ev::Float64 = Inf
+    pseudo_dtmax::Float64 = 1e3
+    pseudo_dtmin::Float64 = 0.0
+    mom_accept::Float64 = 1.0
+    dt_turb::Float64 = NaN
+    # cpl_visc_newton: the share (0 to 1) of the SST limiter's strain dependence, d mu_t/dS, carried by the coupled matrix (linsolve_coupled.jl)
+    cpl_visc_newton::Float64 = 0.0
 end
+"Whether the momentum's time term is the steady mode's per-cell pseudo-time."
+pseudo_local(cfg) = isfinite(cfg.pseudo_ec) || isfinite(cfg.pseudo_ev)
 
 # THE SPEED SETTINGS (W7, plan Amendment 13, section 33; 22 Oct 2026). None changes the discretisation or a stopping rule.
 #   sync            :all (THE DEFAULT) every device synchronisation of a step runs; :reads, on a GPU only the host reads drain the
@@ -483,6 +497,7 @@ const SST_DENSITY_NEUTRAL_FIELDS = (:rho_l, :mu, :dt, :lambda_u, :n_outer_max, :
     :sst_mut_ratio, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_nonorth,
     :turb_nonorth_split, :turb_step_tol, :turb_step_maxit, :turb_step_relax, :turb_outer_ramp, :turb_outer_tol, :turb_omega_bound, :k_min, :w_min,
     :speed_dev,                   # W7 (the third review's G1): an acknowledgement flag, no arithmetic
+    :pseudo_ec, :pseudo_ev, :pseudo_dtmax, :pseudo_dtmin, :mom_accept, :dt_turb, :cpl_visc_newton,   # the steady mode: time terms and a step's goal, rho = rho_l
     :domain)                      # W7 (the merge review's M2): the gate's case-class label, no arithmetic
 # (W6, 22 Oct 2026: turb_mut and turb_omega_nonorth are enumerated fields, classified by value in SST_DENSITY_ADMITTED_VALUES
 # below)

@@ -316,6 +316,9 @@ const PB_KNOBS = [
            "free air run: save the final committed cell fields as VTU in PB_OUT_DIR"),
     PBKnob("PB_OUTPUT_CHECKPOINT", "on", _parse_choice(("off", "on"); name="PB_OUTPUT_CHECKPOINT"),
            "free air run: save the final committed state and continuation controls as PBRestart/1 in PB_OUT_DIR"),
+    PBKnob("PB_MARCH", "time", _parse_choice(("time", "steady"); name="PB_MARCH"),
+           "free air run: time (the time march, the default) or steady (23 Dec 2026, steady_march.jl: pseudo-steps with a local " *
+           "step and Anderson acceleration to the same steady rule; PB_TURB_COUPLING=step, any start but ramp)"),
     PBKnob("PB_START", "projection", _parse_choice(("projection", "kutta", "ramp"); name="PB_START"),
            "free air run: the start, projection (the potential flow without circulation from the uniform freestream, the default), " *
            "kutta (the lifting potential flow whose circulation zeroes the velocity jump behind the sharp trailing edge; W6) " *
@@ -605,6 +608,12 @@ function read_knobs(env::AbstractDict=ENV)
     src["PB_START_RAMP"] === :env && vals["PB_START"] !== :ramp &&
         throw(ArgumentError("PB_START_RAMP is read only by PB_START=ramp (got PB_START=$(vals["PB_START"])): unset it, or set " *
                             "PB_START=ramp (refused rather than announced and ignored)"))
+    # the steady mode follows no physical time (23 Dec 2026): a start in time has no meaning there
+    if vals["PB_MARCH"] === :steady
+        vals["PB_START"] === :ramp && throw(ArgumentError("PB_MARCH=steady takes no PB_START=ramp (a start in physical time): set projection or kutta"))
+        vals["PB_TURB_COUPLING"] === :outer && throw(ArgumentError("PB_MARCH=steady advances k and omega once per step: PB_TURB_COUPLING=step only"))
+        vals["PB_STEADY_TOL"] > 0 || throw(ArgumentError("PB_MARCH=steady ends at the steady rule: PB_STEADY_TOL must be > 0"))
+    end
     # the plate's refinement acts on the plate (30 Oct 2026): without PB_BAFFLE there is nothing to refine
     vals["PB_BAFFLE_REFINE"] !== nothing && vals["PB_BAFFLE"] === nothing &&
         throw(ArgumentError("PB_BAFFLE_REFINE refines the Gurney plate's tip and shear layer and needs PB_BAFFLE (got PB_BAFFLE empty): " *
@@ -617,7 +626,7 @@ const W6B_FREEAIR_ONLY_KNOBS = ("PB_TURB_OMEGA_BOUND", "PB_CPL_AU", "PB_CPL_VISC
 records air/mutbase/), and PB_BAFFLE and PB_START_RAMP (27 Oct 2026, the baffle review's F4: the plate's loads and the ramp
 start belong to the free-air run). (The merge of pbcav-baffle into pbcav, 27 Oct 2026: the union of both branches' lists.)"""
 const FREEAIR_ONLY_KNOBS = (W6B_FREEAIR_ONLY_KNOBS..., "PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE",
-                            "PB_CPL_ETA", "PB_CPL_RESTART", "PB_CPL_MAXIT", "PB_CPL_SWEEPS", "PB_CPL_VCYCLES", "PB_START_DT")
+                            "PB_CPL_ETA", "PB_CPL_RESTART", "PB_CPL_MAXIT", "PB_CPL_SWEEPS", "PB_CPL_VCYCLES", "PB_START_DT", "PB_MARCH")
 
 """
     mesh_call(vals, src=nothing) -> CMeshCall
@@ -660,7 +669,7 @@ end
 leaves them at the default is, byte for byte, the receipt from before they existed: PB_TURB_MUT_BASE (27 Oct 2026, records
 air/mutbase/; the A2 campaign's receipts are compared as written), and PB_BAFFLE and PB_START_RAMP (27 Oct 2026, the baffle
 review's F4; records air/baffle/). (The merge of pbcav-baffle into pbcav, 27 Oct 2026: the union of both branches' lists.)"""
-const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE")
+const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE", "PB_MARCH")
 
 """The knob receipt line: every registered knob, its value as read, and whether it came from the environment; a knob that
 PB_SPEED=auto set (source :auto, `apply_speed_auto!`) is printed with the value it set and "(auto)" (the W7 review's

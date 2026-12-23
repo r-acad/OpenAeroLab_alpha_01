@@ -407,6 +407,36 @@ function pressure_gradients!(gx, gy, ggx, ggy, pbf, p, w, m::PBMesh, bc, cfg; co
     nothing
 end
 
+"""The steady mode's form of `_k_mom_cell!`: the time coefficient is a per-cell pseudo-time,
+    a^t = max( rho V/dtmax ,  a_conv/Ec + (a^s - a_conv)/Ev ),
+a_conv the cell's inflow mass flux (its upwind convective coefficients) and a^s - a_conv the diffusive and boundary part: Ec is
+a convective CFL-like ratio, Ev the viscous one (Patankar's E factor split by mechanism). Every later use of the time term (the
+residual, J, the momentum interpolation, the preconditioner) reads the array `at` written here. A steady state does not depend
+on a^t. eci = 1/Ec, evi = 1/Ev."""
+@kernel function _k_mom_cell_local!(dg, at, as_, bsx, bsy, rx, ry, up, lo, fcx, fcy, bdg, bfx, bfy, cface, nf::Int32, vol, rhon,
+                                    un, vn, ggx, ggy, xc, yc, dtmax::Float64, mms, tn::Float64, F, rho_l::Float64,
+                                    eci::Float64, evi::Float64, dtmini::Float64)
+    c = @index(Global)
+    @inbounds begin
+        V = vol[c]; d = 0.0; sx = 0.0; sy = 0.0; ac = 0.0
+        for k in 1:4
+            code = cface[k, c]
+            if code > nf
+                b = code - nf; d += bdg[b]; sx += bfx[b]; sy += bfy[b]
+            elseif code > 0
+                d -= up[code]; sx += fcx[code]; sy += fcy[code]; ac += max(-F[code], 0.0)
+            else
+                d -= lo[-code]; sx -= fcx[-code]; sy -= fcy[-code]; ac += max(F[-code], 0.0)
+            end
+        end
+        ac = min(rho_l*ac, max(d, 0.0))
+        a_t = max(rhon[c]*V/dtmax, min(rhon[c]*V*dtmini, ac*eci + (max(d, 0.0) - ac)*evi))
+        sx += V*mms_source(mms, EQ_XMOM, xc[c], yc[c], tn); sy += V*mms_source(mms, EQ_YMOM, xc[c], yc[c], tn)
+        dg[c] = a_t + d; at[c] = a_t; as_[c] = d; bsx[c] = sx; bsy[c] = sy
+        rx[c] = sx + a_t*un[c] - V*ggx[c]; ry[c] = sy + a_t*vn[c] - V*ggy[c]
+    end
+end
+
 """
     assemble_momentum!(w, mesh, st, bc, cfg, t_new) -> momentum residual (host Float64)
 
@@ -428,9 +458,17 @@ function assemble_momentum!(w, m::PBMesh, st::PBState, bc, cfg, t_new::Real)
     ms = w.msx
     _mom_face_kernels!(be, m, cfg, w, ms.upper, ms.lower, w.fcx, w.fcy, lev(st.F, 1), w.gux, w.guy, w.gvx, w.gvy, cg, u, v,
                        w.bdg, w.bfx, w.bfy, lev(st.Fb, 1), bc.kind, w.ubf, w.vbf, lu)
-    _launch!(_k_mom_cell!, be, m.nc, w.a, w.at, w.as_, w.bsx, w.bsy, w.msx.rhs, w.msy.rhs, ms.upper, ms.lower, w.fcx, w.fcy,
-             w.bdg, w.bfx, w.bfy, m.cface, Int32(m.nf), m.vol, lev(st.rho, 2), lev(st.ux, 2), lev(st.uy, 2), w.ggx, w.ggy,
-             m.xc, m.yc, st.dt, cfg.mms, Float64(t_new))
+    if pseudo_local(cfg)      # the steady mode (steady_march.jl)
+        cfg.relax_form === :patankar || throw(ArgumentError("the per-cell pseudo-time takes relax_form = :patankar only"))
+        _launch!(_k_mom_cell_local!, be, m.nc, w.a, w.at, w.as_, w.bsx, w.bsy, w.msx.rhs, w.msy.rhs, ms.upper, ms.lower, w.fcx, w.fcy,
+                 w.bdg, w.bfx, w.bfy, m.cface, Int32(m.nf), m.vol, lev(st.rho, 2), lev(st.ux, 2), lev(st.uy, 2), w.ggx, w.ggy,
+                 m.xc, m.yc, cfg.pseudo_dtmax, cfg.mms, Float64(t_new), lev(st.F, 1), cfg.rho_l, 1/cfg.pseudo_ec, 1/cfg.pseudo_ev,
+                 1/cfg.pseudo_dtmin)
+    else
+        _launch!(_k_mom_cell!, be, m.nc, w.a, w.at, w.as_, w.bsx, w.bsy, w.msx.rhs, w.msy.rhs, ms.upper, ms.lower, w.fcx, w.fcy,
+                 w.bdg, w.bfx, w.bfy, m.cface, Int32(m.nf), m.vol, lev(st.rho, 2), lev(st.ux, 2), lev(st.uy, 2), w.ggx, w.ggy,
+                 m.xc, m.yc, st.dt, cfg.mms, Float64(t_new))
+    end
     if cfg.relax_form !== :patankar
         cfg.turbulence === :sst && throw(ArgumentError("the diagnostic relaxation forms (relax_form :$(cfg.relax_form)) form " *
             "the laminar viscous diagonal; PBConfig.turbulence = :sst takes relax_form = :patankar only"))
