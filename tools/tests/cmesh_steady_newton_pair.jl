@@ -83,6 +83,25 @@ end
     @test M.newton_pair_loads(p)[2]≈Float64(M.loads_ka(p.c)[2])+Float64(M.loads_ka(p.h)[2])
 end
 
+@testset "residual condition of the stop test (res_tol)" begin
+    nodes=small_mesh();state(p)=vcat((vec(Array(getproperty(s,n))) for s in (p.c,p.h) for n in (:rho,:ux,:uy,:T,:tk,:tom))...)
+    function march(;kw...)
+        p=pair(nodes);m=M.newton_pair_init(p;cfl=5.,agg=(4,4));cold=M.newton_pair_six(p,m)
+        r=M.newton_pair_march!(p,m;nsteps=45,cflmax=1e3,growth=1.5,every=10,quiet=true,rre=(3,8),delta=.3,lintol=.3,maxit=60,
+            load_tol=5e-2,window=5,vortex_relax=.3,ref=cold,kw...)
+        r,maximum(M.newton_pair_six(p,m)[1:4]./cold[1:4]),state(p)
+    end
+    r0,f0,s0=march();ri,_,si=march(res_tol=Inf)
+    @test r0.converged&&r0.loads_settled&&r0.settled_step==r0.steps<45       # the loose loads test alone stops the march
+    @test ri.steps==r0.steps&&si==s0                                         # Inf is the default, bit for bit
+    rs,fs,_=march(res_tol=1e-14)                                             # settled loads do not stop it on their own
+    @test !rs.converged&&rs.steps==45&&rs.settled_step==r0.steps&&fs<f0
+    rl,_,sl=march(res_tol=10f0)                                              # a limit already met changes nothing
+    @test rl.converged&&rl.steps==r0.steps&&sl==s0
+    rm,fm,_=march(res_tol=1e-3)                                              # a limit met later: the march goes on until then
+    @test rm.converged&&r0.steps<rm.steps<45&&fm<1e-3<f0
+end
+
 @testset "cold run with mesh sequencing" begin
     m=small_mesh();nodes=(X=m.X,Y=m.Y,NIW=m.NIW,NIF=m.NIF,NI=m.NI,NJ=m.NJ,strip=m.strip)
     r=M.newton_pair_cold_run(nodes,block,block;levels=(2,1),nsteps=(30,30),cflmax=(1e3,1e3),load_tol=(1e-3,1e-4),window=(10,10),
@@ -91,4 +110,11 @@ end
     @test all(isfinite,r.summary["final_six_residuals"])
     @test all(r.summary["final_six_over_cold"][1:4].<1e-2)
     @test 0.1<r.summary["final_CL"]<0.4
+    @test all(l->l["loads_stable"]==l["loads_settled"]&&(l["settled_step"]>0)==l["loads_settled"],r.summary["levels"])
+    # one residual limit per level: the coarse level stops as before, the fine one runs on
+    q=M.newton_pair_cold_run(nodes,block,block;levels=(2,1),nsteps=(30,30),cflmax=(1e3,1e3),load_tol=(1e-3,1e-1),window=(10,10),
+        lintol=.3,maxit=60,quiet=true,vortex_relax=.3,res_tol=(Inf,1e-14))
+    coarse,fine=q.summary["levels"]
+    @test coarse["steps"]==r.summary["levels"][1]["steps"]&&coarse["CL"]==r.summary["levels"][1]["CL"]
+    @test fine["steps"]==30&&!fine["loads_stable"]&&0<fine["settled_step"]<30
 end

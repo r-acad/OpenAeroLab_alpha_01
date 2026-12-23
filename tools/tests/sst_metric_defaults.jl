@@ -64,7 +64,7 @@ end
 @testset "Default raw diagnostics use the same metric and preserve the state" begin
     for T in (Float32,Float64)
         s=metric_default_case(CMeshSolverKA,T)
-        names=CMeshSolverKA._AIRFOIL_COUPLED_STATE
+        names=(:rho,:ux,:uy,:T,:tk,:tom,:nut,:tnl,:pvort,:exx,:exy,:eyy,:dtf)
         saved=map(n->copy(getproperty(s,n)),names);clock=s.last_global_dt
         current=CMeshSolverKA.steady_airfoil_diagnostics_ka(s)
         corrected=CMeshSolverKA.steady_airfoil_diagnostics_ka(s;corrected_wall_metric=true)
@@ -72,20 +72,5 @@ end
         @test isequal(current,corrected)
         @test current.turb_k_equation_l2!=legacy.turb_k_equation_l2
         @test all(isequal(a,getproperty(s,n)) for (a,n) in zip(saved,names))&&s.last_global_dt==clock
-    end
-end
-
-@testset "RANS coupling and explicit recovery resolve the same metric default" begin
-    M=CMeshSolverKA
-    for recovery in (false,true)
-        a=metric_default_case(M,Float64);b=metric_default_case(M,Float64)
-        ca=M.build_jfnk_airfoil_controller(a;m=2,recovery_steps=recovery ? 1 : 0,recovery_limit=1)
-        cb=M.build_jfnk_airfoil_controller(b;m=2,recovery_steps=recovery ? 1 : 0,recovery_limit=1)
-        M._airfoil_coupled_backup!(a,ca);M._airfoil_coupled_backup!(b,cb)
-        ra=recovery ? M._airfoil_explicit_recovery!(a,ca) : M._airfoil_coupled_sst!(a,ca)
-        rb=recovery ? M._airfoil_explicit_recovery!(b,cb;corrected_wall_metric=true) :
-            M._airfoil_coupled_sst!(b,cb;corrected_wall_metric=true)
-        @test ra.accepted&&rb.accepted
-        @test all(isequal(getproperty(a,n),getproperty(b,n)) for n in M._AIRFOIL_COUPLED_STATE)
     end
 end

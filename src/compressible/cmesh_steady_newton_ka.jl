@@ -36,7 +36,7 @@ mutable struct NewtonRANS
     cfl::Float64;it::Int;rows::Vector{Any};since_build::Int;built_cfl::Float64
 end
 function newton_rans_init(s::KSol;cfl=20.,agg=(4,4))
-    kw=build_airfoil_kinetic_block_workspace(s;block_length=min(64,s.NI),block_scalar_type=Float64,fullvisc_block=true)
+    kw=build_airfoil_kinetic_block_workspace(s;block_scalar_type=Float64,fullvisc_block=true)
     L=newton_lines_init(s,kw)
     NewtonRANS(kw,L,agg===nothing ? nothing : newton_coarse_init(s;fi=agg[1],fj=agg[2]),newton_sst_init(s),newton_scalar_init(s,L),
         similar(s.dtf),similar(s.dtf),map(copy,(s.rho,s.ux,s.uy,s.T)),ntuple(_->similar(s.dtf),4),cfl,0,Any[],div(typemax(Int),2),NaN)
@@ -117,11 +117,12 @@ is called with every diagnostic row (a caller's progress report; it must not cha
 `res_tol` (default Inf: the loads test alone, as before): when finite, settled loads stop the march only if the largest of
 the four flow residuals, divided by `ref` (the cold values; absolute without `ref`), is also below `res_tol`. The loads test
 alone cannot tell a converged state from a march held at a small CFL number or one with a growing far-wake mode
-(17 Nov 2026)."""
+(17 Nov 2026). The returned `loads_settled` is the loads test alone at the last step, `settled_step` the first step at which
+it held (0: never)."""
 function newton_rans_march!(s::KSol,m::NewtonRANS;nsteps=100,cflmax=1e3,growth=1.5,budget=Inf,every=5,csv=nothing,
         label="",ref=nothing,window=20,load_tol=1e-4,min_steps=window,quiet=false,rre=nothing,vortex_relax=0.0,
         on_row=nothing,res_tol=Inf,kwargs...)
-    t0=time();io=csv===nothing ? nothing : open(csv,"w")
+    t0=time();io=csv===nothing ? nothing : open(csv,"w");settled=false;settled_step=0
     io===nothing||println(io,"step,seconds,cfl,its,rho,mx,my,E,k,omega,dk,dw,mass,CL,CD")
     loads=Tuple{Float64,Float64}[];converged=false;nlocal=0
     xs=Vector{Float64}[];scale=rre===nothing ? nothing : newton_state_scale(s);since=0;nrre=0
@@ -146,6 +147,7 @@ function newton_rans_march!(s::KSol,m::NewtonRANS;nsteps=100,cflmax=1e3,growth=1
                 cls=first.(loads);cds=last.(loads)
                 converged=(maximum(cls)-minimum(cls))/max(abs(r.cl),0.1)<load_tol&&
                           (maximum(cds)-minimum(cds))/max(abs(r.cd),0.001)<load_tol
+                settled=converged;settled&&settled_step==0&&(settled_step=nlocal)
                 if converged&&isfinite(res_tol)
                     dq=steady_airfoil_diagnostics_ka(s;corrected_wall_metric=true)
                     fl=ref===nothing ? collect(dq.flow_l2) : collect(dq.flow_l2)./ref[1:4]
@@ -174,7 +176,7 @@ function newton_rans_march!(s::KSol,m::NewtonRANS;nsteps=100,cflmax=1e3,growth=1
     finally
         io===nothing||close(io)
     end
-    (;converged,steps=nlocal,seconds=time()-t0,extrapolations=nrre)
+    (;converged,steps=nlocal,seconds=time()-t0,extrapolations=nrre,loads_settled=settled,settled_step)
 end
 
 
@@ -310,6 +312,7 @@ function newton_cold_run(nodes,make_solver;levels=(4,2,1),nsteps=(120,120,160),c
             f,r.converged,r.steps,r.extrapolations,time()-t0,time()-t00,cl,cd)
         flush(stdout)
         push!(lv,Dict("coarsening"=>f,"cells"=>nd.NI*nd.NJ,"steps"=>r.steps,"loads_stable"=>r.converged,
+            "loads_settled"=>r.loads_settled,"settled_step"=>r.settled_step,
             "extrapolations"=>r.extrapolations,"seconds"=>time()-t0,"setup_seconds"=>setup,"CL"=>Float64(cl),"CD"=>Float64(cd),
             "cold_reference_six"=>ref))
         prev=s;pf=f;out=(;s,m,ref)

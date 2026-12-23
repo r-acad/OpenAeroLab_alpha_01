@@ -207,12 +207,17 @@ end
 #   lowmach_shear_ownframe  `_fvflux_lattice_ownframe` (each half-range sum on its own state's lattice, no Hermite
 #              expansion, so positive populations for any state) on the face states of `_lowmach_shear_face_states`:
 #              `lowmach_shear` without a temperature window or a limit on the jump across a face.
-# Unset: the half-range flux as before. A constant, so the default code is unchanged.
-const KINETIC_FLUX_VARIANT = (v = get(ENV, "LUDWIG_KINETIC_FLUX", "");
-    v == "convected" ? 1 : v == "lowmach" ? 2 : v == "efm" ? 3 : v == "efm_lowmach" ? 4 : v == "lowmach_shear" ? 5 :
-    v == "roe" ? 6 : v == "ausmup" ? 7 : v == "roe_shear" ? 8 : v == "roe_lowmach_shear" ? 9 : v == "ausmup_shear" ? 10 :
-    v == "roe_lowmach_shear_entropy" ? 11 : v == "ausmup_shear_entropy" ? 12 : v == "lowmach_shear_tscaled" ? 13 :
-    v == "lowmach_shear_ownframe" ? 14 : 0)
+# Unset or empty: the half-range flux as before. A constant, so the default code is unchanged. Any other name is refused at
+# load (23 Dec 2026; until then a misspelt name ran the half-range flux without a word).
+const KINETIC_FLUX_NAMES = ("convected", "lowmach", "efm", "efm_lowmach", "lowmach_shear", "roe", "ausmup", "roe_shear",
+    "roe_lowmach_shear", "ausmup_shear", "roe_lowmach_shear_entropy", "ausmup_shear_entropy", "lowmach_shear_tscaled",
+    "lowmach_shear_ownframe")                                              # a variant's number is its place in this list
+const KINETIC_FLUX_VARIANT = let v = get(ENV, "LUDWIG_KINETIC_FLUX", ""), k = findfirst(==(v), KINETIC_FLUX_NAMES)
+    isempty(v) ? 0 : k !== nothing ? k : throw(ArgumentError("LUDWIG_KINETIC_FLUX must be unset or empty (the half-range " *
+        "flux) or one of $(join(KINETIC_FLUX_NAMES, ", ")); got \"$v\""))
+end
+"Name of the face flux loaded in this process: one of KINETIC_FLUX_NAMES, or \"half_range\" when LUDWIG_KINETIC_FLUX is unset."
+kinetic_flux_name() = KINETIC_FLUX_VARIANT == 0 ? "half_range" : KINETIC_FLUX_NAMES[KINETIC_FLUX_VARIANT]
 const ROE_ENTROPY_FLOOR = clamp(something(tryparse(Float64, get(ENV, "LUDWIG_ROE_ENTROPY_FLOOR", "1.0")), 1.0), 0.0, 2.0)
 const KINETIC_SHEAR_FLOOR = clamp(something(tryparse(Float64, get(ENV, "LUDWIG_KINETIC_SHEAR_FLOOR", "0.3")), 0.3), 0.0, 1.0)
 # Optional floor per level of the Newton march's mesh sequencing (17 Nov 2026), environment LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS
@@ -253,8 +258,12 @@ end
 # cmesh_solver_ka.jl, which the steady diagnostics use to evaluate the turbulence residuals:
 #   tmr1994  the NASA Turbulence Modeling Resource "SST" (Menter 1994, as CFL3D with ikoprod=1): production
 #            nu_t S^2, production limiter 20 beta* k omega, eddy-viscosity limiter a1 k / max(a1 omega, Omega F2).
-# Unset: production nu_t S Omega, limiter 10 beta* k omega, eddy-viscosity limiter with the strain S (as before).
-const SST_VARIANT = get(ENV, "LUDWIG_SST_VARIANT", "") == "tmr1994" ? 1 : 0
+# Unset or empty: production nu_t S Omega, limiter 10 beta* k omega, eddy-viscosity limiter with the strain S (as before).
+# Any other name is refused at load (23 Dec 2026; until then it ran this default form without a word).
+const SST_VARIANT = let v = get(ENV, "LUDWIG_SST_VARIANT", "")
+    isempty(v) ? 0 : v == "tmr1994" ? 1 : throw(ArgumentError(
+        "LUDWIG_SST_VARIANT must be unset or empty (the default SST) or tmr1994; got \"$v\""))
+end
 # Development switch (environment LUDWIG_SST_A1 at load): the stress-limiter constant a1 of the SST eddy viscosity
 # nu_t = a1 k / max(a1 omega, S F2), in the same three places as SST_VARIANT (both implicit SST kernels and their
 # eddy-viscosity updates, and the explicit sweep). Unset or empty: Menter's 0.31, bit for bit as before. A value that is

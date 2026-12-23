@@ -325,6 +325,14 @@ function run_julia(code; env...)
     for (k, v) in env; e[String(k)] = v; end
     readchomp(setenv(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`, e))
 end
+"Standard error of a process that must fail while it loads the file; empty when it did not fail."
+function refused(code; env...)
+    e = Dict{String,String}(k => v for (k, v) in ENV if !(k in VARS))
+    for (k, v) in env; e[String(k)] = v; end
+    err = IOBuffer()
+    ok = success(pipeline(setenv(`$(Base.julia_cmd()) --startup-file=no --project=$(Base.active_project()) -e $code`, e); stdout=devnull, stderr=err))
+    ok ? "" : String(take!(err))
+end
 const LOAD = "const LBM_F=Float64; using StaticArrays; include(raw\"$LATTICE\"); include(raw\"$CORE\"); "
 parsed(; env...) = split(run_julia(LOAD * "print(KINETIC_FLUX_VARIANT, ' ', KINETIC_SHEAR_FLOOR, ' ', SST_VARIANT)"; env...))
 
@@ -332,9 +340,26 @@ parsed(; env...) = split(run_julia(LOAD * "print(KINETIC_FLUX_VARIANT, ' ', KINE
     @test parsed() == ["0", "0.3", "0"]                                                         # defaults
     @test parsed(LUDWIG_KINETIC_FLUX="lowmach_shear", LUDWIG_KINETIC_SHEAR_FLOOR="0.15") == ["5", "0.15", "0"]
     @test parsed(LUDWIG_KINETIC_FLUX="lowmach", LUDWIG_SST_VARIANT="tmr1994") == ["2", "0.3", "1"]
-    @test parsed(LUDWIG_KINETIC_SHEAR_FLOOR="abc", LUDWIG_SST_VARIANT="other") == ["0", "0.3", "0"]  # invalid: defaults
+    @test parsed(LUDWIG_KINETIC_FLUX="", LUDWIG_SST_VARIANT="") == ["0", "0.3", "0"]             # empty: as unset
+    @test parsed(LUDWIG_KINETIC_SHEAR_FLOOR="abc") == ["0", "0.3", "0"]                          # invalid floor: default
     @test parsed(LUDWIG_KINETIC_SHEAR_FLOOR="2.0")[2] == "1.0"                                   # clamped to [0, 1]
-    @test parsed(LUDWIG_KINETIC_FLUX="unknown")[1] == "0"
+    # an unknown name of the flux or of the SST form is refused at load, with the accepted names (23 Dec 2026)
+    message(; env...) = refused(LOAD; env...)
+    for name in ("unknown", "Roe", "lowmach-shear", " lowmach_shear", "half_range")
+        m = message(LUDWIG_KINETIC_FLUX=name)
+        @test occursin("LUDWIG_KINETIC_FLUX must be", m) && occursin("lowmach_shear, roe, ausmup", m) &&
+              occursin("lowmach_shear_ownframe", m) && occursin("got \"$name\"", m)
+    end
+    for name in ("other", "TMR1994", "menter2003")
+        m = message(LUDWIG_SST_VARIANT=name); @test occursin("LUDWIG_SST_VARIANT must be", m) && occursin("tmr1994; got \"$name\"", m)
+    end
+    @test message() == ""
+    names = split(run_julia(LOAD * "print(join(KINETIC_FLUX_NAMES, ' '))"))
+    @test names == ["convected", "lowmach", "efm", "efm_lowmach", "lowmach_shear", "roe", "ausmup", "roe_shear", "roe_lowmach_shear",
+        "ausmup_shear", "roe_lowmach_shear_entropy", "ausmup_shear_entropy", "lowmach_shear_tscaled", "lowmach_shear_ownframe"]
+    @test run_julia(LOAD * "print(kinetic_flux_name())") == "half_range" &&
+          run_julia(LOAD * "print(kinetic_flux_name())"; LUDWIG_KINETIC_FLUX="lowmach_shear") == "lowmach_shear"
+    @test parsed(LUDWIG_KINETIC_FLUX="convected")[1] == "1" && parsed(LUDWIG_KINETIC_FLUX="efm")[1] == "3" && parsed(LUDWIG_KINETIC_FLUX="efm_lowmach")[1] == "4"
     @test parsed(LUDWIG_KINETIC_FLUX="roe")[1] == "6" && parsed(LUDWIG_KINETIC_FLUX="ausmup")[1] == "7"
     @test parsed(LUDWIG_KINETIC_FLUX="roe_shear")[1] == "8" && parsed(LUDWIG_KINETIC_FLUX="roe_lowmach_shear")[1] == "9" &&
           parsed(LUDWIG_KINETIC_FLUX="ausmup_shear")[1] == "10" && parsed(LUDWIG_KINETIC_FLUX="roe_lowmach_shear_entropy")[1] == "11" && parsed(LUDWIG_KINETIC_FLUX="ausmup_shear_entropy")[1] == "12" && parsed(LUDWIG_KINETIC_FLUX="lowmach_shear_tscaled")[1] == "13" && parsed(LUDWIG_KINETIC_FLUX="lowmach_shear_ownframe")[1] == "14"

@@ -254,7 +254,7 @@ mutable struct NewtonPairState
 end
 function newton_pair_init(p::NewtonPair;cfl=20.,agg=(4,4))
     c,h=p.c,p.h
-    kw(s)=build_airfoil_kinetic_block_workspace(s;block_length=min(64,s.NI),block_scalar_type=Float64,fullvisc_block=true)
+    kw(s)=build_airfoil_kinetic_block_workspace(s;block_scalar_type=Float64,fullvisc_block=true)
     kwc=kw(c);kwh=kw(h);Lc=newton_lines_init(c,kwc);Lh=newton_lines_init(h,kwh)
     four(s)=ntuple(_->similar(s.dtf),4);st(s)=map(copy,(s.rho,s.ux,s.uy,s.T));Z4=zero(SMatrix{4,4,Float64,16})
     jf=copy(Lc.jcolor);jf[c.NIF+1:end].=Int32(-1);wcol=Int32[Lc.jcolor[c.NIF+p.NW+1-k] for k in 1:p.NW]
@@ -718,10 +718,14 @@ function newton_pair_six(p::NewtonPair,m::NewtonPairState)
 end
 newton_pair_mass(p::NewtonPair)=abs(sum(p.c.dc_r)+sum(p.h.dc_r))/(max(Float64(p.c.rho_inf),1e-12)*max(hypot(Float64(p.c.uxi),Float64(p.c.uyi)),1e-3))
 
-"March of the pair: same controls as newton_rans_march! (CFL ramp, extrapolation, far-field vortex, stop on settled loads, `on_row`)."
+"""March of the pair: same controls as newton_rans_march! (CFL ramp, extrapolation, far-field vortex, stop on settled loads,
+`on_row`, `res_tol`). `res_tol` (default Inf: the loads test alone): when finite, settled loads stop the march only if the
+largest of the four flow residuals of the pair, divided by `ref` (absolute without `ref`), is also below `res_tol`. The
+returned `loads_settled` is the loads test alone at the last step, `settled_step` the first step at which it held (0: never)."""
 function newton_pair_march!(p::NewtonPair,m::NewtonPairState;nsteps=100,cflmax=1e3,growth=1.5,budget=Inf,every=5,csv=nothing,label="",
-        ref=nothing,window=20,load_tol=1e-4,min_steps=window,quiet=false,rre=nothing,vortex_relax=0.0,on_row=nothing,kwargs...)
-    c,h=p.c,p.h;t0=time();io=csv===nothing ? nothing : open(csv,"w")
+        ref=nothing,window=20,load_tol=1e-4,min_steps=window,quiet=false,rre=nothing,vortex_relax=0.0,on_row=nothing,res_tol=Inf,
+        kwargs...)
+    c,h=p.c,p.h;t0=time();io=csv===nothing ? nothing : open(csv,"w");settled=false;settled_step=0
     io===nothing||println(io,"step,seconds,cfl,its,rho,mx,my,E,k,omega,dk,dw,mass,CL,CD")
     loads=Tuple{Float64,Float64}[];converged=false;nlocal=0
     xs=Vector{Float64}[];scale=rre===nothing ? nothing : vcat(newton_state_scale(c),newton_state_scale(h));since=0;nrre=0
@@ -744,6 +748,11 @@ function newton_pair_march!(p::NewtonPair,m::NewtonPairState;nsteps=100,cflmax=1
             if length(loads)==window&&nlocal>=min_steps
                 cls=first.(loads);cds=last.(loads)
                 converged=(maximum(cls)-minimum(cls))/max(abs(r.cl),0.1)<load_tol&&(maximum(cds)-minimum(cds))/max(abs(r.cd),0.001)<load_tol
+                settled=converged;settled&&settled_step==0&&(settled_step=nlocal)
+                if converged&&isfinite(res_tol)
+                    newton_pair_residual!(p);fl=collect(newton_pair_flow_l2(p));ref===nothing||(fl=fl./ref[1:4])
+                    converged=maximum(fl)<res_tol
+                end
             end
             if n%every==0||n==1||converged||n==nsteps
                 six=newton_pair_six(p,m);mass=newton_pair_mass(p)
@@ -764,7 +773,7 @@ function newton_pair_march!(p::NewtonPair,m::NewtonPairState;nsteps=100,cflmax=1
     finally
         io===nothing||close(io)
     end
-    (;converged,steps=nlocal,seconds=time()-t0,extrapolations=nrre)
+    (;converged,steps=nlocal,seconds=time()-t0,extrapolations=nrre,loads_settled=settled,settled_step)
 end
 
 """
@@ -772,11 +781,13 @@ end
 
 Cold start with mesh sequencing on a C+H mesh. `nodes` = (X, Y, NIW, NIF, NI, NJ, strip) of the fine mesh (strip as the
 mesher returns it); `make_c(nodes)` and `make_h(strip nodes in the base-as-wall layout)` return prepared solvers.
-`on_row(k, f, row)`, if given, receives every diagnostic row of level number k (coarsening f).
+`on_row(k, f, row)`, if given, receives every diagnostic row of level number k (coarsening f). `res_tol`, one value or one
+per level (default Inf: the loads test alone), is the residual condition of `newton_pair_march!`.
 """
 function newton_pair_cold_run(nodes,make_c,make_h;levels=(4,2,1),nsteps=(120,120,160),cflmax=(1e3,1e3,1e3),load_tol=(1e-3,3e-4,1e-4),
         window=(10,15,20),rre=(3,8),delta=0.3,outdir=nothing,every=10,lintol=0.05,maxit=40,quiet=false,vortex_relax=0.0,growth=1.5,
-        on_row=nothing)
+        on_row=nothing,res_tol=Inf)
+    rtol=res_tol isa Tuple ? res_tol : ntuple(_->res_tol,length(levels))   # per level, or one value for all
     prev=nothing;pf=0;t00=time();out=nothing;summary=Dict{String,Any}();lv=Any[]
     for (k,f) in enumerate(levels)
         _set_level_shear_floor!(k,length(levels))           # LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS, if set (cmesh_flux_core.jl)
@@ -794,14 +805,15 @@ function newton_pair_cold_run(nodes,make_c,make_h;levels=(4,2,1),nsteps=(120,120
         setup=time()-t0;cells=cn.NI*cn.NJ+hn.NI*hn.NJ
         quiet||Printf.@printf("LEVEL 1/%d: C %d x %d + strip %d x %d = %d cells, setup %.1fs\n",f,cn.NI,cn.NJ,hn.NJ,hn.NI,cells,setup)
         r=newton_pair_march!(p,m;nsteps=nsteps[k],cflmax=cflmax[k],growth,every,vortex_relax,label="L$f ",ref,quiet,
-            load_tol=load_tol[k],window=window[k],rre,delta,lintol,maxit,on_row=on_row===nothing ? nothing : row->on_row(k,f,row),
+            load_tol=load_tol[k],window=window[k],rre,delta,lintol,maxit,res_tol=rtol[k],
+            on_row=on_row===nothing ? nothing : row->on_row(k,f,row),
             csv=outdir===nothing ? nothing : joinpath(outdir,"history_L$f.csv"))
         cl,cd=newton_pair_loads(p)
         quiet||Printf.@printf("LEVEL 1/%d done: loads stable=%s, %d steps, %d extrapolations, %.1fs level, %.1fs total, CL=%.6f CD=%.6f\n",
             f,r.converged,r.steps,r.extrapolations,time()-t0,time()-t00,cl,cd)
         flush(stdout)
-        push!(lv,Dict("coarsening"=>f,"cells"=>cells,"steps"=>r.steps,"loads_stable"=>r.converged,"extrapolations"=>r.extrapolations,
-            "seconds"=>time()-t0,"setup_seconds"=>setup,"CL"=>cl,"CD"=>cd,"cold_reference_six"=>ref))
+        push!(lv,Dict("coarsening"=>f,"cells"=>cells,"steps"=>r.steps,"loads_stable"=>r.converged,"loads_settled"=>r.loads_settled,"settled_step"=>r.settled_step,
+            "extrapolations"=>r.extrapolations,"seconds"=>time()-t0,"setup_seconds"=>setup,"CL"=>cl,"CD"=>cd,"cold_reference_six"=>ref))
         prev=p;pf=f;out=(;p,m,ref)
     end
     six=newton_pair_six(out.p,out.m);cl,cd=newton_pair_loads(out.p);base=loads_ka(out.p.h)

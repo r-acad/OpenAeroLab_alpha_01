@@ -1,3 +1,6 @@
+"The four flow residuals of the current state: flux balance per cell of mass, x and y momentum and energy."
+_airfoil_residual(s::KSol)=(s.dc_r,s.dc_mx,s.dc_my,s.dc_e)
+
 "Return signed numerical outer flux and the total absolute and incoming fluxes."
 function _airfoil_outer_mass_fluxes(fi,fj)
     left=@view fi[1,:]; right=@view fi[end,:]; outer=@view fj[:,end]

@@ -9,15 +9,12 @@
 # The line and face loops are KernelAbstractions kernels; GMRES, the coarse solve and the packing are host code,
 # so the march is a CPU method until those parts have device forms.
 
-using SparseArrays
+using LinearAlgebra, SparseArrays
 
-# Local pseudo-time diagonal V/dtau.
-#   mode 0: (lam_i + lam_j)/CFL, the usual two-direction explicit-stability scale (set by the SHORT cell side);
-#   mode 1: 2*min(lam_i, lam_j)/CFL, the LONG cell side: identical in isotropic cells, aspect-ratio times larger
-#           steps in stretched boundary-layer cells. Admissible because both directions are implicit.
-const NEWTON_D0_MODE=Ref(0)
+# Local pseudo-time diagonal V/dtau = (lam_i + lam_j)/CFL, the usual two-direction explicit-stability scale (set by the
+# SHORT cell side).
 @kernel function _k_newton_d0!(d0,@Const(ux),@Const(uy),@Const(T),@Const(Six),@Const(Siy),
-    @Const(Sjx),@Const(Sjy),cfl,mode::Int32,NI::Int32,NJ::Int32,g::Int32)
+    @Const(Sjx),@Const(Sjy),cfl,NI::Int32,NJ::Int32,g::Int32)
     i,j=@index(Global,NTuple)
     @inbounds if i<=NI&&j<=NJ
         ia=i+g;ja=j+g;u=ux[ia,ja];v=uy[ia,ja]
@@ -26,11 +23,11 @@ const NEWTON_D0_MODE=Ref(0)
         sjs=hypot(Sjx[i,j],Sjy[i,j]);sjn=hypot(Sjx[i,j+1],Sjy[i,j+1])
         li=(abs(u*Six[i,j]+v*Siy[i,j])+abs(u*Six[i+1,j]+v*Siy[i+1,j])+c*(siw+sie))/2
         lj=(abs(u*Sjx[i,j]+v*Sjy[i,j])+abs(u*Sjx[i,j+1]+v*Sjy[i,j+1])+c*(sjs+sjn))/2
-        d0[i,j]=(mode==Int32(1) ? 2*min(li,lj) : li+lj)/cfl
+        d0[i,j]=(li+lj)/cfl
     end
 end
 function newton_d0!(d0,s::KSol,cfl)
-    _k_newton_d0!(s.backend)(d0,s.ux,s.uy,s.T,s.Six,s.Siy,s.Sjx,s.Sjy,eltype(d0)(cfl),Int32(NEWTON_D0_MODE[]),
+    _k_newton_d0!(s.backend)(d0,s.ux,s.uy,s.T,s.Six,s.Siy,s.Sjx,s.Sjy,eltype(d0)(cfl),
         Int32(s.NI),Int32(s.NJ),Int32(s.g);ndrange=(s.NI,s.NJ))
     d0
 end
@@ -87,9 +84,33 @@ function newton_unpack!(x,v,NI,NJ)
     x
 end
 
-# Conservative trial U = U0 - alpha*delta (primitive arrays written; ghosts untouched).
+# Conservative trial U = U0 - alpha*delta (primitive arrays written; ghosts untouched). A cell whose new density or
+# conservative state is not admissible gets NaN, which _airfoil_physical_state reports.
+@kernel function _k_newton_trial!(rho,ux,uy,T,@Const(rho0),
+    @Const(ux0),@Const(uy0),@Const(T0),@Const(dr),@Const(dmx),
+    @Const(dmy),@Const(dE),eint,alpha,
+    NI::Int32,NJ::Int32,g::Int32)
+    i,j=@index(Global,NTuple)
+    @inbounds if i<=NI && j<=NJ
+        ia=i+g; ja=j+g
+        r0=rho0[ia,ja]; u0=ux0[ia,ja]; v0=uy0[ia,ja]
+        E0=r0*(eint*T0[ia,ja]+0.5f0*(u0*u0+v0*v0))
+        r=r0-alpha*dr[i,j]
+        mx=r0*u0-alpha*dmx[i,j]
+        my=r0*v0-alpha*dmy[i,j]
+        E=E0-alpha*dE[i,j]
+        if isfinite(r) && r>1.0f-4 && isfinite(mx) && isfinite(my) && isfinite(E)
+            u=mx/r; v=my/r
+            temp=(E/r-0.5f0*(u*u+v*v))/eint
+            rho[ia,ja]=r; ux[ia,ja]=u; uy[ia,ja]=v; T[ia,ja]=temp
+        else
+            rho[ia,ja]=NaN32; ux[ia,ja]=NaN32
+            uy[ia,ja]=NaN32; T[ia,ja]=NaN32
+        end
+    end
+end
 function newton_trial!(s::KSol,backup,delta,alpha)
-    _k_implicit_line_trial!(s.backend)(s.rho,s.ux,s.uy,s.T,backup...,delta...,
+    _k_newton_trial!(s.backend)(s.rho,s.ux,s.uy,s.T,backup...,delta...,
         s.eint,eltype(s.rho)(alpha),Int32(s.NI),Int32(s.NJ),Int32(s.g);ndrange=(s.NI,s.NJ))
 end
 
@@ -438,18 +459,7 @@ end
         0,           g1*nx,              g1*ny,              (1+g1)*un)
 end
 
-# Development switch (environment LUDWIG_PRECOND_LINEAR_DELTA at load): the floor of the linear waves (entropy and
-# shear, eigenvalue |un|) of the Roe blocks below, as a fraction of |un|+c, set apart from the acoustic waves' delta.
-# Unset or empty: the same floor as the acoustic waves, bit for bit as before. 0 gives the linear waves their exact |un|,
-# a preconditioner consistent with fluxes that do not damp them on faces along the flow (plain Roe, AUSM+-up). A value
-# that is not a number in [0, 1] is refused at load.
-const PRECOND_LINEAR_DELTA = let v = strip(get(ENV, "LUDWIG_PRECOND_LINEAR_DELTA", ""))
-    isempty(v) ? -1.0 : (x = tryparse(Float64, v); x !== nothing && 0 <= x <= 1 ? x :
-        throw(ArgumentError("LUDWIG_PRECOND_LINEAR_DELTA must be a number in [0, 1], got \"$v\"")))
-end
-
-# |A| (unit normal) at the arithmetic-average state, eigenvalues floored at delta*(|un|+c) (the linear waves at
-# PRECOND_LINEAR_DELTA*(|un|+c) when that switch is set).
+# |A| (unit normal) at the arithmetic-average state, eigenvalues floored at delta*(|un|+c).
 @inline function _newton_roe_abs(ql,qr,nx,ny,g1,delta)
     B=eltype(ql)
     rl=ql[1];ul=ql[2]/rl;vl=ql[3]/rl;Hl=(ql[4]+g1*(ql[4]-rl*(ul*ul+vl*vl)/2))/rl
@@ -457,8 +467,7 @@ end
     u=(ul+ur)/2;v=(vl+vr)/2;H=(Hl+Hr)/2;q2=u*u+v*v
     c=sqrt(max(g1*(H-q2/2),B(1e-12)));un=u*nx+v*ny
     floor=delta*(abs(un)+c)
-    l1=max(abs(un),PRECOND_LINEAR_DELTA<0 ? floor : B(PRECOND_LINEAR_DELTA)*(abs(un)+c))
-    l2=max(abs(un+c),floor);l3=max(abs(un-c),floor)
+    l1=max(abs(un),floor);l2=max(abs(un+c),floor);l3=max(abs(un-c),floor)
     a=(l2+l3)/2-l1;b=(l2-l3)/2
     R1=SVector{4,B}(1,u,v,H);N=SVector{4,B}(0,nx,ny,un)
     L1=SVector{4,B}(q2/2,-u,-v,1);Mv=SVector{4,B}(-un,nx,ny,0)

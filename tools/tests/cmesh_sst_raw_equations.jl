@@ -1,3 +1,6 @@
+# Raw SST equation residuals (`sst_step_ka!(s; raw_equations=true)`, src/compressible/cmesh_solver_ka.jl) and the wall
+# constraint of omega, as the steady diagnostics and the Newton march read them.
+#   julia --startup-file=no --project=src tools/tests/cmesh_sst_raw_equations.jl
 using Test,KernelAbstractions,LinearAlgebra,StaticArrays
 const LBM_F=Float32
 include(joinpath(@__DIR__,"..","..","src","collision","lattice.jl"))
@@ -17,48 +20,6 @@ function small_case(backend=CPU())
     s=M.build_sol_ka(backend,met;drot=2f0,cxv=cx,cyv=cy,czv=cz,wv=w)
     s.wall_flux=true;M.set_freestream_ka!(s,.3,4.)
     s.nu_lam=hypot(s.uxi,s.uyi)/3f6;M.set_sst_ka!(s)
-    s
-end
-
-@testset "Backward Euler merit uses the actual conservative state" begin
-    r0,u0,v0,t0=1f0,.2f0,.01f0,1f0
-    r,u,v,t=.9f0,.18f0,.02f0,1.02f0
-    eint=2f0;d=2f0
-    q(r,u,v,t)=(r,r*u,r*v,r*(eint*t+.5f0*(u*u+v*v)))
-    dq=q(r,u,v,t).-q(r0,u0,v0,t0)
-    residual=-d.*dq
-    value=M._airfoil_pseudo_component(r,u,v,t,r0,u0,v0,t0,residual...,d,1f0,eint,1f0,5f0,.5f0)
-    @test value==0
-    @test sum(abs2,residual)>0 # steady and pseudo-transient merit differ
-    @test M._airfoil_physical_fraction(1f0,.2f0,0f0,1f0,2f0,1f0,2f0,.2f0)≈.1f0
-    @test M._airfoil_physical_fraction(1f0,.2f0,0f0,1f0,0f0,4f0,2f0,.2f0)≈.101f0
-end
-
-function check_pseudo(backend)
-    s=small_case(backend)
-    c=M.build_jfnk_airfoil_controller(s;m=8,initial_cfl=2f0,min_cfl=.005f0,
-        max_cfl=1f3,globalization=:pseudo_transient)
-    result=M.step_jfnk_rans_ka!(s,c;max_backtracks=16,sst_substeps=2)
-    @test result.accepted
-    @test result.globalization==:pseudo_transient
-    @test result.acceptance_merit_after<result.merit_before
-    @test 0<result.alpha<=result.physical_alpha<=1
-    @test result.linear_relative<=.95
-    @test M._airfoil_physical_state(s.rho,s.ux,s.uy,s.T)
-    d=M.steady_airfoil_diagnostics_ka(s)
-    @test d.all_six_equation_residuals_available
-    @test all(isfinite,(d.turb_k_equation_l2,d.turb_omega_equation_l2))
-    @test d.turb_omega_wall_constraint_cells==2s.NIF
-    @test d.turb_omega_transport_cells==length(s.vol)-2s.NIF
-    @test d.turb_omega_wall_constraint_relative_linf<=1f-6
-    @test_throws ArgumentError M.build_jfnk_airfoil_controller(s;max_cfl=100f0)
-    @test_throws ArgumentError M.build_jfnk_airfoil_controller(s;globalization=:unknown)
-    @test_throws ArgumentError M.build_jfnk_airfoil_controller(s;globalization=:pseudo_transient,physical_fraction=1f0)
-    work=M.build_jfnk_airfoil_workspace(s;m=8)
-    @test_throws ArgumentError M.step_jfnk_airfoil_ka!(s,work,1f0;linear_maxiter=0)
-    bounded=M.step_jfnk_airfoil_ka!(s,work,1f0;linear_maxiter=5,globalization=:pseudo_transient)
-    @test bounded.linear_iterations<=5
-    @test isfinite(bounded.linear_relative)
     s
 end
 
@@ -92,8 +53,15 @@ end
     @test !M._sst_wall_constraint_cell(30,3,12,48)
 end
 
-@testset "Physical pseudo-transient globalization CPU" begin
-    check_pseudo(CPU())
+@testset "Diagnostics count the constrained and the transport cells of omega" begin
+    s=small_case()
+    for _ in 1:5;M.step_ka!(s,.45f0);M.sst_step_ka!(s);end
+    d=M.steady_airfoil_diagnostics_ka(s)
+    @test d.all_six_equation_residuals_available
+    @test all(isfinite,(d.turb_k_equation_l2,d.turb_omega_equation_l2))
+    @test d.turb_omega_wall_constraint_cells==2s.NIF
+    @test d.turb_omega_transport_cells==length(s.vol)-2s.NIF
+    @test d.turb_omega_wall_constraint_relative_linf<=1f-6
 end
 
 @testset "Raw SST defects do not vanish at a clipped fixed point" begin
@@ -122,8 +90,7 @@ end
 if get(ENV,"OPENLUDWIG_TEST_CUDA","0")=="1"
     using CUDA
     @test CUDA.functional()
-    @testset "Physical pseudo-transient globalization CUDA" begin
-        check_pseudo(CUDA.CUDABackend())
+    @testset "Raw SST equations agree between CPU and CUDA" begin
         check_raw_sst_parity(CUDA.CUDABackend())
     end
 end

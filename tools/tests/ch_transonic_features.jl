@@ -24,7 +24,7 @@ const MESH=mesh()
 
 """The pair as the C+H worker builds it. `trips`: (upper, lower) chord stations, a station ahead of the leading edge
 (-1) for a side without a trip; `nothing` keeps the metrics' default stations. `law`: :kinematic, :sutherland, :dynamic."""
-function pair(;m=MESH,law=:kinematic,trips=nothing,intermittency=false,mach=.5,re=2e5,irsj=false)
+function pair(;m=MESH,law=:kinematic,trips=nothing,intermittency=false,mach=.5,re=2e5)
     base=(m.strip.X[1,1],m.strip.Y[1,1],m.strip.X[1,end],m.strip.Y[1,end])
     kinds=fill(UInt8(0),m.NI)
     mc=trips===nothing ? CMeshMetrics._build_metrics(m.X,m.Y,m.NIW,m.NIF,kinds;extra_segments=[base]) :
@@ -38,7 +38,6 @@ function pair(;m=MESH,law=:kinematic,trips=nothing,intermittency=false,mach=.5,r
         s.fullvisc=Int32(1);s.nu_lam=Float32(hypot(s.uxi,s.uyi)/re);s.recon=Int32(1);s.wall_flux=true
         law===:sutherland && G.set_air_sutherland_ka!(s,271.)
         law===:dynamic && G.set_air_constant_dynamic_ka!(s)
-        irsj && (s.irsj=Int32(1))
     end
     S.build_coupled(P.build_pair(c,h);intermittency)
 end
@@ -169,12 +168,7 @@ end
     end
     @test state(runs[:sutherland])!=state(runs[:kinematic])&&state(runs[:dynamic])!=state(runs[:sutherland])
     @test all(q->S.variable_viscosity(q),(runs[:sutherland].c,runs[:sutherland].h))
-    # refusals that remain: IRS-J with a law (its smoothing coefficient has a constant viscosity), and a bare
-    # Sutherland ratio without a law (a factor in the gas flux alone, with no SST counterpart)
-    P.STEADY_IRSJ[]=true
-    @test pair(irsj=true) isa S.CoupledPair
-    @test_throws ArgumentError pair(law=:sutherland,irsj=true)
-    P.STEADY_IRSJ[]=false
+    # the refusal that remains: a bare Sutherland ratio without a law (a factor in the gas flux alone, with no SST counterpart)
     bare=pair();for s in (bare.c.solver,bare.h.solver);s.suth=.4f0;end
     @test_throws ArgumentError S.residual!(bare)
 end
@@ -250,10 +244,4 @@ end
         @test r.dt<=cap&&r.dt>.999cap&&p.elapsed==before+r.dt
         @test all(a->all(isfinite,a),state(p))
     end
-    # IRS-J is a steady option: the physical step refuses it and leaves the clock where it was
-    P.STEADY_IRSJ[]=true
-    smoothed=pair(irsj=true)
-    @test_throws ArgumentError S.step!(smoothed,.1)
-    @test smoothed.elapsed==0
-    P.STEADY_IRSJ[]=false
 end

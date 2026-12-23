@@ -4,7 +4,9 @@
 #   1. res_tol = Inf is the default exactly: same steps, same state bit for bit;
 #   2. with a loose loads tolerance the march stops on settled loads; with res_tol far below the reachable residual it
 #      does not stop on them and runs to its step limit;
-#   3. with res_tol above the residual reached when the loads settle, it stops at the same step as without it.
+#   3. with res_tol above the residual reached when the loads settle, it stops at the same step as without it;
+#   4. the record says which condition failed: loads_settled and settled_step are the loads test alone.
+# The same for the two-block march: tools/tests/cmesh_steady_newton_pair.jl.
 #   julia --startup-file=no --project=src tools/tests/cmesh_newton_res_tol.jl
 using Test, KernelAbstractions, StaticArrays, LinearAlgebra, TOML, SHA, Dates, Serialization
 const LBM_F = Float32
@@ -56,5 +58,6 @@ end
     @test isfinite(fs)                                       #    (on this 48-cell airfoil the residual cycles near 1e-3)
     rl, fl, stl = march(res_tol=10 * f0 + 1.0)
     @test rl.converged && rl.steps == r0.steps && all(stl .== st0)   # 3. loose residual condition: same stop
+    @test r0.loads_settled && r0.settled_step == r0.steps && rs.settled_step == r0.steps      # 4. the loads test alone
     println("steps: default ", r0.steps, " (residual ", f0, "), strict ", rs.steps, " (", fs, ")")
 end

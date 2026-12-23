@@ -158,16 +158,8 @@ entries, rather than arbitrary runtime method edits. Older checkpoints without
 this provenance start cold; existing result files and visualization fields
 remain readable.
 
-The compressible implicit developer API also provides the optional
-`lagged_component_limiter=true` workspace setting for Float64 thermal MUSCL
-free-air cases with impermeable walls. It holds the reconstruction limiter
-fixed during each linear solve; nonlinear acceptance still evaluates the
-current physical equations. The option defaults to false and is not exposed
-in the app. CPU checks and a GPU flow-step check pass, but a complete cold
-airfoil and the five-minute convergence target are not yet qualified.
-
-The same developer API has an experimental pseudo-transient Newton-Krylov
-march for single-block airfoil meshes with plain SST
+The compressible solver has a pseudo-transient Newton-Krylov march (a
+development result) for steady airfoils on one C block or a C+H pair
 (`src/compressible/cmesh_steady_newton_ka.jl`: `newton_rans_init`,
 `newton_rans_march!`, `newton_cold_run`). The flow step solves the true
 second-order residual with a finite-difference Jacobian product and a
@@ -177,10 +169,11 @@ on the CPU and needs a smooth reconstruction: subsonic cases call
 `newton_unlimited_reconstruction!`, and cases with shocks use the opt-in
 limiter `:venkat_chord` of `set_airfoil_muscl_ka!`, whose smoothing scale is a
 fixed fraction of the freestream magnitudes instead of the local cell size
-(the existing `:barth` and `:venkat` limiters are unchanged). No default path,
-worker or app setting uses either. `tools/tests/cmesh_steady_newton.jl`
-checks it on a small mesh; results on full airfoils are development results,
-not validation.
+(the existing `:barth` and `:venkat` limiters are unchanged). Airfoil Lab's
+**Implicit Newton (CPU)** method runs this march with `:venkat_chord`.
+`tools/tests/cmesh_steady_newton.jl` and `cmesh_steady_newton_pair.jl` check
+it on small meshes; results on full airfoils are development results, not
+validation.
 
 ## Project layout
 

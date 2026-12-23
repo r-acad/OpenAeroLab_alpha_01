@@ -14,7 +14,7 @@ using Test
 const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
 const VARS = ("LUDWIG_KINETIC_FLUX", "LUDWIG_KINETIC_SHEAR_FLOOR", "LUDWIG_SST_VARIANT", "LUDWIG_SST_A1",
               "LUDWIG_AUSM_MINF", "LUDWIG_ROE_ENTROPY_FLOOR", "LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS",
-              "LUDWIG_PRECOND_LINEAR_DELTA", "LUDWIG_KINETIC_ENTROPY_FLOOR")
+              "LUDWIG_KINETIC_ENTROPY_FLOOR")
 function run_julia(code; env...)
     e = Dict{String,String}(k => v for (k, v) in ENV if !(k in VARS))
     for (k, v) in env; e[String(k)] = v; end
