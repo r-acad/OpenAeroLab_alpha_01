@@ -334,8 +334,8 @@ const PB_KNOBS = [
     # path before W7, bit for bit (PBConfig's docstring and pimple.jl's "THE SPEED SETTINGS") --------------------------------
     PBKnob("PB_SYNC", "all", _parse_choice(("all", "reads"); name="PB_SYNC"),
            "W7: the step's device synchronisations: all (the default), or reads (on a GPU only the host reads drain the stream)"),
-    PBKnob("PB_LINE_SOLVER", "thomas", _parse_choice(("thomas", "pcr"); name="PB_LINE_SOLVER"),
-           "W7: every line solve (multigrid, coupled preconditioner, k-omega): thomas (the default) or pcr (workgroup PCR)"),
+    PBKnob("PB_LINE_SOLVER", "thomas", _parse_choice(("thomas", "pcr", "pcr_split"); name="PB_LINE_SOLVER"),
+           "W7: every line solve (multigrid, coupled preconditioner, k-omega): thomas (the default), pcr (workgroup PCR) or pcr_split (long lines in parts)"),
     PBKnob("PB_PREC_PRECISION", "f64", _parse_choice(("f64", "f32"); name="PB_PREC_PRECISION"),
            "W7: the coupled preconditioner (momentum sweeps and pressure V-cycle): f64 (the default) or f32"),
     PBKnob("PB_KW_PRECISION", "f64", _parse_choice(("f64", "f32"); name="PB_KW_PRECISION"),
@@ -364,7 +364,7 @@ const PB_KNOBS = [
            "remap: n_keep,n_blend -- rows 0..n_keep of every foil column are the parent's nodes bit for bit; the parent's rows " *
            "hand over to the shared law by row n_blend (smoothstep)"),
     PBKnob("PB_MESH_REMAP_LAW", "0,0,0", _parse_remap_law,
-           "remap: rows,ratio,y_law -- the remapped NJ (0 the parent's; the multigrid needs 2 NJ <= 700), the shared law's " *
+           "remap: rows,ratio,y_law -- the remapped NJ (0 the parent's; the multigrid needs 2 NJ <= 2048), the shared law's " *
            "ratio (0 the foil's median realised ratio over the kept rows), its extent in chords (0: 5 c), beyond which each " *
            "column has its own outer section to the boundary; the wake columns merge into the shared rows below it"),
     PBKnob("PB_MESH_REMAP_WAKE", "500,750", _parse_remap_wake,

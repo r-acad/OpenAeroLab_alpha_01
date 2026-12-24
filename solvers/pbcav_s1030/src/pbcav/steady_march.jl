@@ -227,8 +227,8 @@ end
 """The circulation in force after step n is that step's entry in the vortex record: a checkpoint is accepted only if its last entry is the
 state's circulation."""
 _vortex_record!(v, n::Integer) = (!isempty(v.hist) && v.hist[end][1] == n ? (v.hist[end] = (Int(n), v.G)) : push!(v.hist, (Int(n), v.G)); nothing)
-"The pressure hierarchy's refusal of a pivot, which ends a march as :NOT_REACHED (pbcav_run!'s rule); any other error is passed on."
-_mg_refusal(e) = e isa ArgumentError && occursin("pivot", e.msg) && occursin("refused", e.msg)
+"The pressure hierarchy's refusal of a pivot (pbcav_run!'s rule) or of its coarsest operator, which ends a march as :NOT_REACHED; any other error is passed on."
+_mg_refusal(e) = e isa ArgumentError && occursin("refused", e.msg) && (occursin("pivot", e.msg) || occursin("mg_refresh!: the coarsest", e.msg))
 
 # ---- the march ---------------------------------------------------------------------------------------------------------
 """
@@ -259,7 +259,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     history === nothing || println(history, LOADS_HISTORY_HEADER)
     base = with_config(cfg; pseudo_dtmax=opt.dtmax, mom_accept=opt.accept, dt_turb=opt.dt_turb, extrapolate=false, predict_reject=false,
                        n_outer_max=opt.n_outer_max, cpl_eta=1e-10, cpl_abs=opt.cpl_abs, cpl_maxit=opt.cpl_maxit,
-                       turb_mut=:frozen, turb_mut_base=:committed, turb_step_relax=opt.turb_relax)
+                       turb_mut=:frozen, turb_mut_base=:committed, turb_step_relax=opt.turb_relax, turb_accel=true)
     goal_floor = 0.1*steady_tol; dtfloor = opt.shed*bluff_height(m)/fs.U
     recs = NamedTuple[]; tally = Dict{Symbol,Int}(); t0 = time(); n0 = st.nstep
     fac = opt.ramp0; nrej = 0; closing = false; nclose = 0; nlin = 0
@@ -444,19 +444,21 @@ function prolong_state!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream, 
 end
 
 """
-    steady_coarse_start!(st, mesh, blocks, bc, cfg, fs, vortex; baffle=nothing, work, wall_cap, max_steps, steady_tol=1e-6, turb_steady_tol=1e-7, opt=SteadyOptions(), min_cells=15_000, tol=1e-3) -> NamedTuple
+    steady_coarse_start!(st, mesh, blocks, bc, cfg, fs, vortex; baffle=nothing, work, wall_cap, max_steps, steady_tol=1e-6, turb_steady_tol=1e-7, opt=SteadyOptions(), min_cells=15_000, nest_cells=100_000, tol=1e-3) -> NamedTuple
 
 Start `st` from the solution on the mesh's coarsening (every second node each way; `baffle`: the flap's BafflePlan): that mesh is marched by the steady mode from
-its own lifting start until CL and CD vary by less than `tol` over opt.load_window steps, and its state is prolonged. Returns
-(used, why, cells, steps, krylov, wall, CL, CD). `st`, the far field and `vortex` are left as they were, with used = false, when there is
+its own lifting start until CL and CD vary by less than `tol` over opt.load_window steps, and its state is prolonged. A coarsened mesh of more than
+`nest_cells` cells starts from its own coarsening in the same way (175,104 cells of a flapped section diverged twice from the lifting start and took 4 s a
+step; meshes of up to 4 nest_cells cells are not affected). Returns (used, why, cells, steps, krylov, wall, CL, CD, nested, nested_why), nested the cells of that
+coarser mesh or 0, nested_why the reason when that start was tried and not used; steps, krylov and wall count both, and so do the two limits. `st`, the far field and `vortex` are left as they were, with used = false, when there is
 no coarsening to use: a flap whose plan is not given or whose column has no coarse node, odd cell counts, fewer than `min_cells` cells (4,608 cells at 14 degrees gave a start that cost
 more than it saved; 18,432 were enough for 73,728) or a coarse march that did not settle within `wall_cap` seconds and `max_steps` steps
 (give it a part of the run's own: a flow that never settles must leave the run its time). steady_tol and turb_steady_tol are the run's.
 """
 function steady_coarse_start!(st::PBState, m::PBMesh, b::CBlocks, bc::BCSet, cfg, fs::FreeStream, vortex; baffle=nothing, work, wall_cap::Real,
                               max_steps::Integer=typemax(Int), steady_tol::Real=1e-6, turb_steady_tol=nothing,
-                              opt::SteadyOptions=SteadyOptions(), min_cells::Integer=15_000, tol::Real=1e-3, on_step=nothing, stop_requested=nothing)
-    no(why; cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN) = (; used=false, why, cells, steps, krylov, wall, CL, CD)
+                              opt::SteadyOptions=SteadyOptions(), min_cells::Integer=15_000, nest_cells::Integer=100_000, tol::Real=1e-3, on_step=nothing, stop_requested=nothing)
+    no(why; cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN, nested=0, nested_why="") = (; used=false, why, cells, steps, krylov, wall, CL, CD, nested, nested_why)
     vortex === nothing && return no("no point vortex")
     isempty(_host(m.baffle)) || baffle !== nothing || return no("a flap without its plan")
     (iseven(b.NIW) && iseven(b.NIF) && iseven(b.NJ)) || return no("odd cell counts")
@@ -464,7 +466,7 @@ function steady_coarse_start!(st::PBState, m::PBMesh, b::CBlocks, bc::BCSet, cfg
     be = cfg.backend; bk, ri, rj, rs = coarsen_blocks(b)
     cuts = baffle === nothing ? nothing : collect(BaffleCut, baffle.cuts)
     cuts === nothing || all(c -> c.dir === :i && isodd(c.line), cuts) || return no("the flap's column has no coarse node")
-    mc = to_backend(be, build_faces(bk; backend=CPU(), baffle=cuts === nothing ? nothing : coarsen_cuts(cuts, ri, rj))); bcc = freeair_bcset(mc, fs; backend=be)
+    kc = cuts === nothing ? nothing : coarsen_cuts(cuts, ri, rj); mc = to_backend(be, build_faces(bk; backend=CPU(), baffle=kc)); bcc = freeair_bcset(mc, fs; backend=be)
     wc = pbwork(mc, bcc, cfg); stc = allocate_state(mc; backend=be)
     G = try
         g = lifting_circulation(mc, bcc, cfg, fs; work=wc); vortex_projection_start!(stc, mc, bcc, cfg, fs, g; work=wc); g
@@ -474,8 +476,13 @@ function steady_coarse_start!(st::PBState, m::PBMesh, b::CBlocks, bc::BCSet, cfg
     end
     pv = PointVortex(; relax=vortex.relax, every=vortex.every, G)
     o = SteadyOptions(; (f => getfield(opt, f) for f in fieldnames(SteadyOptions))..., load_tol=Float64(tol))
-    r = freeair_steady!(stc, mc, bcc, cfg, fs; opt=o, wall_cap, max_steps, vortex=pv, steady_tol, turb_steady_tol, work=wc, on_step, stop_requested)
-    d = (cells=mc.nc, steps=r.nstep, krylov=r.steady.krylov, wall=r.wall, CL=r.loads.CL, CD=r.loads.CD)
+    q = mc.nc > nest_cells ? steady_coarse_start!(stc, mc, bk, bcc, cfg, fs, pv; baffle=kc === nothing ? nothing : (; cuts=kc), work=wc, wall_cap=wall_cap/2,
+                                                  max_steps, steady_tol, turb_steady_tol, opt, min_cells, nest_cells, tol, on_step, stop_requested) : no("")
+    e = (cells=mc.nc, nested=q.used ? q.cells : 0, nested_why=q.why, steps=q.steps, krylov=q.krylov, wall=q.wall)
+    stop_requested !== nothing && stop_requested(stc) && return no("stopped"; e...)
+    (q.wall < wall_cap && q.steps < max_steps) || return no("its own start from a coarser mesh used up the time or the steps"; e...)
+    r = freeair_steady!(stc, mc, bcc, cfg, fs; opt=o, wall_cap=wall_cap - q.wall, max_steps=max_steps - q.steps, vortex=pv, steady_tol, turb_steady_tol, work=wc, on_step, stop_requested)
+    d = (; e..., steps=q.steps + r.nstep, krylov=q.krylov + r.steady.krylov, wall=q.wall + r.wall, CL=r.loads.CL, CD=r.loads.CD)
     r.outcome in (:SETTLED, :STEADY) || return no("the coarse march ended $(r.outcome)"; d...)
     prolong_state!(st, m, bc, cfg, fs, pv.G, stc, mc, ri, rj; work, rs); vortex.G = pv.G
     (; used=true, why="", d...)
@@ -484,8 +491,8 @@ end
 caller that sets them for the time march is told here)."""
 steady_mode_line(opt::SteadyOptions=SteadyOptions()) = "PB STEADY MODE: " * join((string(f, "=", getfield(opt, f)) for f in fieldnames(SteadyOptions)), " ") *
     "; not read in this mode: PB_START_DT PB_N_OUTER_MAX PB_CPL_ETA PB_CPL_MAXIT PB_TURB_STEP_RELAX PB_TURB_MUT PB_TURB_MUT_BASE PB_VORTEX_EVERY PB_VORTEX_RELAX; " *
-    "PB_DT and the step tolerances hold in the closing steps"
+    "PB_DT and the step tolerances hold in the closing steps; k and omega solves that need more than turb_sweeps_max sweeps go on accelerated"
 "The receipt of a coarse start."
 coarse_start_line(q) = q.used ?
-    @sprintf("PB STEADY START: from %d cells, %d steps, %d Krylov iterations, %.1f s, CL %.6f, CD %.7f", q.cells, q.steps, q.krylov, q.wall, q.CL, q.CD) :
+    @sprintf("PB STEADY START: from %d cells%s, %d steps, %d Krylov iterations, %.1f s, CL %.6f, CD %.7f", q.cells, q.nested > 0 ? " (these from $(q.nested))" : isempty(q.nested_why) ? "" : " (their own start from a coarser mesh was not used: $(q.nested_why))", q.steps, q.krylov, q.wall, q.CL, q.CD) :
     "PB STEADY START: on the full mesh (no coarse start: $(q.why))"

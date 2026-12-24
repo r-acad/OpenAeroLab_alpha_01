@@ -2,7 +2,7 @@
 # linsolve_lines.jl -- line solves along the mesh's j-lines and i-lines (plan 5.4-5.5): coloured line Gauss-Seidel and the
 # Thomas algorithm (one work item per line; the CPU reference and, until stage P3's workgroup PCR, the GPU form too).
 # Float64 here (the momentum sweeps' Float32 option is a stage-P3 cost item). Stage P0b, 14 Oct 2026. W7 (plan 33, 22 Oct
-# 2026): the workgroup PCR and the Float32 line copies, opt-in, at the end of this file.
+# 2026): the workgroup PCR and the Float32 line copies, opt-in, at the end of this file. 23 Dec 2026: the PCR on long lines cut into parts (:pcr_split).
 #
 # A LINE FAMILY is the mesh's CSR line list (mesh.jl_* or mesh.il_*). Its tridiagonal T_l of a face system holds, for
 # consecutive cells c_q, c_{q+1} joined by internal face f, the row coefficients on each other (upper[f] or lower[f],
@@ -186,8 +186,9 @@ end
 # =====================================================================================================================
 "The longest line the workgroup PCR takes (shared memory: 4 NM Float64 entries, 32 kB; the PCR runs in Float64 only)."
 const PCR_NMAX = 1024
-"The line solvers (`line_solver` of PBConfig): :thomas (the default, one work item per line) or :pcr."
-const LINE_SOLVERS = (:thomas, :pcr)
+"""The line solvers (`line_solver` of PBConfig): :thomas (the default, one work item per line), :pcr, or :pcr_split (23 Dec 2026: :pcr with lines of
+more than 512 cells cut into 2 or 4 interleaved parts, up to 4 PCR_NMAX cells; under :pcr a line above PCR_NMAX takes Thomas)."""
+const LINE_SOLVERS = (:thomas, :pcr, :pcr_split)
 
 """Thomas with the factors' element type T = eltype(den) (W7): z = T^-1 r on each listed line, the right side converted to T
 on load; then x += z (mode 0), x = z (mode 1), or only z (mode 2). With every array Float64 it is `_k_line_thomas!`'s
@@ -298,6 +299,103 @@ sum formed in T and rounded once to the stored array's type."""
     end
 end
 
+"""Row q of a line after K parallel-cyclic-reduction steps, from the stored tridiagonal and right side: its couplings then reach the cells q - 2^K and
+q + 2^K, so the cells a0 + j, a0 + j + 2^K, ... of a line form a system of their own (K = 1: the odd and the even cells)."""
+@inline _pcr_row(::Val{0}, ::Type{T}, q, a0, a1, r, cell, ta, td, tc) where {T} = @inbounds (ta[q], td[q], tc[q], convert(T, r[cell[q]]))
+@inline function _pcr_row(::Val{K}, ::Type{T}, q, a0, a1, r, cell, ta, td, tc) where {K, T}
+    s = Int32(1) << (K - 1); a, b, c, d = _pcr_row(Val(K - 1), T, q, a0, a1, r, cell, ta, td, tc); na = zero(T); nc = zero(T)
+    if q - s >= a0
+        am, bm, cm, dm = _pcr_row(Val(K - 1), T, q - s, a0, a1, r, cell, ta, td, tc); k1 = a/bm
+        na = -am*k1; b -= cm*k1; d -= dm*k1
+    end
+    if q + s <= a1
+        ap, bp, cp, dp = _pcr_row(Val(K - 1), T, q + s, a0, a1, r, cell, ta, td, tc); k2 = c/bp
+        nc = -cp*k2; b -= ap*k2; d -= dp*k2
+    end
+    (na, b, nc, d)
+end
+
+"""The workgroup PCR of `_k_line_pcr!` on a line cut into 2^K interleaved parts, one workgroup per part: the first K reduction steps are made
+while the part is loaded (`_pcr_row`), the others in shared memory. NM: at least the longest part, a power of two. Like every PCR it loses digits on a
+nearly singular line, where Thomas does not (row margin 1e-8: about 3e-9 of the solution): a part of a preconditioner or a sweep, not a final answer."""
+@kernel function _k_line_pcr_split!(x, z, r, lines, ptr, cell, ta, td, tc, mode::Int32, ::Val{NM}, ::Val{NPT},
+                                    ::Val{LG}, ::Val{K}) where {NM, NPT, LG, K}
+    g = @index(Group, Linear)
+    li = @index(Local, Linear)
+    @uniform T = eltype(td)
+    @uniform W = @groupsize()[1]
+    @uniform P = Int32(1) << K
+    sa = @localmem T (NM,)
+    sb = @localmem T (NM,)
+    sc = @localmem T (NM,)
+    sd = @localmem T (NM,)
+    na = @private T (NPT,)
+    nb = @private T (NPT,)
+    nc = @private T (NPT,)
+    nd = @private T (NPT,)
+    @inbounds begin
+        l = lines[((g - 1) >> K) + 1]; a0 = ptr[l] + Int32((g - 1) & (P - 1)); a1 = ptr[l+1] - Int32(1); n = (a1 - a0 + P) >> K
+        for k in 1:NPT
+            q = li + (k - 1)*W
+            if q <= n
+                sa[q], sb[q], sc[q], sd[q] = _pcr_row(Val(K), T, a0 + Int32((q - 1) << K), ptr[l], a1, r, cell, ta, td, tc)
+            end
+        end
+    end
+    @synchronize
+    for st in 0:LG-1
+        @inbounds begin
+            l = lines[((g - 1) >> K) + 1]; n = (ptr[l+1] - Int32(1) - ptr[l] - Int32((g - 1) & (P - 1)) + P) >> K; s = 1 << st
+            for k in 1:NPT
+                q = li + (k - 1)*W
+                if q <= n
+                    bq = sb[q]; dq = sd[q]; qm = q - s; qp = q + s
+                    if qm >= 1
+                        k1 = sa[q]/sb[qm]
+                        na[k] = -sa[qm]*k1; bq -= sc[qm]*k1; dq -= sd[qm]*k1
+                    else
+                        na[k] = zero(T)
+                    end
+                    if qp <= n
+                        k2 = sc[q]/sb[qp]
+                        nc[k] = -sc[qp]*k2; bq -= sa[qp]*k2; dq -= sd[qp]*k2
+                    else
+                        nc[k] = zero(T)
+                    end
+                    nb[k] = bq; nd[k] = dq
+                end
+            end
+        end
+        @synchronize
+        @inbounds begin
+            l = lines[((g - 1) >> K) + 1]; n = (ptr[l+1] - Int32(1) - ptr[l] - Int32((g - 1) & (P - 1)) + P) >> K
+            for k in 1:NPT
+                q = li + (k - 1)*W
+                if q <= n
+                    sa[q] = na[k]; sb[q] = nb[k]; sc[q] = nc[k]; sd[q] = nd[k]
+                end
+            end
+        end
+        @synchronize
+    end
+    @inbounds begin
+        l = lines[((g - 1) >> K) + 1]; a0 = ptr[l] + Int32((g - 1) & (P - 1)); n = (ptr[l+1] - Int32(1) - a0 + P) >> K
+        for k in 1:NPT
+            q = li + (k - 1)*W
+            if q <= n
+                c = cell[a0 + Int32((q - 1) << K)]; zq = sd[q]/sb[q]
+                if mode == Int32(0)
+                    x[c] = convert(eltype(x), x[c] + zq)
+                elseif mode == Int32(1)
+                    x[c] = convert(eltype(x), zq)
+                else
+                    z[c] = convert(eltype(z), zq)
+                end
+            end
+        end
+    end
+end
+
 """The PCR launch shape (Float64) of a family whose longest line has `maxlen` cells: (NM, W, NPT, LG), or nothing above
 the shared-memory limit PCR_NMAX (4 NM Float64 entries, 32 kB)."""
 function pcr_shape(maxlen::Integer)
@@ -306,33 +404,48 @@ function pcr_shape(maxlen::Integer)
     (NM, W, NM ÷ W, trailing_zeros(NM))
 end
 
+"""The launch shape of :pcr_split for a longest line of `maxlen` cells: (NM, W, NPT, LG, K), the lines cut into 2^K parts of at most NM cells, or
+nothing above 4 PCR_NMAX (Thomas). K = 0 is `_k_line_pcr!` itself. Parts of 512 cells were the fastest or as fast as any on lines of 700 to 2,048
+cells (RTX 3080, 23 Dec 2026: 96 lines of 1,536 cells 0.19 ms, Thomas 1.96 ms)."""
+function pcr_split_shape(maxlen::Integer)
+    K = maxlen <= 512 ? 0 : maxlen <= 1024 ? 1 : 2
+    q = pcr_shape(cld(maxlen, 1 << K))
+    q === nothing ? nothing : (q..., K)
+end
+"The launch shape of a parallel line solver, or nothing: the family takes Thomas."
+_pcr_any_shape(solver::Symbol, maxlen) = solver === :pcr_split ? pcr_split_shape(maxlen) : pcr_shape(maxlen)
+
 """
-    pcr_family(fam, fam64) -> LineFamily or nothing
+    pcr_family(fam, fam64, solver=:pcr) -> LineFamily or nothing
 
 The family whose tridiagonal a PCR solve of `fam`'s lines eliminates: `fam` itself when it is Float64, else `fam64` (its
-Float64 family: the same line arrays, refused otherwise), or nothing (Float32 Thomas) without fam64 or above PCR_NMAX.
+Float64 family: the same line arrays, refused otherwise), or nothing (Thomas) without fam64 or above the solver's longest line.
 """
-function pcr_family(fam::LineFamily, fam64)
+function pcr_family(fam::LineFamily, fam64, solver::Symbol=:pcr)
     pf = eltype(fam.td) === Float64 ? fam : fam64
     pf === nothing && return nothing
     (eltype(pf.td) === Float64 && pf.ptr === fam.ptr && pf.cell === fam.cell) ||
         throw(ArgumentError("line_solve_set!: fam64 must be the Float64 family of the same lines"))
-    pcr_shape(pf.maxlen) === nothing ? nothing : pf
+    _pcr_any_shape(solver, pf.maxlen) === nothing ? nothing : pf
 end
 
-"""Solve the lines listed in `set` (a device array of line ids) of a family with `solver` (:thomas or :pcr): z = T^-1 r,
+"""Solve the lines listed in `set` (a device array of line ids) of a family with `solver` (LINE_SOLVERS): z = T^-1 r,
 then x += z (mode 0), x = z (mode 1) or z only (mode 2). Thomas runs in the family's precision (Float64, or Float32 with
 factors formed in Float64); the PCR in Float64 only, on `fam` when it is Float64, else on its Float64 family `fam64`
-(`pcr_family`; without one, or above PCR_NMAX, Thomas)."""
+(`pcr_family`; without one, or above PCR_NMAX -- 4 PCR_NMAX for :pcr_split -- Thomas)."""
 function line_solve_set!(x, z, r, set, fam::LineFamily, mode::Int32; backend=CPU(), solver::Symbol=:thomas, fam64=nothing)
     nl = length(set); nl == 0 && return nothing
-    pf = solver === :pcr ? pcr_family(fam, fam64) : nothing
+    pf = solver === :thomas ? nothing : pcr_family(fam, fam64, solver)
     if pf === nothing
         if eltype(fam.den) === Float64 && eltype(r) === Float64 && eltype(z) === Float64
             _launch!(_k_line_thomas!, backend, nl, x, z, r, set, fam.ptr, fam.cell, fam.ta, fam.den, fam.cp, mode)
         else
             _launch!(_k_line_thomas_t!, backend, nl, x, z, r, set, fam.ptr, fam.cell, fam.ta, fam.den, fam.cp, mode)
         end
+    elseif solver === :pcr_split && pf.maxlen > 512
+        NM, W, NPT, LG, K = pcr_split_shape(pf.maxlen)
+        _launch_wg!(_k_line_pcr_split!, backend, (nl << K)*W, W, x, z, r, set, pf.ptr, pf.cell, pf.ta, pf.td, pf.tc, mode,
+                    Val(NM), Val(NPT), Val(LG), Val(K))
     else
         NM, W, NPT, LG = pcr_shape(pf.maxlen)
         _launch_wg!(_k_line_pcr!, backend, nl*W, W, x, z, r, set, pf.ptr, pf.cell, pf.ta, pf.td, pf.tc, mode,
@@ -382,7 +495,7 @@ fs_rowsum!(ex, sys::FaceSystem, m::PBMesh; backend=CPU()) =
 """
     line_gs_sweep!(x, sys, mesh, fam, rw, zw, solver; backend=CPU(), reverse=false)
 
-W7's form of the coloured line Gauss-Seidel sweep: the line solves by `solver` (:thomas or :pcr) and in the family's
+W7's form of the coloured line Gauss-Seidel sweep: the line solves by `solver` (LINE_SOLVERS) and in the family's
 precision (`fam` may be a Float32 copy, `line_family_like`; `sys`, x and the residual work rw may be Float64 or Float32: the
 residual is formed in rw's type, the correction in the family's). `line_gs_sweep!` without `solver` is the Thomas sweep,
 bit for bit; with solver = :thomas and every array Float64, this method is that sweep's arithmetic. `fam64`: a Float32

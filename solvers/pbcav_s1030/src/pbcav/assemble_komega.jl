@@ -115,6 +115,7 @@ mutable struct TurbWork{V,FS,LF}
     wcut::V              # W6b: per cell, the part of omega's net negative correction the bound removed (0 where it did not act)
     wbq::V               # W6b (the review of W6b, F1): per cell, the bound's budget Q of the last assembly (0 where the bound is off)
     w7::Any                   # W7: the Float32 copies of the four line families and their work (kw_precision = :f32), else nothing
+    accel::Any                # the accelerated sweeps' corrections (turb_accel), else nothing
 end
 
 "The condition kinds that are no-slip walls for the turbulence model (k = 0, omega = omega_wall, mu_t = 0)."
@@ -172,7 +173,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing)
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing)
 end
 
 """
@@ -541,10 +542,80 @@ is smaller (W1b: a per-step tolerance below turb_tol could otherwise never be me
 this is W1's 0.1 turb_tol)."""
 _kw_goal_floor(cfg) = 0.1*(cfg.turb_coupling === :step ? min(cfg.turb_tol, cfg.turb_step_tol) : cfg.turb_tol)
 
+# ---- the accelerated sweeps (PBConfig.turb_accel, the steady mode's; 23 Dec 2026) --------------------------------------------
+@kernel function _k_kw_weight!(wt, x, dg, xref::Float64)
+    c = @index(Global)
+    @inbounds wt[c] = 1/(dg[c]*max(x[c], xref))
+end
+@kernel function _k_kw_scale!(r, wt)
+    c = @index(Global)
+    @inbounds r[c] *= wt[c]
+end
+"The sweep's correction d = x - xo and the change it makes to the residual, q = r - (the residual after it, given in q)."
+@kernel function _k_kw_dir!(d, q, x, xo, r)
+    c = @index(Global)
+    @inbounds begin
+        d[c] = x[c] - xo[c]; q[c] = r[c] - q[c]
+    end
+end
+"q and d less their parts h[i] along the stored columns i <= nw, but for column j (their own)."
+@kernel function _k_kw_orth!(d, q, D, Q, h, nw::Int32, j::Int32)
+    c = @index(Global)
+    @inbounds begin
+        dc = d[c]; qc = q[c]
+        for i in Int32(1):nw
+            i == j && continue
+            dc -= D[c, i]*h[i]; qc -= Q[c, i]*h[i]
+        end
+        d[c] = dc; q[c] = qc
+    end
+end
+"x = xo + a d and r = r - a q; then d and q scaled by s."
+@kernel function _k_kw_min!(x, r, d, q, xo, a::Float64, s::Float64)
+    c = @index(Global)
+    @inbounds begin
+        x[c] = xo[c] + a*d[c]; r[c] -= a*q[c]; d[c] *= s; q[c] *= s
+    end
+end
+"The corrections the accelerated sweeps combine (two vectors each; allocated by the first solve that needs them)."
+const KW_ACCEL_WINDOW = 20
+"""Go on with the line sweeps `sweep!` from x, each correction combined with the last KW_ACCEL_WINDOW ones so that the scaled residual is
+least in the 2-norm (the truncated generalised conjugate residual method, the sweep as its preconditioner; scale: the stopping
+rule's a_P max(x_P, xref) at the start). The plain sweeps need ever more passes as the mesh is refined: on 700,416 cells they missed
+the goal after 200. Returns (sweeps, converged, final relative residual)."""
+function _kw_accelerated!(x, sys::FaceSystem, m::PBMesh, T, xref, cfg, sweep!, goal, maxit)
+    be = cfg.backend; n = m.nc; W = KW_ACCEL_WINDOW
+    if T.accel === nothing
+        z(s...) = KernelAbstractions.zeros(be, Float64, s...)
+        T.accel = (D=z(n, W), Q=z(n, W), h=z(W), part=z(max(cld(n, PB_DOT_CHUNK), 1)), xo=z(n), r=z(n), wt=z(n))
+    end
+    A = T.accel; rr = Inf
+    resid!(r) = (_launch!(_k_fs_resid!, be, n, r, sys.rhs, x, sys.diag, sys.upper, sys.lower, m.cface, m.own, m.nei, Int32(m.nf));
+                 _launch!(_k_kw_scale!, be, n, r, A.wt))
+    _launch!(_k_kw_weight!, be, n, A.wt, x, sys.diag, Float64(xref)); resid!(A.r)
+    for s in 1:maxit
+        j = mod1(s, W); d = view(A.D, :, j); q = view(A.Q, :, j)
+        copyto!(A.xo, x); sweep!(x); resid!(q)
+        _launch!(_k_kw_dir!, be, n, d, q, x, A.xo, A.r); pb_sync(be)
+        nw = min(s - 1, W)                                      # against the other corrections in the window
+        for i in 1:nw; i == j || _dot_dev!(A.h, i, q, view(A.Q, :, i), A.part; backend=be); end
+        nw > 0 && _launch!(_k_kw_orth!, be, n, d, q, A.D, A.Q, A.h, Int32(nw), Int32(j))
+        nq = sqrt(pb_dot(q, q; backend=be))
+        if isfinite(nq) && nq > 0                               # (0: the sweep changed nothing; x is its result)
+            _launch!(_k_kw_min!, be, n, x, A.r, d, q, A.xo, pb_dot(A.r, q; backend=be)/nq^2, 1/nq)
+        end
+        rr = _relres(sys, x, m, T.res, xref; backend=be)
+        (isfinite(rr) && nq > 0) || return (s, isfinite(rr) && rr <= goal, rr)
+        rr <= goal && return (s, true, rr)
+    end
+    (maxit, false, rr)
+end
+
 """Line Gauss-Seidel on one system from x (the families loaded here), to the solve's stopping rule: (sweeps, converged, final,
 retried). A solve that misses its goal within turb_sweeps_max sweeps (and stays finite) is continued from where it stopped for
 3 turb_sweeps_max sweeps more, once (W1b, review N3: before, the miss rejected the whole step, an accepted flow iterate
-included); `retried` says so. Below the first budget the arithmetic is W1's, bit for bit."""
+included); `retried` says so; with cfg.turb_accel that continuation is the accelerated one. Below the first budget the arithmetic is
+W1's, bit for bit."""
 function _kw_line_solve!(x, sys::FaceSystem, fj, fi, m::PBMesh, T, xref, cfg)
     be = cfg.backend
     line_tridiag!(fj, sys, m; backend=be); line_tridiag!(fi, sys, m; backend=be)
@@ -565,7 +636,7 @@ function _kw_line_solve!(x, sys::FaceSystem, fj, fi, m::PBMesh, T, xref, cfg)
             sj = fj; si = fi; zw = T.zw
         end
     end
-    for s in 1:4*cfg.turb_sweeps_max
+    sweep!(x) =
         if w7                              # (the PCR eliminates in Float64: on fj, fi themselves, or with them as fam64)
             line_gs_sweep!(x, sys, m, sj, T.rw, zw, cfg.line_solver; backend=be, fam64=fj)
             line_gs_sweep!(x, sys, m, si, T.rw, zw, cfg.line_solver; backend=be, fam64=fi)
@@ -573,6 +644,12 @@ function _kw_line_solve!(x, sys::FaceSystem, fj, fi, m::PBMesh, T, xref, cfg)
             line_gs_sweep!(x, sys, m, fj, T.rw, T.zw; backend=be)
             line_gs_sweep!(x, sys, m, fi, T.rw, T.zw; backend=be)
         end
+    for s in 1:4*cfg.turb_sweeps_max
+        if cfg.turb_accel && s > cfg.turb_sweeps_max
+            n, ok, rr = _kw_accelerated!(x, sys, m, T, xref, cfg, sweep!, goal, 3*cfg.turb_sweeps_max)
+            return (cfg.turb_sweeps_max + n, ok, rr, true)
+        end
+        sweep!(x)
         rr = _relres(sys, x, m, T.res, xref; backend=be)
         isfinite(rr) || return (s, false, rr, s > cfg.turb_sweeps_max)
         rr <= goal && return (s, true, rr, s > cfg.turb_sweeps_max)

@@ -2,7 +2,7 @@
 # linsolve_mg.jl -- the pressure preconditioner chosen by stage P0a (plan 5.1-5.2; P0a record README section 3):
 # Schaffer's semicoarsening multigrid across the j-lines with line-solve interpolation, V(1,1), j-line smoothing by
 # colours (coarse lines, then fine), the `:fsep` coarse/fine split, Galerkin coarse operators, WHOLE CYCLE IN FLOAT64
-# (decision P0a-1), the coarsest line by an explicit Float64 inverse up to about 700 cells (decision P0a-3), and the
+# (decision P0a-1), the coarsest line by an explicit Float64 inverse up to MG_COARSE_INVERSE_MAX cells (decision P0a-3), and the
 # build-time refusal of any non-positive line-factor or interpolation pivot. Stage P0b, 14 Oct 2026.
 #
 # PORT SOURCE. docs/_records/2026-10-13_pressure_based/p0a/schaffer/p0a_step3_schaffer_20261014.jl (its partner maps,
@@ -33,8 +33,9 @@
 # Runtime dependencies: none beyond LinearAlgebra (inv of the coarsest matrix); the sparse algebra is the host CSR below.
 # =====================================================================================================================
 
-"Largest coarsest line solved by an explicit Float64 inverse (decision P0a-3: about 700 cells)."
-const MG_COARSE_INVERSE_MAX = 700
+"""Largest coarsest line solved by an explicit Float64 inverse. 700 cells until 23 Dec 2026 (decision P0a-3), which refused every C+H mesh refined twice
+(1,200 cells: Airfoil Lab's Fine) and thick bases; a hierarchy within the old limit is unchanged."""
+const MG_COARSE_INVERSE_MAX = 2048
 
 # ---- a minimal host CSR (rows sorted by column; no run-time SparseArrays, plan 6.3) ---------------------------------
 """
@@ -810,7 +811,7 @@ function _mgfast_level(be, L::MGLevel, ::Type{T}, solver::Symbol=:thomas) where 
                      lden, lcp)
     x, b, r, zz = shared ? (L.x, L.b, L.r, L.z) : (z(L.n), z(L.n), z(L.n), z(L.n))
     z64(n) = KernelAbstractions.zeros(be, Float64, n)
-    fam64 = (!shared && solver === :pcr) ?
+    fam64 = (!shared && solver !== :thomas) ?
         LineFamily(:mg, nl, maxlen, L.lptr, L.lcell, L.lptr, L.lcell, cols, L.la, z64(npos), z64(npos), L.lden, L.lcp) : nothing
     ex = shared ? nothing : z(L.n)
     MGFastLevel(val, Pv, Rv, fam, _dev(be, nxt), x, b, r, zz, fam64, ex)
@@ -852,8 +853,8 @@ end
 """
     mg_fast_update!(h, T, solver) -> h
 
-Make (when absent or of another kind) and load the hierarchy's W7 companion: T = Float32 or Float64, solver = :thomas or
-:pcr; with (Float64, :thomas) the companion is removed (h.fast = nothing: the cycle as built). Called after every build and
+Make (when absent or of another kind) and load the hierarchy's W7 companion: T = Float32 or Float64, solver = :thomas,
+:pcr or :pcr_split; with (Float64, :thomas) the companion is removed (h.fast = nothing: the cycle as built). Called after every build and
 refresh of the hierarchy (mg_update!).
 """
 function mg_fast_update!(h::MGHierarchy, ::Type{T}, solver::Symbol) where {T}
@@ -872,7 +873,7 @@ function mg_fast_update!(h::MGHierarchy, ::Type{T}, solver::Symbol) where {T}
             pb_convert!(FL.fam.ta, L.la; backend=be); pb_convert!(FL.fam.den, L.lden; backend=be); pb_convert!(FL.fam.cp, L.lcp; backend=be)
             _launch!(_k_csr_rowsum!, be, L.n, FL.ex, L.ptr, L.val)
         end
-        if solver === :pcr                 # the PCR's Float64 tridiagonal: the level's own (T = Float64) or fam64 (T = Float32)
+        if solver !== :thomas              # the PCR's Float64 tridiagonal: the level's own (T = Float64) or fam64 (T = Float32)
             pf = FL.fam64 === nothing ? FL.fam : FL.fam64
             _launch!(_k_mg_line_dc!, be, length(FL.lnext), pf.td, pf.tc, L.lcell, FL.lnext, L.ptr, L.col, L.val)
         end

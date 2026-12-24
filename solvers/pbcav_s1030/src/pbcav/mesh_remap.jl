@@ -120,7 +120,7 @@
 #          so h_0 = e exactly, the cells grow at q (q_lo, q_up: the uncapped base's ratios of (b), so G2k is unchanged)
 #          near the edge and level off below (m^2 + e^2)^(1/2) toward the middle, the switch spread over about six rows;
 #          the strip's NS becomes the fewest 2 n (n cells per half) that fill the base with no cell above c (CH with the
-#          parent's interval: 46 per half, NS 92, the multigrid's coarsest line 2 NJ + NS = 524 against the limit 700);
+#          parent's interval: 46 per half, NS 92, the multigrid's coarsest line 2 NJ + NS = 524 against the limit, 700 then);
 #          EVERY station takes that NS, with the same ratios from its two edges and ONE m(k) shared by both halves, solved
 #          (bisection) to fill the station (`capped_sided`), and (c)'s widening uses that NS. The edge cells stay the legs'
 #          first cells; the C block's foil columns, its outer row and the provenance hashes are unchanged, its leg columns
@@ -135,7 +135,7 @@
 #      construction at wall resolution: the base's first interval follows the legs' first cells (dn1), not the foil's
 #      trailing-edge interval (the record says so with numbers).
 # The row count NJn is a knob (0: the parent's); the pressure multigrid needs 2 NJn (+ NS with a strip, the capped NS with
-# item 7(d)) <= MG_COARSE_INVERSE_MAX (700) at L0.
+# item 7(d)) <= MG_COARSE_INVERSE_MAX on the mesh that is solved.
 #
 # THE STRIP TOPOLOGY, strip = :keep (W4's default): the same code remaps the C block only; the strip block and the interfaces
 # (the C legs' row 0) are untouched, so the mesh stays conforming, and the legs' first spacing is the parent's (the leg ramp),
@@ -457,9 +457,9 @@ function merge_profile(Dref::Vector{Float64}, h1::Float64; q_slow::Float64=1.0, 
     g = tanh(L0/lg); lA = log(q_slow); lB = log(q_fast)
     maximum(lr) < lB || throw(ArgumentError("merge_profile: q_fast $(q_fast) must exceed the reference's largest ratio $(exp(maximum(lr)))"))
     jmax = J - 1 - w/2 - 1e-9                                   # the latest switch whose transition ends by node J - 1
-    function run(jA, jB)
-        je = ceil(Int, jB + w/2)
-        ln = log(h1); d = 0.0
+    function run(jA, jB)                                        # `local`: these names are also the enclosing function's, and a shared one is boxed (30 times slower)
+        local je = ceil(Int, jB + w/2)
+        local ln = log(h1); local d = 0.0
         for j in 0:je-1
             d += exp(ln)
             TA = _smoothstep((j - jA)/w + 0.5); TB = _smoothstep((j - jB)/w + 0.5)
@@ -481,7 +481,7 @@ function merge_profile(Dref::Vector{Float64}, h1::Float64; q_slow::Float64=1.0, 
         Lend(jA, jmax) >= 0 || return NaN
         bis(x -> Lend(jA, x) >= 0, jA, jmax)
     end
-    Eof(jA) = (jB = jB_of(jA); isnan(jB) ? NaN : run(jA, jB)[2])
+    Eof(jA) = (local jB = jB_of(jA); isnan(jB) ? NaN : run(jA, jB)[2])
     e0 = Eof(jA0)
     (isnan(e0) || e0 < 0) && throw(ArgumentError("merge_profile: no merge from the shortest slow phase (excess $e0)"))
     hi = jA0

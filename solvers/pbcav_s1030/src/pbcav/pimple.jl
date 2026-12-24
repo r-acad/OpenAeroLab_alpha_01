@@ -166,6 +166,7 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     turb_tol::Float64 = 1e-8
     turb_lin_rtol::Float64 = 1e-2
     turb_sweeps_max::Int = 50
+    turb_accel::Bool = false
     turb_nonorth::Float64 = 1.0
     turb_nonorth_split::Bool = true
     turb_step_tol::Float64 = Inf
@@ -211,7 +212,8 @@ pseudo_local(cfg) = isfinite(cfg.pseudo_ec) || isfinite(cfg.pseudo_ev)
 #                   stream (mesh_faces.jl, pb_sync: no result changes; on the CPU both are the same)
 #   line_solver     :thomas (THE DEFAULT, one work item per line) or :pcr, the workgroup parallel cyclic reduction of plan 5.5
 #                   (linsolve_lines.jl), for every line solve: the multigrid's smoothing, the coupled preconditioner's momentum
-#                   sweeps and the k-omega solves (changes the line solves' rounding)
+#                   sweeps and the k-omega solves (changes the line solves' rounding); or :pcr_split, the same with lines of more
+#                   than 512 cells cut into interleaved parts (linsolve_lines.jl)
 #   prec_precision  :f64 (THE DEFAULT) or :f32: the coupled preconditioner (its momentum line sweeps and the pressure V-cycle) in
 #                   Float32, its input and output Float64 (FGMRES, the residuals and every convergence test stay Float64: the
 #                   flexible outer iteration absorbs the inexact preconditioner); the line factors are formed in Float64 and
@@ -241,7 +243,7 @@ pseudo_local(cfg) = isfinite(cfg.pseudo_ec) || isfinite(cfg.pseudo_ev)
 #                   it is :freeair AND classified density-neutral (`sst_density_refusals` empty): its gate is then the
 #                   (:cuda, :f32) row; every other configuration's is the (:cuda, :water) row (`config_gate_class`). It changes
 #                   no arithmetic and is printed in no receipt
-const W7_SPEED_VALUES = (sync=(:all, :reads), line_solver=(:thomas, :pcr), prec_precision=(:f64, :f32),
+const W7_SPEED_VALUES = (sync=(:all, :reads), line_solver=LINE_SOLVERS, prec_precision=(:f64, :f32),
                          kw_precision=(:f64, :f32), cpl_gs=(:mgs, :mgs_dev, :cgs2), graphs=(:off, :on),
                          dot=(:chunk, :tree))
 """Check W7's speed settings (pimple_step! calls it). THE FLOAT32 PRECONDITIONER IS ADMITTED ONLY AT A UNIFORM DENSITY (the
@@ -464,7 +466,8 @@ end
 # would change W1's arithmetic below the floor and still not bound the steady residual. A steady march under SST must also
 # register its k-omega rule (`pbcav_march!`'s turb_steady_tol), which must lie above the goal floor (refused otherwise);
 # the line solve's `turb_lin_rtol` (relative reduction), `turb_sweeps_max` (alternating j/i sweeps per solve; a solve that
-# misses its goal is continued once for three times that budget more, counted, then the step is rejected :turb_linear_failed),
+# misses its goal is continued once for three times that budget more, counted, then the step is rejected :turb_linear_failed;
+# with `turb_accel`, the steady mode's, the continuation combines its sweeps' corrections: _kw_accelerated!),
 # `turb_nonorth` (the deferred non-orthogonal diffusion: 1, THE DEFAULT since W1b, the full correction with the positivity
 # split of `turb_nonorth_split` (true); 0 < lambda < 1 W1's limited form, inconsistent, kept to reproduce W1; 0 none;
 # assemble_komega.jl's header); the floors `k_min`, `w_min` (in the case's units; counted and ledgered). SST takes the coupled
@@ -494,7 +497,7 @@ const SST_DENSITY_NEUTRAL_FIELDS = (:rho_l, :mu, :dt, :lambda_u, :n_outer_max, :
     :predict_reject, :extrapolate, :regrow_after, :regrow_factor, :bound_tol, :mg_every_outer,
     :mg_every_steps, :mg_diag_delta, :cpl_eta, :cpl_abs, :cpl_restart, :cpl_maxit, :cpl_au,
     :cpl_sweeps, :cpl_vcycles, :cpl_newton, :cpl_reproject, :sst_tu,
-    :sst_mut_ratio, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_nonorth,
+    :sst_mut_ratio, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_accel, :turb_nonorth,
     :turb_nonorth_split, :turb_step_tol, :turb_step_maxit, :turb_step_relax, :turb_outer_ramp, :turb_outer_tol, :turb_omega_bound, :k_min, :w_min,
     :speed_dev,                   # W7 (the third review's G1): an acknowledgement flag, no arithmetic
     :pseudo_ec, :pseudo_ev, :pseudo_dtmax, :pseudo_dtmin, :mom_accept, :dt_turb, :cpl_visc_newton,   # the steady mode: time terms and a step's goal, rho = rho_l

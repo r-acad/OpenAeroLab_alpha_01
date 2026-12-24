@@ -100,6 +100,12 @@ end
     x = fields(b); @test all(isfinite, reduce(vcat, vec.(x)))
     rb = steady(b); println("fine-mesh steps: $(ra.nstep) from the lifting start, $(rb.nstep) from the coarsened mesh ($(q.steps) steps there)")
     @test rb.outcome === :STEADY && isapprox(ra.loads.CL, rb.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, rb.loads.CD; rtol=1e-5)
+    # a coarsened mesh above nest_cells starts from its own coarsening: the same settled loads, fewer steps on it; below, nothing changes
+    n = case(; drop=0); qn = P.steady_coarse_start!(n.st, n.m, n.b, n.bc, n.cfg, n.fs, n.pv; work=n.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0, nest_cells=q.cells - 1)
+    println("nested: ", P.coarse_start_line(qn)); println("single: ", P.coarse_start_line(q))
+    @test q.nested == 0 && qn.used && qn.cells == q.cells && qn.nested == q.cells ÷ 4 && occursin("(these from $(qn.nested))", P.coarse_start_line(qn))
+    @test isapprox(qn.CL, q.CL; rtol=5e-3) && isapprox(qn.CD, q.CD; rtol=2e-2)
+    rn = steady(n); @test rn.outcome === :STEADY && isapprox(ra.loads.CL, rn.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, rn.loads.CD; rtol=1e-5)
     # not used: nothing touched
     c = case(; drop=0); x = fields(c); f = far(c); G = c.pv.G
     for (kw, why) in ((; min_cells=15_000) => "fewer than", (; min_cells=0, max_steps=3) => "ended REACHED")
@@ -107,6 +113,35 @@ end
         @test !q.used && occursin(why, q.why) && fields(c) == x && far(c) == f && c.pv.G == G && isempty(c.pv.hist)
         @test occursin("on the full mesh", P.coarse_start_line(q))
     end
+    # the limits and a stop count for the whole start, the coarser mesh's own start included: refused, never an error, nothing touched
+    slow = Ref(true); nap(a...; kw...) = (slow[] && (slow[] = false; sleep(1.5)); nothing); asked = Ref(0); stop(_) = (asked[] += 1; true)
+    for (kw, why, most) in ((; max_steps=5) => ("used up", 5), (; wall_cap=1.0, on_step=nap) => ("used up", typemax(Int)), (; stop_requested=stop) => ("stopped", 1)) .|> (p -> (p[1], p[2]...))
+        q = P.steady_coarse_start!(c.st, c.m, c.b, c.bc, c.cfg, c.fs, c.pv; work=c.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0, nest_cells=c.m.nc ÷ 4 - 1, kw...)
+        @test !q.used && occursin(why, q.why) && q.steps <= most && q.nested == 0 && !isempty(q.nested_why)
+        @test fields(c) == x && far(c) == f && c.pv.G == G && isempty(c.pv.hist)
+    end
+    @test occursin("was not used: why not", P.coarse_start_line((; qn..., nested=0, nested_why="why not")))
+    @test P._mg_refusal(ArgumentError("mg_refresh!: the coarsest operator (9 cells) is not positive definite (refused)")) && !P._mg_refusal(ArgumentError("refused"))
+end
+
+@testset "the accelerated sweeps of the k and omega solves" begin
+    a = case(; drop=0); steady(a; max_steps=12); T = a.w.turb; m = a.m
+    for (sys, fj, fi, xin) in ((T.ksys, T.fjk, T.fik, T.kin), (T.wsys, T.fjw, T.fiw, T.win))
+        nb = zeros(m.nc); P._launch!(P._k_fs_resid!, P.CPU(), m.nc, nb, zeros(m.nc), ones(m.nc), zeros(m.nc), sys.upper, sys.lower, m.cface, m.own, m.nei, Int32(m.nf))
+        sys.diag .= (1 + 1e-3) .* nb                                              # hardly any time term left, as on a large mesh: the plain sweeps are slow
+        P.line_tridiag!(fj, sys, m); P.line_tridiag!(fi, sys, m); sweep!(x) = (P.line_gs_sweep!(x, sys, m, fj, T.rw, T.zw); P.line_gs_sweep!(x, sys, m, fi, T.rw, T.zw))
+        res(x) = P._relres(sys, x, m, T.res, xin); e = fill(xin, m.nc); for _ in 1:1500; sweep!(e); end; @test res(e) < 1e-13          # the solution
+        x = e .* (1 .+ 0.2 .* sinpi.(6 .* (1:m.nc) ./ m.nc)); y = copy(x); start = copy(x); n = 0; while res(x) > 1e-11 && n < 1500; sweep!(x); n += 1; end
+        s, ok, rr = P._kw_accelerated!(y, sys, m, T, xin, a.cfg, sweep!, 1e-11, 1500); println("sweeps to 1e-11: $n plain, $s accelerated")
+        @test ok && rr <= 1e-11 && rr == res(y) && 2s < n && isapprox(y, e; rtol=1e-6)
+        z = copy(e); s, ok, rr = P._kw_accelerated!(z, sys, m, T, xin, a.cfg, sweep!, 0.0, 3); @test s <= 3 && isapprox(z, e; rtol=1e-10)            # from the solution: it stays there
+        # inside the solve: the same goal, and the plain sweeps below the first budget
+        x = copy(start); u = copy(x); v = copy(x); c(; kw...) = P.with_config(a.cfg; turb_lin_rtol=1e-9, turb_tol=1e-14, turb_step_tol=1e-14, kw...)
+        go!(x, b, on) = P._kw_line_solve!(x, sys, fj, fi, m, T, xin, c(; turb_sweeps_max=b, turb_accel=on)); p = go!(x, 1500, false); q = go!(u, 1500, true)
+        @test p == q && x == u && p[2] && !p[4]
+        b = p[1] ÷ 6; q = go!(v, b, true); @test q[2] && q[4] && b < q[1] < p[1] && isapprox(v, x; rtol=1e-5)
+    end
+    @test !a.cfg.turb_accel                                                       # off unless the steady mode asks for it
 end
 
 @testset "a stop in the acceleration, the checkpoint and the continued run" begin
