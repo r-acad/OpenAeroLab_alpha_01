@@ -2,7 +2,7 @@ using Test,TOML,Serialization,Dates
 const ROOT=dirname(dirname(@__DIR__))
 const WS=get(ENV,"OAL_WORKSPACE_ROOT",dirname(ROOT))
 include(joinpath(ROOT,"apps","airfoil_web","src","job_control.jl"))
-const TEMP=mktempdir(joinpath(WS,"02_PRIVATE_PROJECT_DEVELOPMENT","TEMP_DELETEABLE");prefix="native_host_cache_tests_",cleanup=false)
+const TEMP=mktempdir(mkpath(joinpath(WS,"02_PRIVATE_PROJECT_DEVELOPMENT","TEMP_DELETEABLE"));prefix="native_host_cache_tests_",cleanup=false)
 const REPORT=isempty(ARGS) ? TEMP : abspath(ARGS[1]);mkpath(REPORT)
 const FIXTURE=joinpath(TEMP,"native");const LEGACY=joinpath(TEMP,"legacy")
 const LOADER=joinpath(ROOT,"apps","airfoil_web","src","lowspeed_native_loader.jl")
@@ -60,7 +60,7 @@ end
     legacy,c=launch("legacy",LEGACY)
     invalidation,_=launch("invalidate",FIXTURE)
     @test cached["loader_mode"]=="named_package"
-    @test cached["cache_depot"]==joinpath(TEMP,"private","TEMP_DELETEABLE","airfoil_native_host_cache")
+    @test normpath(cached["cache_depot"])==normpath(TEMP,"private","TEMP_DELETEABLE","airfoil_native_host_cache")
     @test isdir(cached["cache_depot"])
     @test direct["loader_mode"]=="direct_include"
     @test legacy["loader_mode"]=="legacy_include"
