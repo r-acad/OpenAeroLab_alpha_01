@@ -282,14 +282,39 @@ and drag agreed to seven digits. This is a measure of speed, not a validation.
 A steady solution need not exist near stall or behind a thick edge. The run
 then ends without a steady stop and says so.
 
+The C+H mesh takes trailing edges up to about 3 % of the chord. Above 0.6 % the
+wake gets 72 cells instead of 64 (before the subdivision), so that neighbouring
+cells still differ by less than the mesh check's 20 %.
+
+**Boundary layer** in the Advanced flow group (request key
+`lowspeed_transition`):
+
+- **Turbulent from the nose** (`turbulent`, the default): the turbulence model
+  acts on the whole section.
+- **Laminar up to predicted transition** (`predicted`): on each side the layer
+  is laminar up to the point where JXfoil predicts transition or laminar
+  separation, whichever is first, at the same angle, Reynolds number and Ncrit
+  (`ncrit`, 9 by default), and at most up to 0.9 of the chord. The points are
+  in the result's notes and diagnostics. JXfoil cannot model a Gurney flap, so
+  the option is refused with one, and an angle at which JXfoil finds no
+  solution ends with an error.
+
+The measured drag usually lies between the two. On NACA 0012 in a wind tunnel
+without roughness strips (Ladson, NASA TM 4074; 0, 10 and 15 degrees, Re 2 to 9
+million) the mean drag error is 21 % turbulent from the nose and 14 % with the
+laminar part, and ten of the twelve measurements lie between the results. Near
+stall the first gives too much drag, as the reference codes with the same
+turbulence model do, and the second somewhat too much lift.
+
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard
 C+H mesh once more, to 700,416 cells. On an RTX 3080 the sharp one took about
-two minutes at 4 degrees, and the blunt one 43 minutes (NACA 4412 with a 1 %
+two minutes at 4 degrees, and the blunt one 31 minutes (NACA 4412 with a 1 %
 flap, 4 degrees), against two to three minutes an angle on Standard.
 
-Advanced API keys: `lowspeed_cpl_au` (preconditioner factor) and
-`lowspeed_cpl_restart` (1 to 120) apply to both methods. `lowspeed_cpl_maxit`
+Advanced API keys: `lowspeed_cpl_au` (preconditioner factor; the steady mode
+otherwise takes it from the number of cells) and `lowspeed_cpl_restart` (1 to
+120) apply to both methods. The loads do not depend on them. `lowspeed_cpl_maxit`
 (1 to 10000), `lowspeed_turb_step_relax` and `lowspeed_start` (`ramp` or
 `projection`, blunt edges only) belong to the time march: a request with one of
 them and no `lowspeed_march` is a time march, and the steady mode refuses them.
@@ -309,7 +334,9 @@ starts from the straight line through the solutions of the two angles before
 it, for steps of up to 4 degrees. If it does not reach a steady solution that
 way, it is computed again from a fresh start and the first attempt's files go
 to `trend_start` in the angle's folder. After an angle without a steady
-solution the next two start fresh. The loads are those of single runs as long
+solution the next two start fresh. With **Laminar up to predicted transition**
+every angle starts fresh, because the laminar part ends at another point at
+each angle. The loads are those of single runs as long
 as the steady flow is unique; close to the stall there can be more than one,
 and a sweep then follows the angles before. After 20 minutes on the GPU a
 sweep pauses for 90 seconds, so that other GPU jobs get a turn.

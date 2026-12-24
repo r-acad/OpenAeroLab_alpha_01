@@ -83,7 +83,7 @@ window.AirfoilBenchmarks = (() => {
     $('cfd-gpu').checked=true; $('cfd-rk').checked=!item.unsteady; $('cfd-auto-stop').checked=!item.unsteady;
     if(item.id==='naca0012-stall'){
       $('naca-code').value='0012';$('lowspeed-gpu').checked=true;
-      for(const [id,value] of Object.entries({'lowspeed-resolution':'fine','lowspeed-tu':.1,'lowspeed-mut-ratio':.1,'alpha-start':10,'alpha-stop':18,'alpha-step':2}))if($(id))$(id).value=String(value);
+      for(const [id,value] of Object.entries({'lowspeed-resolution':'fine','lowspeed-transition':'turbulent','lowspeed-tu':.1,'lowspeed-mut-ratio':.1,'alpha-start':10,'alpha-stop':18,'alpha-step':2}))if($(id))$(id).value=String(value);
       $('sweep-enabled').checked=true;
       // the step and wall-clock limits of this case have no control: they travel with the applied case
       state.presetFlow={lowspeed_max_steps:f.lowspeed_max_steps,lowspeed_wall_cap_s:f.lowspeed_wall_cap_s};

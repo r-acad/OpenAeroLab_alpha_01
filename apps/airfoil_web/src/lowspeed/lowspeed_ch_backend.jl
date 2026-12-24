@@ -17,6 +17,10 @@
 const LOWSPEED_CH_SNAPSHOT_DEFAULT = LOWSPEED_SNAPSHOT_DEFAULT
 const LOWSPEED_CH_COMMIT_PINNED = LOWSPEED_COMMIT_PINNED
 lowspeed_ch_snapshot() = normpath(get(ENV, "AIRFOIL_LOWSPEED_CH_SNAPSHOT", lowspeed_pin().snapshot))
+"""Standard and Fine have 64 cells along the wake; a base above LOWSPEED_CH_THICK_BASE chords gets 72. The wake's cells grow by 1.197 a
+cell with 64, and the re-spacing across a thick base adds up to 0.013: over the mesh check's 1.2 from a base of about 0.0075 c."""
+const LOWSPEED_CH_THICK_BASE = 0.006
+const LOWSPEED_CH_THICK_WAKE = 72
 "C+H mesh presets: the C-block sizes (PB_MESH), with the base cells set per base height by _lowspeed_ch_knobs."
 const LOWSPEED_CH_MESHES = Dict(
     "standard"=>(mesh="192,128,3e-5,1.10,80,64", dn1=3e-5,
@@ -82,6 +86,7 @@ function lowspeed_ch_configuration(flow::AbstractDict)
         "live_every"=>0, "gpu"=>lowspeed_gpu(flow), "start"=>start, "mut_base"=>"committed",
         "iteration_controls"=>lowspeed_iteration_controls(flow))
     march == "steady" && (cfgd["march"] = march)
+    lowspeed_transition!(cfgd, flow)
     g === nothing || (cfgd["baffle"] = Dict{String,Any}("side"=>g.mode, "h"=>g.height))
     # 30 Oct 2026: the refinement of the plate's free edge and its shear layer (PBCav's PB_BAFFLE_REFINE); named in the
     # configuration only when asked for, so that every request without it is configured exactly as before
@@ -142,7 +147,9 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
     nb = qualified ? max(4,ceil(Int,gap/(3.9dn1))) : max(4, ceil(Int, log(1 + (q - 1)*(gap/2)/dn1)/log(q)))
     nb <= 256 || throw(ArgumentError(@sprintf("the C+H base of %.4f c needs %d cells per half, above the 256 the app admits", gap, nb)))
     gap/(2nb) >= dn1 || throw(ArgumentError(@sprintf("the C+H base of %.4f c is too short for %d cells per half at the wall spacing %.1e c (G8')", gap, nb, dn1)))
-    kn = Dict{String,String}("PB_MESH"=>ls["mesh"], "PB_MESH_LE_DS"=>"0", "PB_MESH_TE_BASE"=>string(nb),
+    mesh = String(ls["mesh"])
+    qualified && gap > LOWSPEED_CH_THICK_BASE && (mesh = join([split(mesh, ',')[1:end-1]; string(LOWSPEED_CH_THICK_WAKE)], ','))
+    kn = Dict{String,String}("PB_MESH"=>mesh, "PB_MESH_LE_DS"=>"0", "PB_MESH_TE_BASE"=>string(nb),
         "PB_MESH_TE_DS"=>@sprintf("%.12e", (qualified ? 1.01 : 1.5)*gap/(2nb)), "PB_MESH_TE_TOPOLOGY"=>"strip",
         "PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_STRIP"=>"graded",
         "PB_TURBULENCE"=>"sst", "PB_SST_TU_INF"=>string(ls["tu"]), "PB_SST_MUT_RATIO"=>string(ls["mut_ratio"]),
@@ -272,6 +279,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"), refine=haskey(get(ls, "baffle", Dict()), "refine"))
     foil, geometry, gap = _lowspeed_ch_geometry(case, path, dir, flow)
     knobs = _lowspeed_ch_knobs(ls, gap)
+    nose = lowspeed_laminar_nose!(ls, foil, alpha, log); nose === nothing || (knobs["PB_SST_LAMINAR"] = nose)
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
     streamline = streamline_worker_cfg(_get(case, "airfoil", Dict()), flow, alpha, dir; gurney=get(geometry, "gurney", nothing))
     streamline === nothing || _deliver_log(log, "$(STREAMLINE_DEV_LABEL): $(streamline["path_label"]), admission $(streamline["admission"]); the worker morphs its own mesh with the hashed path file.")
@@ -284,8 +292,8 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     startword = haskey(cfg,"trend_start") ? "start from the trend of the two angles before (worker verifies compatibility)" :
         haskey(cfg,"warm_start") ? "checked previous-angle state offered (worker verifies compatibility)" :
         ls["start"] == "lifting" ? "steady mode from a lifting start" : ls["start"] == "ramp" ? "ramp start (far field accelerated over t = $(LOWSPEED_CH_RAMP_T) c/U)" : "projection start"
-    _deliver_log(log, @sprintf("Starting low-speed CFD on C+H (PBCav %s from %s, pressure-based incompressible, fully turbulent SST, Tu %.3g%%, mu_t/mu %.3g, %s%s) %s; %s; %s base cells per half; wall cap %.0f s.",
-                               head[1:min(8, end)], snap, 100ls["tu"], ls["mut_ratio"], startword,
+    _deliver_log(log, @sprintf("Starting low-speed CFD on C+H (PBCav %s from %s, pressure-based incompressible, %s, Tu %.3g%%, mu_t/mu %.3g, %s%s) %s; %s; %s base cells per half; wall cap %.0f s.",
+                               head[1:min(8, end)], snap, lowspeed_turbulence(ls), 100ls["tu"], ls["mut_ratio"], startword,
                                haskey(ls, "baffle") ? @sprintf(", Gurney baffle %s h/c %.4g%s, PB_TURB_MUT_BASE=%s", ls["baffle"]["side"], ls["baffle"]["h"],
                                                               haskey(ls["baffle"], "refine") ? ", tip refinement " * ls["baffle"]["refine"] : "", ls["mut_base"]) : "",
                                lowspeed_hardware(ls), ls["mesh_label"], knobs["PB_MESH_TE_BASE"], ls["wall_cap"]))
@@ -369,7 +377,7 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
     notes = String[
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"]), snapshot $(meta["snapshot"])), IN DEVELOPMENT and NOT YET VALIDATED.",
         "Finite trailing edge on PBCav's conforming C+H free-air mesh (C block around the foil, H block behind the straight base; the base is a no-slip wall and its pressure and friction are in the loads). The sharp-trailing-edge and the C+H cases run the same PBCav commit ($(head[1:min(8, end)]), the baffle snapshot on Julia 1.13.2).",
-        "Fully turbulent k-omega SST (SST-2003m; no transition model): freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"]). " *
+        lowspeed_turbulence_note(ls) * " " *
             (meta["start_mode"] == "warm" ? "Checked previous-angle state; the start is skipped for this point. " :
              meta["start_mode"] == "trend" ? @sprintf("Started from the trend of the angles %.4g and %.4g degrees. ", meta["trend_from"]...) :
              meta["start_mode"] == "lifting" ? "Lifting potential-flow start, first on the mesh's coarsening. " :
@@ -424,7 +432,7 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
             "yplus_median"=>fnum(meta["yplus_median"]), "yplus_max"=>fnum(meta["yplus_max"]),
             "omega_bound"=>fnum(meta["omega_bound"]), "omega_bound_tail"=>meta["omega_bound_tail"],
             "reynolds"=>fnum(meta["reynolds"]), "mach"=>0.0, "freestream_tu"=>fnum(meta["tu"]), "freestream_mut_ratio"=>fnum(meta["mut_ratio"]),
-            "turbulence"=>"fully turbulent k-omega SST-2003m", "mesh"=>knobs["PB_MESH"], "mesh_resolution"=>ls["resolution"],
+            "turbulence"=>lowspeed_turbulence(ls), (haskey(ls, "laminar_nose") ? ("laminar_nose"=>ls["laminar_nose"],) : ())..., "mesh"=>knobs["PB_MESH"], "mesh_resolution"=>ls["resolution"],
             "mesh_cells"=>meta["mesh_cells"], "mesh_gates"=>meta["mesh_gates"], "mesh_gate_failures"=>meta["mesh_gate_failures"],
             "mesh_audit"=>meta["mesh_audit_line"], "mesh_topology"=>"conformal_C_H_v1", "app_mesh_audit"=>app_audit,
             "mesh_x_sha256"=>meta["mesh_x_sha256"], "mesh_y_sha256"=>meta["mesh_y_sha256"],

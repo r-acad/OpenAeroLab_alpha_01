@@ -183,6 +183,7 @@
               <div class="form-grid">
                 <label class="field" data-workflow-physics="lowspeed"><span>Freestream Tu, %</span><input id="lowspeed-tu" type="number" value="1" min="0.0001" max="19" step="any"></label>
                 <label class="field" data-workflow-physics="lowspeed"><span>Freestream μt/μ</span><input id="lowspeed-mut-ratio" type="number" value="10" min="0.0001" max="10000" step="any"></label>
+<label class="field" data-workflow-physics="lowspeed"><span>Boundary layer</span><select id="lowspeed-transition"><option value="turbulent" selected>Turbulent from the nose</option><option value="predicted">Laminar up to predicted transition</option></select></label>
               </div>
               <div id="gas-physics-fields" class="form-grid hidden">
                 <label class="field"><span>Air viscosity</span><select id="cfd-viscosity-model"><option value="sutherland" selected>Sutherland</option><option value="constant_dynamic">Constant dynamic (RAE workshop)</option><option value="constant_kinematic">Constant kinematic</option></select></label>
@@ -219,7 +220,7 @@
               <p id="rans-method-note" class="experimental-note" role="status"></p>
             </div>
             <div id="lowspeed-controls" class="hidden">
-              <p class="experimental-note">Low-speed CFD uses an incompressible pressure-based solver with fully turbulent SST in free air. It runs on the GPU when the machine has one, otherwise on the CPU with the configured thread count. Mach is ignored. The solver remains in development; inspect mesh quality and convergence.</p>
+              <p class="experimental-note">Low-speed CFD uses an incompressible pressure-based solver with the SST turbulence model in free air, turbulent from the nose unless Boundary layer says otherwise. It runs on the GPU when the machine has one, otherwise on the CPU with the configured thread count. Mach is ignored. The solver remains in development; inspect mesh quality and convergence.</p>
               <label class="check-line" title="Run the low-speed CFD on the GPU (CUDA). Selected when the machine has an NVIDIA GPU; the run waits while another solver holds the GPU. Clear it to run on the CPU."><input id="lowspeed-gpu" type="checkbox"><span>Run on GPU (CUDA)</span></label>
               <p id="lowspeed-gpu-note" class="hint hidden">GPU (CUDA): the mesh is built on the CPU and shown first; the run then waits for the shared GPU lock (the job status says who holds it) and marches on the GPU with the solver's adopted CUDA speed settings (Float64).</p>
               <p id="lowspeed-note" class="hint">Defaults: Tu 1%, μt/μ 10. Looser steady limits may stop earlier; inspect mesh quality, residuals and loads before interpreting coefficients.</p>

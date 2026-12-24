@@ -218,7 +218,7 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{refineLevels:['auto','standard','fine']}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
 
@@ -320,6 +320,7 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   ok(document.querySelectorAll('[data-validation]').map(node=>node.dataset.validation).join()==='rae2822-case9,oat15a-2.5,naca0012-stall','Validation offers the RAE 2822, ONERA OAT15A and NACA 0012 presets');
   for(const preset of presets){
     // The unsteady OAT15A angles are chosen in the published-case list, not by a Validation button.
+    if(preset.id==='naca0012-stall')$('lowspeed-transition').value='predicted';           // the preset must set it back
     const button=document.querySelector(`[data-validation="${preset.id}"]`);
     if(button){
       ok(button.closest('details')===null,'Validation preset is a visible top-level section action');
@@ -339,7 +340,7 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
       if(preset.unsteady)ok(applied.flow.cfd_duration_ctu===100&&applied.flow.cfd_burnin_ctu===20&&applied.flow.cfd_auto_stop===false&&applied.flow.cfd_steps===2000000&&applied.flow.rans_method===undefined,
         'An unsteady OAT15A angle runs in physical time: its duration and burn-in, no smart stop, no steady iteration method');
     }
-    if(preset.id==='naca0012-stall')ok($('naca-code').value==='0012'&&$('sweep-enabled').checked&&applied.flow.lowspeed_max_steps===12000&&applied.flow.lowspeed_wall_cap_s===7200,'Stall preset selects NACA 0012, its sweep and its step and time limits');
+    if(preset.id==='naca0012-stall')ok($('naca-code').value==='0012'&&$('sweep-enabled').checked&&applied.flow.lowspeed_max_steps===12000&&applied.flow.lowspeed_wall_cap_s===7200&&$('lowspeed-transition').value==='turbulent','Stall preset selects NACA 0012, its sweep, its step and time limits and a turbulent layer');
   }
   // Implicit Newton (CPU): the request names the method; the controls that do not apply are hidden and not sent.
   // NACA 0012 has a finite trailing edge: without the method this section uses the coupled C+H driver.
@@ -399,6 +400,13 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   $('lowspeed-march').value='steady';rebuilt=build();
   ok(rebuilt.run.flow.lowspeed_march==='steady'&&rebuilt.preview.flow.lowspeed_march==='steady'&&/four times/.test($('lowspeed-resolution').options.find(option=>option.value==='fine').textContent),'The steady mode is the default and is named; a blunt section offers the nested Fine mesh');
   ok(rebuilt.run.flow.ncrit===undefined&&rebuilt.run.flow.display_every===undefined&&rebuilt.run.display_every===100,'Low-speed sends no Ncrit; the history cadence travels once, at the top level');
+  // The laminar layer up to the predicted transition: off by default; it brings Ncrit back, and a flap excludes it.
+  ok(rebuilt.run.flow.lowspeed_transition===undefined&&$('ncrit').closest('.field').classList.contains('hidden'),'The boundary layer is turbulent from the nose by default');
+  $('lowspeed-transition').value='predicted';rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_transition==='predicted'&&rebuilt.run.flow.ncrit===9&&!$('ncrit').closest('.field').classList.contains('hidden'),'The predicted transition is sent with its Ncrit');
+  $('gurney-enabled').checked=true;let refused='';try{build();}catch(error){refused=error.message;}
+  ok(/cannot model a Gurney flap/.test(refused),'The predicted transition is refused with a Gurney flap');
+  $('gurney-enabled').checked=false;$('lowspeed-transition').value='turbulent';
   state.preview=null;
   // One mesh resolution control, used by Create mesh and by Run.
   $('backend').value='transonic';$('mach').value='0.5';$('rans-method').value='standard';$('preview-resolution').value='very_fine';rebuilt=build();

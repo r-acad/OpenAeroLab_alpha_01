@@ -19,6 +19,9 @@ using .CFDBackend
     @test sharp_input["turb_steady_tol"] == 1e-7
     ch = CFDBackend.lowspeed_ch_configuration(marched)
     ch_knobs = CFDBackend._lowspeed_ch_knobs(ch, 0.002)
+    # a thick base has more cells along the wake (the mesh check on neighbouring cells refused bases above about 0.0075 c)
+    @test ch_knobs["PB_MESH"] == ch["mesh"] == CFDBackend._lowspeed_ch_knobs(ch, 0.006)["PB_MESH"] && endswith(ch["mesh"], ",80,64")
+    @test all(CFDBackend._lowspeed_ch_knobs(ch, g)["PB_MESH"] == replace(ch["mesh"], ",80,64"=>",80,72") for g in (0.0061, 0.02, 0.0299))
     @test ch_knobs["PB_DT"] == "0.25" && ch_knobs["PB_START"] == "ramp" && !haskey(ch_knobs, "PB_MARCH")
     steady_knobs = CFDBackend._lowspeed_ch_knobs(CFDBackend.lowspeed_ch_configuration(base), 0.002)
     @test steady_knobs["PB_MARCH"] == "steady" && steady_knobs["PB_START"] == "kutta" && !haskey(steady_knobs, "PB_START_RAMP")
@@ -64,11 +67,11 @@ end
         settings,CFDBackend._lowspeed_input("snapshot","commit","foil.dat",settings,12.,@__DIR__)["knobs"]
     end
     routes=(
-        (Dict{String,Any}("lowspeed_topology"=>"sharp"),60,"0.95"),
+        (Dict{String,Any}("lowspeed_topology"=>"sharp"),60,"mesh"),
         (Dict{String,Any}("lowspeed_topology"=>"sharp","lowspeed_march"=>"time"),120,"0.99"),
-        (Dict{String,Any}("lowspeed_topology"=>"ch_native"),60,"0.95"),
-        (Dict{String,Any}("gurney_height"=>0.01,"gurney_mode"=>"lower"),60,"0.95"),
-        (Dict{String,Any}(),60,"0.95"))
+        (Dict{String,Any}("lowspeed_topology"=>"ch_native"),60,"mesh"),
+        (Dict{String,Any}("gurney_height"=>0.01,"gurney_mode"=>"lower"),60,"mesh"),
+        (Dict{String,Any}(),60,"mesh"))
     for (route,restart,au) in routes
         flow=merge(Dict{String,Any}("reynolds"=>3e6),route)
         settings,knobs=request_knobs(flow)

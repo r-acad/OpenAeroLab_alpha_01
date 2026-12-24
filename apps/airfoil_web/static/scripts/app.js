@@ -202,7 +202,7 @@ const el = Object.fromEntries([
   "server-state", "theme-mode", "source-kind", "naca-picker", "naca-code", "uiuc-picker", "dat-picker", "dat-file", "dat-status", "airfoil-search", "airfoil-select", "catalog-status", "airfoil-meta", "airfoil-name", "airfoil-description", "airfoil-link", "show-reference", "curvature-mapping-field", "curvature-mapping-help",
   "mach", "reynolds", "alpha", "ncrit", "transition-mode", "jx-trip-pair", "jx-trip-line", "guarded-start", "guarded-start-line", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
   "cav-reference-picker", "cav-reference-select", "cav-reference-meta", "cav-reference-status", "cav-reference-note", "cav-reference-link", "run-status", "job-progress", "sweep-enabled", "sweep-controls", "alpha-start", "alpha-stop", "alpha-step", "sweep-count", "run-button", "cancel-button", "form-error", "job-title", "job-message", "job-percent", "progress-bar", "job-id", "log-state", "log-count", "log-follow", "log-download", "log-view", "log-empty", "log-warning",
-  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-note", "lowspeed-march", "lowspeed-gpu", "lowspeed-gpu-note", "recent-select", "recent-open", "recent-refresh", "recent-status",
+  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-note", "lowspeed-march", "lowspeed-transition", "lowspeed-gpu", "lowspeed-gpu-note", "recent-select", "recent-open", "recent-refresh", "recent-status",
   "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-refine", "gurney-note", "gurney-range",
   "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "geometry-streamlines", "field-streamlines",
   "result-backend", "result-alpha", "download-result", "geometry-chart", "geometry-title", "geometry-status", "geometry-display", "native-result-geometry", "curvature-chart", "preview-resolution", "create-mesh", "trailing-edge-thickness", "cp-chart", "reference-note", "field-kind", "field-renderer", "field-grid", "field-mesh-overlay", "field-view", "babylon-view", "field-legend", "polar-cl", "polar-cd", "polar-cm", "polar-note", "points-body", "result-notes", "convergence-panel", "convergence-state", "history-residual", "history-cl", "history-cd"
@@ -700,7 +700,7 @@ function updateSetup() {
   }
   const lowOnly=backends.length===1&&backends[0]==="lowspeed";
   el.mach.closest(".field").classList.toggle("hidden",lowOnly);
-  el.ncrit.closest(".field").classList.toggle("hidden",!backends.some(b=>["jxfoil","xfoil"].includes(b)));
+  el.ncrit.closest(".field").classList.toggle("hidden",!backends.some(b=>["jxfoil","xfoil"].includes(b))&&!lowspeedPredictsTransition(backends));
   el["transition-mode"].closest(".field").classList.toggle("hidden",!tripCapable);
   updateLowspeedSetup(backends);
   updateGurneySetup(backends,underwater);
@@ -735,7 +735,9 @@ function updateGurneySetup(backends=selectedBackends(el.backend.value),underwate
   else text="The flap height is checked against the section and mesh. Create mesh reports the admitted range before running.";
   el["gurney-range"].textContent=text;el["gurney-range"].classList.toggle("warning-text",warn);
 }
-// Low-speed CFD: incompressible, fully turbulent SST, on the GPU when there is one or on the CPU.
+// Low-speed CFD with a laminar nose (lowspeed_transition): its stations come from JXfoil, which reads Ncrit.
+function lowspeedPredictsTransition(backends=selectedBackends(el.backend.value)){return backends.includes("lowspeed")&&el["lowspeed-transition"].value==="predicted";}
+// Low-speed CFD: incompressible SST, on the GPU when there is one or on the CPU.
 function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   const lowspeed=backends.includes("lowspeed"),alone=lowspeed&&backends.length===1;
   el["lowspeed-controls"].classList.toggle("hidden",!lowspeed);
@@ -743,9 +745,9 @@ function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   el["lowspeed-gpu-note"].classList.toggle("hidden",!(lowspeed&&el["lowspeed-gpu"].checked));
   if(!lowspeed)return;
   if(alone)el.mach.disabled=true;
-  const hardware=el["lowspeed-gpu"].checked?"GPU":"CPU";
-  el["backend-note"].textContent="Low-speed 2D CFD with fully turbulent SST, running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
-  el["flow-hint"].textContent=alone?"Set Reynolds number and angle of attack. The defaults of Mesh and Solver settings suit an ordinary run.":"Reynolds number and angle set the CFD case. Mach, Ncrit and trips apply to the XFOIL comparison only.";
+  const hardware=el["lowspeed-gpu"].checked?"GPU":"CPU",predicted=lowspeedPredictsTransition(backends);
+  el["backend-note"].textContent="Low-speed 2D CFD with "+(predicted?"SST and a laminar layer up to the transition that JXfoil predicts":"fully turbulent SST")+", running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
+  el["flow-hint"].textContent=alone?"Set Reynolds number and angle of attack. The defaults of Mesh and Solver settings suit an ordinary run.":"Reynolds number and angle set the CFD case. "+(predicted?"Mach and trips apply":"Mach, Ncrit and trips apply")+" to the XFOIL comparison only.";
 }
 function inputNumber(id, label, min = -Infinity, max = Infinity) {
   const value = Number(el[id].value);
@@ -789,9 +791,9 @@ function collectCase() {
     reynolds: inputNumber("reynolds", "Reynolds number", 1),
     alpha_deg: inputNumber("alpha", "angle of attack", -90, 90),
   };
-  // Ncrit is read by XFOIL and JXfoil, and by the JXfoil solution that a streamline-aligned mesh follows. No CFD model
-  // reads it; without it the server takes its default, 9.
-  if(!underwater&&!lowOnly&&(backends.some(name=>name==="jxfoil"||name==="xfoil")||streamlineEnabled()))flow.ncrit=inputNumber("ncrit", "Ncrit", 0.01, 100);
+  // Ncrit is read by XFOIL and JXfoil, by the JXfoil solution that a streamline-aligned mesh follows, and by the one that
+  // predicts the low-speed CFD's transition. No CFD model reads it; without it the server takes its default, 9.
+  if(lowspeedPredictsTransition(backends)||!underwater&&!lowOnly&&(backends.some(name=>name==="jxfoil"||name==="xfoil")||streamlineEnabled()))flow.ncrit=inputNumber("ncrit", "Ncrit", 0.01, 100);
   else delete flow.ncrit;
   if(backends.includes("transonic")&&el["cfd-time-mode"].value==="steady")flow.rans_method=el["rans-method"].value;
   else delete flow.rans_method;
@@ -885,6 +887,11 @@ function collectCase() {
     lowSpeedOverride(flow,"lowspeed_steady_tol","lowspeed-steady-tol",1e-6,1e-9,1e-3,"momentum steady limit");
     lowSpeedOverride(flow,"lowspeed_turb_steady_tol","lowspeed-turb-steady-tol",1e-7,1e-9,1e-3,"SST steady limit");
     flow.lowspeed_march=el["lowspeed-march"].value;   // always by name, so that a saved study states its method
+    delete flow.lowspeed_transition;
+    if(lowspeedPredictsTransition(backends)){
+      if(el["gurney-enabled"].checked)throw new Error("The predicted transition comes from JXfoil, which cannot model a Gurney flap. Set Boundary layer to Turbulent from the nose, or remove the flap.");
+      flow.lowspeed_transition="predicted";
+    }
     if (el["lowspeed-gpu"].checked) flow.lowspeed_gpu = true;
     if (backends.length === 1) flow.mach = 0;
   }
@@ -2662,7 +2669,7 @@ function renderPolars() {
   const nearbyRange = alphas.length ? [Math.min(...alphas)-1, Math.max(...alphas)+1] : null;
   el["polar-note"].classList.toggle("hidden", !cfdRows.length && !reference && !nearby.length);
   el["polar-note"].textContent = [
-    nearby.length ? `Wind-tunnel lift at nearby conditions, not matched to this case: ${nearby.map(e=>`${e.name} (${e.conditions})`).join("; ")}; digitized by NASA TMR, approximate. The CFD is Re ${finite(Number(state.analysisCase?.flow?.reynolds))?(Number(state.analysisCase.flow.reynolds)/1e6).toPrecision(3)+"M":"as set"}, incompressible and fully turbulent.` : "",
+    nearby.length ? `Wind-tunnel lift at nearby conditions, not matched to this case: ${nearby.map(e=>`${e.name} (${e.conditions})`).join("; ")}; digitized by NASA TMR, approximate. The CFD is Re ${finite(Number(state.analysisCase?.flow?.reynolds))?(Number(state.analysisCase.flow.reynolds)/1e6).toPrecision(3)+"M":"as set"}, incompressible and ${cfdRows.some(r=>r.diagnostics?.laminar_nose)?"laminar up to the predicted transition":"fully turbulent"}.` : "",
     cfdRows.some(r=>r.backend==="lowspeed") ? "Connected pressure-solver points passed its steady stop; hollow markers retain incomplete results. Inspect the recorded mesh and residuals. A steady RANS branch near stall is not a time-averaged stall validation." : "",
     cfdRows.some(r=>r.backend==="lbm") ? "LBM 3D points are the means of the last third of each run's force history (periodic span); grid and span independence are not established. Friction (viscous) drag from the LBM surface-force routine is underestimated (measured 0.22-0.71 of exact in a laminar channel test); drag values are mostly pressure drag. Under investigation. The LBM curved-wall conditions place the effective wall about 1.1-1.3 cells inside the fluid (measured in laminar channel tests; independent of resolution), so bodies are effectively about that much thicker on each side and surface shear is misread. Root cause identified (a write-location defect in the linear Bouzidi family, a double relaxation in the grad condition, and the solid-cell marking); fixes are in development. LBM results are development-only until then." : "",
     cfdRows.some(r=>!["lowspeed","lbm"].includes(r.backend)) ? "Connected steady CFD points passed the continuity and force-history guard. Physical means are connected only when sampling, stationarity, block independence and timestep refinement qualify; their legend identifies the mean. Aerodynamic and stall parity remain unvalidated." : "",
@@ -2935,6 +2942,7 @@ function applySavedRequestToForm(saved) {
   el["lowspeed-turb-steady-tol"].value=String(flow.lowspeed_turb_steady_tol??1e-7);
   el["lowspeed-gpu"].checked=flow.lowspeed_gpu===true;
   offer("lowspeed-march",flow.lowspeed_march,"steady");
+  offer("lowspeed-transition",flow.lowspeed_transition,"turbulent");
   offer("rans-method",flow.rans_method,"standard");
   const sweep=saved?.sweep||{};el["sweep-enabled"].checked=sweep.enabled===true;
   if(sweep.enabled===true)for(const key of ["start","stop","step"])if(finite(Number(sweep[key])))el[`alpha-${key}`].value=String(sweep[key]);
@@ -3032,7 +3040,7 @@ el["sweep-enabled"].addEventListener("change", updateSetup);
 el["cfd-gpu"].addEventListener("change", updateSetup);
 el["cfd-viscosity-model"].addEventListener("change", ()=>{el["cfd-viscosity-model"].dataset.chosen="1";updateSetup();});
 ["cav-fluid","cav-domain"].forEach(id=>el[id].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();}));
-["cav-air-mode","cfd-time-mode","lowspeed-march"].forEach(id=>el[id].addEventListener("change",updateSetup));
+["cav-air-mode","cfd-time-mode","lowspeed-march","lowspeed-transition"].forEach(id=>el[id].addEventListener("change",updateSetup));
 ["cav-channel","cav-depth","cav-chord","cav-speed","cav-water-depth","cav-air-height","cav-fs-vapor"].forEach(id=>el[id].addEventListener("input",invalidatePreviewMesh));
 el["cav-fs-resolution"].addEventListener("change",invalidatePreviewMesh);
 state.fsDurationEdited=false;

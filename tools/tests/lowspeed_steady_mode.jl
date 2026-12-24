@@ -14,7 +14,7 @@ input(f; alpha=4.0, dir="out", kw...) = (s = B._lowspeed_snapshot_check(); B._lo
     base = input(flow(lowspeed_march="time"))
     @test !haskey(base["knobs"], "PB_MARCH") && base["knobs"]["PB_CPL_AU"] == "0.99" && base["knobs"]["PB_CPL_RESTART"] == "120"
     steady = input(flow()); @test steady == input(flow(lowspeed_march="steady"))                                        # the default
-    @test steady["knobs"]["PB_MARCH"] == "steady" && steady["knobs"]["PB_CPL_AU"] == "0.95" && steady["knobs"]["PB_CPL_RESTART"] == "60"
+    @test steady["knobs"]["PB_MARCH"] == "steady" && steady["knobs"]["PB_CPL_AU"] == "mesh" && steady["knobs"]["PB_CPL_RESTART"] == "60"
     @test all(k -> k == "knobs" || steady[k] == base[k], keys(base)) && keys(steady) == keys(base)
     @test input(flow(lowspeed_march="steady", lowspeed_cpl_au=0.9))["knobs"]["PB_CPL_AU"] == "0.9"
     @test input(flow(lowspeed_march="steady", lowspeed_gpu=true))["knobs"]["PB_BACKEND"] == "cuda"
