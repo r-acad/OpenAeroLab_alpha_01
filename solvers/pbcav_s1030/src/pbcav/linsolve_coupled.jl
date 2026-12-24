@@ -127,7 +127,7 @@ function check_coupled_config(cfg)
     (cfg.nonorth == 0 || cfg.nonorth == 1) ||
         throw(ArgumentError("the coupled path takes nonorth 0 or 1 (the limited non-orthogonal correction is not linear; got $(cfg.nonorth))"))
     cfg.relax_form === :patankar || throw(ArgumentError("the coupled path has no relaxation form (relax_form must be :patankar)"))
-    (0 < cfg.cpl_au <= 1) || throw(ArgumentError("PBConfig.cpl_au must lie in (0, 1] (got $(cfg.cpl_au))"))
+    (0 <= cfg.cpl_au <= 1) || throw(ArgumentError("PBConfig.cpl_au must lie in (0, 1], or be 0 for the mesh's own (got $(cfg.cpl_au))"))
     (cfg.cpl_restart >= 1 && cfg.cpl_maxit >= 1 && cfg.cpl_sweeps >= 1 && cfg.cpl_vcycles >= 1) ||
         throw(ArgumentError("PBConfig: cpl_restart, cpl_maxit, cpl_sweeps and cpl_vcycles must be >= 1"))
     (0 < cfg.cpl_eta < 1 && cfg.cpl_abs >= 0) || throw(ArgumentError("PBConfig: 0 < cpl_eta < 1 and cpl_abs >= 0 required"))
@@ -629,6 +629,15 @@ end
 
 # ---- FGMRES(restart), right preconditioned, on the scaled system --------------------------------------------------------
 """
+    simplec_factor(cfg, mesh) -> Float64
+
+SIMPLEC's factor in the preconditioner: cfg.cpl_au, or with cpl_au = 0 (PB_CPL_AU=mesh) the mesh's own, 1 - au = 0.03 sqrt(175104/cells), at least 0.005 and at
+most 0.2. The best 1 - au falls with the cell size, as the share of the large eddies' exchange in a cell's diagonal does: on NACA 4412 with a flap 0.05 to 0.1
+on 43,776 cells, 0.03 on 175,104 and, late in the run, 0.01 on 700,416, where 0.05 takes 2.6 times the iterations (24 Dec 2026). The solution does not depend on it.
+"""
+simplec_factor(cfg, m) = cfg.cpl_au > 0 ? cfg.cpl_au : 1 - clamp(0.03*sqrt(175_104/m.nc), 0.005, 0.2)
+
+"""
     cpl_fgmres!(cw, w, mesh, bc, cfg) -> NamedTuple
 
 Solve J dx = R (cw.R) into cw.dx: FGMRES(cfg.cpl_restart), right-preconditioned by `cpl_precond!`, on the row-scaled
@@ -746,8 +755,9 @@ function cpl_freeze!(cw::CoupledWork, w, m::PBMesh, st::PBState, bc, cfg, t_new:
         _launch!(_k_cpl_newton_bfaces!, be, nc, cfield(cw.R, 1, nc), cfield(cw.R, 2, nc), cw.dFb0, cw.ebox, cw.eboy,
                  m.cface, Int32(m.nf), cfg.rho_l, -1.0)
     end
-    _launch!(_k_cpl_dpc_face!, be, m.nf, w.Df, w.a, w.at, m.vol, m.own, m.nei, m.fw, cfg.cpl_au)
-    _launch!(_k_cpl_dpc_bface!, be, m.nb, w.Db, w.a, w.at, m.vol, bc.kind, m.bown, cfg.cpl_au)
+    au = simplec_factor(cfg, m)
+    _launch!(_k_cpl_dpc_face!, be, m.nf, w.Df, w.a, w.at, m.vol, m.own, m.nei, m.fw, au)
+    _launch!(_k_cpl_dpc_bface!, be, m.nb, w.Db, w.a, w.at, m.vol, bc.kind, m.bown, au)
     pb_sync(be)
     w.nonpos_step += _count_nonpos_D(w, m, bc, cfg)
     fill!(w.sdiag, 0.0); fill!(w.srhs, 0.0)
@@ -760,7 +770,7 @@ function cpl_freeze!(cw::CoupledWork, w, m::PBMesh, st::PBState, bc, cfg, t_new:
         cw.rref = 0; cw.kref = 0.0
     end
     mg_update!(w, m, cfg, first_outer)
-    _launch!(_k_cpl_cell_pc!, be, nc, cw.pdiag, cw.Dc, w.a, w.at, m.vol, cfg.cpl_au)
+    _launch!(_k_cpl_cell_pc!, be, nc, cw.pdiag, cw.Dc, w.a, w.at, m.vol, au)
     pb_sync(be)
     line_tridiag!(w.fj, cw.Pu, m; backend=be); line_tridiag!(w.fi, cw.Pu, m; backend=be)
     cfg.prec_precision === :f32 && _cpl_f32_load!(cw, w, m, be)          # W7 (opt-in)

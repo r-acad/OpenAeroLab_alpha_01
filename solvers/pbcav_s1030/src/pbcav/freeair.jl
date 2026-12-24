@@ -591,8 +591,9 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
                  cfg.nonorth, cfg.n_outer_max, cfg.mom_tol, cfg.theta_tol, k["PB_STEADY_TOL"], k["PB_VORTEX"],
                  k["PB_VORTEX_RELAX"], k["PB_VORTEX_EVERY"])
     s *= " vortex_tol=1e-06"                         # freeair_drive!'s (freeair_run!'s default; the review of the integration, F6 a)
-    s *= " cpl_visc_nonorth=" * string(cfg.cpl_visc_nonorth) * @sprintf(" cpl_au=%.4g", cfg.cpl_au)       # W6b
+    s *= " cpl_visc_nonorth=" * string(cfg.cpl_visc_nonorth) * (cfg.cpl_au > 0 ? @sprintf(" cpl_au=%.4g", cfg.cpl_au) : " cpl_au=mesh")       # W6b
     s *= @sprintf(" cpl_restart=%d cpl_maxit=%d", cfg.cpl_restart, cfg.cpl_maxit)
+    sst && any(>(0), cfg.sst_laminar) && (s *= @sprintf(" laminar_nose=%.6g,%.6g", cfg.sst_laminar...))
     (cfg.cpl_eta != 0.1 || cfg.cpl_sweeps != 1 || cfg.cpl_vcycles != 1) &&
         (s *= @sprintf(" cpl_eta=%.4g cpl_sweeps=%d cpl_vcycles=%d", cfg.cpl_eta, cfg.cpl_sweeps, cfg.cpl_vcycles))
     # W7's speed settings, printed only when one differs from its default (so the receipt of a default run is the one before W7);

@@ -161,6 +161,7 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     turbulence::Symbol = :laminar
     sst_tu::Float64 = 0.001
     sst_mut_ratio::Float64 = 0.1
+    sst_laminar::NTuple{2,Float64} = (0.0, 0.0)   # a laminar nose: chords from the nose on the upper and lower side (laminar_zone; 0: turbulent everywhere)
     wall_omega::Symbol = :v1
     turb_coupling::Symbol = :step
     turb_tol::Float64 = 1e-8
@@ -497,7 +498,7 @@ const SST_DENSITY_NEUTRAL_FIELDS = (:rho_l, :mu, :dt, :lambda_u, :n_outer_max, :
     :predict_reject, :extrapolate, :regrow_after, :regrow_factor, :bound_tol, :mg_every_outer,
     :mg_every_steps, :mg_diag_delta, :cpl_eta, :cpl_abs, :cpl_restart, :cpl_maxit, :cpl_au,
     :cpl_sweeps, :cpl_vcycles, :cpl_newton, :cpl_reproject, :sst_tu,
-    :sst_mut_ratio, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_accel, :turb_nonorth,
+    :sst_mut_ratio, :sst_laminar, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_accel, :turb_nonorth,
     :turb_nonorth_split, :turb_step_tol, :turb_step_maxit, :turb_step_relax, :turb_outer_ramp, :turb_outer_tol, :turb_omega_bound, :k_min, :w_min,
     :speed_dev,                   # W7 (the third review's G1): an acknowledgement flag, no arithmetic
     :pseudo_ec, :pseudo_ev, :pseudo_dtmax, :pseudo_dtmin, :mom_accept, :dt_turb, :cpl_visc_newton,   # the steady mode: time terms and a step's goal, rho = rho_l

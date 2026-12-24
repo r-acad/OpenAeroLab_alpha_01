@@ -178,7 +178,7 @@ end
 end
 
 "A C+H case on a small mesh (a coarser one does not resolve the base, and the march then keeps oscillating): the NACA 0012 equation opened linearly to a base of about 0.01 c, clean or with a flap (PB_BAFFLE)."
-function blunt_case(; alpha=4.0, baffle="", drop=0)
+function blunt_case(; alpha=4.0, baffle="", drop=0, kw=Dict{String,String}())
     d = mktempdir(); foil = joinpath(d, "blunt.dat"); xs = [0.5*(1 - cospi(i/200)) for i in 0:200]
     y(x) = 0.6*(0.2969*sqrt(x) - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4) + 0.005x
     open(foil, "w") do io
@@ -188,7 +188,7 @@ function blunt_case(; alpha=4.0, baffle="", drop=0)
         "PB_MESH_TE_TOPOLOGY" => "strip", "PB_MESH_REMAP" => "common", "PB_MESH_REMAP_STRIP" => "graded", "PB_TURBULENCE" => "sst", "PB_SST_TU_INF" => "0.01", "PB_SST_MUT_RATIO" => "10",
         "PB_DT" => "0.25", "PB_RE" => "3e6", "PB_ALPHA" => string(alpha), "PB_STEADY_TOL" => "1e-6", "PB_TURB_STEADY_TOL" => "1e-7", "PB_N_OUTER_MAX" => "40", "PB_VORTEX" => "point",
         "PB_CPL_AU" => "0.95", "PB_CPL_RESTART" => "60", "PB_CPL_VISC_NONORTH" => "jacobian", "PB_TURB_OMEGA_BOUND" => "0.2", "PB_TURB_STEP_RELAX" => "0.5", "PB_TURB_MUT_BASE" => "committed", "PB_MARCH" => "steady")
-    isempty(baffle) || (kn["PB_BAFFLE"] = baffle)
+    isempty(baffle) || (kn["PB_BAFFLE"] = baffle); merge!(kn, kw)
     k, src = P.read_knobs(kn); b, plan = P.apply_baffle(P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="blunt")), k)
     fs = P.FreeStream(; alpha); m = P.build_faces(b; baffle=plan); bc = P.freeair_bcset(m, fs); cfg = P.freeair_config(k); w = P.pbwork(m, bc, cfg); st = P.allocate_state(m)
     G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
@@ -249,6 +249,49 @@ end
     println("limited cells: ", lim, " of ", nc, "; derivative against finite difference: ", err); @test lim > 100 && norm(fd) > 0 && err < 1e-4
     @test r0 == r1                                                                              # the residual does not know the option
     @test c.cfg.cpl_visc_newton == 0                                                            # off for the time march; on in the steady mode (the flap's run above)
+end
+
+@testset "the mesh's own factor and the relative goal of the coupled solve" begin
+    base = Dict("PB_DOMAIN" => "freeair", "PB_RE" => "3e6"); cfg(v) = P.freeair_config(P.read_knobs(merge(base, Dict("PB_CPL_AU" => v)))[1])
+    au(v, n) = P.simplec_factor(cfg(v), (; nc=n))
+    @test au("0.8", 175_104) == 0.8 && au("0.95", 700_416) == 0.95                               # a number is the number on every mesh
+    @test au("mesh", 175_104) ≈ 0.97 && au("mesh", 43_776) ≈ 0.94 && au("mesh", 700_416) ≈ 0.985 && au("mesh", 1000) == 0.8 && au("mesh", 10^8) == 0.995
+    for bad in ("0", "auto", "1.5"); @test_throws ArgumentError cfg(bad); end
+    # the factor and the goal change the work, not the answer
+    a = case(; drop=0, kw=Dict("PB_CPL_AU" => "0.95")); ra = steady(a); b = case(; drop=0, kw=Dict("PB_CPL_AU" => "mesh")); rb = steady(b)
+    e = case(; drop=0, kw=Dict("PB_CPL_AU" => "0.95")); re = steady(e; opt=P.SteadyOptions(; cpl_eta=1e-2))
+    println("Krylov iterations with the factor 0.95, the mesh's own (0.8 here), and 0.95 with the relative goal 1e-2: ", ra.steady.krylov, ", ", rb.steady.krylov, ", ", re.steady.krylov)
+    @test ra.outcome === :STEADY && P.SteadyOptions().cpl_eta > 1e-10 && allunique((ra.steady.krylov, rb.steady.krylov, re.steady.krylov))
+    for r in (rb, re); @test r.outcome === :STEADY && isapprox(ra.loads.CL, r.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, r.loads.CD; rtol=1e-5); end
+end
+
+@testset "a laminar nose" begin
+    base = Dict("PB_DOMAIN" => "freeair", "PB_RE" => "3e6"); @test P.read_knobs(base)[1]["PB_SST_LAMINAR"] == (0.0, 0.0)
+    for bad in ("0.1", "0.1,2", "a,b", "-0.1,0"); @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_SST_LAMINAR" => bad))); end
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_SST_LAMINAR" => "0.1,0.1", "PB_TURBULENCE" => "laminar")))
+@test !occursin("PB_SST_LAMINAR", P.knob_receipt(P.read_knobs(base)..., base))
+@test P.laminar_depth((; mu=1/6e6, rho_l=1.0)) == 0.02 && P.laminar_depth((; mu=1e-4, rho_l=1.0)) ≈ 0.08
+a = case(; drop=0); @test a.w.turb.lam === nothing; ra = steady(a)                              # off unless asked for
+    c = case(; drop=0, kw=Dict("PB_SST_LAMINAR" => "0.1,0.2")); z = findall(==(0.0), c.w.turb.lam); m = c.m; other = setdiff(1:m.nc, z)
+    near(up) = [m.xc[i] for i in z if (m.yc[i] > 0) == up]
+    @test !isempty(z) && 0.05 < maximum(near(true)) < 0.13 && 0.15 < maximum(near(false)) < 0.23 && maximum(abs.(m.yc[z])) < 0.09 && all(==(1.0), c.w.turb.lam[other])
+    r = steady(c); mut = Array(P.lev(c.st.mut, 2))          # (no drag to compare: this mesh does not resolve the wall layer)
+    @test ra.outcome === :STEADY && r.outcome === :STEADY && all(iszero, mut[z]) && count(>(0), mut[other]) > length(other) ÷ 2 && !isapprox(r.loads.CD, ra.loads.CD; rtol=1e-2)
+    @test occursin("laminar_nose=0.1,0.2", P.freeair_config_line(c.cfg, c.fs, c.k)) && !occursin("laminar_nose", P.freeair_config_line(a.cfg, a.fs, a.k))
+    # the momentum sees no eddy viscosity between two cells of the zone
+    inside(w, m) = [w.muf[f] for f in 1:m.nf if w.turb.lam[m.own[f]] == 0 && w.turb.lam[m.nei[f]] == 0]
+    @test !isempty(inside(c.w, m)) && all(==(c.cfg.mu), inside(c.w, m)) && maximum(c.w.muf) > 10*c.cfg.mu
+    # a cambered section with unequal stations: the sides by its camber line; and from the coarsened mesh, which has its own zone, the same loads
+    foil = joinpath(mktempdir(), "cambered.dat"); xs = [0.5*(1 - cospi(i/200)) for i in 0:200]; yc(x) = x < 0.4 ? 0.25*(0.8x - x^2) : (0.2 + 0.8x - x^2)/9
+    y(x) = 0.6*(0.2969*sqrt(x) - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4)
+    open(io -> (println(io, "cambered"); foreach(x -> println(io, x, " ", yc(x) + y(x)), reverse(xs)); foreach(x -> println(io, x, " ", yc(x) - y(x)), xs[2:end])), foil, "w")
+    kc = Dict("PB_FOIL" => foil, "PB_SST_LAMINAR" => "0.1,0.3"); d = case(; drop=0, alpha=2.0, kw=kc); m = d.m; z = findall(==(0.0), d.w.turb.lam)
+    side(up) = [m.xc[i] for i in z if m.xc[i] > 0.02 && (m.yc[i] > yc(m.xc[i])) == up]; @test 0.05 < maximum(side(true)) < 0.13 && 0.25 < maximum(side(false)) < 0.35
+    rd = steady(d); e = case(; drop=0, alpha=2.0, kw=kc); q = P.steady_coarse_start!(e.st, e.m, e.b, e.bc, e.cfg, e.fs, e.pv; work=e.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0); re = steady(e)
+    println("cambered: ", rd.outcome, " CL ", rd.loads.CL, "; from the coarsened mesh (used: ", q.used, ") ", re.outcome, " CL ", re.loads.CL)
+    @test rd.outcome === :STEADY && re.outcome === :STEADY && q.used && isapprox(rd.loads.CL, re.loads.CL; rtol=1e-6) && isapprox(rd.loads.CD, re.loads.CD; rtol=1e-5) && all(==(d.cfg.mu), inside(d.w, m))
+    # with a base strip: only cells of the C block
+    b = blunt_case(; kw=Dict("PB_SST_LAMINAR" => "0.1,0.1")); z = findall(==(0.0), b.w.turb.lam); @test !isempty(z) && all(i -> b.m.cblk[i] == 0 && b.m.xc[i] < 0.13, z)
 end
 
 @testset "laminar, and without the vortex" begin

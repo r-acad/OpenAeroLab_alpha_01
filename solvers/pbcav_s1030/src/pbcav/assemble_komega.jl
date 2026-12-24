@@ -116,6 +116,33 @@ mutable struct TurbWork{V,FS,LF}
     wbq::V               # W6b (the review of W6b, F1): per cell, the bound's budget Q of the last assembly (0 where the bound is off)
     w7::Any                   # W7: the Float32 copies of the four line families and their work (kw_precision = :f32), else nothing
     accel::Any                # the accelerated sweeps' corrections (turb_accel), else nothing
+    lam::Any                  # the laminar nose: per cell 0.0 inside it, else 1.0 (laminar_zone); nothing without one
+end
+
+"Depth of the laminar nose from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
+laminar_depth(cfg) = max(0.02, 8*sqrt(cfg.mu/cfg.rho_l))
+"""
+    laminar_zone(mesh, cfg, wdist) -> Vector or nothing
+
+The laminar nose of cfg.sst_laminar = (upper, lower): 0.0 in the cells of the C block that stand on the airfoil's upper (lower) side less than upper (lower)
+chords behind the nose and lie within laminar_depth of the wall, 1.0 elsewhere; nothing when both are 0. In the zone k has no production and mu_t is 0:
+the boundary layer is laminar there and the model takes over behind it. The stations are the caller's (measured, or from a boundary-layer method):
+a station behind laminar separation gives a flow that does not settle.
+"""
+function laminar_zone(m::PBMesh, cfg, wdist)
+    xu, xl = cfg.sst_laminar; xu == 0 && xl == 0 && return nothing
+    m.family === :cmesh || throw(ArgumentError("PBConfig.sst_laminar needs a C-mesh"))
+    f = _host(m.foil); isempty(f) && throw(ArgumentError("PBConfig.sst_laminar needs an airfoil"))
+    x = _host(m.bxf)[f]; y = _host(m.byf)[f]; col = _host(m.ci)[_host(m.bown)[f]]; p = sortperm(col); x = x[p]; y = y[p]; col = col[p]
+    n = argmin(x); a, b = extrema(_host(m.xn)[_host(m.bna)[f]]); first_upper = sum(y[1:n])/n > sum(y[n:end])/(length(y) - n + 1)
+    lim = Dict(Int(col[k]) => ((x[k] - a)/(b - a) < ((k <= n) == first_upper ? xu : xl)) for k in eachindex(col))
+    blk = _host(m.cblk); ci = _host(m.ci); d = _host(wdist)
+    v = [blk[c] == 0x00 && d[c] < laminar_depth(cfg)*(b - a) && get(lim, Int(ci[c]), false) ? 0.0 : 1.0 for c in 1:m.nc]
+    _dev(cfg.backend, v)
+end
+@kernel function _k_sst_laminar!(mut, Pk, lam)
+    c = @index(Global)
+    @inbounds begin mut[c] *= lam[c]; Pk[c] *= lam[c] end
 end
 
 "The condition kinds that are no-slip walls for the turbulence model (k = 0, omega = omega_wall, mu_t = 0)."
@@ -173,7 +200,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing)
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, laminar_zone(m, cfg, wd))
 end
 
 """
@@ -289,6 +316,7 @@ function turb_update!(w, m::PBMesh, st::PBState, bc, cfg; level::Integer=1)
     mut = lev(st.mut, 1)
     _launch!(_k_sst_cell!, be, m.nc, mut, T.sigk, T.sigw, T.Pk, T.Pw, T.bet, T.cross, T.F1, T.F2, T.stat, T.k, T.w, T.wdist,
              cfg.rho_l, w.gux, w.guy, w.gvx, w.gvy, T.gkx, T.gky, T.gwx, T.gwy, T.nu)
+    T.lam === nothing || _launch!(_k_sst_laminar!, be, m.nc, mut, T.Pk, T.lam)
     _launch!(_k_mueff_face!, be, m.nf, w.muf, mut, m.fw, m.own, m.nei, cfg.mu)
     _launch!(_k_mueff_bface!, be, m.nb, w.mub, mut, bc.kind, m.bown, cfg.mu, cfg.rho_l*T.kin/T.win, lev(st.Fb, level))
     pb_sync(be)

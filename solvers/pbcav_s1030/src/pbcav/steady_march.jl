@@ -31,6 +31,8 @@ Settings of the steady mode.
   high lift) and after the acceleration has started (ec, reached by the factor ec_growth per step), its viscous ratio and largest step;
   ramp0, growth: both ratios start at ramp0 times their value and grow by `growth` per accepted step that took at most grow_outer
   solves (halved by a refused attempt).
+* cpl_eta, cpl_abs, cpl_maxit: a coupled solve ends when its residual has fallen by the factor cpl_eta or to cpl_abs. The first holds in the early steps:
+  with the absolute goal alone they took 100 to 200 iterations each, and on a small mesh a third of the start's work went into solves that hit the limit.
 * forcing: a step's linear goal over the current steady residual; accept: the step is accepted at accept x that goal.
 * visc_newton: the share of d mu_t/dS that the coupled matrix carries where the SST limiter acts (linsolve_coupled.jl), from the step at
   which the acceleration is on and k and omega are within turb_formed times their tolerance: with mu_t frozen in the matrix the tail
@@ -68,6 +70,7 @@ Base.@kwdef struct SteadyOptions
     theta_tol::Float64 = 1e-6
     theta_ref::Float64 = 1e-3
     n_outer_max::Int = 5
+    cpl_eta::Float64 = 1e-5
     cpl_abs::Float64 = 0.3
     cpl_maxit::Int = 400
     turb_relax::Float64 = 1.0
@@ -258,7 +261,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     ledger.nsteps == 0 && ledger_init!(ledger, m, st, w, cfg)
     history === nothing || println(history, LOADS_HISTORY_HEADER)
     base = with_config(cfg; pseudo_dtmax=opt.dtmax, mom_accept=opt.accept, dt_turb=opt.dt_turb, extrapolate=false, predict_reject=false,
-                       n_outer_max=opt.n_outer_max, cpl_eta=1e-10, cpl_abs=opt.cpl_abs, cpl_maxit=opt.cpl_maxit,
+                       n_outer_max=opt.n_outer_max, cpl_eta=opt.cpl_eta, cpl_abs=opt.cpl_abs, cpl_maxit=opt.cpl_maxit,
                        turb_mut=:frozen, turb_mut_base=:committed, turb_step_relax=opt.turb_relax, turb_accel=true)
     goal_floor = 0.1*steady_tol; dtfloor = opt.shed*bluff_height(m)/fs.U
     recs = NamedTuple[]; tally = Dict{Symbol,Int}(); t0 = time(); n0 = st.nstep
