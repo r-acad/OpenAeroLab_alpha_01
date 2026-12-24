@@ -18,7 +18,10 @@
 # in the input's knobs) is used only after taking the shared GPU lock (gpu_lock.jl).
 # =====================================================================================================================
 using TOML
-const CFG = TOML.parsefile(ARGS[1])
+# In a sweep, lowspeed_host.jl runs this file once per angle in one process: HOST then holds the loaded solver, the input's path and the GPU.
+const HOST = isdefined(Main, :LOWSPEED_HOST) ? Main.LOWSPEED_HOST : nothing
+leave(code) = HOST === nothing ? exit(code) : throw(HOST.PointDone(code))
+const CFG = TOML.parsefile(HOST === nothing ? ARGS[1] : HOST.input[])
 const SNAP = normpath(CFG["snapshot"])
 include(joinpath(SNAP, "tools", "halt_guard.jl"))           # the snapshot's SOLVER_HALT guard (refuses if present)
 filter!(p -> p != "@v#.#", LOAD_PATH)                       # as the driver: never resolve from the global environment
@@ -26,9 +29,13 @@ let ap = Base.active_project()
     ap !== nothing && normpath(ap) == normpath(joinpath(SNAP, "src", "pbcav", "Project.toml")) ||
         error("lowspeed_worker.jl runs in the snapshot's PBCav environment only (active project: $(ap))")
 end
-include(joinpath(@__DIR__, "..", "lowspeed_native_loader.jl"))
+# A GPU run loads the solver with its GPU code compiled; Create mesh and CPU runs load the plain package.
+const GPU_RUN = get(get(CFG, "knobs", Dict()), "PB_BACKEND", "cpu") == "cuda" && get(CFG, "mesh_only", false) !== true
+HOST === nothing && include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
+HOST === nothing && include(joinpath(@__DIR__, "..", "lowspeed_native_loader.jl"))
+HOST === nothing || HOST.snapshot == SNAP || error("this process has loaded another solver snapshot: ", HOST.snapshot)
 const NATIVE_LOAD_CLOCK=time()
-const NATIVE_LOAD=AirfoilLowSpeedNative.load_native(SNAP)
+const NATIVE_LOAD=HOST === nothing ? AirfoilLowSpeedNative.load_native(SNAP; gpu=GPU_RUN) : HOST.native_load
 const PBCav=NATIVE_LOAD.native
 using .PBCav
 println("PB NATIVE LOAD: ",NATIVE_LOAD.mode,"; ",round(time()-NATIVE_LOAD_CLOCK;digits=3)," s; source ",NATIVE_LOAD.provenance.native_sha256,
@@ -38,8 +45,10 @@ using KernelAbstractions
 using Printf
 using SHA
 using Serialization
-include(joinpath(@__DIR__, "..", "protocol.jl")); using .AirfoilWire
-include(joinpath(@__DIR__, "..", "full_field_artifact.jl")); using .FullFieldArtifact
+if HOST === nothing
+    include(joinpath(@__DIR__, "..", "protocol.jl")); include(joinpath(@__DIR__, "..", "full_field_artifact.jl"))
+end
+using Main.AirfoilWire, Main.FullFieldArtifact
 
 const OUT = CFG["outdir"]
 mkpath(OUT)
@@ -64,9 +73,10 @@ end
 const KNOBS, KNOB_SOURCE = PBCav.read_knobs(ENVK)
 println(PBCav.knob_receipt(KNOBS, KNOB_SOURCE, ENVK))
 # GPU (24 Oct 2026; the request's lowspeed_gpu, which the page ticks when the machine has one): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
-# adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_LINE_SOLVER=pcr, PB_DOT=tree, the
+# adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_DOT=tree; the input names PB_LINE_SOLVER=pcr_split; the
 # preconditioner and k-omega in Float64; the Float32 forms stay gated by the snapshot). The mesh is built on the CPU and
-# published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only).
+# published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only). One exception: a run that finds the
+# solver not yet compiled for the GPU takes the lock when it loads the solver, and keeps it (lowspeed_native_loader.jl).
 const GPU_REQUESTED = KNOBS["PB_BACKEND"] === :cuda
 const SPEED_AUTO = GPU_REQUESTED ? PBCav.apply_speed_auto!(KNOBS, KNOB_SOURCE) : String[]
 PBCav.pb_cpu_launch!(KNOBS["PB_CPU_LAUNCH"])
@@ -128,20 +138,20 @@ if get(CFG, "mesh_only", false) === true          # Create mesh in the app: the 
         "mesh_gate_failures"=>GATE_FAILURES, "mesh_audit_line"=>PBCav.mesh_audit_line(AUDIT))), joinpath(OUT, "mesh_result.toml"), "w")
     println("Low-speed CFD mesh only: ", MESHC.nc, " cells; no march")
     flush(stdout)
-    exit(0)
+    leave(0)
 end
 @printf("Low-speed CFD mesh: %d x %d C-mesh cells (%d), %d foil faces, %d wake cells per side, first wall spacing %.3g c; PBCav audit gates: %s\n",
         NI, NJ, MESHC.nc, BLOCKS.NIF, BLOCKS.NIW, CALL.dn1, isempty(GATE_FAILURES) ? "all pass" : "FAIL " * join(GATE_FAILURES, "; "))
 flush(stdout)
 
 # ---- the backend: the CPU, or (on request) the GPU after its shared private lock ---------
-include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
-const GPU_LOCK = GPU_REQUESTED ? AirfoilGPULock.acquire!("output $(OUT)") : nothing
-GPU_REQUESTED && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
+const AirfoilGPULock = Main.AirfoilGPULock
+const GPU_LOCK = !GPU_REQUESTED ? nothing : HOST === nothing ? AirfoilLowSpeedNative.take_lock!(NATIVE_LOAD, "output $(OUT)") : HOST.take_gpu!("output $(OUT) and the sweep's next angles")
+GPU_REQUESTED && HOST === nothing && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
 GPU_REQUESTED && @eval using CUDA
 const BACKEND = GPU_REQUESTED ?
     (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false). ", AirfoilGPULock.CPU_HINT); CUDA.CUDABackend()) : CPU()
-GPU_REQUESTED && PBCav.pb_graph_backend!(f -> CUDA.capture(f), CUDA.instantiate, CUDA.launch)
+GPU_REQUESTED && HOST === nothing && AirfoilLowSpeedNative.attach_graphs!(NATIVE_LOAD, CUDA)
 GPU_REQUESTED && println("PB BACKEND: cuda, ", CUDA.name(CUDA.device()), "; CUDA.jl ", pkgversion(CUDA), ", runtime ",
                          CUDA.runtime_version(), "; the mesh is built on the CPU and moved")
 const MESH = PBCav.to_backend(BACKEND, MESHC)
@@ -157,19 +167,38 @@ const st = PBCav.allocate_state(MESH; backend=BACKEND)
 const w = PBCav.pbwork(MESH, bc, cfg)
 const FOIL_SHA = bytes2hex(sha256(read(CFG["foil"])))
 const SOURCE_SHA=isdefined(PBCav,:freeair_source_signature) ? PBCav.freeair_source_signature() : ""
+include(joinpath(@__DIR__, "lowspeed_trend.jl"))
+function check_saved(saved)                          # a saved state of the same case
+    saved["commit"] == CFG["commit"] || error("solver commit differs")
+    isempty(SOURCE_SHA) || get(saved,"source_sha256",nothing)==SOURCE_SHA || error("loaded solver source differs")
+    saved["mesh_hashes"] == collect(BLOCKS.hashes) || error("mesh differs")
+    saved["foil_sha256"] == FOIL_SHA || error("foil differs")
+    saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
+    saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
+    saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("freestream eddy viscosity differs")
+end
+"A sweep's angle in the steady mode: the trend of the two angles before it; `nothing` if there is none or it is refused."
+function trend_start!()
+    files = get(CFG, "trend_start", String[]); isempty(files) && return nothing
+    try
+        q = LowspeedTrend.trend_state!(st, files, k["PB_ALPHA"], PBCav.STATE_FIELDS, check_saved)
+        PBCav.set_farfield!(bc, MESH, fs, q.gamma; backend=BACKEND)
+        @printf("PB FREEAIR START: the trend of the angles %.3f and %.3f deg, Gamma %.6g\n", q.from..., q.gamma)
+        return q
+    catch err
+        println("PB FREEAIR START: the trend of the earlier angles refused (", sprint(showerror, err), "); using a fresh start")
+        return nothing
+    end
+end
+const TREND = trend_start!()
 function start_state!()
+    TREND === nothing || return TREND.gamma, NaN, NaN, ""
     path = get(CFG, "warm_start", nothing)
     get(CFG,"require_warm_start",false) && path===nothing && throw(ArgumentError("The required saved initial-flow checkpoint is missing"))
     if path !== nothing
         try
             saved = open(deserialize, path)
-            saved["commit"] == CFG["commit"] || error("solver commit differs")
-            isempty(SOURCE_SHA) || get(saved,"source_sha256",nothing)==SOURCE_SHA || error("loaded solver source differs")
-            saved["mesh_hashes"] == collect(BLOCKS.hashes) || error("mesh differs")
-            saved["foil_sha256"] == FOIL_SHA || error("foil differs")
-            saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
-            saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
-            saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("freestream eddy viscosity differs")
+            check_saved(saved)
             abs(saved["alpha_deg"] - k["PB_ALPHA"]) <= 2.5 || error("incidence change exceeds 2.5 degrees")
             all(isfinite, (saved["gamma"], saved["dt"], saved["dt_prev"])) || error("nonfinite restart scalar")
             saved["dt_prev"] > 0 || error("invalid previous time step")
@@ -265,15 +294,15 @@ const CANCEL_FILE=get(ENV,"AIRFOIL_CANCEL_FILE","")
 cancel_requested(s)=!isempty(CANCEL_FILE)&&isfile(CANCEL_FILE)
 const CONTROLLER=Dict{String,Any}()
 const CONTROL_KW=isdefined(PBCav,:write_freeair_checkpoint) ? (;control=CONTROLLER,stop_requested=cancel_requested) : (;)
-# PB_MARCH=steady (the app's default since 23 Dec 2026; freeair_drive!'s own calls): a cold start first solves the coarsened mesh; a warm one starts from its state
+# PB_MARCH=steady (the app's default since 23 Dec 2026; freeair_drive!'s own calls): a fresh start first solves the coarsened mesh; a saved state or a trend goes straight to this one
 const STEADY_MODE = get(k, "PB_MARCH", :time) === :steady
 coarse_step(s, r, led) = r.step % 25 == 0 && (@printf("PB progress: start on the coarsened mesh, step %d, wall %.0f s, CL %.5f, CD %.6f, steady residual %.3e\n",
                                                      r.step, time() - T_MARCH, r.CL, r.CD, r.steady); flush(stdout))
 const COARSE_START = if STEADY_MODE
     println(PBCav.steady_mode_line())
-    q = isempty(WARM_SOURCE) ? PBCav.steady_coarse_start!(st, MESH, BLOCKS, bc, cfg, fs, pv; work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=MAXS,
+    q = isempty(WARM_SOURCE) && TREND === nothing ? PBCav.steady_coarse_start!(st, MESH, BLOCKS, bc, cfg, fs, pv; work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=MAXS,
             steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], on_step=coarse_step, stop_requested=cancel_requested) :
-        (used=false, why="a saved flow at a near incidence", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
+        (used=false, why=TREND === nothing ? "a saved flow at a near incidence" : "the trend of the two angles before", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
     println(PBCav.coarse_start_line(q)); flush(stdout); q
 else
     nothing
@@ -371,8 +400,8 @@ result = Dict{String,Any}(
     "outcome"=>string(R.outcome), "exit_code"=>PBCav.freeair_exit_code(R.outcome), "steps"=>R.nstep, "max_steps"=>MAXS,
     "t_ctu"=>R.t, "march_wall_seconds"=>R.wall, "worker_wall_seconds"=>time() - T_START,
     "cl"=>L.CL, "cd"=>L.CD, "cm"=>L.CM, "cd_pressure"=>L.CDp, "cd_friction"=>L.CDf, "cl_pressure"=>CLp, "cl_friction"=>CLf,
-    "gamma"=>pv.G, "gamma_start"=>G0, "gamma_kutta_start"=>isempty(WARM_SOURCE) ? G0 : NaN,
-    "warm_start_source"=>WARM_SOURCE,
+    "gamma"=>pv.G, "gamma_start"=>G0, "gamma_kutta_start"=>isempty(WARM_SOURCE) && TREND === nothing ? G0 : NaN,
+    "warm_start_source"=>WARM_SOURCE, "trend_from"=>TREND === nothing ? Float64[] : TREND.from,
     "gamma_defect"=>isempty(H) ? NaN : H[end].Gamma_defect,
     "steady_residual"=>isempty(H) ? NaN : H[end].steady, "steady_k"=>isempty(H) ? NaN : H[end].steady_k,
     "steady_w"=>isempty(H) ? NaN : H[end].steady_w, "steady_tol"=>k["PB_STEADY_TOL"], "turb_steady_tol"=>k["PB_TURB_STEADY_TOL"],
@@ -404,4 +433,4 @@ open(io -> TOML.print(io, result), joinpath(OUT, "result.toml"), "w")
 # Periodic snapshots remain available alongside the final field after reopening a study.
 @printf("Low-speed CFD worker finished: %s after %d steps, %.0f s march, %.0f s total\n", R.outcome, R.nstep, R.wall, time() - T_START)
 flush(stdout)
-exit(0)   # the outcome is in result.toml; the backend sets the point status from it
+leave(0)   # the outcome is in result.toml; the backend sets the point status from it

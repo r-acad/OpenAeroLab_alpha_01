@@ -1,0 +1,11 @@
+# Added to the load path of a low-speed GPU run (src/lowspeed_native_loader.jl): selects the solver package's variant with
+# its GPU code compiled, and GPUCompiler's cache of finished GPU programs on disk. Both live in the private host cache.
+[extras]
+GPUCompiler = "61eb1bfa-7361-4325-ad38-22787b887f55"
+PBCavNativeCache = "6f0a2905-8233-4ec0-9ceb-66eb6ae42f8a"
+
+[preferences.GPUCompiler]
+disk_cache = "true"
+
+[preferences.PBCavNativeCache]
+gpu_code = true

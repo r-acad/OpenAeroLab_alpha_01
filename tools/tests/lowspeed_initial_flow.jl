@@ -151,7 +151,7 @@ end
         const INITIAL_TEST_REQUIRED=Bool[]
         const INITIAL_TEST_REFUSE=Ref(false)
         const INITIAL_TEST_CONVERGED=Ref(true)
-        function _lowspeed_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;warm_required::Bool=false)
+        function _lowspeed_point(case,path,flow,alpha,dir,progress,log,warmdir=nothing;warm_required::Bool=false,sweep=nothing)
             push!(INITIAL_TEST_WARMS,warmdir)
             push!(INITIAL_TEST_REQUIRED,warm_required)
             write(joinpath(dir,"state_checkpoint.jls"),"generated fake fixture")

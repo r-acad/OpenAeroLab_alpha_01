@@ -176,7 +176,7 @@
                 <label class="field"><span>Stop, &deg;</span><input id="alpha-stop" type="number" value="12" min="-30" max="30" step="0.25"></label>
                 <label class="field"><span>Step, &deg;</span><input id="alpha-step" type="number" value="2" step="0.25"></label>
               </div>
-              <label id="guarded-start-line" class="switch-line hidden" title="If the preceding angle fails steady checks, start the next point cold. Only applies to solvers that accept warm starts."><span>Reuse only qualified steady solutions</span><input id="guarded-start" type="checkbox" role="switch" checked></label>
+              <label id="guarded-start-line" class="switch-line hidden" title="If the preceding angle fails steady checks, start the next point cold. Applies to the compressible march and to the low-speed time march; the low-speed steady mode always starts from solved angles only."><span>Reuse only qualified steady solutions</span><input id="guarded-start" type="checkbox" role="switch" checked></label>
               <p id="sweep-count" class="hint hidden"></p>
             </section>
             <details id="advanced-flow" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">

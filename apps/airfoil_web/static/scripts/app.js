@@ -688,7 +688,7 @@ function updateSetup() {
   if(underwater){el["flow-hint"].textContent="Physical speed and chord set the nonlinear free-surface case. Mach, Ncrit and cavitation number are unused. Reynolds number is informational: this experimental worker has no viscosity.";el["backend-note"].textContent="Experimental nonlinear water/air/vapor interface with gravity and an inviscid airfoil wall. No SST, energy equation or phase change. Instantaneous startup fields and loads are diagnostic only; cavitation, drag and stall parity are unqualified.";}
   if(isCavitationReference&&cav&&!underwater)el["flow-hint"].textContent="The preset Mach is the numerical carrier value. Inspect Case and boundary conditions for the physical experiment and model differences. Inputs remain editable.";
   const sweep = el["sweep-enabled"].checked;
-  el["guarded-start-line"].classList.toggle("hidden",!sweep||!(backends.includes("lowspeed")||
+  el["guarded-start-line"].classList.toggle("hidden",!sweep||!((backends.includes("lowspeed")&&el["lowspeed-march"].value!=="steady")||
     (backends.includes("transonic")&&el["rans-method"].value!=="newton"&&el["cfd-time-mode"].value==="steady")));
   el["sweep-controls"].classList.toggle("hidden", !sweep);
   el["sweep-count"].classList.toggle("hidden", !sweep);
@@ -1253,6 +1253,7 @@ async function pollHistory(id, generation, drain = false) {
         if (!row) continue;
         row._history_priority=2;
         const rows = state.liveHistory[`${backend}:${alpha}`] ||= [];
+        if (backend === "lowspeed" && rows.length && row.iteration < rows[rows.length-1].iteration) rows.length = 0;   // this angle is computed again from a fresh start
         const prior = rows.findIndex(x => x.iteration === row.iteration);
         if (prior >= 0) rows[prior] = mergeHistoryRows(rows[prior],row); else rows.push(row);
       }
@@ -3031,7 +3032,7 @@ el["sweep-enabled"].addEventListener("change", updateSetup);
 el["cfd-gpu"].addEventListener("change", updateSetup);
 el["cfd-viscosity-model"].addEventListener("change", ()=>{el["cfd-viscosity-model"].dataset.chosen="1";updateSetup();});
 ["cav-fluid","cav-domain"].forEach(id=>el[id].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();}));
-["cav-air-mode","cfd-time-mode"].forEach(id=>el[id].addEventListener("change",updateSetup));
+["cav-air-mode","cfd-time-mode","lowspeed-march"].forEach(id=>el[id].addEventListener("change",updateSetup));
 ["cav-channel","cav-depth","cav-chord","cav-speed","cav-water-depth","cav-air-height","cav-fs-vapor"].forEach(id=>el[id].addEventListener("input",invalidatePreviewMesh));
 el["cav-fs-resolution"].addEventListener("change",invalidatePreviewMesh);
 state.fsDurationEdited=false;

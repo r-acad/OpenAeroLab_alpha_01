@@ -44,13 +44,14 @@ const CPU_HINT = "To run on the CPU instead, clear Run on GPU (request key lowsp
 "The longest wait for the lock: 60 min (AIRFOIL_GPU_LOCK_MAX_WAIT, in seconds), so that a stale lock cannot hold up the app's job queue for ever."
 default_max_wait() = max(1.0, something(tryparse(Float64, get(ENV, "AIRFOIL_GPU_LOCK_MAX_WAIT", "3600")), 3600.0))
 
-"""    acquire!(what; dir, poll=default_poll(), report=60, io=stdout, max_wait=default_max_wait()) -> GPULock
+"""    acquire!(what; dir, poll=default_poll(), report=60, io=stdout, max_wait=default_max_wait(), once=false) -> GPULock
 
 Take the GPU lock, waiting while another owner holds it. A GPU_WAIT line is printed on the first refusal, whenever the
 holder changes, and at least `report` s after the previous one. Registers an atexit hook that releases the lock if the
-process exits without calling `release!`."""
+process exits without calling `release!`. once=true is for a process that needs the lock only once: asking while it holds the
+lock itself is then an error instead of a wait for itself. The workbench server asks for several runs, so it waits."""
 function acquire!(what::AbstractString; dir::AbstractString=LOCK_DIR, poll::Real=default_poll(), report::Real=60,
-                  io::IO=stdout, max_wait::Real=default_max_wait())
+                  io::IO=stdout, max_wait::Real=default_max_wait(), once::Bool=false)
     owner = "Airfoil Lab low-speed CFD worker (app server job): $(what); pid $(getpid()); started $(utc_now())"
     t0 = time(); last_holder = ""; last_print = -Inf
     while true
@@ -68,6 +69,7 @@ function acquire!(what::AbstractString; dir::AbstractString=LOCK_DIR, poll::Real
             return lock
         end
         h = holder(dir)
+        once && occursin("; pid $(getpid());", h) && error("this process already holds the GPU lock, and would wait for itself")
         if h != last_holder || time() - last_print >= report
             println(io, "GPU_WAIT,", replace(h, ',' => ';')); flush(io)
             last_holder = h; last_print = time()

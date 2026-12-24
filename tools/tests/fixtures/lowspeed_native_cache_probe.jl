@@ -11,6 +11,7 @@ elseif startswith(MODE,"bootstrap_")
     text=read(path,String)
     beginline="include(joinpath(@__DIR__, \"..\", \"lowspeed_native_loader.jl\"))"
     block=split(split(text,beginline;limit=2)[2],"flush(stdout)";limit=2)[1]
+    Core.eval(Main,:(const HOST=nothing;const GPU_RUN=false))            # the workers define them above this block: a process of their own, on the CPU
     Base.include_string(Main,beginline*block*"flush(stdout)",path)
     Base.invokelatest(()->getglobal(Main,:NATIVE_LOAD))
 else

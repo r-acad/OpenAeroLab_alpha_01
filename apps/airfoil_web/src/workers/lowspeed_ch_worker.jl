@@ -26,7 +26,10 @@
 # written (baffle_refusal.toml, the GURNEY_BAFFLE_REFUSED line) and the worker exits 3, for the app to show.
 # =====================================================================================================================
 using TOML
-const CFG = TOML.parsefile(ARGS[1])
+# In a sweep, lowspeed_host.jl runs this file once per angle in one process: HOST then holds the loaded solver, the input's path and the GPU.
+const HOST = isdefined(Main, :LOWSPEED_HOST) ? Main.LOWSPEED_HOST : nothing
+leave(code) = HOST === nothing ? exit(code) : throw(HOST.PointDone(code))
+const CFG = TOML.parsefile(HOST === nothing ? ARGS[1] : HOST.input[])
 const SNAP = normpath(CFG["snapshot"])
 include(joinpath(SNAP, "tools", "halt_guard.jl"))           # the snapshot's SOLVER_HALT guard (refuses if present)
 filter!(p -> p != "@v#.#", LOAD_PATH)                       # as the driver: never resolve from the global environment
@@ -34,9 +37,13 @@ let ap = Base.active_project()
     ap !== nothing && normpath(ap) == normpath(joinpath(SNAP, "src", "pbcav", "Project.toml")) ||
         error("lowspeed_ch_worker.jl runs in the snapshot's PBCav environment only (active project: $(ap))")
 end
-include(joinpath(@__DIR__, "..", "lowspeed_native_loader.jl"))
+# A GPU run loads the solver with its GPU code compiled; Create mesh and CPU runs load the plain package.
+const GPU_RUN = get(get(CFG, "knobs", Dict()), "PB_BACKEND", "cpu") == "cuda" && get(CFG, "mesh_only", false) !== true
+HOST === nothing && include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
+HOST === nothing && include(joinpath(@__DIR__, "..", "lowspeed_native_loader.jl"))
+HOST === nothing || HOST.snapshot == SNAP || error("this process has loaded another solver snapshot: ", HOST.snapshot)
 const NATIVE_LOAD_CLOCK=time()
-const NATIVE_LOAD=AirfoilLowSpeedNative.load_native(SNAP)
+const NATIVE_LOAD=HOST === nothing ? AirfoilLowSpeedNative.load_native(SNAP; gpu=GPU_RUN) : HOST.native_load
 const PBCav=NATIVE_LOAD.native
 using .PBCav
 println("PB NATIVE LOAD: ",NATIVE_LOAD.mode,"; ",round(time()-NATIVE_LOAD_CLOCK;digits=3)," s; source ",NATIVE_LOAD.provenance.native_sha256,
@@ -46,8 +53,10 @@ using KernelAbstractions
 using Printf
 using SHA
 using Serialization
-include(joinpath(@__DIR__, "..", "protocol.jl")); using .AirfoilWire
-include(joinpath(@__DIR__, "..", "full_field_artifact.jl")); using .FullFieldArtifact
+if HOST === nothing
+    include(joinpath(@__DIR__, "..", "protocol.jl")); include(joinpath(@__DIR__, "..", "full_field_artifact.jl"))
+end
+using Main.AirfoilWire, Main.FullFieldArtifact
 
 const OUT = CFG["outdir"]
 mkpath(OUT)
@@ -66,9 +75,10 @@ haskey(ENVK, "PB_START") || (ENVK["PB_START"] = "projection")   # the plain proj
 const KNOBS, KNOB_SOURCE = PBCav.read_knobs(ENVK)
 println(PBCav.knob_receipt(KNOBS, KNOB_SOURCE, ENVK))
 # GPU (24 Oct 2026; the request's lowspeed_gpu, which the page ticks when the machine has one): PB_BACKEND=cuda in the input's knobs, with PB_SPEED=auto (W7's
-# adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_LINE_SOLVER=pcr, PB_DOT=tree, the
+# adopted CUDA free-air row: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2, PB_DOT=tree; the input names PB_LINE_SOLVER=pcr_split; the
 # preconditioner and k-omega in Float64; the Float32 forms stay gated by the snapshot). The mesh is built on the CPU and
-# published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only).
+# published first; the GPU lock (gpu_lock.jl) is taken only before the march, never in Create mesh (mesh_only). One exception: a run that finds the
+# solver not yet compiled for the GPU takes the lock when it loads the solver, and keeps it (lowspeed_native_loader.jl).
 const GPU_REQUESTED = KNOBS["PB_BACKEND"] === :cuda
 const SPEED_AUTO = GPU_REQUESTED ? PBCav.apply_speed_auto!(KNOBS, KNOB_SOURCE) : String[]
 PBCav.pb_cpu_launch!(KNOBS["PB_CPU_LAUNCH"])
@@ -89,7 +99,10 @@ const BLOCKSR = REMAP === nothing ? BLOCKSG :
 # from the checkout's src/cmesh/cmesh_quality_metrics.jl). Pure Julia; the snapshot is not touched. The baffle (below) is
 # placed AFTER it, on the aligned, subdivided blocks, exactly as it is placed on the unaligned ones ----------------------
 const STREAM = get(CFG, "streamline", nothing)
-STREAM === nothing || (include(String(STREAM["morph_module"])); include(String(STREAM["quality_module"])))
+if STREAM !== nothing
+    isdefined(Main, :MeshStreamlineMorph) || Base.include(Main, String(STREAM["morph_module"]))
+    isdefined(Main, :CMeshQualityMetrics) || Base.include(Main, String(STREAM["quality_module"]))
+end
 const ALIGN = STREAM === nothing ? nothing : let b = BLOCKSR
     MSM = Main.MeshStreamlineMorph; QM = Main.CMeshQualityMetrics
     paths = MSM.read_streamline_paths(String(STREAM["paths"]); expected=String(STREAM["paths_sha256"]))
@@ -131,7 +144,7 @@ function refuse_baffle(e::ArgumentError)
     try; rec["range"] = range_record(PBCav.baffle_h_range(BLOCKS1, BSPEC)); catch; end
     open(io -> TOML.print(io, rec), joinpath(OUT, "baffle_refusal.toml"), "w")
     flush(stdout)
-    exit(3)
+    leave(3)
 end
 const BAFFLE = !HAS_BAFFLE ? (BLOCKS1, nothing) : try
     PBCav.apply_baffle(BLOCKS1, KNOBS)
@@ -305,10 +318,10 @@ if get(CFG, "mesh_only", false) === true          # Create mesh in the app: the 
     open(io -> TOML.print(io, MESH_RESULT), joinpath(OUT, "mesh_result.toml"), "w")
     println("Low-speed CFD C+H mesh only: ", MESHC.nc, " cells; no march")
     flush(stdout)
-    exit(0)
+    leave(0)
 end
 if String(CFG["resolution"]) in ("standard","fine")
-    isdefined(Main,:CMeshQualityMetrics) || include(joinpath(@__DIR__,"..","..","..","..","src","cmesh","cmesh_quality_metrics.jl"))
+    isdefined(Main,:CMeshQualityMetrics) || Base.include(Main,joinpath(@__DIR__,"..","..","..","..","src","cmesh","cmesh_quality_metrics.jl"))
     q=Main.CMeshQualityMetrics
     summary=q.quality_summary(BLOCKS.X,BLOCKS.Y,BLOCKS.NIW,BLOCKS.NIF;strip=(X=BLOCKS.Xs,Y=BLOCKS.Ys))
     failures=q.gate_failures(q.quality_gates(summary;cavitating=false,strip_grade=true))
@@ -319,13 +332,13 @@ end
 flush(stdout)
 
 # ---- the backend: the CPU, or (on request) the GPU after its shared private lock ---------
-include(joinpath(@__DIR__, "..", "gpu_lock.jl"))
-const GPU_LOCK = GPU_REQUESTED ? AirfoilGPULock.acquire!("output $(OUT)") : nothing
-GPU_REQUESTED && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
+const AirfoilGPULock = Main.AirfoilGPULock
+const GPU_LOCK = !GPU_REQUESTED ? nothing : HOST === nothing ? AirfoilLowSpeedNative.take_lock!(NATIVE_LOAD, "output $(OUT)") : HOST.take_gpu!("output $(OUT) and the sweep's next angles")
+GPU_REQUESTED && HOST === nothing && AirfoilGPULock.gate_wait(() -> PBCav.gpu_gate("the app's low-speed worker (PB_BACKEND=cuda)"))   # waits while a julia process is on the GPU
 GPU_REQUESTED && @eval using CUDA
 const BACKEND = GPU_REQUESTED ?
     (CUDA.functional() || error("PB_BACKEND=cuda: CUDA.jl reports no functional GPU (CUDA.functional() is false). ", AirfoilGPULock.CPU_HINT); CUDA.CUDABackend()) : CPU()
-GPU_REQUESTED && PBCav.pb_graph_backend!(f -> CUDA.capture(f), CUDA.instantiate, CUDA.launch)
+GPU_REQUESTED && HOST === nothing && AirfoilLowSpeedNative.attach_graphs!(NATIVE_LOAD, CUDA)
 GPU_REQUESTED && println("PB BACKEND: cuda, ", CUDA.name(CUDA.device()), "; CUDA.jl ", pkgversion(CUDA), ", runtime ",
                          CUDA.runtime_version(), "; the mesh is built on the CPU and moved")
 const MESH = PBCav.to_backend(BACKEND, MESHC)
@@ -349,6 +362,32 @@ const Ux, Uy = PBCav.uinf(fs)
 const w = PBCav.pbwork(MESH, bc, cfg)
 const FOIL_SHA = bytes2hex(sha256(read(CFG["foil"])))
 const SOURCE_SHA=isdefined(PBCav,:freeair_source_signature) ? PBCav.freeair_source_signature() : ""
+include(joinpath(@__DIR__, "lowspeed_trend.jl"))
+function check_saved(saved)                          # a saved state of the same case
+    saved["topology"] == "conformal_C_H_v1" || error("topology differs")
+    saved["commit"] == CFG["commit"] || error("solver commit differs")
+    isempty(SOURCE_SHA) || get(saved,"source_sha256",nothing)==SOURCE_SHA || error("loaded solver source differs")
+    saved["mesh_hashes"] == collect(MESH_HASHES) || error("C-block mesh differs")
+    saved["strip_hashes"] == [MESH_RESULT["strip_x_sha256"], MESH_RESULT["strip_y_sha256"]] || error("H-block mesh differs")
+    saved["foil_sha256"] == FOIL_SHA || error("foil differs")
+    saved["baffle"] == get(ENVK, "PB_BAFFLE", "") || error("baffle differs")
+    saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
+    saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
+    saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("eddy viscosity differs")
+end
+"A sweep's angle in the steady mode: the trend of the two angles before it; `nothing` if there is none or it is refused."
+function trend_start!()
+    files = get(CFG, "trend_start", String[]); isempty(files) && return nothing
+    try
+        q = LowspeedTrend.trend_state!(st, files, k["PB_ALPHA"], PBCav.STATE_FIELDS, check_saved)
+        PBCav.set_farfield!(bc, MESH, fs, q.gamma; backend=BACKEND)
+        @printf("PB FREEAIR START: the trend of the angles %.3f and %.3f deg, Gamma %.6g\n", q.from..., q.gamma)
+        return (source="", gamma=q.gamma, trend=q.from)
+    catch err
+        println("PB FREEAIR START: the trend of the earlier angles refused (", sprint(showerror, err), "); using a fresh start")
+        return nothing
+    end
+end
 function checked_warm_state!()
     path = get(CFG, "warm_start", nothing)
     if path===nothing
@@ -357,16 +396,7 @@ function checked_warm_state!()
     end
     try
         saved = open(deserialize, path)
-        saved["topology"] == "conformal_C_H_v1" || error("topology differs")
-        saved["commit"] == CFG["commit"] || error("solver commit differs")
-        isempty(SOURCE_SHA) || get(saved,"source_sha256",nothing)==SOURCE_SHA || error("loaded solver source differs")
-        saved["mesh_hashes"] == collect(MESH_HASHES) || error("C-block mesh differs")
-        saved["strip_hashes"] == [MESH_RESULT["strip_x_sha256"], MESH_RESULT["strip_y_sha256"]] || error("H-block mesh differs")
-        saved["foil_sha256"] == FOIL_SHA || error("foil differs")
-        saved["baffle"] == get(ENVK, "PB_BAFFLE", "") || error("baffle differs")
-        saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
-        saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
-        saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("eddy viscosity differs")
+        check_saved(saved)
         abs(saved["alpha_deg"] - k["PB_ALPHA"]) <= 2.5 || error("incidence jump exceeds 2.5 degrees")
         all(isfinite, (saved["gamma"], saved["dt"], saved["dt_prev"])) && saved["dt_prev"] > 0 || error("invalid restart scalars")
         for f in PBCav.STATE_FIELDS
@@ -380,14 +410,14 @@ function checked_warm_state!()
         st.dt_prev = saved["dt_prev"]
         PBCav.set_farfield!(bc, MESH, fs, saved["gamma"]; backend=BACKEND)
         @printf("PB FREEAIR START: checked C+H warm state from alpha %.3f deg, dt %.5g, Gamma %.6g\n", saved["alpha_deg"], st.dt, saved["gamma"])
-        return (source=String(path), gamma=saved["gamma"])
+        return (source=String(path), gamma=saved["gamma"], trend=Float64[])
     catch err
         get(CFG,"require_warm_start",false) && throw(ArgumentError("Required saved initial flow refused: "*sprint(showerror,err)))
         println("PB FREEAIR START: C+H warm state refused (", sprint(showerror, err), "); using configured fresh start")
         return nothing
     end
 end
-const WARM = checked_warm_state!()
+const WARM = let q = trend_start!(); q === nothing ? checked_warm_state!() : q end
 const RUNKW = WARM !== nothing || RAMP === nothing ? (;) : (; ramp=RAMP)
 if WARM === nothing && RAMP === nothing && !STEADY_MODE
     PBCav.init_state!(st, MESH, (x, y) -> (Ux, Uy, fs.p_inf); backend=BACKEND)
@@ -467,7 +497,7 @@ const COARSE_START = if STEADY_MODE
     println(PBCav.steady_mode_line())
     q = WARM === nothing ? PBCav.steady_coarse_start!(st, MESH, BLOCKS, bc, cfg, fs, pv; baffle=PLAN, work=w, wall_cap=0.25*k["PB_WALL_CAP"], max_steps=MAXS,
             steady_tol=k["PB_STEADY_TOL"], turb_steady_tol=k["PB_TURB_STEADY_TOL"], on_step=coarse_step, stop_requested=cancel_requested) :
-        (used=false, why="a saved flow at a near incidence", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
+        (used=false, why=isempty(WARM.trend) ? "a saved flow at a near incidence" : "the trend of the two angles before", cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN)
     println(PBCav.coarse_start_line(q)); flush(stdout); q
 else
     nothing
@@ -592,9 +622,9 @@ result = merge(MESH_RESULT, Dict{String,Any}(
     "t_ctu"=>R.t, "march_wall_seconds"=>R.wall, "worker_wall_seconds"=>time() - T_START,
     "cl"=>L.CL, "cd"=>L.CD, "cm"=>L.CM, "cd_pressure"=>L.CDp, "cd_friction"=>L.CDf, "cl_pressure"=>L.CLp, "cl_friction"=>L.CLf,
     "base_cp_mean"=>CPB, "base_faces"=>length(BASEQ),
-    "gamma"=>pv === nothing ? 0.0 : pv.G, "gamma_kutta_start"=>STEADY_MODE && WARM === nothing ? G0 : 0.0, "start"=>WARM === nothing ? START_TEXT : "checked warm state",
-    "warm_start_source"=>WARM === nothing ? "" : WARM.source,
-    "start_mode"=>WARM !== nothing ? "warm" : STEADY_MODE ? "lifting" : RAMP === nothing ? "projection" : "ramp",
+    "gamma"=>pv === nothing ? 0.0 : pv.G, "gamma_kutta_start"=>STEADY_MODE && WARM === nothing ? G0 : 0.0, "start"=>WARM === nothing ? START_TEXT : isempty(WARM.trend) ? "checked warm state" : "trend of the two angles before",
+    "warm_start_source"=>WARM === nothing ? "" : WARM.source, "trend_from"=>WARM === nothing ? Float64[] : WARM.trend,
+    "start_mode"=>WARM !== nothing ? (isempty(WARM.trend) ? "warm" : "trend") : STEADY_MODE ? "lifting" : RAMP === nothing ? "projection" : "ramp",
     "ramp_T"=>WARM !== nothing || RAMP === nothing ? 0.0 : RAMP.T,
     "ramp_r0"=>WARM !== nothing || RAMP === nothing ? 1.0 : RAMP.r0,
     "turb_mut_base"=>hasproperty(cfg, :turb_mut_base) ? string(cfg.turb_mut_base) : "extrapolated",
@@ -627,4 +657,4 @@ end
 open(io -> TOML.print(io, result), joinpath(OUT, "result.toml"), "w")
 @printf("Low-speed CFD C+H worker finished: %s after %d steps, %.0f s march, %.0f s total\n", R.outcome, R.nstep, R.wall, time() - T_START)
 flush(stdout)
-exit(0)   # the outcome is in result.toml; the backend sets the point status from it
+leave(0)   # the outcome is in result.toml; the backend sets the point status from it

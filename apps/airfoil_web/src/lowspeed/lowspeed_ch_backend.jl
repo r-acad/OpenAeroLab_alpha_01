@@ -267,7 +267,7 @@ function preview_lowspeed_ch_mesh(path::AbstractString, flow::AbstractDict, outd
     (mesh=mesh, metadata=metadata)
 end
 
-function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false)
+function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false, sweep=nothing)
     ls = lowspeed_ch_configuration(flow)
     snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"), refine=haskey(get(ls, "baffle", Dict()), "refine"))
     foil, geometry, gap = _lowspeed_ch_geometry(case, path, dir, flow)
@@ -276,13 +276,13 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     streamline = streamline_worker_cfg(_get(case, "airfoil", Dict()), flow, alpha, dir; gurney=get(geometry, "gurney", nothing))
     streamline === nothing || _deliver_log(log, "$(STREAMLINE_DEV_LABEL): $(streamline["path_label"]), admission $(streamline["admission"]); the worker morphs its own mesh with the hashed path file.")
     cfg = _lowspeed_ch_input(snap, head, foil, ls, knobs, alpha, dir; streamline)
-    warm = warmdir === nothing ? nothing : joinpath(warmdir, "state_checkpoint.jls")
-    warm_required && (warm===nothing || !isfile(warm)) && throw(ArgumentError("The required saved initial-flow checkpoint is missing"))
-    warm !== nothing && isfile(warm) && (cfg["warm_start"] = warm)
+    warm, trend = _lowspeed_start(ls, warmdir, warm_required, sweep)
+    warm === nothing || (cfg["warm_start"] = warm); isempty(trend) || (cfg["trend_start"] = trend)
     warm_required && (cfg["require_warm_start"]=true)
     cfg_path = joinpath(dir, "input.toml")
     open(io -> TOML.print(io, cfg), cfg_path, "w")
-    startword = haskey(cfg,"warm_start") ? "checked previous-angle state offered (worker verifies compatibility)" :
+    startword = haskey(cfg,"trend_start") ? "start from the trend of the two angles before (worker verifies compatibility)" :
+        haskey(cfg,"warm_start") ? "checked previous-angle state offered (worker verifies compatibility)" :
         ls["start"] == "lifting" ? "steady mode from a lifting start" : ls["start"] == "ramp" ? "ramp start (far field accelerated over t = $(LOWSPEED_CH_RAMP_T) c/U)" : "projection start"
     _deliver_log(log, @sprintf("Starting low-speed CFD on C+H (PBCav %s from %s, pressure-based incompressible, fully turbulent SST, Tu %.3g%%, mu_t/mu %.3g, %s%s) %s; %s; %s base cells per half; wall cap %.0f s.",
                                head[1:min(8, end)], snap, 100ls["tu"], ls["mut_ratio"], startword,
@@ -291,7 +291,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
                                lowspeed_hardware(ls), ls["mesh_label"], knobs["PB_MESH_TE_BASE"], ls["wall_cap"]))
     started = time()
     ok = _log_process(_lowspeed_ch_cmd(snap, cfg_path), joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
-                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)")
+                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)", sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
     ok && isfile(joinpath(dir, "result.toml")) || _lowspeed_ch_failure(dir, joinpath(dir, "solver.log"), "low-speed CFD C+H worker failed")
     _collect_lowspeed_ch_output(dir, Float64(alpha), geometry, ls, knobs, head, time() - started)
 end
@@ -371,10 +371,12 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
         "Finite trailing edge on PBCav's conforming C+H free-air mesh (C block around the foil, H block behind the straight base; the base is a no-slip wall and its pressure and friction are in the loads). The sharp-trailing-edge and the C+H cases run the same PBCav commit ($(head[1:min(8, end)]), the baffle snapshot on Julia 1.13.2).",
         "Fully turbulent k-omega SST (SST-2003m; no transition model): freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"]). " *
             (meta["start_mode"] == "warm" ? "Checked previous-angle state; the start is skipped for this point. " :
+             meta["start_mode"] == "trend" ? @sprintf("Started from the trend of the angles %.4g and %.4g degrees. ", meta["trend_from"]...) :
              meta["start_mode"] == "lifting" ? "Lifting potential-flow start, first on the mesh's coarsening. " :
              meta["start_mode"] == "ramp" ? @sprintf("Ramp start (PB_START=ramp): the far field is accelerated from %.3g U to U over t = %.3g c/U (the projected start is singular at the plate's tip and the base corners); the loads before t = %.3g include the accelerating domain's uniform pressure gradient and are not meaningful. ", fnum(get(meta, "ramp_r0", 1.0)), rampT, rampT) :
              "Plain projection start (PBCav's Kutta start refuses a mesh with a base); ") *
             (meta["start_mode"] == "warm" ? "The point vortex begins at the previous angle's circulation." :
+             meta["start_mode"] == "trend" ? "The point vortex begins at the trend's circulation." :
              meta["start_mode"] == "lifting" ? "The point vortex begins at the circulation that makes the speeds equal on both sides of the wake." : "The point vortex relaxes the circulation from zero."),
         "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). " * lowspeed_march_note(ls),
         "Mesh: $(ls["mesh_label"]); $(knobs["PB_MESH_TE_BASE"]) base cells per half. PBCav audit gates failed: $(isempty(meta["mesh_gate_failures"]) ? "none" : join(meta["mesh_gate_failures"], "; ")); the app's C+H air gates: $(gates["passed"] ? "all pass" : "failed " * join(gates["failed"], "; ")). Grid independence is not established.",

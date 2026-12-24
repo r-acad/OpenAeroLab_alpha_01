@@ -55,7 +55,8 @@ later than requested by over 0.00001 chord. Coordinates and strip activity
 matter near the stagnation point. Default JXfoil runs keep their original
 natural transition and initialization behavior.
 
-In a compatible CFD sweep, **Reuse only qualified steady solutions** permits
+In a compressible sweep, or a low-speed sweep with the time march,
+**Reuse only qualified steady solutions** permits
 the previous angle to offer its saved state after a steady, qualified result
 with finite loads and positive drag. A failed, missing or transient point
 resets the next angle to a cold start. Existing worker checks can still
@@ -265,7 +266,7 @@ The low-speed solver reaches the steady flow in one of two ways, selected by
 - **Steady mode** (`steady`, the default): coupled pseudo-steps with a local
   step size, its own turbulence step and convergence acceleration, started from
   the solution on the mesh with every second line where that mesh has at least
-  15,000 cells. Behind a blunt edge or a Gurney flap the step has a lower limit
+  15,000 cells (above 100,000 cells that mesh starts in the same way). Behind a blunt edge or a Gurney flap the step has a lower limit
   of 0.3 of the edge or flap height over the flow speed, so that it does not
   follow the vortex shedding.
 - **Time march** (`time`): the earlier backward-Euler march with a step of at
@@ -283,7 +284,9 @@ then ends without a steady stop and says so.
 
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard
-C+H mesh once more.
+C+H mesh once more, to 700,416 cells. On an RTX 3080 the sharp one took about
+two minutes at 4 degrees, and the blunt one 43 minutes (NACA 4412 with a 1 %
+flap, 4 degrees), against two to three minutes an angle on Standard.
 
 Advanced API keys: `lowspeed_cpl_au` (preconditioner factor) and
 `lowspeed_cpl_restart` (1 to 120) apply to both methods. `lowspeed_cpl_maxit`
@@ -296,10 +299,23 @@ recorded in `input.toml` and in the solver's receipt.
 The page selects the GPU when the machine has one. An API request runs on the
 CPU unless it says `lowspeed_gpu=true`. A run on the GPU waits while another
 solver holds it, for at most an hour (`AIRFOIL_GPU_LOCK_MAX_WAIT`, in seconds);
-to go ahead on the CPU, cancel it and clear **Run on GPU**.
+to go ahead on the CPU, cancel it and clear **Run on GPU**. The first GPU run
+after an installation or an update of the solver also compiles the solver for
+the GPU, about two minutes longer; later runs find it ready.
 
-In a sweep, an angle starts from the previous one only if that one passed its
-steady checks; `guarded_warm_start=false` offers any saved state.
+In a sweep, one process runs all angles, so the solver is loaded and compiled
+once. In the steady mode the first two angles start fresh. Each later one
+starts from the straight line through the solutions of the two angles before
+it, for steps of up to 4 degrees. If it does not reach a steady solution that
+way, it is computed again from a fresh start and the first attempt's files go
+to `trend_start` in the angle's folder. After an angle without a steady
+solution the next two start fresh. The loads are those of single runs as long
+as the steady flow is unique; close to the stall there can be more than one,
+and a sweep then follows the angles before. After 20 minutes on the GPU a
+sweep pauses for 90 seconds, so that other GPU jobs get a turn.
+
+In the time march an angle starts from the previous one only if that one
+passed its steady checks; `guarded_warm_start=false` offers any saved state.
 
 The former acceleration switch (`rans_acceleration`) is gone from every solver.
 
@@ -547,7 +563,7 @@ directory is a snapshot store, not a catalog of all solver families.
 ### Native low-speed host compilation
 
 The bundled low-speed environment is also the `PBCavNativeCache` Julia package.
-Its host-only precompile workload exercises projection, a nonzero coupled SST
+Its host-only precompile workload (CPU runs and Create mesh) exercises projection, a nonzero coupled SST
 implicit step, and wall/turbulence diagnostics. Normal setup precompilation
 prepares this code; the first worker can compile it when its cache is absent.
 The workload imports no CUDA module and creates no device/context/graph. The
@@ -555,8 +571,18 @@ worker stores new compiled code under the private development folder's
 `TEMP_DELETEABLE/airfoil_native_host_cache` depot, retaining installed dependency
 depots for reads; clearing that disposable cache only causes recompilation.
 
-Each run still starts a fresh owned process and takes the existing GPU lock
-before CUDA initialization. Before use, the package checks its loaded native
+A GPU run loads a second variant of the same package, with the same sources.
+`gpu_code/Project.toml`, added to the load path of that process only, selects it
+and switches on the GPU compiler's cache on disk. While Julia compiles this
+variant it runs two tiny cases on the GPU, under the GPU lock, so that later
+runs start without compiling the solver. Kernels the tiny cases do not reach
+are compiled by the run that needs them. The run that prepares it takes the GPU
+lock before it builds its mesh, and keeps it. If the variant cannot be compiled,
+the log says `PB GPU CODE: not prepared`, the run uses the plain package, and
+the next attempt follows after an hour or a change of the solver.
+
+Each job still starts a fresh owned process, which takes the existing GPU lock
+before it uses the GPU. Before use, the package checks its loaded native
 and generator sources plus locked environment against their recorded bundle.
 The app's approved snapshot manifest remains the admission check. Older pinned
 snapshots without the package retain their direct-include worker path. A broken

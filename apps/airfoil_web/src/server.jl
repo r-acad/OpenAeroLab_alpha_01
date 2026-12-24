@@ -975,7 +975,11 @@ function _run_job_controlled(id::String)
                         publish_results!()
                         _persist_job(id)
                         return nothing          # the job message and progress stay those of the iterations
-                    elseif event == "lbm_lattice" && angle isa Real && get(ev,"lbm",nothing) isa AbstractDict
+elseif event == "fresh_start" && angle isa Real          # a sweep's angle is computed again: the first attempt's fields are not its own
+    filter!(e -> !(e["backend"] == backend && e["alpha_deg"] == angle), saved_snapshots)
+    delete!(live_fields, "$(backend):$(@sprintf("%.6f",Float64(angle)))")
+    publish_results!()
+elseif event == "lbm_lattice" && angle isa Real && get(ev,"lbm",nothing) isa AbstractDict
                         lbm_lattices[@sprintf("%.6f",Float64(angle))] = _asset_urls(ev["lbm"],id,outdir)
                         publish_results!()
                     elseif event == "lbm_frame" && angle isa Real
@@ -1002,7 +1006,7 @@ function _run_job_controlled(id::String)
                         "$backend at α=$(angle)°: $(replace(event,'_'=>' '))"
                     end
                     if event == "started"
-                        _append_log(id, backend, "Worker process started for alpha=$angle deg (PID $(get(ev,"pid","?"))).")
+                        _append_log(id, backend, "Worker process (PID $(get(ev,"pid","?"))) runs alpha=$angle deg.")
                     elseif event == "running"
                         _append_log(id, backend, "Still running at alpha=$angle deg after $(get(ev,"elapsed_seconds",0)) s.")
                     end

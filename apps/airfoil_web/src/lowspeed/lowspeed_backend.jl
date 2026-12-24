@@ -22,10 +22,11 @@ const LOWSPEED_W6B_KNOBS = ("PB_CPL_AU"=>"0.99", "PB_CPL_RESTART"=>"120", "PB_CP
 lowspeed_snapshot() = normpath(get(ENV, "AIRFOIL_LOWSPEED_SNAPSHOT", lowspeed_pin().snapshot))
 """The GPU option (request key lowspeed_gpu; a request without it runs on the CPU, the page selects it when there is a GPU): the snapshot's CUDA backend with
 W7's adopted speed settings for CUDA free air (PB_SPEED=auto: PB_SYNC=reads, PB_GRAPHS=on, PB_CPL_GS=cgs2,
-PB_LINE_SOLVER=pcr, PB_DOT=tree, PB_CPU_LAUNCH=fixed; the preconditioner and k-omega stay Float64 -- the Float32 forms are
-gated by the snapshot, knobs.jl SPEED_GATED_F32). The worker takes the shared GPU lock (gpu_lock.jl,
+PB_DOT=tree, PB_CPU_LAUNCH=fixed) and PB_LINE_SOLVER=pcr_split in place of its pcr (23 Dec 2026: lines of more than 512 cells
+solved in interleaved parts; the same loads, faster on fine meshes); the preconditioner and k-omega stay Float64 -- the Float32 forms are
+gated by the snapshot, knobs.jl SPEED_GATED_F32. The worker takes the shared GPU lock (gpu_lock.jl,
 the private GPU lock) before the march and waits while another owner holds it."""
-const LOWSPEED_GPU_KNOBS = ("PB_BACKEND"=>"cuda", "PB_SPEED"=>"auto", "PB_CPU_LAUNCH"=>"fixed")
+const LOWSPEED_GPU_KNOBS = ("PB_BACKEND"=>"cuda", "PB_SPEED"=>"auto", "PB_CPU_LAUNCH"=>"fixed", "PB_LINE_SOLVER"=>"pcr_split")
 "The request's GPU choice: lowspeed_gpu must be a boolean when present (absent: the CPU)."
 function lowspeed_gpu(flow::AbstractDict)
     haskey(flow, "lowspeed_gpu") || return false
@@ -284,7 +285,7 @@ function lowspeed_paired_geometry(case, path::AbstractString, outdir::AbstractSt
 end
 
 "The worker's input for one point (or, with mesh_only, for Create mesh: the same knobs, so the same mesh node for node)."
-function _lowspeed_input(snap, head, foil, ls, alpha, dir; mesh_only::Bool=false, warm_start=nothing)
+function _lowspeed_input(snap, head, foil, ls, alpha, dir; mesh_only::Bool=false, warm_start=nothing, trend_start=String[])
     cfg = Dict{String,Any}("snapshot"=>snap, "commit"=>head, "foil"=>replace(String(foil), '\\'=>'/'),
         "mesh"=>ls["mesh"], "le_ds"=>ls["le_ds"], "resolution"=>ls["resolution"], "tu"=>ls["tu"], "mut_ratio"=>ls["mut_ratio"],
         "dt"=>LOWSPEED_PSEUDO_DT, "steady_tol"=>ls["steady_tol"], "turb_steady_tol"=>ls["turb_steady_tol"], "max_steps"=>ls["max_steps"], "wall_cap"=>ls["wall_cap"],
@@ -298,6 +299,7 @@ function _lowspeed_input(snap, head, foil, ls, alpha, dir; mesh_only::Bool=false
     ls["resolution"] == "standard" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"128,1.12,5"))
     ls["resolution"] == "fine" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"142,0,0", "PB_MESH_TE_DS"=>"5e-4"))
     warm_start === nothing || (cfg["warm_start"] = String(warm_start))
+    isempty(trend_start) || (cfg["trend_start"] = trend_start)
     mesh_only && (cfg["mesh_only"] = true)
     cfg
 end
@@ -305,6 +307,93 @@ end
 lowspeed_worker_path() = get(ENV, "AIRFOIL_LOWSPEED_WORKER", normpath(joinpath(@__DIR__, "..", "workers", "lowspeed_worker.jl")))
 _lowspeed_cmd(snap, cfg_path) = Cmd(`$(joinpath(Sys.BINDIR, Base.julia_exename())) --startup-file=no --threads=$LOWSPEED_THREADS --project=$(joinpath(snap, "src", "pbcav")) $(lowspeed_worker_path()) $cfg_path`;
     env=filter(kv -> !startswith(first(kv), "PB_") && !any(p -> startswith(first(kv), p), ("TOPO_", "TEM_", "CAV_MOVIE_")), copy(ENV)))
+
+"""
+One process for the angles of a sweep (workers/lowspeed_host.jl), so that Julia, the solver, CUDA and the compiled kernels are loaded once.
+It is started by the first angle that needs it, replaced after a failed angle, and ended between two angles once it is older than
+LOWSPEED_HOST_HOLD seconds, because it keeps the shared GPU lock; after a turn on the GPU the next process waits `pause` seconds, longer than
+the interval at which other GPU jobs look for the lock. A test's own worker (AIRFOIL_LOWSPEED_WORKER, AIRFOIL_LOWSPEED_CH_WORKER)
+always runs in a process per angle.
+`trend` lists the folders of the latest two angles in a row that ended in a steady, qualified solution, the latest first (lowspeed_angle).
+"""
+mutable struct LowspeedSweep
+    process::Any; owned::Any; input::Any; output::Any; snapshot::String; started::Float64; trend::Vector{String}; gpu::Bool; pause::Float64; pid::Int
+    LowspeedSweep() = new(nothing, nothing, nothing, nothing, "", 0.0, String[], false, 90.0, -1)
+end
+const LOWSPEED_HOST_HOLD = 1200.0
+lowspeed_host_path() = get(ENV, "AIRFOIL_LOWSPEED_HOST", normpath(joinpath(@__DIR__, "..", "workers", "lowspeed_host.jl")))      # the override is for tests
+_lowspeed_sweep(backend, alphas) = backend == "lowspeed" && length(alphas) > 1 &&
+    !haskey(ENV, "AIRFOIL_LOWSPEED_WORKER") && !haskey(ENV, "AIRFOIL_LOWSPEED_CH_WORKER") ? LowspeedSweep() : nothing
+
+"The sweep's process, ready for the next angle."
+function sweep_process!(s::LowspeedSweep, snap::AbstractString, gpu::Bool=false)
+    if s.process !== nothing && (!process_running(s.process) || s.snapshot != snap || time() - s.started > LOWSPEED_HOST_HOLD)
+        used_gpu = s.gpu; close_sweep!(s)
+        used_gpu && (t = time(); while time() - t < s.pause; AirfoilJobControl.check_cancelled(); sleep(0.2); end)
+    end
+    s.process === nothing || return s
+    cmd = _lowspeed_cmd(snap, snap); cmd = Cmd(Cmd([cmd.exec[1:end-2]; lowspeed_host_path(); String(snap); gpu ? ["gpu"] : String[]]); env=cmd.env)
+    s.input = Pipe(); s.output = Pipe(); s.snapshot = String(snap); s.started = time()
+    s.process = run(pipeline(AirfoilJobControl.process_command(cmd); stdin=s.input, stdout=s.output, stderr=s.output); wait=false)
+    s.pid = getpid(s.process)          # kept: a process that has ended no longer tells its number, which the GPU lock needs
+    s.owned = AirfoilJobControl.track!(s.process)
+    close(s.input.out); close(s.output.in)          # this process writes requests and reads the answers; EOF must reach both sides
+    s
+end
+
+"End the sweep's process (idempotent). Closing its input lets it finish by itself and release the GPU lock."
+function close_sweep!(s::LowspeedSweep; grace::Real=20.0)
+    s.process === nothing && return nothing
+    p = s.process
+    try close(s.input) catch end
+    drain = @async try; read(s.output); catch; end
+    timedwait(() -> !process_running(p), AirfoilJobControl.requested() ? 0.0 : Float64(grace); pollint=0.1)
+    s.owned === nothing || AirfoilJobControl.finish!(s.owned)
+    wait(p); wait(drain)
+    s.pid > 0 && AirfoilGPULock.release_if_pid!(s.pid)
+    s.process = s.owned = nothing; s.gpu = false; s.pid = -1
+    nothing
+end
+close_sweep!(::Nothing) = nothing
+
+"The saved states an angle starts from: (a single one or nothing, those of a trend). The steady mode takes a single one only as a required
+initial flow: a neighbour's state costs it more steps than a fresh start."
+function _lowspeed_start(ls, warmdir, warm_required, sweep)
+    warm = warmdir === nothing ? nothing : joinpath(warmdir, "state_checkpoint.jls")
+    warm === nothing || isfile(warm) || (warm = nothing)
+    warm_required && warm === nothing && throw(ArgumentError("The required saved initial-flow checkpoint is missing"))
+    (warm_required || get(ls, "march", "time") != "steady") && return warm, String[]
+    nothing, sweep === nothing || length(sweep.trend) < 2 ? String[] : [replace(joinpath(d, "state_checkpoint.jls"), '\\'=>'/') for d in sweep.trend]
+end
+
+"""
+One angle of a low-speed job. In the steady mode an angle with two solved angles before it starts from their trend. If that does not end in a
+steady, qualified solution, the angle is computed again from a fresh start, so a trend never costs a result; a run that used up its time, or was
+stopped, is not repeated. The solver's log tells whether the trend was used.
+"""
+function lowspeed_angle(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false, sweep=nothing)
+    point(; kw...) = _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir; warm_required, kw...)
+    sweep === nothing && return point()
+    good(p) = _next_warm_start("lowspeed", p, dir, nothing, true) !== nothing
+    solverlog = joinpath(dir, "solver.log"); result = joinpath(dir, "result.toml"); failure = nothing
+    p = try point(; sweep) catch err; failure = err; nothing end
+    if !good(p)
+        empty!(sweep.trend)
+        from_trend = isfile(solverlog) && occursin("PB FREEAIR START: the trend of the angles", read(solverlog, String))
+        late = isfile(result) && get(TOML.parsefile(result), "outcome", "") == "INCOMPLETE"
+        if from_trend && !late && !AirfoilJobControl.requested()
+            _deliver_log(log, @sprintf("Alpha %.3f deg did not reach a steady solution from the trend of the angles before it; computing it again from a fresh start.", alpha))
+            first_try = mkpath(joinpath(dir, "trend_start"))                       # all its files: none may pass for the second run's
+            for f in readdir(dir); f == "trend_start" || mv(joinpath(dir, f), joinpath(first_try, f); force=true); end
+            progress(Dict("event"=>"fresh_start", "backend"=>"lowspeed", "alpha_deg"=>Float64(alpha)))
+            p = point(; sweep)
+        elseif failure !== nothing
+            throw(failure)
+        end
+    end
+    good(p) && (pushfirst!(sweep.trend, dir); length(sweep.trend) > 2 && pop!(sweep.trend))
+    p
+end
 
 """Create mesh for the low-speed backend: the worker builds the run's own mesh (PBCav's generator call and audit) and stops
 before marching; about a minute (Julia start and mesh generation). Returns (mesh, metadata) like preview_mesh."""
@@ -331,17 +420,15 @@ function preview_lowspeed_mesh(path::AbstractString, flow::AbstractDict, outdir:
     (mesh=mesh, metadata=metadata)
 end
 
-function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false)
+function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false, sweep=nothing)
     flow=_lowspeed_resolve_flow(_get(case,"airfoil",Dict()),path,flow)
-    _lowspeed_ch_selected(flow) && return _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir; warm_required)   # C+H path
+    _lowspeed_ch_selected(flow) && return _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir; warm_required, sweep)   # C+H path
     snap, head = _lowspeed_snapshot_check()
     ls = lowspeed_configuration(flow)
     foil, geometry = _lowspeed_geometry(case, path, dir, snap)
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
-    warm = warmdir === nothing ? nothing : joinpath(warmdir, "state_checkpoint.jls")
-    warm_required && (warm===nothing || !isfile(warm)) && throw(ArgumentError("The required saved initial-flow checkpoint is missing"))
-    cfg = _lowspeed_input(snap, head, foil, ls, alpha, dir;
-                          warm_start=warm !== nothing && isfile(warm) ? warm : nothing)
+    warm_start, trend_start = _lowspeed_start(ls, warmdir, warm_required, sweep)
+    cfg = _lowspeed_input(snap, head, foil, ls, alpha, dir; warm_start, trend_start)
     warm_required && (cfg["require_warm_start"]=true)
     cfg_path = joinpath(dir, "input.toml")
     open(io -> TOML.print(io, cfg), cfg_path, "w")
@@ -351,7 +438,7 @@ function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=no
     cmd = _lowspeed_cmd(snap, cfg_path)
     started = time()
     ok = _log_process(cmd, joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
-                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)")
+                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)", sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
     ok && isfile(joinpath(dir, "result.toml")) ||
         throw(ErrorException("low-speed CFD worker failed: $(_solver_failure_summary(joinpath(dir,"solver.log"))); see solver.log"))
     _collect_lowspeed_output(dir, Float64(alpha), geometry, ls, time() - started)
@@ -451,6 +538,7 @@ function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"])), IN DEVELOPMENT and NOT YET VALIDATED.",
         "Fully turbulent k-omega SST (SST-2003m; no transition model): freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"]). XFOIL comparisons should use fixed transition near the leading edge.",
         "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). " * lowspeed_march_note(ls),
+        !isempty(get(meta,"trend_from",[])) ? @sprintf("Started from the trend of the angles %.4g and %.4g degrees.", meta["trend_from"]...) :
         isempty(String(get(meta,"warm_start_source",""))) ? "Kutta potential-flow start." :
             "Started from the previous polar angle's checked full solver state; source $(meta["warm_start_source"]).",
         "Mesh: $(ls["mesh_label"]). PBCav mesh audit reference gates: $(isempty(meta["mesh_gate_failures"]) ? "all pass" : join(meta["mesh_gate_failures"], "; ")). Grid independence is not established.",

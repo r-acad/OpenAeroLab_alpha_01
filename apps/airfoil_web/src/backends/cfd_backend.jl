@@ -185,21 +185,33 @@ function _log_process(cmd::Cmd, log_path::AbstractString, progress::Function,
                       log::Function, backend::String, alpha::Float64;
                       physical_seconds_per_ctu::Union{Nothing,Real}=nothing,
                       residual_kind::Union{Nothing,AbstractString}=nothing,
-                      every_history_row::Bool=false)
+                      every_history_row::Bool=false, sweep=nothing)
     AirfoilJobControl.check_cancelled()
+    # sweep = (LowspeedSweep, snapshot, on the GPU): the command's worker file and input run in the sweep's process, which stays for the next angle.
+    host = sweep === nothing ? nothing : sweep_process!(sweep...)
     open(log_path, "w") do io
-        output = Pipe()
-        proc = run(pipeline(AirfoilJobControl.process_command(cmd); stdout=output, stderr=output); wait=false)
-        owned = AirfoilJobControl.track!(proc)
+        output = host === nothing ? Pipe() : host.output
+        proc = host === nothing ? run(pipeline(AirfoilJobControl.process_command(cmd); stdout=output, stderr=output); wait=false) : host.process
+        owned = host === nothing ? AirfoilJobControl.track!(proc) : host.owned
         reader = nothing
+        point_code = Ref(-1)          # the sweep's process answers each angle with POINT_DONE,<code>
         wpid = getpid(proc)
         try
-        close(output.in)  # Only the child writes; EOF must reach the reader.
+        if host === nothing
+            close(output.in)  # Only the child writes; EOF must reach the reader.
+        else
+            println(host.input, join(("RUN", cmd.exec[end-1], cmd.exec[end]), '\t')); flush(host.input)
+        end
         gpu_wait = Ref{Union{Nothing,String}}(nothing)   # the low-speed worker waiting for the shared GPU lock (gpu_lock.jl)
         reader = @async begin
             last_iteration_event = nothing
             last_physical_clock = nothing
             for line in eachline(output)
+                if host !== nothing
+                    line == "HOST_READY" && continue
+                    startswith(line, "POINT_DONE,") && (point_code[] = something(tryparse(Int, line[12:end]), 1); break)
+                    startswith(line, "GPU_ACQUIRED,") && (host.gpu = true; host.started = time())      # its turn on the GPU counts from here
+                end
                 println(io, line)
                 flush(io)
                 # The worker emits a compact machine-readable record as soon as each
@@ -300,8 +312,8 @@ function _log_process(cmd::Cmd, log_path::AbstractString, progress::Function,
 end
 progress(Dict("event"=>"started", "backend"=>backend, "alpha_deg"=>alpha, "pid"=>wpid))
         started = time(); heartbeat = started
-        while process_running(proc)
-            sleep(1)
+        while host === nothing ? process_running(proc) : !istaskdone(reader)
+            sleep(host === nothing ? 1 : 0.2)
             if time()-heartbeat >= 10
                 ev = Dict{String,Any}("event"=>"running", "backend"=>backend, "alpha_deg"=>alpha,
                               "elapsed_seconds"=>round(Int, time()-started))
@@ -310,17 +322,27 @@ progress(Dict("event"=>"started", "backend"=>backend, "alpha_deg"=>alpha, "pid"=
                 heartbeat = time()
             end
         end
+        if host !== nothing
+            wait(reader)
+            point_code[] == 0 && return true
+            AirfoilJobControl.check_cancelled()
+            return false
+        end
         wait(proc)
         AirfoilJobControl.finish!(owned)
         wait(reader)  # Include final buffered lines before reporting completion.
         success(proc) || AirfoilJobControl.check_cancelled()
         success(proc)
         finally
-            AirfoilJobControl.finish!(owned)
-            wait(proc)
-            reader === nothing || (try wait(reader) catch end)
-            backend == "lowspeed" && AirfoilGPULock.release_if_pid!(wpid) &&
-                _deliver_log(log, "Released the GPU lock that worker pid $(wpid) left behind.")
+            if host !== nothing          # a process that failed an angle, or was stopped, is not used again
+                point_code[] == 0 || close_sweep!(host)
+            else
+                AirfoilJobControl.finish!(owned)
+                wait(proc)
+                reader === nothing || (try wait(reader) catch end)
+                backend == "lowspeed" && AirfoilGPULock.release_if_pid!(wpid) &&
+                    _deliver_log(log, "Released the GPU lock that worker pid $(wpid) left behind.")
+            end
         end
     end
 end
@@ -940,6 +962,8 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
     warmdir = initial_warmdir
     # a point starts from the previous one only if that one passed its steady checks; guarded_warm_start = false offers any saved state
     guarded=get(flow,"guarded_warm_start",true)===true && backend in ("lowspeed","transonic")
+    sweep=_lowspeed_sweep(backend,alphas)          # low-speed: one process for all angles
+    try
     for (i, alpha) in enumerate(alphas)
         AirfoilJobControl.check_cancelled()
         dir = joinpath(outdir, backend, @sprintf("%03d_alpha_%+.3f", i, alpha))
@@ -948,8 +972,8 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
                                    backend, i, length(alphas), alpha))
         try
             point = backend == "lbm" ? _lbm_point(case,path,flow,alpha,dir,progress,log) :
-                    backend == "lowspeed" ? _lowspeed_point(case,path,flow,alpha,dir,progress,log,warmdir;
-                        warm_required=i==1 && initial_warmdir!==nothing) :
+                    backend == "lowspeed" ? lowspeed_angle(case,path,flow,alpha,dir,progress,log,warmdir;
+                        warm_required=i==1 && initial_warmdir!==nothing,sweep) :
                     backend == "transonic" ? _transonic_point(case,path,flow,alpha,dir,progress,log,warmdir;
                         mesh_anchor=length(alphas)>1 ? first(alphas) : nothing) :
                                                _cavitation_point(case,path,flow,alpha,dir,progress,log)
@@ -962,7 +986,9 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
             push!(points, point)
             warmdir=_next_warm_start(backend,point,dir,warmdir,guarded)
             if guarded
-                point["continuation"]=warmdir===nothing ? "Reset to cold" : "Offered subject to worker checks"
+                point["continuation"]=get(get(point,"diagnostics",Dict()),"march","")=="steady" ?
+                    (sweep!==nothing && length(sweep.trend)==2 ? "Trend of the last two angles offered, subject to worker checks" : "Fresh start") :
+                    warmdir===nothing ? "Reset to cold" : "Offered subject to worker checks"
                 i<length(alphas) && _deliver_log(log,"Next polar point: "*point["continuation"])
             end
             progress(Dict("event"=>"point_complete", "backend"=>backend, "alpha_deg"=>alpha,
@@ -981,6 +1007,9 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
             _deliver_log(log, @sprintf("Failed %s point %d/%d at alpha %.3f deg: %s",
                                        backend, i, length(alphas), alpha, sprint(showerror, err)))
         end
+    end
+    finally
+        close_sweep!(sweep)
     end
     n_ok = count(p -> p["status"] == "completed", points)
     n_experimental = count(p -> p["status"] == "experimental_physical_state", points)
