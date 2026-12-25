@@ -987,7 +987,7 @@ function run_case(case::AbstractDict, backend::AbstractString, outdir::AbstractS
             warmdir=_next_warm_start(backend,point,dir,warmdir,guarded)
             if guarded
                 point["continuation"]=get(get(point,"diagnostics",Dict()),"march","")=="steady" ?
-                    (sweep!==nothing && length(sweep.trend)==2 ? "Trend of the last two angles offered, subject to worker checks" : "Fresh start") :
+                    lowspeed_next_start(flow,sweep) :
                     warmdir===nothing ? "Reset to cold" : "Offered subject to worker checks"
                 i<length(alphas) && _deliver_log(log,"Next polar point: "*point["continuation"])
             end

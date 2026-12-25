@@ -192,7 +192,7 @@ const AirfoilWire = { encodeMsgpack, decodeMsgpack, encodeBson, decodeBson };
 if (typeof window !== "undefined") window.AirfoilWire = AirfoilWire;
 
 const $ = id => document.getElementById(id);
-const minimumServiceRevision = 31;
+const minimumServiceRevision = 32;
 const wireFormat = "msgpack";   // job, preview and saved-result requests (health checks use BSON)
 const el = Object.fromEntries([
   "point-downloads",
@@ -743,6 +743,14 @@ function matchLowspeedTransition(marchChanged=false) {
   if(time&&layer.value==="predicted"){layer.value="turbulent";state.lowspeedLayerHeld=true;}
   else if(!time){if(marchChanged&&state.lowspeedLayerHeld)layer.value="predicted";state.lowspeedLayerHeld=false;}
   layer.disabled=time;
+}
+// A saved setup's low-speed method and boundary layer. A low-speed study without a named layer dates from before the prediction, and only the steady mode
+// predicts. A study of other solvers names neither, whatever its saved controls held: the defaults.
+function restoreLowspeedMethod(saved) {
+  const flow=saved?.flow||{},lowspeed=(saved?.backends||[]).includes("lowspeed");
+  const layer=!lowspeed||flow.lowspeed_transition==="predicted"?"predicted":"turbulent";
+  el["lowspeed-transition"].value=layer;state.lowspeedLayerHeld=false;
+  el["lowspeed-march"].value=lowspeed&&layer==="turbulent"&&flow.lowspeed_march==="time"?"time":"steady";
 }
 // XFOIL beside the low-speed CFD: free transition at the same Ncrit, or fixed near the leading edge for a turbulent layer.
 function matchXfoilTransition() {
@@ -2954,8 +2962,7 @@ function applySavedRequestToForm(saved) {
   el["lowspeed-steady-tol"].value=String(flow.lowspeed_steady_tol??1e-6);
   el["lowspeed-turb-steady-tol"].value=String(flow.lowspeed_turb_steady_tol??1e-7);
   el["lowspeed-gpu"].checked=flow.lowspeed_gpu===true;
-  offer("lowspeed-march",flow.lowspeed_march,"steady");
-  offer("lowspeed-transition",flow.lowspeed_transition,backends.includes("lowspeed")?"turbulent":"predicted");   // unnamed in a low-speed study: from before the prediction
+  restoreLowspeedMethod(saved);
   offer("rans-method",flow.rans_method,"standard");
   const sweep=saved?.sweep||{};el["sweep-enabled"].checked=sweep.enabled===true;
   if(sweep.enabled===true)for(const key of ["start","stop","step"])if(finite(Number(sweep[key])))el[`alpha-${key}`].value=String(sweep[key]);
@@ -3017,7 +3024,7 @@ async function openSavedJob(id=el["recent-select"].value,{restoreForm=true,rethr
     state.job=job;state.result=job.result||null;renderSelection();renderPolars();renderTable();jobStatus(job);
     const savedAt=new Date(job.saved_at||job.updated_at||"");
     // A low-speed result from before the steady mode: say that a new run uses another method.
-    const timeMarched=formUpdated&&(saved.flow||{}).lowspeed_march==null&&results.some(p=>p.backend==="lowspeed"&&p.diagnostics&&p.diagnostics.march!=="steady");
+    const timeMarched=formUpdated&&el["lowspeed-march"].value==="steady"&&results.some(p=>p.backend==="lowspeed"&&p.diagnostics&&p.diagnostics.march!=="steady");
     el["recent-status"].textContent=job.restored?`Reopened saved result${Number.isNaN(savedAt.getTime())?"":` from ${savedAt.toLocaleString([],{hour12:false})}`} (read-only; Run analysis computes it again${timeMarched?" with the steady mode, now the default; this result came from the time march":""}).`:
       ["queued","running","cancelling"].includes(job.status)?"Attached to the running job: live charts continue.":"Opened a job from this server session.";
     pollTelemetry(id,generation);pollJob(id,generation);return job;

@@ -49,6 +49,14 @@ end
 @testset "a sweep" begin                                                               # no trend: k jumps where the transition point passes
     sweep = (trend=["one", "two"],); start(; kw...) = B._lowspeed_start(B.lowspeed_configuration(flow(; kw...)), nothing, false, sweep)
     @test start(lowspeed_transition="turbulent") == (nothing, ["one/state_checkpoint.jls", "two/state_checkpoint.jls"]) && start() == (nothing, String[])
+    @test startswith(B.lowspeed_next_start(flow(lowspeed_transition="turbulent"), sweep), "Trend") && B.lowspeed_next_start(flow(), sweep) == "Fresh start" == B.lowspeed_next_start(flow(lowspeed_transition="turbulent"), (trend=["one"],))
+end
+
+@testset "the polar measured with grit strips" begin                                   # only beside a layer turbulent from the nose
+    polar(backends; kw...) = AirfoilWeb.AirfoilReferenceData.reference_for_case(AirfoilWeb._validated_case(Dict("airfoil" => Dict("kind" => "naca4", "id" => "0012"), "backends" => backends,
+        "flow" => Dict{String,Any}("reynolds" => 6e6, "mach" => 0.15, "alpha_deg" => 10.0, (string(k) => v for (k, v) in kw)...))))
+    @test polar(["lowspeed"]) === nothing === polar(["xfoil", "lowspeed"]) === polar(["lowspeed"]; lowspeed_transition="predicted")
+    @test all(q -> occursin("80-grit", q["name"]), (polar(["lowspeed"]; lowspeed_transition="turbulent"), polar(["lowspeed"]; lowspeed_march="time"), polar(["jxfoil"])))
 end
 
 @testset "two points" begin

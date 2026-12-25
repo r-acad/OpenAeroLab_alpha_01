@@ -1257,7 +1257,7 @@ function app_handler(req::HTTP.Request)
             payload=_output_folders(String(get(HTTP.queryparams(uri),"path","")))
             return HTTP.Response(200,["Content-Type"=>"application/json; charset=utf-8","Cache-Control"=>"no-store"],JSON3.write(payload))
         elseif method == "GET" && path == "/api/health"
-            return _response(200, Dict("ok"=>true,"api_revision"=>31,"protocols"=>["msgpack","bson"],
+            return _response(200, Dict("ok"=>true,"api_revision"=>32,"protocols"=>["msgpack","bson"],
                 "rans_methods"=>collect(CFDBackend.RANSAcceleration.METHODS),
                 "result_storage"=>Dict("study_folder_default"=>true,"timestamped_job_folders"=>true,"timestamp_timezone"=>"UTC"),
                 "job_control"=>Dict("cancel"=>true,"cooperative_grace_seconds"=>30),

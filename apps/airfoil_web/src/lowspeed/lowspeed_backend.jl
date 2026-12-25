@@ -355,6 +355,10 @@ function _lowspeed_start(ls, warmdir, warm_required, sweep)
     nothing, sweep === nothing || length(sweep.trend) < 2 || lowspeed_predicts_transition(ls) ? String[] : [replace(joinpath(d, "state_checkpoint.jls"), '\\'=>'/') for d in sweep.trend]
 end
 
+"What a sweep's log says of the next angle's start in the steady mode; the same rule as _lowspeed_start."
+lowspeed_next_start(flow, sweep) = sweep !== nothing && length(sweep.trend) == 2 && lowspeed_transition_choice(flow) != "predicted" ?
+    "Trend of the last two angles offered, subject to worker checks" : "Fresh start"
+
 """
 One angle of a low-speed job. In the steady mode an angle with two solved angles before it starts from their trend. If that does not end in a
 steady, qualified solution, the angle is computed again from a fresh start, so a trend never costs a result; a run that used up its time, or was

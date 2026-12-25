@@ -38,7 +38,7 @@ window.AirfoilStudies = (() => {
     state.cavitationReferenceSelection++;
     state.finishAnalysis?.();state.finishAnalysis=null;
     Object.assign(state,{job:null,result:null,analysisCase:null,analysisGeometryKey:null,analysisMeshKey:null,preview:null,
-      previewReference:null,requestedAlpha:null,liveField:null,liveFieldLoading:null,liveAutoShown:false,meshKeys:'',embeddedAirfoil:null,presetFlow:{}});
+      previewReference:null,requestedAlpha:null,liveField:null,liveFieldLoading:null,liveAutoShown:false,meshKeys:'',embeddedAirfoil:null,presetFlow:{},lowspeedLayerHeld:false});
     state.fullMeshes.clear();state.meshLoading.clear();state.fullFields.clear();state.fieldLoading.clear();state.fieldErrors?.clear();
     chartMemory.clear();spatialMemory.geometry=null;spatialMemory.field=null;
     resetLog();window.AirfoilBabylon?.hide();clearError();
@@ -80,7 +80,7 @@ window.AirfoilStudies = (() => {
       // Source selectors must contain the embedded UIUC/cavitation option before
       // applying the snapshot. No network fetch is needed for UIUC geometry.
       applySavedRequestToForm(study.request);
-      restoreControls(study.controls);
+      restoreControls(study.controls);restoreLowspeedMethod(study.request);      // the opened request decides, not the controls of an earlier version
       const foil=study.request.airfoil;
       window.SectionEngineering?.restore(study.view?.engineering);
       state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:{x:study.geometry.x,y:study.geometry.y}}:null;

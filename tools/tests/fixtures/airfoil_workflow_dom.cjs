@@ -218,7 +218,7 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{refineLevels:['auto','standard','fine']}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','matchXfoilTransition','lowspeedChoiceChanged','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
 
@@ -417,8 +417,39 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   const lowspeedAlone=$('backend').value;$('backend').value='xfoil_lowspeed';change('lowspeed-transition','predicted');const free=$('transition-mode').value;change('lowspeed-transition','turbulent');
   ok(free==='default'&&$('transition-mode').value==='forced'&&Number($('trip-upper').value)>0,'XFOIL beside it has free transition for a laminar layer and fixed transition for a turbulent one');
   $('transition-mode').value='default';$('trip-upper').value='';$('trip-lower').value='';$('backend').value=lowspeedAlone;change('lowspeed-transition','predicted');
-  state.preview=null;
-  // One mesh resolution control, used by Create mesh and by Run.
+// The two selectors act through the page's own listeners.
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('["lowspeed-march","lowspeed-transition"].forEach')),context,{filename:'app.js:lowspeed listeners'});
+const pick=(id,value)=>{$(id).value=value;$(id).dispatchEvent({type:'change'});};
+pick('lowspeed-march','time');ok($('lowspeed-transition').value==='turbulent'&&$('lowspeed-transition').disabled,'Choosing the time march shows a turbulent layer');
+pick('lowspeed-march','steady');ok($('lowspeed-transition').value==='predicted','Choosing the steady mode again brings the prediction back');
+// The strips of the stall preset's experiment make the layer turbulent: a predicted transition is not its match.
+const stallCase={airfoil:{kind:'naca4',id:'0012'},backends:['lowspeed'],flow:{reynolds:6e6,mach:.15,lowspeed_transition:'turbulent'}},stallPreset=presets.at(-1);
+ok(window.AirfoilBenchmarks.isMatch(stallPreset,stallCase)&&!window.AirfoilBenchmarks.isMatch(stallPreset,{...stallCase,flow:{...stallCase.flow,lowspeed_transition:'predicted'}}),'Only a turbulent layer matches the tripped polar');
+// Saved studies: the opened request decides on the method and the layer, not the controls that an earlier version saved.
+const reopen=async (backends,flow,controls)=>{
+  context.fetch=studyService;if(studies.dirty)await studies.save();
+  opened={request:{airfoil:{kind:'naca4',id:'0012'},backends,flow:{reynolds:3e6,alpha_deg:4,...flow}},controls,geometry:closed,results:null,view:{}};
+  ok(await studies.openPath('C:\\studies\\layer.ludwig-study'),'A saved study opens');while(frames.length)frames.shift()();
+  return build().run.flow;
+};
+let layer=await reopen(['lowspeed'],{lowspeed_march:'steady'},{backend:'lowspeed','lowspeed-march':'steady'});
+ok(layer.lowspeed_transition==='turbulent'&&layer.lowspeed_march==='steady','A low-speed study without a named layer stays turbulent');
+layer=await reopen(['lowspeed'],{lowspeed_march:'steady',lowspeed_transition:'predicted'},{backend:'lowspeed','lowspeed-march':'time','lowspeed-transition':'predicted'});
+ok(layer.lowspeed_transition==='predicted'&&layer.lowspeed_march==='steady','The method that the server resolved is kept against the saved controls');
+await reopen(['jxfoil'],{},{backend:'jxfoil','lowspeed-march':'steady','lowspeed-transition':'turbulent'});
+$('backend').value='lowspeed';layer=build().run.flow;
+ok(layer.lowspeed_transition==='predicted'&&layer.lowspeed_march==='steady','A study of another solver does not bring back the former default');
+pick('lowspeed-march','time');                                                       // the page now remembers a prediction to bring back
+await reopen(['lowspeed'],{lowspeed_march:'time',lowspeed_transition:'turbulent'},{backend:'lowspeed','lowspeed-march':'time','lowspeed-transition':'turbulent'});
+pick('lowspeed-march','steady');ok(build().run.flow.lowspeed_transition==='turbulent','An opened study does not depend on the clicks made before it');
+context.oldJob={airfoil:{kind:'naca4',id:'0012'},backends:['lowspeed'],flow:{reynolds:3e6,alpha_deg:4,lowspeed_march:'time',lowspeed_transition:'predicted'}};
+vm.runInContext('applySavedRequestToForm(oldJob)',context);layer=build().run.flow;
+ok(layer.lowspeed_transition==='predicted'&&layer.lowspeed_march==='steady','A reopened job with a time march and a prediction takes the steady mode, as the server does');
+  pick('lowspeed-march','time');context.oldJob.flow.lowspeed_transition='turbulent';vm.runInContext('applySavedRequestToForm(oldJob)',context);
+  pick('lowspeed-march','steady');ok(build().run.flow.lowspeed_transition==='turbulent','Nor does a reopened job depend on them');
+await studies.newStudy();$('source-kind').value='naca4';$('naca-code').value='0012';
+state.preview=null;
+// One mesh resolution control, used by Create mesh and by Run.
   $('backend').value='transonic';$('mach').value='0.5';$('rans-method').value='standard';$('preview-resolution').value='very_fine';rebuilt=build();
   ok(rebuilt.run.flow.cfd_resolution==='very_fine'&&rebuilt.preview.flow.cfd_resolution==='very_fine','Compressible Run and Create mesh use the one resolution control');
   $('transition-mode').value='forced';$('trip-upper').value='0.1';$('trip-lower').value='0.2';rebuilt=build();

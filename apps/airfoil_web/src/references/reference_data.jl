@@ -133,7 +133,8 @@ function reference_for_case(case::AbstractDict)
     alphas = get(case,"alphas",Float64[])
     kind = get(foil,"kind","")
     if kind == "naca4" && get(foil,"id","")=="0012" && _flow_matches(flow,0.15,6e6) &&
-       !haskey(flow,"gurney_height") && get(flow,"cfd_te_thickness",0)==0
+       !haskey(flow,"gurney_height") && get(flow,"cfd_te_thickness",0)==0 &&
+       !("lowspeed" in get(case,"backends",()) && get(flow,"lowspeed_transition","")=="predicted")      # the strips make the layer turbulent near the nose
         points=Dict{String,Any}[];active=false
         for line in eachline(joinpath(DATA,"naca0012_ladson.dat"))
             startswith(line,"zone") && active && break
