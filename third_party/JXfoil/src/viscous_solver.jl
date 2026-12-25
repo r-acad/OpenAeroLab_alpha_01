@@ -581,7 +581,31 @@ end
     residual = float(candidate.residual)
     isfinite(residual) || return false
     residual <= float(max_residual) || return false
+    _wake_keeps_momentum(candidate) || return false
     return _viscal_candidate_sanity_score(candidate, inv_cl, alpha_deg) <= float(max_sanity_score)
+end
+
+"""
+Whether the far wake's drag agrees with the Squire-Young drag of the trailing edge's own values (without the Mach correction).
+Their ratio in converged solutions: 0.997 to 1.63 in incompressible flow (Re 5e4 to 2e7, up to stall, edges up to 3 % thick,
+tripped or free), falling with the Mach number to 0.92 at 0.7 to 0.8. A state of the Newton solve can be converged and yet lose
+momentum in the wake, a false root of the discrete wake equations: NACA 2412 at Re 3e6 and -2 degrees gave 0.33, C_D 0.0019
+against XFOIL's 0.0057, and the continuation audit preferred it for its smaller residual (25 Dec 2026).
+"""
+@inline function _wake_keeps_momentum(candidate; min_ratio::Real = 0.8)
+    hasproperty(candidate, :upper) && hasproperty(candidate, :lower) || return true
+    isempty(candidate.upper.primary) && return true
+    isempty(candidate.lower.primary) && return true
+    pu, pl = candidate.upper.primary[end], candidate.lower.primary[end]
+    theta = float(pu.t + pl.t)
+    theta > 0 || return true
+    shape = float(pu.d + pl.d) / theta
+    speed = float(pu.u * pu.t + pl.u * pl.t) / theta
+    speed > 0 || return true
+    squire_young = 2 * theta * speed^((shape + 5) / 2)
+    cd = float(candidate.cd)
+    isfinite(squire_young) && isfinite(cd) || return true      # the sanity score judges these
+    return cd >= float(min_ratio) * squire_young
 end
 
 @inline function _viscal_low_residual_branch_protected(

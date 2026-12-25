@@ -665,3 +665,12 @@ end
     set_mixed_segment!(m, 2, 40); set_mixed_speed!(m, bump(mixed_speed(m).q, 2, 40, 0.02)); mixed_airfoil!(m)
     @test m.converged && m.x[1] == xs[1] && maximum(abs.(m.x .- xs)) > 1.0e-4
 end
+
+# (25 Dec 2026) the continuation audit preferred a converged state that loses momentum in the wake (C_D 0.0019) to the right one.
+@testset "A converged state must keep its momentum in the wake" begin
+    r = solve_coupled_case(naca4_airfoil(2412), -2.0; reynolds = 3.0e6, ncrit = 9.0)
+    @test r.provenance.converged
+    @test isapprox(r.cd, 0.00572; atol = 2.0e-5) && isapprox(r.cl, 0.0207; atol = 2.0e-4)      # XFOIL on the same section, from cold and in sequence
+    @test isapprox(r.top_xtr, 0.6581; atol = 1.0e-3) && isapprox(r.bot_xtr, 0.2010; atol = 2.0e-3)
+    @test JXfoil._wake_keeps_momentum(r) && !JXfoil._wake_keeps_momentum((upper = r.upper, lower = r.lower, cd = 0.0019))
+end
