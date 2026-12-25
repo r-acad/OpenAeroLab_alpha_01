@@ -252,8 +252,8 @@ window.AirfoilNurbsDesigner = (() => {
     const stepW = niceStep(80 / V.s), xa = V.cx - w / 2 / V.s, xb = V.cx + w / 2 / V.s, ya = V.cy - h / 2 / V.s, yb = V.cy + h / 2 / V.s, digits = Math.max(0, -Math.floor(Math.log10(stepW) + 1e-9));
     ctx.lineWidth = 1; ctx.strokeStyle = col.grid; ctx.fillStyle = col.muted; ctx.font = FONT; ctx.textBaseline = "bottom"; ctx.textAlign = "left";
     ctx.beginPath();
-    for (let v = Math.ceil(xa / stepW) * stepW; v <= xb; v += stepW) { const p = Math.round(sx(v)) + 0.5; ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.fillText(v.toFixed(digits), p + 3, h - 2); }
-    for (let v = Math.ceil(ya / stepW) * stepW; v <= yb; v += stepW) { const p = Math.round(sy(v)) + 0.5; ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.fillText(v.toFixed(digits), 3, p - 2); }
+    for (let v = Math.ceil(xa / stepW) * stepW; v <= xb; v += stepW) { const p = Math.round(sx(v)) + 0.5; ctx.moveTo(p, 0); ctx.lineTo(p, h); ctx.fillText(v.toFixed(digits).replace("-", "−"), p + 3, h - 2); }
+    for (let v = Math.ceil(ya / stepW) * stepW; v <= yb; v += stepW) { const p = Math.round(sy(v)) + 0.5; ctx.moveTo(0, p); ctx.lineTo(w, p); ctx.fillText(v.toFixed(digits).replace("-", "−"), 3, p - 2); }
     ctx.stroke();
     // the start shape
     if ($("nurbs-show-reference").checked && D.reference) {

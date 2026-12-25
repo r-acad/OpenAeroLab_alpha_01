@@ -26,7 +26,10 @@
   }
   function progress(text,status) {
     $('job-message').textContent=text||'';
-    $('job-state').textContent=status||'No case yet';
+    const chip=$('job-state'),name=status||'No case yet';
+    chip.textContent=name.charAt(0).toUpperCase()+name.slice(1);chip.hidden=!status;
+    chip.className='chip'+(/fail|refused|error|unavailable|offline|above/i.test(name)?' failed':/^(mesh ready|completed|study ready|saved)/i.test(name)?' ok':
+      /chang|needs|check|cancel|historical/i.test(name)?' warning':/mesh|run|queue|wait|start|siz|resum|load/i.test(name)?' live':'');
     window.LudwigAeroLayout?.refreshNotices();
   }
   function jobLink(id) {
@@ -106,7 +109,7 @@
     input.classList.toggle('over-budget',over);if(over)input.setAttribute('aria-invalid','true');else input.removeAttribute('aria-invalid');
     if(over){
       const key=`gpu-budget:${state.jobId||'draft'}`;
-      if(state.budgetNoticeKey!==key){state.budgetNoticeKey=key;selectResultPane('scene');window.LudwigAeroLayout?.showMessage(`Above GPU budget${finite(budget)?` (${Number(budget).toFixed(2)} GB)`:''}. Increase the surface cell size, reduce the levels, or raise the GPU memory target under Mesh. Active work is cancelled.`,{key,urgent:true,title:'Above GPU budget',recovery:Boolean(state.meshProposal)});}
+      if(state.budgetNoticeKey!==key){state.budgetNoticeKey=key;selectResultPane('scene');window.LudwigAeroLayout?.showMessage(`Above GPU budget${finite(budget)?` (${Number(budget).toFixed(2)} GB)`:''}. Use a larger surface cell size or fewer levels, or raise the GPU memory limit under Mesh. Active work is cancelled.`,{key,urgent:true,title:'Above the GPU memory limit',recovery:Boolean(state.meshProposal)});}
     }else state.budgetNoticeKey=null;
     if(!over||!cancel||!state.jobId||!activeStatuses.has(job?.status))return;
     state.budgetCancelIds||=new Set();const id=state.jobId;if(state.budgetCancelIds.has(id))return;state.budgetCancelIds.add(id);
@@ -126,7 +129,7 @@
   function scheduleOutputEstimate(){
     const host=$('output-controls');if(!host)return;
     let node=$('output-storage-estimate');if(!node){node=document.createElement('p');node.id='output-storage-estimate';node.className='hint';node.setAttribute('role','status');host.appendChild(node);}
-    if(state.job?.case?.solver!=='q19_octree'||!state.job?.actual||!state.jobId){node.textContent='For D3Q19, build a mesh to estimate output storage.';state.outputStorageBlocked=false;outputEstimateKey='';return;}
+    if(state.job?.case?.solver!=='q19_octree'||!state.job?.actual||!state.jobId){node.textContent='';state.outputStorageBlocked=false;outputEstimateKey='';return;}
     let outputs,every,steps;try{outputs=window.LudwigOutputControls.read();every=window.LudwigOutputControls.displayEvery();steps=inputNumber('steps','solver steps',{min:8,max:1000000,integer:true});}catch{node.textContent='Complete output options to estimate storage.';state.outputStorageBlocked=false;outputEstimateKey='';return;}
     const id=state.jobId,key=JSON.stringify([id,outputs,every,steps,state.job.actual?.octree?.reports?.wall_sample_count]);if(key===outputEstimateKey)return;
     outputEstimateKey=key;state.outputStorageBlocked=false;const serial=++outputEstimateSerial;clearTimeout(outputEstimateTimer);
@@ -141,26 +144,24 @@
       node.classList.toggle('warning',state.outputStorageBlocked||data.available_bytes!=null&&data.forecast_bytes>data.available_bytes);updateActions();
     }catch(error){if(serial===outputEstimateSerial){node.textContent=`Output storage not verified: ${error.message}`;state.outputStorageBlocked=false;updateActions();}}},350);
   }
-  function updateResultsAvailability(){
-    const job=state.job,artifacts=job?.artifacts||{};
-    const available=Boolean(state.importedResults||state.surface||state.amr||artifacts.amr||artifacts.summary||artifacts.surface_latest||(Array.isArray(artifacts.cuts)&&artifacts.cuts.length)||(job?.exports?.files||[]).some(file=>/\/run\/|\.(?:csv|lbmp|lbmslice|vtu|vtp|vtk)(?:$|\?)/i.test(file.url||file.name||'')));
-    window.LudwigAeroLayout?.setResultsAvailable?.(available);updateResultViewStatus();return available;
-  }
+  // The result bar: which case is shown and what it holds. The tabs offer only what exists.
   function updateResultViewStatus(){
     const node=$('results-view-status');if(!node)return;
     const surface=state.importedResults?state.importedSurface:state.surface,cuts=state.job?.artifacts?.cuts||[];
-    const parts=[];
-    if(surface)parts.push(`Surface loaded${finite(surface.step)?` · iteration ${fmt(surface.step)}`:''}${surface.representation==='wall_samples'?` · ${surface.count.toLocaleString()} native wall samples (${surface.missing.toLocaleString()} missing values)`:' · original facet averages'}`);
-    else if(state.job?.artifacts?.surface_latest)parts.push('Surface available · click Load saved results or Surface');
-    if(cuts.length)parts.push(`${cuts.length} recorded plane files`);
-    if(state.importedResults)parts.push(`Source: ${state.importedResults.name||'imported results'}`);
-    if(state.surfaceError)parts.push(`Refresh issue: ${state.surfaceError}. Last loaded data retained.`);
-    if(state.draftDirty&&(surface||cuts.length))parts.push('Showing results from the saved run; edited setup needs a new mesh');
-    if(state.surfaceRefinementPending)parts.push(surface?.representation==='wall_samples'?'Geometry refinement edits do not add wall-field resolution; native samples follow the saved fluid lattice':`${$('surface-triangle-max-edge-mm')?.value||50} mm surface sampling is pending a new mesh; current results retain their original triangles`);
-    const pane=$('result-pane')?.value||'scene';
-    if(surface)parts.push(pane==='scene'&&state.mode==='surface'?'Surface colours visible':`Surface retained · current view: ${pane==='scene'?state.mode:pane==='cuts'?'recorded planes':'files and images'}`);
-    node.textContent=parts.length?parts.join(' · '):'Open a study with results, or read saved result files under Results. Creating a mesh alone does not produce flow fields.';
-    node.title=node.textContent;
+    const parts=[],details=[],pane=$('result-pane')?.value||'scene';
+    if(state.importedResults)parts.push(`Read from ${state.importedResults.name||'saved files'}`);
+    if(surface){parts.push(`Surface field${finite(surface.step)?` of step ${fmt(surface.step)}`:''}`);details.push(surface.representation==='wall_samples'?`${surface.count.toLocaleString()} wall samples, ${surface.missing.toLocaleString()} without a value`:'Averages over the model triangles');}
+    else if(state.job?.artifacts?.surface_latest)parts.push('Surface field available');
+    if(cuts.length)parts.push(`${cuts.length} recorded plane${cuts.length===1?'':'s'}`);
+    if(state.surfaceError){parts.push('The newest surface could not be read');details.push(state.surfaceError);}
+    if(state.jobId&&(state.draftDirty||state.surfaceRefinementPending))parts.push(surface||cuts.length?'Results of the saved run; the set-up has changed since':'The set-up has changed since this mesh');
+    node.textContent=parts.length?parts.join(' · '):state.amr?'Mesh created, no results yet':state.modelId?'No mesh yet':'';
+    node.title=[node.textContent,...details].filter(Boolean).join('. ');
+    const name=state.originalFile?.name?.replace(/\.[^.]+$/,'')||(state.modelId?$('study-name').value:'');
+    $('case-name').textContent=state.importedResults?'Saved results':name||'No model loaded';
+    $('tab-cuts').hidden=!cuts.length&&!$('section-enabled').checked&&pane!=='cuts';
+    $('surface-field-pick').hidden=!(state.mode==='surface'&&!state.importedResults);
+    $('viewer-start').hidden=Boolean(state.source||state.modelId||state.importing||state.importedResults||state.resumePending);
   }
   // Explain the existing run guard. A review never submits or changes a case.
   let pinnedSetup=null,reviewFrame=null;
@@ -171,19 +172,21 @@
     const missingFolder=!config?.outputs?.folder?.trim();
     const blocked=$('run-solver').disabled||missingFolder;
     let advice;
-    if(state.uploading||state.importing)advice=["Preparing the model. Wait for the import to finish."];
-    else if(activeStatuses.has(status))advice=["Active job · "+status.replaceAll('_',' ')+". Follow progress in the viewer."];
-    else if(!$('run-solver').disabled&&missingFolder)advice=["Choose an output folder before running.","run","Set output folder"];
-    else if(!blocked)advice=["Ready to run. Check the requested outputs and run length."];
-    else if(modelTools?.isInteracting())advice=["Finish moving the model.","model","Model"];
-    else if(!state.modelId)advice=["Import a model or open a study.","model","Choose model"];
+    if(state.uploading||state.importing)advice=["Loading the model…"];
+    else if(activeStatuses.has(status))advice=[status==='waiting_for_gpu'?"Waiting for the GPU.":""];
+    else if(!$('run-solver').disabled&&missingFolder)advice=["Choose an output folder first.","outputs","Choose folder"];
+    else if(!blocked)advice=["The mesh is ready to run."];
+    else if(modelTools?.isInteracting())advice=["Finish moving the model."];
+    else if(!state.modelId)advice=["Load a model or open a study."];
     else if(reason)advice=[reason];
-    else if(stale)advice=["Settings changed. Build a new mesh before running.","mesh","Review mesh"];
-    else if(gpuFit(job)===false)advice=["Mesh exceeds the selected GPU budget. Check cell size, levels and memory target.","mesh","Adjust budget"];
-    else if(job?.actual?.run_blocked_by_mesh_quality||job?.actual?.quality?.runnable===false&&status==='mesh_ready'&&!state.outputStorageBlocked)advice=["Review the geometry and mesh quality warnings.","mesh","Inspect mesh"];
-    else if(state.outputStorageBlocked)advice=["The selected outputs exceed available storage. Reduce frequency or change the output location."];
-    else if(!state.jobId||status!=='mesh_ready')advice=[(status?"Last job · "+status.replaceAll('_',' ')+". ":"")+"Create a mesh for the next run.","mesh","Mesh settings"];
-    else advice=["Check the active solver and mesh warnings."];
+    else if(stale)advice=["The set-up has changed. It needs a new mesh."];
+    else if(gpuFit(job)===false)advice=["This mesh is above the GPU memory limit.","mesh","Change mesh"];
+    else if(state.jobId&&state.refusedJobId===state.jobId&&status==='mesh_ready')advice=["The run was refused; the message is above the view. Create the mesh again or change the set-up."];
+    else if(job?.actual?.run_blocked_by_geometry&&!job.actual.run_blocked_by_mesh_quality&&status==='mesh_ready')advice=["The surface of the model is open or its faces disagree. Repair the model, or allow it under Surface handling.","model","Surface handling"];
+    else if(job?.actual?.run_blocked_by_mesh_quality||job?.actual?.quality?.runnable===false&&status==='mesh_ready'&&!state.outputStorageBlocked)advice=["The mesh check found a problem. See Mesh details above the view.","mesh","Change mesh"];
+    else if(state.outputStorageBlocked)advice=["The saved files do not fit on the disk.","outputs","Change files"];
+    else if(!state.jobId||status!=='mesh_ready')advice=[status==='completed'?"The run is complete. A new run starts from a new mesh.":status==='failed'||status==='mesh_failed'?"The last job failed. See the log above the view.":""];
+    else advice=["Check the solver and the mesh details."];
     const value=(id,unit="")=>$(id).value?$(id).value+unit:"—";
     const current=!stale&&state.jobId&&job;
     const memory=current?(job.actual?.memory_gb??(job.estimate?.measured===false?null:job.estimate?.memory_gb)):null;
@@ -198,18 +201,35 @@
       Steps:value("steps"),"Cut planes":state.cuts.length?String(state.cuts.length):"Default midplanes",
       Cells:current?fmt(job.actual?.cells??job.estimate?.cells):"—",
       [current&&finite(job.actual?.memory_gb)?"Memory":"Estimated memory"]:finite(memory)?fmt(memory)+" GB":"—",
-      ...(!solverChoice()?.octree?{"GPU budget":finite(budget)?fmt(budget)+" GB":"Unknown"}:{})
+      ...(!solverChoice()?.octree?{"GPU memory limit":finite(budget)?fmt(budget)+" GB":"Unknown"}:{})
     };
     return {checked:new Date().toISOString(),ready:!blocked,notes:advice[0],step:advice[1],action:advice[2],
       fields,settings:config,jobStatus:status||null,meshOutdated:Boolean(stale)};
   }
+  // One line per closed section, so the whole set-up can be read without opening anything.
+  function summaries(){
+    const value=id=>$(id).value,picked=id=>$(id).selectedOptions[0]?.textContent.trim()||'',choice=solverChoice(),beta=Number(value('flow-beta'));
+    const thermal=choice?.thermal,folder=$('output-folder')?.value.trim(),planes=state.cuts.length;
+    const text={
+      model:state.originalFile?.name||(state.modelId?value('study-name'):'No model'),
+      flow:`${thermal?'Mach '+value('flow-mach'):value('velocity')+' m/s'} · α ${value('flow-alpha')||0}°${beta?` · β ${beta}°`:''}`,
+      domain:`${picked('boundary')} · ${['upstream','downstream','lateral','height'].map(value).join(' / ')} m`,
+      mesh:`${choice?.gpu&&value('mesh-sizing')==='vram'?`Fit in ${value('target-vram')} % of the GPU memory`:value('surface-dx')+' m'} · ${value('levels')} level${value('levels')==='1'?'':'s'}`,
+      run:`${fmt(value('steps'))} steps · ${planes?planes+' plane'+(planes===1?'':'s'):'midplanes'}`,
+      outputs:folder?`${picked('output-profile')} · ${folder.split(/[\\/]/).filter(Boolean).at(-1)}`:'No folder chosen'};
+    for(const [name,line] of Object.entries(text)){const node=$('summary-'+name);if(node&&node.textContent!==line){node.textContent=line;node.title=line;}}
+    // The mesh figures appear with the first figure; the fit colours the memory.
+    for(const id of ['metric-triangles','metric-cells','metric-memory','metric-budget'])$(id).parentElement.hidden=$(id).textContent==='—'||(id==='metric-budget'&&$('metric-cells').textContent==='—');
+    $('metric-memory-item').title=$('metric-fit').textContent;$('metric-memory-item').classList.toggle('over',$('metric-fit').dataset.fit==='bad');
+  }
   function showReview(){
-    reviewFrame=null;
+    reviewFrame=null;summaries();
     const r=runReview(),status=$('case-status'),next=$('case-action');
     status.dataset.ready=String(r.ready);
     if(status.textContent!==r.notes)status.textContent=r.notes;
+    status.parentElement.hidden=!r.notes&&!r.step;
     next.hidden=!r.step;
-    if(r.step){next.textContent=r.action;next.onclick=()=>window.LudwigAeroLayout?.selectParameters(r.step,r.step==="run"?"output-folder":undefined);}
+    if(r.step){next.textContent=r.action;next.onclick=()=>window.LudwigAeroLayout?.selectParameters(r.step,{outputs:"output-folder",model:"geometry-handling"}[r.step]||"surface-dx");}
     const box=$('case-summary');box.textContent='';
     let count=0;
     for(const key of new Set([...Object.keys(r.fields),...Object.keys(pinnedSetup?.fields||{})])){
@@ -221,12 +241,11 @@
       }
       box.append(cell);
     }
-    $('case-pin').textContent=pinnedSetup?'Replace pin':'Pin setup';
+    $('case-pin').textContent=pinnedSetup?'Pin this one instead':'Pin set-up';
     $('case-clear').hidden=!pinnedSetup;
-    $('case-diff').textContent=pinnedSetup?count+(count===1?' displayed value changed since ':' displayed values changed since ')+new Date(pinnedSetup.checked).toLocaleTimeString()+
-      (JSON.stringify(r.settings)!==JSON.stringify(pinnedSetup.settings)?'. Full case settings differ.':''):'';
+    $('case-diff').textContent=pinnedSetup?count+(count===1?' value has':' values have')+' changed since '+new Date(pinnedSetup.checked).toLocaleTimeString()+
+      (!count&&JSON.stringify(r.settings)!==JSON.stringify(pinnedSetup.settings)?', but settings not listed here differ.':'.'):'Pin a set-up to see what you change after it.';
   }
-  $('review-case-link').onclick=()=>{window.LudwigAeroLayout?.selectParameters('run');$('case-review').scrollIntoView({block:'nearest'});};
   $('case-pin').onclick=()=>{pinnedSetup=JSON.parse(JSON.stringify(runReview()));showReview();};
   $('case-clear').onclick=()=>{pinnedSetup=null;showReview();};
   $('case-report').onclick=()=>{
@@ -240,36 +259,46 @@
   }
   document.addEventListener("change",scheduleReview);
   document.addEventListener("input",scheduleReview);
-  function openStudyLink(){if(window.location?.hash==="#study")window.LudwigAeroLayout?.selectParameters('study');}
+  // The start page links here with #study. The study it names comes before the case of the last visit.
+  let studyLinked=window.location?.hash==="#study";
+  function openStudyLink(){
+    if(window.location?.hash!=="#study")return;
+    window.history?.replaceState?.(null,"",window.location.pathname+window.location.search);
+    window.LudwigAeroStudies?.openLinked();
+  }
   window.addEventListener('hashchange',openStudyLink);
   window.addEventListener('load',openStudyLink);
   function updateActions() {
     scheduleReview();
     const requestedEdge=Number($('surface-triangle-max-edge-mm')?.value)/1000,builtEdge=Number(state.activeConfig?.surface_triangle_max_edge_m)||0;
     state.surfaceRefinementPending=Boolean(state.jobId&&state.activeConfig?.solver!=='q19_octree'&&requestedEdge>0&&Math.abs(requestedEdge-builtEdge)>1e-10*Math.max(1,requestedEdge,builtEdge));
-    if($('mesh-visibility')){$('mesh-visibility').setAttribute('aria-pressed',String(state.meshVisible!==false));$('mesh-visibility').textContent=state.meshVisible===false?'Show mesh':'Hide mesh';}
     $('model-file').disabled=state.importing||state.uploading;
     $('build-mesh').disabled=state.importing||state.uploading||!validSettings()||activeStatuses.has(state.job?.status)||Boolean($('solver').selectedOptions[0]?.disabled);
     $('run-solver').disabled=!canRun()||state.uploading;
     $('cancel-job').disabled=!state.jobId||!activeStatuses.has(state.job?.status);
     const meshing=['meshing','sizing','mesh_sizing'].includes(state.job?.status);
     $('build-mesh').textContent=meshing?'Creating mesh…':'Create mesh';
-    $('build-mesh').classList.toggle('is-working',meshing);
+    // One button at a time: cancel what is active, run a mesh that is current, else create the mesh.
+    // A mesh that cannot be run, or was refused, leaves Create mesh in place.
+    const jobActive=activeStatuses.has(state.job?.status),mayRun=canRun()||state.outputStorageBlocked||Boolean(modelTools?.isInteracting())||!validSettings();
+    const runNext=!jobActive&&state.job?.status==='mesh_ready'&&!state.draftDirty&&!state.surfaceRefinementPending&&mayRun&&state.refusedJobId!==state.jobId;
+    $('cancel-job').hidden=!jobActive||!state.jobId;$('run-solver').hidden=!runNext;$('build-mesh').hidden=runNext||!$('cancel-job').hidden;
+    $('run-progress').hidden=!jobActive;
     if($('model-widget'))$('model-widget').disabled=state.importing||state.uploading||activeStatuses.has(state.job?.status)||!state.modelId||Boolean(state.importedResults);
     updateModelAppearance();
-    window.LudwigAeroLayout?.syncModelControls?.();updateResultsAvailability();
-    const jobActive=activeStatuses.has(state.job?.status);if(modelTools&&state.modelToolJobActive!==jobActive){state.modelToolJobActive=jobActive;queueRender();}
+    window.LudwigAeroLayout?.syncModelControls?.();updateResultViewStatus();
+    if(modelTools&&state.modelToolJobActive!==jobActive){state.modelToolJobActive=jobActive;queueRender();}
   }
   function clearMeshProposal(){state.meshProposal=null;if($('mesh-proposal-apply'))$('mesh-proposal-apply').hidden=true;if($('mesh-proposal-note'))$('mesh-proposal-note').hidden=true;}
   function invalidateMesh() {
     clearMeshProposal();
     if(state.resumePending){
       state.resumeDraftEdited=true;state.draftDirty=true;
-      progress('Your draft changed while the saved case is loading. Its result will remain available.','Draft changed');
+      progress('The set-up changed while the saved case is loading. Its results stay available.','Set-up changed');
       updateActions();queueRender();return;
     }
     if(activeStatuses.has(state.job?.status)){
-      state.draftDirty=true;progress('The current job continues. Your changed settings need a new mesh.','Draft changed');
+      state.draftDirty=true;progress('The current job continues. The changed settings need a new mesh.','Set-up changed');
       updateActions();queueRender();return;
     }
     const hasFields=Boolean(state.surface||state.importedResults||state.job?.artifacts?.surface_latest||state.job?.artifacts?.cuts?.length);
@@ -278,7 +307,7 @@
       // Keep field data, authoritative placement and the case link until the
       // user explicitly creates another mesh or opens another study.
       state.draftDirty=true;state.mode='geometry';syncViewButtons();
-      progress('Setup edited. The saved run and loaded fields remain available under Results; build a new mesh to apply these changes.','Draft changed');
+      progress('The set-up has changed. The results of the saved run stay in view; create a new mesh to apply the changes.','Set-up changed');
       updateBudgetGuard(null,false);updateActions();queueRender();return;
     }
     if(state.jobId){state.jobId=null;state.job=null;state.amr=null;state.amrUrl=null;state.surface=null;state.lastSurfaceKey=null;state.cutRenderKey=null;state.activeConfig=null;state.draftDirty=false;
@@ -286,7 +315,7 @@
       clearPersistedJob();clearTimeout(state.pollTimer);
       $('metric-cells').textContent='—';$('metric-memory').textContent='—';$('metric-fit').textContent='Create a mesh';
       $('mesh-details').hidden=true;progress('Settings changed. Create the mesh again before running.','Needs a new mesh');
-      $('job-progress').value=0;$('artifact-links').replaceChildren();$('cut-image').hidden=true;}
+      $('job-progress').value=0;$('cut-image').hidden=true;}
     updateBudgetGuard(state.job,false);updateActions();queueRender();
   }
 
@@ -396,8 +425,7 @@
       if(state.modelId!==modelId)return;
       state.source=source;state.sourceBounds=boundsOf(source);
       await restoreOriginalSource(modelId);
-      if(state.camera)state.camera._aeroFit=false;
-      queueRender();
+      refitCamera();queueRender();
     }catch(error){console.warn('Stored model preview unavailable:',error);}
   }
   async function restoreOriginalSource(modelId) {
@@ -487,7 +515,7 @@
     if(!['stl','obj','glb'].includes(ext)){message('Choose an STL, OBJ, or GLB model.',true);return;}
     state.importing=true;state.modelId=null;state.source=null;state.originalFile=file;state.sourceAssetModelId=null;state.studyResults=null;
     if($('study-results')){$('study-results').replaceChildren();$('study-results').hidden=true;}
-    invalidateMesh();updateActions();
+    state.keepCamera=false;invalidateMesh();updateActions();
     message(`Loading ${file.name}…`);
     let imported=null;
     try {
@@ -499,11 +527,12 @@
       state.importing=false;state.uploading=true;message(`Uploading ${fmt(nTri)} triangles…`);updateActions();
       const response=await api('/api/aero/models',{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Model-Name':encodeURIComponent(file.name)},body:binaryStl(triangles)});
       state.modelId=response.model_id;
+      if($('study-name').value.trim()==='Aero study')$('study-name').value=file.name.replace(/\.[^.]+$/,'');   // a study without a name takes the model's
       state.sourceModelId=state.modelId;state.sourceAssetModelId=state.modelId;state.sourceAssetFile=file;
       if(file.size<=50_000_084)try{await api(`/api/aero/models/${state.modelId}/source?name=${encodeURIComponent(file.name)}`,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:await file.arrayBuffer()});}catch(error){console.warn('Original asset could not be retained:',error);}
       showGeometryAudit(response.geometry_audit);
       message(`${file.name} · ${fmt(response.triangles||nTri)} triangles · ready for a mesh.`);
-    }catch(error){state.modelId=null;message(`Could not load model: ${error.message}`,true);}
+    }catch(error){state.modelId=null;state.originalFile=null;message(`Could not load model: ${error.message}`,true);}
     finally{
       for(const mesh of imported?.meshes?.slice().reverse()||[])mesh.dispose(false,true);
       for(const node of imported?.transformNodes?.slice().reverse()||[])node.dispose();
@@ -544,7 +573,7 @@
     const material=keep(new BABYLON.StandardMaterial('model-material',state.scene));
     material.backFaceCulling=false;material.twoSidedLighting=true;
     material.diffuseColor=values?BABYLON.Color3.White():new BABYLON.Color3(.78,.84,.82);
-    material.specularColor=new BABYLON.Color3(.18,.22,.24);
+    material.specularColor=new BABYLON.Color3(.06,.07,.08);
     // Scalar colours must stay readable on both sides, independent of the
     // model normals and scene lighting. A dark emissive multiplier previously
     // reduced the colour map to about one fifth of its intended brightness.
@@ -558,13 +587,19 @@
       i=Math.min(colorStops.length-2,Math.floor(t)),f=t-i;
     return colorStops[i].map((n,k)=>(n*(1-f)+colorStops[i+1][k]*f)/255);
   }
-  function scalarRange(values,mode='contrast') {
+  // plane: most of a plane is undisturbed flow, which would squeeze the colours to a hair around it. The contrast limits
+  // are those of the disturbed part: what differs from the middle value by more than 2 % of the spread without its
+  // outer 0.1 % (single spikes must not decide). The undisturbed value always stays inside the limits.
+  function scalarRange(values,mode='contrast',{plane=false}={}) {
     const sorted=[],stride=Math.max(1,Math.ceil(values.length/50000));let actualLo=Infinity,actualHi=-Infinity;
     for(let i=0;i<values.length;i++)if(Number.isFinite(values[i])){actualLo=Math.min(actualLo,values[i]);actualHi=Math.max(actualHi,values[i]);if(i%stride===0)sorted.push(values[i]);}
     if(!sorted.length&&Number.isFinite(actualLo))sorted.push(actualLo,actualHi);
     sorted.sort((a,b)=>a-b);
     if(!sorted.length)return null;
-    const lo=sorted[Math.floor(.02*(sorted.length-1))],hi=sorted[Math.ceil(.98*(sorted.length-1))];
+    const at=(list,share)=>list[Math.round(share*(list.length-1))],middle=at(sorted,.5),spread=at(sorted,.999)-at(sorted,.001);
+    const part=plane&&mode!=='full'?sorted.filter(value=>Math.abs(value-middle)>.02*spread):[],used=part.length>=100?part:sorted;
+    let lo=used[Math.floor(.02*(used.length-1))],hi=used[Math.ceil(.98*(used.length-1))];
+    if(used===part){lo=Math.min(lo,middle);hi=Math.max(hi,middle);}
     return {lo:mode==='full'||lo===hi?actualLo:lo,hi:mode==='full'||lo===hi?actualHi:hi,actualLo,actualHi,mode};
   }
   function domainBounds(body) {
@@ -581,8 +616,10 @@
   function projectAxisLabels(){
     if(!state.camera||!state.engine)return;const canvas=$('viewer'),width=canvas.clientWidth,height=canvas.clientHeight;if(!width||!height)return;
     const viewport=state.camera.viewport.toGlobal(width,height),transform=state.scene.getTransformMatrix();
-    for(const label of state.labels)if(label.node){const p=BABYLON.Vector3.Project(v3(...label.point),BABYLON.Matrix.IdentityReadOnly,transform,viewport);label.node.hidden=p.z<0||p.z>1||p.x<0||p.x>width||p.y<0||p.y>height;label.node.style.left=p.x+'px';label.node.style.top=p.y+'px';}
-
+    const placed=[];   // a label that would cover another one is left out until there is room
+    for(const label of state.labels)if(label.node){const p=BABYLON.Vector3.Project(v3(...label.point),BABYLON.Matrix.IdentityReadOnly,transform,viewport),half=6+3.2*label.text.length;
+      const covered=placed.some(([x,y,w])=>Math.abs(p.x-x)<half+w&&Math.abs(p.y-y)<19);if(!covered)placed.push([p.x,p.y,half]);
+      label.node.hidden=covered||p.z<0||p.z>1||p.x<0||p.x>width||p.y<0||p.y>height;label.node.style.left=p.x+'px';label.node.style.top=p.y+'px';}
   }
   function updateFilePaths(){
     const parent=$('scene-info')?.parentElement;if(!parent)return;
@@ -865,6 +902,8 @@
     camera._aeroFit=true;camera.getViewMatrix(true);
   }
   function installViewerGestures(canvas,scene,camera) {
+    canvas.addEventListener('wheel',()=>{state.keepCamera=true;},{passive:true});
+    canvas.addEventListener('pointermove',event=>{if(event.buttons&&!inspector?.isDragging()&&!modelTools?.isInteracting())state.keepCamera=true;},true);
     let left=null,pan=null;
     const coordinates=event=>{const rect=canvas.getBoundingClientRect();return {x:(event.clientX-rect.left)*canvas.clientWidth/rect.width,y:(event.clientY-rect.top)*canvas.clientHeight/rect.height};};
     const isModel=mesh=>(mesh.name==='model'||modelTools?.isModelMesh(mesh))&&mesh.isPickable&&mesh.isEnabled()&&mesh.isVisible;
@@ -1004,14 +1043,15 @@
     if(state.mode==='mesh'&&state.meshVisible!==false)drawAmr();
     if(!state.reportPresentation)inspector?.draw();
     const units=surface?.field_units?.[field]||surface?.units?.[field]||'';
-    $('surface-range').textContent=range?`${imported?field+(units?` [${units}]`:'')+' · ':''}${fmt(range.lo)} to ${fmt(range.hi)}`:'';
+    $('surface-range').textContent=range?`${imported?field+(units?` [${units}]`:'')+' · ':''}${shortNumber(range.lo,range)} to ${shortNumber(range.hi,range)}`:'';
     if(window.LudwigPalettes)document.documentElement.style.setProperty('--result-ramp',window.LudwigPalettes.gradient(palette,range?.lo,range?.hi));
     referenceTools?.syncRange(range);
     const legend=$('surface-colour-legend');if(legend){legend.hidden=!range;if(range){
       const quantity=field==='cp'?'Pressure coefficient Cp':field==='shear'?'Shear stress':field.charAt(0).toUpperCase()+field.slice(1),unit=units||(field==='pressure'||field==='shear'?'Pa':'');
-      $('surface-legend-title').textContent=`${quantity}${unit?` [${unit}]`:''} · ${range.mode==='manual'?'manual limits':range.mode==='full'?'full data range':'high contrast (2–98%)'}`;
-      $('surface-legend-low').textContent=Number(range.lo).toPrecision(4);$('surface-legend-high').textContent=Number(range.hi).toPrecision(4);
-      legend.title=`Actual data minimum ${Number(range.actualLo).toPrecision(6)}, maximum ${Number(range.actualHi).toPrecision(6)}. ${range.mode==='manual'?'Manual colour limits; use Results > Field scale limits > Automatic to restore automatic limits.':range.mode==='full'?'All values use the full colour scale.':'Values outside the displayed limits use the end colours. Choose Full data range to include every value in the scale.'}`;
+      $('surface-legend-title').textContent=`${quantity}${unit&&unit!=='1'?`, ${unit}`:''}`;
+      $('surface-legend-title').title=range.mode==='manual'?'Limits set by hand':range.mode==='full'?'Full range of the data':'High contrast: the lowest and highest 2 % are cut off';
+      $('surface-legend-low').textContent=shortNumber(range.lo,range);$('surface-legend-high').textContent=shortNumber(range.hi,range);rampOf(legend,range);
+      legend.title=`Actual data minimum ${Number(range.actualLo).toPrecision(6)}, maximum ${Number(range.actualHi).toPrecision(6)}. ${range.mode==='manual'?'These limits were set by hand; View options, Colours, Automatic brings the automatic ones back.':range.mode==='full'?'All values use the full colour scale.':'Values outside the displayed limits use the end colours. Choose Full data range to include every value in the scale.'}`;
     }}
     const noSurface=state.mode==='surface'&&!range;
     state.viewNotice=wallSamples&&range?`${surface.count.toLocaleString()} native wall-cell/facet samples displayed as ${state.scalarMeshCache?.samples?.patchTriangles?.toLocaleString()||'fine'} LBM link patch triangles. Neutral gray shows geometry without a native pressure sample; gray is not a field value. Patches overlap at the local cell scale and are not physical integration areas. ${surface.geometry.ambiguous?surface.geometry.ambiguous.toLocaleString()+' grazing/ambiguous sides are shown two-sided.':''}`:imported?(noSurface?'Choose an available imported surface field or enable Section for volume fields.':''):!source?'Load a geometry file to place a model in this domain.':noSurface?(values&&!hasPlacement?'Surface field is waiting for the solver mesh placement.':'Surface pressure appears when the solver exports its first field.'):'';
@@ -1019,8 +1059,11 @@
     $('viewer-note').textContent=state.amr?'Solver placement and snapped domain · drag to orbit · right drag to pan · wheel to zoom':
       'Domain preview · +X prescribed flow · build for the snapped lattice · drag to orbit';
     updateLabels();updateResultViewStatus();window.LudwigAeroLayout?.refreshNotices();
-    if(state.pendingStudyCamera&&state.camera&&source){const saved=state.pendingStudyCamera;state.pendingStudyCamera=null;state.camera.setTarget(new BABYLON.Vector3(...saved.target));state.camera.alpha=saved.alpha;state.camera.beta=saved.beta;state.camera.radius=saved.radius;state.camera._aeroFit=true;}
-    else if(!state.camera?.target||!state.camera._aeroFit){fitDisplayedDomain();state.camera._aeroFit=true;}
+    if(state.pendingStudyCamera&&state.camera&&source){const saved=state.pendingStudyCamera;state.pendingStudyCamera=null;state.keepCamera=true;state.camera.setTarget(new BABYLON.Vector3(...saved.target));state.camera.alpha=saved.alpha;state.camera.beta=saved.beta;state.camera.radius=saved.radius;state.camera._aeroFit=true;}
+    else if(!state.camera?.target||!state.camera._aeroFit){
+      // A new mesh is shown around the model; everything else starts with the whole domain.
+      if((state.amr||state.mode==='surface')&&frame.body)fit(frame.body);else fitDisplayedDomain();
+      state.camera._aeroFit=true;}
     const serial=state.viewRenderSerial||0;
     state.scene.onAfterRenderObservable.addOnce(()=>{
       if(serial!==(state.viewRenderSerial||0))return;
@@ -1036,12 +1079,12 @@
     state.importedResults=active;state.importedSurface=surface;state.importedResultsReference=null;
     if(state.inspector){state.inspector.data=null;state.inspector.key=null;state.inspector.error='';if(!surface){state.inspector.enabled=true;state.inspector.field=['velocity','pressure','density','u','v','w','vorticity','mach','temperature'].includes(state.importedField)?state.importedField:'mesh';if(!dataset.volume&&dataset.cuts?.length){state.inspector.axis=dataset.cuts[0].axis;state.inspector.position=dataset.cuts[0].position;}}}
     state.mode=surface?(Object.keys(surface.fields||{}).length?'surface':'geometry'):'mesh';syncViewButtons();if(state.camera)state.camera._aeroFit=false;
-    inspector?.levelControls();updateResultsAvailability();queueRender();
+    inspector?.levelControls();updateResultViewStatus();queueRender();
   }
   function clearImportedResults(render=true) {
     state.importedResults=null;state.importedSurface=null;state.importedResultsReference=null;
     if(state.inspector){state.inspector.data=null;state.inspector.key=null;state.inspector.error='';}
-    if($('results-source'))$('results-source').value='simulation';inspector?.levelControls();updateResultsAvailability();if(render)queueRender();
+    if($('results-source'))$('results-source').value='simulation';inspector?.levelControls();updateResultViewStatus();if(render)queueRender();
   }
   function setImportedField(field) {
     state.importedField=field;if(!state.importedResults)return;
@@ -1064,7 +1107,7 @@
       if(camera.inputs.attached.pointers)camera.inputs.attached.pointers.buttons=[0];
       if(camera.movement){camera.movement.panInertia=0;camera.movement.rotationInertia=0;camera.movement.zoomInertia=0;}
       installViewerGestures(canvas,scene,camera);
-      const light=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(.2,1,.3),scene);light.intensity=1.1;
+      const light=new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(.2,1,.3),scene);light.intensity=.8;light.groundColor=new BABYLON.Color3(.32,.36,.4);
       const key=new BABYLON.DirectionalLight('key',new BABYLON.Vector3(-.5,-.8,.4),scene);key.intensity=.55;
       state.engine=engine;state.scene=scene;state.camera=camera;
       initModelTools();
@@ -1107,8 +1150,8 @@
       const data=await response.json();
       if(state.jobId!==job.job_id)return;
       if(!Array.isArray(data?.domain_size)||!Array.isArray(data?.levels))throw new Error('Invalid AMR artifact.');
-      state.amr=data;state.amrUrl=url;if(state.camera)state.camera._aeroFit=false;
-      inspector?.levelControls();
+      state.amr=data;state.amrUrl=url;refitCamera();
+      inspector?.levelControls();if(state.mode==='mesh')inspector?.showSlice();
       queueRender();
     }catch(error){progress(`Lattice built, but its 3D artifact could not be displayed: ${error.message}`,job.status);}
   }
@@ -1135,7 +1178,7 @@
   function syncSurfaceQuantities(surface){
     const select=$('surface-field');for(const option of select.options)option.disabled=!(surface?.fields?.[option.value]??surface?.[option.value]);
     if(select.selectedOptions[0]?.disabled)select.value=surface?.cp?'cp':'pressure';
-    const description=$('surface-sampling-note');if(description)description.textContent=surface?.representation==='wall_samples'?`Native LBM link patch mesh · ${surface.count.toLocaleString()} local samples, two display triangles each. Each colour is its own fluid-cell pressure. Neutral gray is geometry without a sample, not an interpolated value. Patches overlap within the local cell's circumradius; their areas are not physical integration weights. Shear is available only in facet averages.`:'Facet averages use the original geometry faces. Choose native wall samples when the solver has exported them to see detail within each face.';
+    const description=$('surface-sampling-note');if(description)description.textContent=surface?.representation==='wall_samples'?`${surface.count.toLocaleString()} samples, each with the value of the cell at the wall. Grey marks geometry without a sample. Wall shear is shown as triangle averages only.`:'Averages over the triangles of the model. Wall samples show more detail when the solver saved them.';
   }
   async function maybeLoadSurface(job,force=false) {
     if(!force&&(state.liveResults===false||state.surfaceFollowLive===false))return;
@@ -1144,20 +1187,9 @@
     if(!url||(!force&&state.lastSurfaceKey===key)||(!force&&job.status!=='completed'&&Date.now()-state.lastSurfaceAt<8000))return;
     state.lastSurfaceAt=Date.now();
     try{
-      state.renderIdentity=null;const data=await readSurfaceRecord({...record,step});if(state.jobId!==job.job_id)return;data.step=step;state.surface=data;syncSurfaceQuantities(data);state.surfaceError=null;state.lastSurfaceKey=key;if(state.autoSurfaceDisplay){state.mode='surface';syncViewButtons();state.autoSurfaceDisplay=false;}
-      updateResultsAvailability();if(state.mode==='surface')queueRender();
-    }catch(error){state.surfaceError=error.message;updateResultViewStatus();if($('results-availability-summary'))$('results-availability-summary').textContent=`Surface could not be refreshed: ${error.message}${state.surface?'. The previously loaded surface is retained.':''}`;console.warn('Surface field unavailable:',error);}
-  }
-  function addArtifactLink(parent,label,url) {
-    const safe=apiUrl(url);if(!safe)return;
-    const a=document.createElement('a');a.href=safe;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label;parent.appendChild(a);
-  }
-  function renderArtifacts(job) {
-    const holder=$('artifact-links');holder.replaceChildren();const a=job?.artifacts||{};
-    addArtifactLink(holder,'Solver STL',a.model);addArtifactLink(holder,'AMR mesh',a.amr);
-    addArtifactLink(holder,'Case summary',a.summary);addArtifactLink(holder,'Latest surface',a.surface_latest);
-    const lastCut=Array.isArray(a.cuts)?a.cuts.at(-1):null;
-    addArtifactLink(holder,'Latest cut data',lastCut?.url);
+      state.renderIdentity=null;const data=await readSurfaceRecord({...record,step});if(state.jobId!==job.job_id)return;data.step=step;state.surface=data;syncSurfaceQuantities(data);state.surfaceError=null;state.lastSurfaceKey=key;if(state.autoSurfaceDisplay){showSurfaceFirst();state.autoSurfaceDisplay=false;}
+      updateResultViewStatus();if(state.mode==='surface')queueRender();
+    }catch(error){state.surfaceError=error.message;updateResultViewStatus();console.warn('Surface field unavailable:',error);}
   }
   function cutOptions(job) {
     const cuts=Array.isArray(job?.artifacts?.cuts)?job.artifacts.cuts:[],select=$('cut-result-select'),prior=state.selectedCut;
@@ -1167,6 +1199,8 @@
       option.textContent=`${String(cut.axis||'?').toUpperCase()} = ${fmt(cut.position)} m · step ${fmt(cut.step)}`;
       select.appendChild(option);
     }
+    if(cuts.length&&!state.selectedCutPlane){   // begin with the plane along the flow, across the span
+      const side=cuts.find(cut=>cut.axis===(groundSolverFrame()?'z':'y'))||cuts[0];state.selectedCutPlane={axis:side.axis,position:Number(side.position)};}
     if(!cuts.length){const o=document.createElement('option');o.textContent='No recorded planes';o.value='';select.appendChild(o);}
     select.disabled=!cuts.length;$('cut-field').disabled=!cuts.length;
     const retained=state.selectedCutRecord&&cuts.findIndex(cut=>(cut.url||cut.json_url||`${cut.axis}:${cut.position}:${cut.step}`)===state.selectedCutRecord);
@@ -1186,7 +1220,7 @@
     const n1=Number(data.n1),n2=Number(data.n2),values=data.values;
     if(!Number.isInteger(n1)||!Number.isInteger(n2)||n1<2||n2<2||n1*n2>2_000_000||!Array.isArray(values)||values.length!==n1*n2)
       throw new Error('Invalid numeric cut dimensions.');
-    const raw=scalarRange(values),range=referenceTools?.range(raw,'recorded',data.field)||raw,canvas=$('cut-canvas');if(!range){canvas.width=n1;canvas.height=n2;canvas.getContext('2d').clearRect(0,0,n1,n2);canvas.hidden=false;$('cut-result-note').textContent='No visible fluid values. Enable the owning AMR levels in Display > AMR levels.';return;}
+    const raw=scalarRange(values,$('surface-range-mode')?.value||'contrast',{plane:true}),range=referenceTools?.range(raw,'recorded',data.field)||raw,canvas=$('cut-canvas');$('cut-scale').hidden=!range;if(!range){canvas.width=n1;canvas.height=n2;canvas.getContext('2d').clearRect(0,0,n1,n2);canvas.hidden=false;$('cut-result-note').textContent='No values to show: the mesh levels of this plane are hidden. Show them in the 3D view under View options, Mesh levels.';return;}
     referenceTools?.syncRange(range,'recorded',data.field);
     canvas.width=n1;canvas.height=n2;const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(n1,n2);
     for(let j=0;j<n2;j++)for(let i=0;i<n1;i++){
@@ -1194,13 +1228,16 @@
       pixels.data[dst]=rgb[0];pixels.data[dst+1]=rgb[1];pixels.data[dst+2]=rgb[2];pixels.data[dst+3]=255;
     }
     ctx.putImageData(pixels,0,0);canvas.hidden=false;applyRecordedCutZoom();
-    $('cut-result-note').textContent=`${String(data.normal_axis||'?').toUpperCase()} = ${fmt(data.normal_coord_m)} m · step ${fmt(data.step)} · ${data.field} (${data.units||'solver units'}) · ${String(data.axis1||'?').toUpperCase()} / ${String(data.axis2||'?').toUpperCase()} · colour range ${fmt(range.lo)} to ${fmt(range.hi)}.`;
+    $('cut-result-note').textContent=`${String(data.normal_axis||'?').toUpperCase()} = ${fmt(data.normal_coord_m)} m · step ${fmt(data.step)} · ${String(data.axis1||'?').toUpperCase()} to the right, ${String(data.axis2||'?').toUpperCase()} up`;
+    $('cut-scale-low').textContent=shortNumber(range.lo,range);$('cut-scale-high').textContent=shortNumber(range.hi,range);
+    rampOf($('cut-scale'),range);
+    $('cut-scale-unit').textContent=`${$('cut-field').selectedOptions?.[0]?.textContent||data.field}${data.units&&data.units!=='1'?`, ${data.units}`:''}`;
   }
   async function renderCut(job=state.job,force=false) {
     if(!force&&state.liveResults===false)return;
     const cuts=Array.isArray(job?.artifacts?.cuts)?job.artifacts.cuts:[],cut=cuts[Number($('cut-result-select').value)],img=$('cut-image'),canvas=$('cut-canvas');
     const hasDisplay=Boolean(state.cutDisplayJobId&&state.cutDisplayJobId===job?.job_id);
-    if(!cut){if(!hasDisplay){img.hidden=true;canvas.hidden=true;}$('cut-result-note').textContent=hasDisplay?'The last loaded recorded plane is retained while the file list refreshes.':'Recorded slices appear here during a run. Plane locations must be chosen before the run.';return;}
+    if(!cut){if(!hasDisplay){img.hidden=true;canvas.hidden=true;$('cut-scale').hidden=true;}$('cut-result-note').textContent=hasDisplay?'The last plane stays in view while the list of files is read again.':'Planes are recorded during a run; their positions are set under Run.';return;}
     const field=$('cut-field').value,json=apiUrl(cut.json_url),key=`${json}:${field}:${cut.step}`;
     if(json){
       if(state.cutRenderKey===key)return;
@@ -1212,14 +1249,14 @@
       }catch(error){console.warn('Numeric cut unavailable:',error);state.cutRenderKey=null;}
     }
     const png=cut.png_urls||{},url=apiUrl(png[field]||png.velocity||png.pressure);
-    if(url){canvas.hidden=true;img.src=url;img.hidden=false;state.cutDisplayJobId=job.job_id;applyRecordedCutZoom();$('cut-result-note').textContent=`${String(cut.axis).toUpperCase()} = ${fmt(cut.position)} m · step ${fmt(cut.step)} · solver image.`;}
-    else{if(!hasDisplay){img.hidden=true;canvas.hidden=true;}$('cut-result-note').textContent=`${String(cut.axis).toUpperCase()} = ${fmt(cut.position)} m · step ${fmt(cut.step)}. ${hasDisplay?'The last loaded plane is retained because the new field is unavailable.':'Download its native numeric slice above.'}`;}
+    if(url){canvas.hidden=true;$('cut-scale').hidden=true;img.src=url;img.hidden=false;state.cutDisplayJobId=job.job_id;applyRecordedCutZoom();$('cut-result-note').textContent=`${String(cut.axis).toUpperCase()} = ${fmt(cut.position)} m · step ${fmt(cut.step)} · solver image.`;}
+    else{if(!hasDisplay){img.hidden=true;canvas.hidden=true;$('cut-scale').hidden=true;}$('cut-result-note').textContent=`${String(cut.axis).toUpperCase()} = ${fmt(cut.position)} m · step ${fmt(cut.step)}. ${hasDisplay?'This quantity is not available; the last one stays in view.':'Its data file is under Loads and files.'}`;}
   }
   function renderMeshDetails(job) {
     const actual=job?.actual,node=$('mesh-details'),dims=actual?.domain_size_m;
     if(!actual||!Array.isArray(dims)||dims.length!==3){node.hidden=true;return;}
     const dimension=value=>Number(value).toLocaleString(undefined,{maximumSignificantDigits:4});
-    const lines=[`Built domain ${dims.map(dimension).join(' × ')} m.`],requested=job?.estimate?.domain_size_m;
+    const lines=[`Domain ${dims.map(dimension).join(' × ')} m.`],requested=job?.estimate?.domain_size_m;
     const adjustment=job?.case?.domain_adjustment||job?.estimate?.domain_adjustment;
     if(adjustment?.expanded){lines.push(adjustment.message||'Free-air domain expanded automatically.');if(Array.isArray(adjustment.requested_size_m))lines.push(`Original envelope ${adjustment.requested_size_m.map(dimension).join(' × ')} m.`);}
     if(finite(job?.case?.target_vram_gb))lines.push(`VRAM target ${Number(job.case.target_vram_gb).toFixed(2)} GB; selected finest cell size ${dimension(job.case.surface_dx)} m; estimated run allocation ${Number(actual.memory_gb).toFixed(2)} GB.`);
@@ -1247,7 +1284,7 @@
       lines.push(`Octree: ${fmt(o.fluid_cells_total)} fluid cells in ${fmt(o.stored_slots)} stored slots; weighted work ${Number(o.work_W).toExponential(2)}; bands ${o.band_fine}/${o.band}${Number(o.wake_length)>0?`; wake ${o.wake_length} body lengths at level ${o.wake_level}`:''}. ${fmt(r.wall_cells)} wall cells, ${fmt(r.cut_links)} cut links; unreached surface ${(100*Number(r.unreached_triangle_area_fraction||0)).toFixed(1)} %. RAM ${Number(actual.memory_gb).toFixed(2)} GB; no GPU is used.`);
       if(Number(r.leak_cells)>0){warning=true;lines.push(`${fmt(r.leak_cells)} fluid cells lie inside the surface by the parity check: the STL is open or self-intersecting there. Inspect the model before trusting the mesh.`);}
     }
-    node.textContent=lines.join(' ');node.classList.toggle('warning',warning);node.hidden=false;window.LudwigAeroLayout?.refreshNotices();
+    node.textContent=lines.join('\n');node.classList.toggle('warning',warning);node.hidden=false;window.LudwigAeroLayout?.refreshNotices();
   }
   function renderJob(job) {
     state.job=job;const status=String(job.status||'unknown'),estimate=job.estimate||{},actual=job.actual||{},progressInfo=job.progress||{};
@@ -1262,27 +1299,27 @@
     $('metric-cells').textContent=fmt(actual.cells??estimate.cells);
     const memory=actual.memory_gb??estimate.memory_gb,measuring=estimate.measured===false&&!finite(actual.memory_gb);$('metric-memory').textContent=measuring?'Measuring':finite(memory)?`${Number(memory).toFixed(2)} GB`:'—';
     const octreeJob=job?.case?.solver==='q19_octree';
-    const fits=gpuFit(job),fit=octreeJob?'CPU solver · RAM, no GPU':fits===false?'Above GPU budget':fits===true?'Within GPU budget':measuring?'Build measurement pending':'Estimate pending';
-    $('metric-fit').textContent=fit;$('metric-fit').className=octreeJob?'good':fits===false?'bad':fits===true?'good':'';
+    const fits=gpuFit(job),fit=octreeJob?'This solver uses the computer\'s memory, not the GPU':fits===false?'Above the GPU memory limit':fits===true?'Within the GPU memory limit':measuring?'Being measured':'Not known yet';
+    $('metric-fit').textContent=fit;$('metric-fit').dataset.fit=octreeJob||fits===true?'good':fits===false?'bad':'';
     if($('metric-memory-label'))$('metric-memory-label').textContent=octreeJob?'RAM':'VRAM';
     const selectedBudget=selectedGpuBudget(job);$('metric-budget').textContent=octreeJob?'—':finite(selectedBudget)?`${Number(selectedBudget).toFixed(1)} GB`:'Unknown';
-    const draftNote=state.draftDirty?' Draft changed; build again to apply your edits.':'';
+    const draftNote=state.draftDirty?' The set-up has changed; create a new mesh to apply it.':'';
     progress((job.mesh_proposal&&job.run_started_utc?status==='completed'?'Saved solver results available':status.replaceAll('_',' '):job.message||status.replaceAll('_',' '))+draftNote,status.replaceAll('_',' '));
     const meshActive=['meshing','sizing','mesh_sizing'].includes(status),meshProgress=job.mesh_progress||{};
     window.LudwigAeroLayout?.setMeshBuildProgress({active:meshActive,status:meshActive?'creating':status==='mesh_ready'?'ready':(status==='mesh_failed'||status==='cancelled'&&job.cancel_reason==='gpu_budget_exceeded')?'error':'idle',percent:status==='mesh_ready'?100:finite(meshProgress.percent)?Number(meshProgress.percent):null,stage:meshProgress.phase||'Creating mesh',message:meshProgress.detail||job.message||'',log:job.activity_log||[],jobId:job.job_id});
     if(job.mesh_proposal && ['mesh_failed','cancelled'].includes(status) && !job.run_started_utc){if(state.meshProposal!==job.mesh_proposal)showMeshProposal(job.mesh_proposal,job.message||'A different mesh size is required.');}
     const percent=Number(progressInfo.percent);
     if(meshActive){if(finite(meshProgress.percent))$('job-progress').value=Number(meshProgress.percent);else $('job-progress').removeAttribute('value');if($('job-progress-label'))$('job-progress-label').textContent='Creating mesh…';}
-    else{$('job-progress').value=status==='completed'?100:Number.isFinite(percent)?Math.max(0,Math.min(100,percent)):0;if($('job-progress-label'))$('job-progress-label').textContent='Solver progress';}
+    else{$('job-progress').value=status==='completed'?100:Number.isFinite(percent)?Math.max(0,Math.min(100,percent)):0;if($('job-progress-label'))$('job-progress-label').textContent=`Solving${Number.isFinite(percent)&&percent>0?` · ${percent.toFixed(0)} %`:'…'}`;}
     window.LudwigOutputControls?.render(job);renderSolverProgress(job);resultBrowser?.render(job);updateVramTarget(job.estimate?.gpu);
-    renderMeshDetails(job);renderArtifacts(job);cutOptions(job);scheduleOutputEstimate();updateActions();updateBudgetGuard(job);
+    renderMeshDetails(job);cutOptions(job);scheduleOutputEstimate();updateActions();updateBudgetGuard(job);
   }
   async function attachStudyResults(id,{compatible=true}={}){
     if(!jobIdPattern.test(id))return;const modelId=state.modelId;
     const job=await api(`/api/aero/jobs/${encodeURIComponent(id)}`);if(state.modelId!==modelId)return;
     state.jobId=id;state.job=job;state.activeConfig=job.case;state.draftDirty=compatible===false;persistJob(id);
-    state.restoredJobId=id;clearMeshProposal();renderJob(job);await maybeLoadAmr(job);if(job.artifacts?.surface_latest){state.mode='surface';syncViewButtons();await maybeLoadSurface(job,true);}
-    if(compatible===false)progress('Historical results are loaded from the saved run. The editable study differs; create a new mesh to apply its setup.','Historical results');
+    state.restoredJobId=id;clearMeshProposal();renderJob(job);await maybeLoadAmr(job);if(job.artifacts?.surface_latest){showSurfaceFirst();await maybeLoadSurface(job,true);}
+    if(compatible===false)progress('These results come from an earlier set-up of this study. Create a new mesh to run the present one.','Historical results');
     updateActions();queueRender();if(activeStatuses.has(job.status))pollLater(id,2000);
   }
   async function loadLatestResults(force=false){
@@ -1290,14 +1327,17 @@
     const id=state.jobId,job=await api(`/api/aero/jobs/${encodeURIComponent(id)}`);if(state.jobId!==id)return;
     renderJob(job);await maybeLoadAmr(job);if(state.jobId!==id)return;await maybeLoadSurface(job,true);if(state.jobId!==id)return;state.cutRenderKey=null;await renderCut(job,true);queueRender();
   }
+  function readLatest(force=false){
+    return loadLatestResults(force).catch(error=>window.LudwigAeroLayout?.showMessage(`The latest results could not be read: ${error.message}`,{urgent:true,title:'Results'}));
+  }
   async function showSurfaceResults({refresh=false}={}){
     if(state.importedResults&&!state.importedSurface&&state.surface)clearImportedResults(false);
     if(!state.importedResults&&state.jobId&&(refresh||!state.surface))await loadLatestResults(true);
     const surface=state.importedResults?state.importedSurface:state.surface;
     if(!surface){
       updateResultViewStatus();
-      window.LudwigAeroLayout?.showMessage(state.surfaceError?`The surface could not be loaded: ${state.surfaceError}`:'No surface flow field is available for this case yet. Open a completed study with results, or use Read native / VTK results. A mesh by itself contains no pressure field.',{title:'Surface results',urgent:true});
-      window.LudwigAeroLayout?.selectParameters?.('results','results-path');return false;
+      window.LudwigAeroLayout?.showMessage(state.surfaceError?`The surface could not be loaded: ${state.surfaceError}`:'This case has no surface field yet. Run it, open a study with results, or read result files under Loads and files.',{title:'No surface field',urgent:true});
+      return false;
     }
     const fieldSelect=$(state.importedResults?'results-field':'surface-field');
     if(!state.importedResults)syncSurfaceQuantities(surface);
@@ -1308,20 +1348,16 @@
     // have clipped it completely during an earlier inspection; data were still
     // loaded, but the view looked empty with no obvious recovery action.
     if(state.inspector){state.inspector.clip=false;if($('section-clip'))$('section-clip').checked=false;}
-    state.mode='surface';syncViewButtons();selectResultPane('scene');updateResultsAvailability();queueRender();return true;
+    state.mode='surface';syncViewButtons();selectResultPane('scene');queueRender();return true;
   }
-  async function loadCurrentResults(){
-    const button=$('results-load-current');if(button)button.disabled=true;
-    try{
-      if(state.importedSurface)return await showSurfaceResults();
-      if(!state.jobId){window.LudwigAeroLayout?.selectParameters?.('results','results-path');window.LudwigAeroLayout?.showMessage('Open a saved study to restore its linked results, or choose native / VTK files in Read results. No solver run is started by loading results.',{title:'Load saved results'});return;}
-      await loadLatestResults(true);
-      if(state.surface)await showSurfaceResults();
-      else if(state.job?.artifacts?.cuts?.length){selectResultPane('cuts');await renderCut(state.job,true);}
-      else{selectResultPane('case');window.LudwigAeroLayout?.showMessage('This case has no completed surface or recorded-plane field yet. Files and images lists the available outputs and explains which output types were enabled.',{title:'Available results'});}
-    }catch(error){window.LudwigAeroLayout?.showMessage(`Results could not be refreshed: ${error.message}. Previously loaded fields remain available.`,{title:'Load results',urgent:true});}
-    finally{if(button)button.disabled=false;updateResultViewStatus();}
+  // Three digits, and more where the limits of a scale lie close together (291.2 to 292.6 K).
+  function shortNumber(value,range=null){
+    const v=Number(value),spread=range?Math.abs(range.hi-range.lo):0;
+    const digits=v&&spread>0?Math.min(9,Math.max(3,Math.ceil(Math.log10(Math.abs(v)/spread))+2)):3;
+    return String(Number(v.toPrecision(digits))).replace('-','−');
   }
+  // A colour key shows the colours of its own limits: with the signed palette zero is not always in the middle.
+  function rampOf(key,range){key?.style.setProperty('--result-ramp',window.LudwigPalettes?.gradient($('results-palette')?.value||window.LudwigPalettes.get(),range.lo,range.hi)||'');}
   const recordedCutView={zoom:1,pan:[0,0]};
   function applyRecordedCutZoom(){
     for(const id of ['cut-canvas','cut-image']){const node=$(id);if(node?.style)node.style.transform=`translate(${recordedCutView.pan[0]}px, ${recordedCutView.pan[1]}px) scale(${recordedCutView.zoom})`;}
@@ -1346,17 +1382,21 @@
     $('cut-zoom-in')?.addEventListener('click',()=>zoomRecordedCut(1.5));$('cut-zoom-out')?.addEventListener('click',()=>zoomRecordedCut(1/1.5));$('cut-reset-zoom')?.addEventListener('click',reset);
     applyRecordedCutZoom();
   }
+  // The first surface field of a run: shown at once, with the camera on the model instead of the whole domain.
+  function showSurfaceFirst(){state.mode='surface';refitCamera();syncViewButtons();}
+  // New results are shown around the model, unless the camera came with a study or was moved by hand.
+  function refitCamera(){if(state.camera&&!state.keepCamera)state.camera._aeroFit=false;}
   function renderSolverProgress(job){
     const monitor=job.monitoring||{},gpu=monitor.gpu||{},ram=monitor.ram||{},process=ram.solver||{},residual=monitor.residuals||{};
     const metrics={iteration:Number(monitor.iteration??job.progress?.step??0),total_iterations:Number(monitor.total_iterations??job.case?.steps??0),
-      residual:residual.available?residual.values:null,residual_reason:residual.reason,elapsed_s:monitor.wall_s??monitor.elapsed_s,eta_s:null,eta_credible:false,
+      residual:residual.available?residual.values:null,elapsed_s:monitor.wall_s??monitor.elapsed_s,
       gpu_used_gb:gpu.used_gb,gpu_total_gb:gpu.total_gb,gpu_process_gb:gpu.process_used_gb??gpu.recorded_solver_used_gb,gpu_process_source:gpu.process_used_gb==null?'recorded':'live',
       process_ram_gb:process.working_set_gb,process_ram_source:process.source,pid:process.pid,system_ram_used_gb:ram.system_used_gb,system_ram_total_gb:ram.system_total_gb};
     const log=[...(job.activity_log||[])],diagnostics=monitor.diagnostics||{},coefficients=monitor.coefficients||{};
     const details=[...Object.entries(diagnostics).filter(([key,value])=>/rho|min|max|MLUPS/i.test(key)&&Number.isFinite(value)).slice(0,6),...Object.entries(coefficients).slice(0,5)].map(([key,value])=>`${key}=${Number(value).toPrecision(5)}`);
     if(details.length)log.push({message:details.join(' | ')});
     const active=['running','waiting_for_gpu','queued','starting'].includes(job.status),status=active?job.status:['completed','failed'].includes(job.status)?job.status:job.status==='cancelled'&&job.run_started_utc?'cancelled':'idle';
-    window.LudwigAeroLayout?.setSolverProgress?.({active,status,percent:Number(monitor.progress_percent??job.progress?.percent??0),phase:state.restoredJobId===job.job_id?'Saved run':monitor.phase?.label,message:job.run_started_utc&&job.mesh_proposal?.message===job.message?'Saved solver run':monitor.phase?.detail||job.message,metrics,log,jobId:job.job_id,restored:state.restoredJobId===job.job_id});
+    window.LudwigAeroLayout?.setSolverProgress?.({active,status,percent:Number(monitor.progress_percent??job.progress?.percent??0),phase:!active&&state.restoredJobId===job.job_id?'Saved run':monitor.phase?.label,message:job.run_started_utc&&job.mesh_proposal?.message===job.message?'Saved solver run':monitor.phase?.detail||job.message,metrics,log,jobId:job.job_id,restored:state.restoredJobId===job.job_id});
   }
   async function viewSurfaceRecord(file){
     const jobId=state.jobId;
@@ -1401,7 +1441,7 @@
   }
   async function viewCutRecord(file){
     const cuts=state.job?.artifacts?.cuts||[],index=cuts.findIndex(cut=>cut.url===file.url);
-    if(index<0)throw new Error('Choose an available recorded plane in Results, or import this saved cut file.');
+    if(index<0)throw new Error('This plane is not in the list of the shown run. Read the file under Show other result files.');
     $('cut-result-select').value=String(index);state.selectedCut=String(index);state.selectedCutRecord=cuts[index].url||cuts[index].json_url;state.cutFollowLive=false;state.cutRenderKey=null;alignInspectorToRecorded(cuts[index]);await renderCut(state.job,true);selectResultPane('cuts');queueRender();
   }
   async function viewVolumeRecord(file){
@@ -1409,7 +1449,7 @@
       $('section-enabled').checked=true;$('section-enabled').dispatchEvent(new Event('change',{bubbles:true}));$('section-field').value='velocity';$('section-field').dispatchEvent(new Event('change',{bubbles:true}));selectResultPane('cuts');return;
     }
     if(window.LudwigAeroResults?.readUrl)return window.LudwigAeroResults.readUrl(file);
-    throw new Error('Read this volume file from Results > Read native / VTK results.');
+    throw new Error('Read this volume file under Show other result files.');
   }
   function finishResume(job) {
     clearImportedResults(false);
@@ -1426,8 +1466,10 @@
     syncViewButtons();loadStoredModel(caseInfo.model_id);queueRender();
   }
   function resumeStoredJob() {
+    if(studyLinked){studyLinked=false;return;}
     const id=storedJobId();if(!id)return;
-    state.jobId=id;state.job={status:'resuming'};state.resumePending=true;state.restoredJobId=id;state.resumeDraftEdited=false;
+    if(/[?&]job=/.test(window.location.search))window.dispatchEvent?.(new Event('workbench-show-results'));   // opened by a link to this run
+    state.keepCamera=false;state.jobId=id;state.job={status:'resuming'};state.resumePending=true;state.restoredJobId=id;state.resumeDraftEdited=false;
     persistJob(id);progress('Loading the saved case and its solver artifacts…','Resuming');updateActions();pollJob(id);
   }
   function pollLater(id,ms=2000) {clearTimeout(state.pollTimer);state.pollTimer=setTimeout(()=>pollJob(id),ms);}
@@ -1440,6 +1482,7 @@
       if(state.resumePending)finishResume(job);
       renderJob(job);
       await maybeLoadAmr(job);await maybeLoadSurface(job);
+      if(state.jobId===id)inspector?.followRun();
       if(activeStatuses.has(job.status)||job.exports?.status==='generating')pollLater(id,2000);
     }catch(error){
       if(state.resumePending&&(error.status===404||(error.status===400&&/Unknown Aero Lab job/i.test(error.message)))){
@@ -1454,6 +1497,7 @@
   async function buildMesh() {
     let request;
     try{request=caseSettings();}catch(error){progress(error.message,'Check setup');return;}
+    window.dispatchEvent?.(new Event('workbench-show-results'));
     clearImportedResults(false);state.refreshFailures=0;state.meshProposal=null;state.meshProposalRequest=JSON.stringify(request);
     if($('mesh-proposal-apply'))$('mesh-proposal-apply').hidden=true;if($('mesh-proposal-note'))$('mesh-proposal-note').hidden=true;
     selectResultPane('scene');window.LudwigAeroLayout?.closeMessage();
@@ -1485,11 +1529,12 @@
     state.meshProposal=null;window.LudwigAeroLayout?.closeMessage();invalidateMesh();buildMesh();
   }
   async function runSolver() {
-    if(!canRun())return;const folder=window.LudwigOutputControls?.read()?.folder?.trim();if(!folder){window.LudwigAeroLayout?.selectParameters('run','output-folder');window.LudwigAeroLayout?.showMessage('Choose an output folder under Run and outputs before running. Each run gets a dated subfolder with its study and results.',{urgent:true,title:'Output folder required'});$('output-folder')?.focus();return;}const id=state.jobId;state.restoredJobId=null;$('run-solver').disabled=true;
+    if(!canRun())return;state.refusedJobId=null;const folder=window.LudwigOutputControls?.read()?.folder?.trim();if(!folder){window.LudwigAeroLayout?.selectParameters('outputs','output-folder');return;}const id=state.jobId;state.restoredJobId=null;$('run-solver').disabled=true;
+    try{window.localStorage.setItem('aero-output-folder',folder);}catch{}   // offered again next time
     clearImportedResults(false);state.autoSurfaceDisplay=state.liveResults!==false;progress('Starting the selected solver…','Starting');
     try{const options=window.LudwigAeroRequest.runOptions(controls,{...requestContext(),studyName:$('study-name')?.value||'Aero study',studySnapshot:{name:$('study-name')?.value||'Aero study',view:window.LudwigAeroStudiesContext?.getStudyView?.()||{},source_path:state.studySource?.path||null}});
       const job=await api(`/api/aero/jobs/${encodeURIComponent(id)}/run`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(options)});renderJob(job);pollJob(id);}
-    catch(error){progress(`Solver could not start: ${error.message}`,'Run refused');updateActions();}
+    catch(error){state.refusedJobId=id;progress(`Solver could not start: ${error.message}`,'Run refused');updateActions();}
   }
   async function cancelJob() {
     if(!state.jobId||$('cancel-job').disabled)return;
@@ -1507,26 +1552,26 @@
       try{await showSurfaceResults();}catch(error){window.LudwigAeroLayout?.showMessage(error.message,{title:'Surface results',urgent:true});}
       syncViewButtons();return;
     }
-    state.mode=['geometry','mesh'].includes(mode)?mode:'geometry';syncViewButtons();updateResultViewStatus();queueRender();
+    state.mode=['geometry','mesh'].includes(mode)?mode:'geometry';syncViewButtons();
+    if(mode==='mesh'){state.meshVisible=true;inspector?.setMeshVisible?.(true);   // a saved view or a report may have hidden it
+      if(state.importedResults?.amr||state.amr)inspector?.showSlice();}updateResultViewStatus();queueRender();
   }
   function selectResultPane(value) {
     const pane=['scene','cuts','case'].includes(value)?value:'scene';
-    for(const key of ['scene','cuts','case'])if($('panel-'+key))$('panel-'+key).hidden=key!==pane;
-    if($('result-pane'))$('result-pane').value=pane;
+    for(const key of ['scene','cuts','case']){$('panel-'+key).hidden=key!==pane;$('tab-'+key).setAttribute('aria-selected',String(key===pane));$('tab-'+key).tabIndex=key===pane?0:-1;}
+    $('result-pane').value=pane;$('scene-tools').hidden=pane!=='scene';
     updateResultViewStatus();if(pane==='scene')requestAnimationFrame(()=>state.engine?.resize());
   }
-  function applyThemePreference() {
-    let saved='dark';try{saved=window.localStorage.getItem('airfoil-theme')||'dark';}catch{}
-    const select=$('theme-mode'),theme=['auto','light','dark'].includes(select?.value)?select.value:saved;
-    if(select)select.value=theme;
-    const dark=theme==='dark'||(theme==='auto'&&window.matchMedia?.('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme=dark?'dark':'light';
-    if(state.scene)state.scene.clearColor=dark?new BABYLON.Color4(14/255,19/255,26/255,1):new BABYLON.Color4(234/255,240/255,246/255,1);
+  // The background of the 3D view follows the page's theme (workbench.js).
+  function applySceneTheme() {
+    if(!state.scene)return;
+    state.scene.clearColor=document.documentElement.dataset.theme==='light'?new BABYLON.Color4(234/255,240/255,245/255,1):new BABYLON.Color4(12/255,17/255,22/255,1);
+    if(state.inspector?.enabled)queueRender();
   }
   function recordingChanged(){
     const seen=new Set();state.cuts=state.cuts.filter(cut=>{const key=`${cut.axis}:${Number(cut.position).toFixed(8)}`;if(seen.has(key))return false;seen.add(key);return true;});
     renderCutRows();updateActions();queueRender();
-    if($('section-note')){$('section-note').hidden=false;$('section-note').textContent='Recorded planes are written during the next analysis. Existing fields remain available. To inspect a new position now, enable volume VTK for a future run or choose an existing recorded plane.';}
+    if($('section-note')){$('section-note').hidden=false;$('section-note').textContent='The next run records this plane.';}
   }
   function renderCutRows() {
     const list=$('cut-list');list.replaceChildren();
@@ -1573,7 +1618,7 @@
     if(Number(levels.value)>maxLevels)levels.value=String(maxLevels);
     levels.title=octree?'1 to 10 octree levels. Inspect the built mesh and the RAM estimate before running.':'1 to 7 AMR levels. Inspect the built mesh and the GPU memory estimate before running.';
     $('octree-controls').hidden=!octree;$('advanced-mesh').hidden=!octree;     // bands, wake, wall function, threads; lattice speed and limits
-    $('gpu-mesh-controls').hidden=!gpu;$('advanced-model').hidden=!gpu;        // GPU memory target; surface subdivision
+    $('gpu-mesh-controls').hidden=!gpu;$('surface-subdivision').hidden=!gpu;   // GPU memory target; surface subdivision
     $('metric-memory-label').textContent=octree?'RAM':'VRAM';
     window.LudwigOutputControls?.setCapabilities({aero:{slice_png:!octree,notices:octree?['The CPU octree solver saves field planes and VTK, not PNG images of the fields. Use the recorded-plane viewer.']:[]}},['aero']);
     syncThermalFlow();boundaryNote();
@@ -1614,9 +1659,9 @@
       syncSolver();
       const budget=data.gpu?.budget_gb??data.gpu?.free_gb;
       $('metric-budget').textContent=finite(budget)?`${Number(budget).toFixed(1)} GB`:'Unknown';
-      $('connection').textContent='Solver service online';$('connection').className='connection online';
+      $('connection').textContent='Solver service online';$('connection').className='status-pill online';
       updateVramTarget();updateActions();
-    }catch(error){$('connection').textContent='Solver service unavailable';$('connection').className='connection error';
+    }catch(error){$('connection').textContent='Solver service unavailable';$('connection').className='status-pill offline';
       progress(`Aero Lab service is unavailable: ${error.message}`,'Offline');}
   }
   function wireEvents() {
@@ -1642,10 +1687,8 @@
     $('boundary').addEventListener('change',()=>{if($('boundary').value==='symmetry'){if(symmetryPlacement()==='none')retainCurrentSymmetryPosition();else $('move-y').value='0';}boundaryNote();renderCutRows();invalidateMesh();});
     $('model-projections')?.addEventListener('change',queueRender);
     syncFlowAngles();$('boundary').addEventListener('change',syncFlowAngles);for(const id of ['flow-alpha','flow-beta'])$(id)?.addEventListener('change',invalidateMesh);
-    $('mesh-visibility')?.addEventListener('click',()=>{state.meshVisible=state.meshVisible===false;inspector?.setMeshVisible?.(state.meshVisible);$('mesh-visibility').setAttribute('aria-pressed',String(state.meshVisible));$('mesh-visibility').textContent=state.meshVisible?'Hide mesh':'Show mesh';queueRender();});
-    $('live-results')?.addEventListener('change',()=>{state.liveResults=$('live-results').checked;state.surfaceFollowLive=true;state.cutFollowLive=true;if(state.liveResults)loadLatestResults();});
-    $('results-refresh')?.addEventListener('click',()=>loadLatestResults(true));
-    $('results-load-current')?.addEventListener('click',loadCurrentResults);
+    $('live-results')?.addEventListener('change',()=>{state.liveResults=$('live-results').checked;state.surfaceFollowLive=true;state.cutFollowLive=true;if(state.liveResults)readLatest();});
+    $('results-refresh')?.addEventListener('click',()=>readLatest(true));
     $('mesh-proposal-apply')?.addEventListener('click',()=>{try{applyMeshProposal();}catch(error){progress(error.message,'Check setup');}});
     $('results-browse')?.addEventListener('click',async()=>{const button=$('results-browse');button.disabled=true;try{const path=await window.LudwigOutputControls.chooseFolder({path:$('results-path').value,title:'Choose results folder'});if(path)$('results-path').value=path;}catch(error){window.LudwigAeroLayout?.showMessage(error.message,{urgent:true,title:'Folder selection'});}finally{button.disabled=false;}});
     $('reset-transform').addEventListener('click',()=>{for(const a of ['x','y','z']){$('scale-'+a).value='1';$('rotate-'+a).value='0';$('move-'+a).value='0';}invalidateMesh();});
@@ -1659,8 +1702,14 @@
     $('velocity-vectors')?.addEventListener('change',()=>{if(state.vectorError)state.vectorKey=null;queueRender();});
     $('camera-view')?.addEventListener('change',()=>cameraPreset($('camera-view').value));
     $('result-pane')?.addEventListener('change',()=>selectResultPane($('result-pane').value));
-    $('theme-mode')?.addEventListener('change',()=>{try{window.localStorage.setItem('airfoil-theme',$('theme-mode').value);}catch{}applyThemePreference();});
-    const colorScheme=window.matchMedia?.('(prefers-color-scheme: dark)');colorScheme?.addEventListener?.('change',applyThemePreference);
+    window.addEventListener('workbench-theme',applySceneTheme);
+    $('section-enabled').addEventListener('change',updateResultViewStatus);
+    $('study-name').addEventListener('input',updateResultViewStatus);
+    // A model file dropped on the 3D view is loaded like a chosen one.
+    const drop=$('viewer').parentElement;
+    drop.addEventListener('dragover',event=>{if([...event.dataTransfer?.items||[]].some(item=>item.kind==='file')){event.preventDefault();drop.classList.add('is-drop');}});
+    drop.addEventListener('dragleave',()=>drop.classList.remove('is-drop'));
+    drop.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('is-drop');if(!$('model-file').disabled)importModel(event.dataTransfer?.files?.[0]);});
     $('viewer-fullscreen')?.addEventListener('click',async()=>{
       const panel=$('viewer').parentElement;
       try{if(document.fullscreenElement)await document.exitFullscreen();else await panel.requestFullscreen();state.engine?.resize();}
@@ -1671,7 +1720,7 @@
     });
     $('surface-field').addEventListener('change',()=>{showSurfaceResults().catch(error=>progress(error.message,'Surface results'));});
     $('surface-representation')?.addEventListener('change',async()=>{state.surfaceFollowLive=true;try{const selected=selectedSurfaceRecord(state.job);if(!selected)throw new Error('This study has no saved fields of that type. The last loaded surface is retained.');await maybeLoadSurface(state.job,true);await showSurfaceResults();}catch(error){window.LudwigAeroLayout?.showMessage(error.message,{title:'Surface sampling',urgent:true});}});
-    $('surface-range-mode')?.addEventListener('change',queueRender);
+    $('surface-range-mode')?.addEventListener('change',()=>{queueRender();if(state.lastNumericCut&&!$('cut-canvas').hidden)paintNumericCut(state.lastNumericCut);});
     $('cut-result-select').addEventListener('change',()=>{state.selectedCut=$('cut-result-select').value;state.cutFollowLive=false;state.cutRenderKey=null;const cut=state.job?.artifacts?.cuts?.[Number(state.selectedCut)];state.selectedCutRecord=cut?.url||cut?.json_url;alignInspectorToRecorded(cut);renderCut(state.job,true);queueRender();});
     $('cut-field').addEventListener('change',()=>{state.cutRenderKey=null;renderCut(state.job,true);});
     $('fit-model').addEventListener('click',()=>{const frame=currentFrame();fit(frame.body||frame.domain);});
@@ -1680,16 +1729,16 @@
   }
   if(window.LudwigAeroReference)referenceTools=window.LudwigAeroReference.create({state,$,queueRender,currentFrame,addArrow,addLabel,addLines,keep,v3});
   for(const id of ['scale-apply','scale-auto','scale-target','scale-min-slider','scale-max-slider'])$(id)?.addEventListener(id.endsWith('slider')?'input':id==='scale-target'?'change':'click',()=>{if(state.lastNumericCut&&!$('cut-canvas').hidden)paintNumericCut(state.lastNumericCut);});
-  if(window.LudwigAeroInspector)inspector=window.LudwigAeroInspector.create({state,$,v3,keep,addQuad,addLines,addLabel,queueRender,currentFrame,scalarColor,scalarRange,api,apiUrl,renderCutRows,invalidateMesh:recordingChanged,selectResultPane,clearCameraMotion,referenceTools});
+  if(window.LudwigAeroInspector)inspector=window.LudwigAeroInspector.create({state,$,v3,keep,addQuad,addLines,addLabel,queueRender,currentFrame,scalarColor,scalarRange,shortNumber,rampOf,api,apiUrl,renderCutRows,invalidateMesh:recordingChanged,selectResultPane,clearCameraMotion,referenceTools});
   window.LudwigAeroResultsContext={state,api,queueRender,applyImportedResults,clearImportedResults,setImportedField,showSurfaceResults,prepareReportView,getRenderIdentity:()=>state.renderIdentity?{...state.renderIdentity}:null,
     getPlacement:()=>({mesh_offset:state.amr?.mesh_offset||[0,0,0],case:state.activeConfig,job_id:state.jobId})};
   window.LudwigAeroStudiesContext={state,caseSettings,attachStudyResults,hydrateCase,loadStoredModel,clearPersistedJob,queueRender,updateActions,showGeometryAudit,progress,clearImportedResults,
     getStudyView(){const view={model_opacity:Number($('model-opacity')?.value??100),reference_display:referenceTools?.capture(),live_results:state.liveResults,mesh_visible:state.meshVisible,...(inspector?.getView()||{}),mode:state.mode,selections:{},imported_results:window.LudwigAeroResults?.getReference?.()||null};for(const id of ['display-aids','velocity-vectors','camera-view','surface-field','surface-representation','surface-range-mode','results-palette','model-appearance','model-widget','model-projections'])if($(id))view.selections[id]=$(id).value;if(state.camera)view.camera={alpha:state.camera.alpha,beta:state.camera.beta,radius:state.camera.radius,target:state.camera.target.asArray()};return view;},
-    restoreStudyView(view){if($('surface-representation'))$('surface-representation').value='auto';const opacity=Number(view?.model_opacity??100);$('model-opacity').value=String(Number.isFinite(opacity)?Math.max(0,Math.min(100,opacity)):100);$('model-opacity-value').value=$('model-opacity').value;referenceTools?.restoreView(view?.reference_display);clearImportedResults(false);state.liveResults=view?.live_results!==false;if($('live-results'))$('live-results').checked=state.liveResults;window.LudwigAeroResults?.restoreReference?.(view?.imported_results);inspector?.restoreView(view);state.mode=['geometry','mesh','surface'].includes(view?.mode)?view.mode:'geometry';syncViewButtons();for(const [id,value] of Object.entries(view?.selections||{})){const select=$(id);if(select&&(id==='model-widget'?['none','move','rotate'].includes(value):Array.from(select.options||[]).some(o=>o.value===value)))select.value=value;}const c=view?.camera;state.pendingStudyCamera=null;if(c&&Array.isArray(c.target)&&c.target.length===3&&[c.alpha,c.beta,c.radius,...c.target].every(Number.isFinite)&&c.radius>0)state.pendingStudyCamera=c;window.LudwigAeroLayout?.syncModelControls?.();updateActions();updateResultsAvailability();queueRender();}};
+    restoreStudyView(view){if($('surface-representation'))$('surface-representation').value='auto';const opacity=Number(view?.model_opacity??100);$('model-opacity').value=String(Number.isFinite(opacity)?Math.max(0,Math.min(100,opacity)):100);$('model-opacity-value').value=$('model-opacity').value;referenceTools?.restoreView(view?.reference_display);clearImportedResults(false);state.liveResults=view?.live_results!==false;if($('live-results'))$('live-results').checked=state.liveResults;window.LudwigAeroResults?.restoreReference?.(view?.imported_results);inspector?.restoreView(view);state.mode=['geometry','mesh','surface'].includes(view?.mode)?view.mode:'geometry';syncViewButtons();for(const [id,value] of Object.entries(view?.selections||{})){const select=$(id);if(select&&(id==='model-widget'?['none','move','rotate'].includes(value):Array.from(select.options||[]).some(o=>o.value===value)))select.value=value;}const c=view?.camera;state.pendingStudyCamera=null;if(c&&Array.isArray(c.target)&&c.target.length===3&&[c.alpha,c.beta,c.radius,...c.target].every(Number.isFinite)&&c.radius>0)state.pendingStudyCamera=c;window.LudwigAeroLayout?.syncModelControls?.();updateActions();updateResultViewStatus();queueRender();}};
   if(window.LudwigAeroResultBrowser)resultBrowser=window.LudwigAeroResultBrowser.create({$,isLive:()=>state.liveResults!==false,onOpenSurface:viewSurfaceRecord,onOpenCut:viewCutRecord,onOpenVolume:viewVolumeRecord,onStatus:(text,error)=>{if(error)window.LudwigAeroLayout?.showMessage(text,{urgent:true,title:'Result display'});else progress(text,'Results');}});
   window.addEventListener('ludwig-amr-visibility-change',()=>{if(state.lastNumericCut&&!$('cut-canvas').hidden)paintNumericCut(state.lastNumericCut);});
   window.addEventListener('ludwig-palette-change',()=>{state.cutRenderKey=null;if(state.lastNumericCut&&!$('cut-canvas').hidden)paintNumericCut(state.lastNumericCut);queueRender();});
   initScene();wireEvents();boundaryNote();syncSolver();renderCutRows();
-  try{if($('theme-mode'))$('theme-mode').value=window.localStorage.getItem('airfoil-theme')||'dark';}catch{}
-  applyThemePreference();selectResultPane('scene');loadCapabilities().then(resumeStoredJob);updateActions();queueRender();
+  try{if($('output-folder')&&!$('output-folder').value)$('output-folder').value=window.localStorage.getItem('aero-output-folder')||'';}catch{}
+  applySceneTheme();selectResultPane('scene');loadCapabilities().then(resumeStoredJob);updateActions();queueRender();
 })();

@@ -196,19 +196,22 @@ const minimumServiceRevision = 32;
 const wireFormat = "msgpack";   // job, preview and saved-result requests (health checks use BSON)
 const el = Object.fromEntries([
   "point-downloads",
-  "cav-fs-controls", "cav-conventional-controls", "water-factor", "water-factor-field", "cav-speed", "cav-water-depth", "cav-air-height", "cav-fs-duration", "cav-fs-max-steps", "cav-fs-resolution", "cav-fs-vapor", "geometry-axis-label", "cav-fs-formulation", "cav-fs-formulation-note", "history-residual-title", "underwater-mesh-note",
+  "cav-fs-controls", "cav-conventional-controls", "water-factor", "water-factor-field", "cav-speed", "cav-water-depth", "cav-air-height", "cav-fs-duration", "cav-fs-max-steps", "cav-fs-resolution", "cav-fs-vapor", "cav-fs-formulation", "cav-fs-formulation-note", "history-residual-title", "underwater-mesh-note",
   "cfd-time-mode-field", "cfd-time-mode", "physical-time-controls", "cfd-duration-ctu", "cfd-burnin-ctu", "cfd-block-ctu", "cfd-auto-stop-field", "cfd-sfd-field", "cfd-time-note", "cav-duration-field", "sampling-state", "diagnostics-axis-note", "cav-chord-field", "cav-chord",
   "rans-method-line", "rans-method", "rans-method-note",
-  "server-state", "theme-mode", "source-kind", "naca-picker", "naca-code", "uiuc-picker", "dat-picker", "dat-file", "dat-status", "airfoil-search", "airfoil-select", "catalog-status", "airfoil-meta", "airfoil-name", "airfoil-description", "airfoil-link", "show-reference", "curvature-mapping-field", "curvature-mapping-help",
+  "server-state", "source-kind", "naca-picker", "naca-code", "uiuc-picker", "dat-picker", "dat-file", "dat-status", "airfoil-search", "airfoil-select", "catalog-status", "airfoil-meta", "airfoil-name", "airfoil-description", "airfoil-link", "show-reference", "curvature-mapping-field",
   "mach", "reynolds", "alpha", "ncrit", "transition-mode", "jx-trip-pair", "jx-trip-line", "guarded-start", "guarded-start-line", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
   "cav-reference-picker", "cav-reference-select", "cav-reference-meta", "cav-reference-status", "cav-reference-note", "cav-reference-link", "run-status", "job-progress", "sweep-enabled", "sweep-controls", "alpha-start", "alpha-stop", "alpha-step", "sweep-count", "run-button", "cancel-button", "form-error", "job-title", "job-message", "job-percent", "progress-bar", "job-id", "log-state", "log-count", "log-follow", "log-download", "log-view", "log-empty", "log-warning",
-  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-note", "lowspeed-march", "lowspeed-transition", "lowspeed-gpu", "lowspeed-gpu-note", "recent-select", "recent-open", "recent-refresh", "recent-status",
+  "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-march", "lowspeed-transition", "lowspeed-gpu", "recent-list", "recent-status",
   "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-refine", "gurney-note", "gurney-range",
-  "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "geometry-streamlines", "field-streamlines",
-  "result-backend", "result-alpha", "download-result", "geometry-chart", "geometry-title", "geometry-status", "geometry-display", "native-result-geometry", "curvature-chart", "preview-resolution", "create-mesh", "trailing-edge-thickness", "cp-chart", "reference-note", "field-kind", "field-renderer", "field-grid", "field-mesh-overlay", "field-view", "babylon-view", "field-legend", "polar-cl", "polar-cd", "polar-cm", "polar-note", "points-body", "result-notes", "convergence-panel", "convergence-state", "history-residual", "history-cl", "history-cd"
+  "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "show-streamlines", "show-section-name",
+  "result-bar", "result-name", "result-conditions", "selected-coefficients", "result-state", "alpha-previous", "alpha-next",
+  "result-backend", "result-alpha", "download-result", "geometry-chart", "geometry-title", "geometry-status", "geometry-display", "native-result-geometry", "curvature-chart", "preview-resolution", "create-mesh", "trailing-edge-thickness", "cp-chart", "reference-note", "field-kind", "field-renderer", "field-grid", "field-mesh-overlay", "field-view", "babylon-view", "field-legend", "polar-cl", "polar-drag", "polar-cd", "polar-cm", "polar-note", "points-body", "result-notes", "convergence-panel", "convergence-state", "history-residual", "history-cl", "history-cd"
 ].map(id => [id, $(id)]));
   const state = { serviceRevision: null, airfoils: [], catalogLoaded: false, cavitationReferences: [], cavitationReferencesLoaded: false, cavitationReferencesLoading: null, cavitationReferenceSelection: 0, cavitationReferenceAppliedId: null, job: null, result: null, pollTimer: null, historyTimer: null, pollGeneration: 0, logCursor: 0, historyCursor: 0, logLineCount: 0, jobWire: "msgpack", machEdited: false, liveHistory: Object.create(null), activeCfdAlpha: null, requestedAlpha: null, activeTab: "geometry", meshKeys: "", fullMeshes: new Map(), meshLoading: new Set(), fullFields: new Map(), fieldLoading: new Set(), preview: null, previewGeneration: 0, previewTimer: null, gridVisible: true, meshOverlay: false, showAirfoilName: true, showStreamlines: true };
-const colors = { jxfoil: "#087e89", xfoil: "#bf39bd", transonic: "#df713e", cavitation: "#3e69ac", lowspeed: "#2f8f4e", lbm: "#7a4fb5" };
+// Chart colours follow the theme (workbench.css). A solver keeps its colour in every chart.
+const colors = { jxfoil: "var(--series-1)", xfoil: "var(--series-5)", transonic: "var(--series-2)", cavitation: "var(--series-6)", lowspeed: "var(--series-3)", lbm: "var(--series-4)",
+  upper: "var(--series-1)", lower: "var(--series-2)", base: "var(--series-3)", plateFront: "var(--series-4)", plateBack: "var(--series-5)", measured: "var(--text-2)" };
 const backendName = { jxfoil: "JXfoil (Julia clone)", xfoil: "XFOIL executable", transonic: "Compressible CFD", cmesh: "Compressible CFD", cavitation: "Species / cavitation CFD", lowspeed: "Low-speed 2D CFD", lbm: "LBM 3D (LUDWIG)" };
 function selectedBackends(value) {
   return ({both:["jxfoil","transonic"],cfd_both:["transonic","cavitation"],xfoil_cfd_both:["xfoil","transonic","cavitation"],xfoil_lowspeed:["xfoil","lowspeed"]})[value] || [value];
@@ -544,16 +547,17 @@ async function loadHealth() {
     window.LudwigOutputControls?.setCapabilities(data.output_capabilities,selectedBackends(el.backend.value));
     if(state.serviceRevision<minimumServiceRevision) {
       el["server-state"].className="status-pill offline";
-      el["server-state"].textContent="Julia restart needed";
-      el["job-message"].textContent="Restart the app launcher, then use the browser tab it opens. The running Julia service predates the current low-speed defaults and checked saved-flow support.";
+      el["server-state"].textContent="Restart needed";
+      el["job-message"].textContent=el["server-state"].title="Restart the app launcher, then use the browser tab it opens. The running service is older than this page.";
       return;
     }
     el["server-state"].className = "status-pill online";
-    el["server-state"].innerHTML = "<i></i> Julia service online";
+    el["server-state"].textContent = "Ready";
   } catch (err) {
     state.serviceRevision=0;
     el["server-state"].className = "status-pill offline";
-    el["server-state"].innerHTML = "<i></i> Julia service offline";
+    el["server-state"].textContent = "Not connected";
+    el["server-state"].title = "The app's Julia service does not answer. Start the app again and use the browser tab it opens.";
     el["job-message"].textContent = `Connection check failed: ${err.message}`;
   }
 }
@@ -640,10 +644,10 @@ function updateSetup() {
   el["cfd-auto-stop-field"].classList.toggle("hidden",physical||newtonMarch);
   el["cfd-sfd-field"].classList.toggle("hidden",!gas||physical||coupledCh||newtonMarch||!el["cfd-gpu"].checked);   // Float32 on the CPU
   el["cav-duration-field"].classList.toggle("hidden",physical||underwater);
-  el["cfd-time-note"].textContent=physical ? "CTU = time × speed / chord. Physical time uses one global timestep without SFD. The iteration limit can end a run before the requested duration; adequate sampling also requires ten blocks after burn-in. Timestep and stall validation remain separate." : "Smart stop checks residuals and load history over two windows, then waits 20,000 more iterations.";
-  if(newtonMarch)el["cfd-time-note"].textContent="Implicit Newton (CPU): CFD steps is the step limit of the fine mesh level, at most 600 (the default); the two coarse levels take up to 200 steps each. A level stops when CL and CD stay within its tolerance (1e-4 over 20 steps on the fine level); the fine level also needs its flow residuals below 1e-6 of their starting value. The history shows every recorded step: the continuity residual, CL and CD.";
+  el["cfd-time-note"].textContent=physical ? "CTU = time × speed / chord. Physical time uses one global timestep without SFD. The iteration limit can end a run before the requested duration; adequate sampling also requires ten blocks after burn-in. Timestep and stall validation remain separate." : "Stop when converged checks residuals and load history over two windows, then waits 20,000 more iterations.";
+  if(newtonMarch)el["cfd-time-note"].textContent="Implicit Newton (CPU): Step limit is the limit of the fine mesh level, at most 600 (the default); the two coarse levels take up to 200 steps each. A level stops when CL and CD stay within its tolerance (1e-4 over 20 steps on the fine level); the fine level also needs its flow residuals below 1e-6 of their starting value. The history shows every recorded step: the continuity residual, CL and CD.";
   if(coupledCh)el["cfd-time-note"].textContent=physical ? "C+H compressible CFD in physical time: one global timestep for both blocks, conservative SSPRK, no SFD. CTU = time × speed / chord. The iteration limit can end a run before the requested duration; adequate force sampling also requires ten blocks after burn-in. Timestep refinement and unsteady validation remain separate." :
-    "C+H compressible CFD: steady pseudo-time, conservative SSPRK. SFD is disabled. Smart stopping checks native residuals, mass balance and load stability; a stopped diagnostic run is not proof of convergence.";
+    "C+H compressible CFD: steady pseudo-time, conservative SSPRK. SFD is disabled. Stop when converged checks native residuals, mass balance and load stability; a stopped diagnostic run is not proof of convergence.";
   el["sigma-field"].classList.toggle("hidden", !cav||cavAir||underwater);
   el.sigma.disabled=underwater;
   el["cav-fs-controls"].classList.toggle("hidden",!underwater);
@@ -686,7 +690,7 @@ function updateSetup() {
       "C+H compressible CFD uses fully turbulent SST unless Prescribed trips is selected. Ncrit does not control this CFD model.";
   }
   if(underwater){el["flow-hint"].textContent="Physical speed and chord set the nonlinear free-surface case. Mach, Ncrit and cavitation number are unused. Reynolds number is informational: this experimental worker has no viscosity.";el["backend-note"].textContent="Experimental nonlinear water/air/vapor interface with gravity and an inviscid airfoil wall. No SST, energy equation or phase change. Instantaneous startup fields and loads are diagnostic only; cavitation, drag and stall parity are unqualified.";}
-  if(isCavitationReference&&cav&&!underwater)el["flow-hint"].textContent="The preset Mach is the numerical carrier value. Inspect Case and boundary conditions for the physical experiment and model differences. Inputs remain editable.";
+  if(isCavitationReference&&cav&&!underwater)el["flow-hint"].textContent="The preset Mach is the numerical carrier value. The case note under Airfoil gives the physical experiment and the differences of the model. Inputs remain editable.";
   const sweep = el["sweep-enabled"].checked;
   el["guarded-start-line"].classList.toggle("hidden",!sweep||!((backends.includes("lowspeed")&&el["lowspeed-march"].value!=="steady")||
     (backends.includes("transonic")&&el["rans-method"].value!=="newton"&&el["cfd-time-mode"].value==="steady")));
@@ -764,13 +768,11 @@ function lowspeedChoiceChanged(id) {matchLowspeedTransition(id==="lowspeed-march
 function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   const lowspeed=backends.includes("lowspeed"),alone=lowspeed&&backends.length===1;
   el["lowspeed-controls"].classList.toggle("hidden",!lowspeed);
-  el["lowspeed-note"].textContent="Keep the defaults for an ordinary run. The Advanced group holds the solution method and the steady limits. Inspect convergence before interpreting forces.";
-  el["lowspeed-gpu-note"].classList.toggle("hidden",!(lowspeed&&el["lowspeed-gpu"].checked));
   if(!lowspeed)return;
   matchLowspeedTransition();
   if(alone)el.mach.disabled=true;
   const hardware=el["lowspeed-gpu"].checked?"GPU":"CPU",predicted=lowspeedPredictsTransition(backends);
-  el["backend-note"].textContent="Low-speed 2D CFD with "+(predicted?"SST and a laminar layer up to the predicted transition":"fully turbulent SST")+", running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
+  el["backend-note"].textContent="Incompressible flow, SST turbulence"+(predicted?", laminar up to the predicted transition":" from the leading edge")+", on the "+hardware+". In development: check the convergence and the mesh before you use the coefficients.";
   el["flow-hint"].textContent=alone?"Set Reynolds number and angle of attack. The defaults of Mesh and Solver settings suit an ordinary run.":"Reynolds number and angle set the CFD case. "+(predicted?"Mach and trips apply":"Mach, Ncrit and trips apply")+" to the XFOIL comparison only.";
   if(predicted&&Number(el.reynolds.value)<5e5)el["flow-hint"].textContent+=" Below a Reynolds number of 500,000 the predicted transition may not settle; the result then says so.";
 }
@@ -1012,13 +1014,23 @@ function scheduleGeometryPreview() {
 function meshSettingsKey(value = previewCase(false)) {
   return value ? JSON.stringify([value.airfoil,value.flow]) : null;
 }
+// An edit makes the drawn mesh out of date: the view goes back to the outline, and Mesh builds the new one.
 function invalidatePreviewMesh() {
   if (state.preview) {
     state.preview.mesh = null;
     state.preview.settingsKey = meshSettingsKey();
-    if (el["geometry-display"].value === "mesh") renderSelectedGeometry();
+    if (el["geometry-display"].value === "mesh") {el["geometry-display"].value = "outline"; renderSelectedGeometry();}
   }
   scheduleGeometryPreview();
+}
+// The mesh of the finished run, when the set-up still describes it.
+function matchingRunMesh() {
+  return !state.preview || (state.preview.sourceKey===state.analysisGeometryKey && state.preview.settingsKey===state.analysisMeshKey) ? currentMesh() : null;
+}
+// The Mesh view shows a mesh, so it builds one when there is none.
+function geometryDisplayChanged() {
+  if (el["geometry-display"].value === "mesh" && !state.preview?.mesh && !matchingRunMesh()) loadGeometryPreview(true);
+  renderSelectedGeometry();
 }
 async function loadGeometryPreview(mesh = false, generation = ++state.previewGeneration) {
   clearTimeout(state.previewTimer);
@@ -1052,7 +1064,7 @@ async function loadGeometryPreview(mesh = false, generation = ++state.previewGen
     state.preview = { ...payload, sourceKey, settingsKey };
     if(mesh)rememberGurneyRange(value,payload.geometry_metadata?.gurney_baffle);
     updateSetup();
-    el["geometry-title"].textContent = `${payload.geometry.name || "Airfoil"}${Number(value.flow.cfd_te_thickness)>0 ? " · CFD geometry" : ""}`;
+    el["geometry-title"].textContent = `${plainName(payload.geometry.name || "Airfoil")}${Number(value.flow.cfd_te_thickness)>0 ? " · CFD geometry" : ""}`;
     const gurneyText = value.flow.gurney_height!=null ? ` · ${gurneyLabel(value.flow)}${payload.gurney?` · wall at the TE station ${Number(payload.gurney.base_height).toFixed(5)} c (gap + h)`:""}` : "";
     const cells = payload.lbm ? (window.AirfoilLBM?.statusText(payload.lbm) || "LBM lattice") : payload.mesh ? `${meshCellCount(payload.mesh,true).toLocaleString()} mesh cells${meshTopologyText(payload.mesh)}` : `${payload.geometry.x.length} contour points`;
     el["geometry-status"].textContent = `${cells} · ${[payload.geometry_metadata?.geometry_support,payload.geometry_metadata?.conditioning].find(v=>typeof v==="string"&&v) || "conditioned source geometry"}${Number(value.flow.cfd_te_thickness)>0 ? " · trailing-edge thickness override applies to CFD" : ""}${gurneyText}`;
@@ -1088,15 +1100,15 @@ function renderSelectedGeometry() {
   const curvature = mode === "curvature";
   el["curvature-scale-field"].classList.toggle("hidden", !curvature);
   el["curvature-mapping-field"].classList.toggle("hidden", !curvature);
-  el["curvature-mapping-help"].classList.toggle("hidden", !curvature);
   el["geometry-chart"].classList.toggle("hidden", curvature);
   el["curvature-chart"].classList.toggle("hidden", !curvature);
   if (!geometry) return;
   if (curvature) {
     renderPorcupine(geometry);
   } else {
-    const matchingRunMesh=(!state.preview || (state.preview.sourceKey===state.analysisGeometryKey && state.preview.settingsKey===state.analysisMeshKey)) ? currentMesh() : null;
-    renderGeometry(geometry.x, geometry.y, geometry, mode === "mesh" ? state.preview?.mesh || matchingRunMesh : null);
+    const runMesh = mode === "mesh" && !state.preview?.mesh ? matchingRunMesh() : null;
+    if (runMesh) {el["geometry-status"].textContent=`Mesh of the shown run · ${meshCellCount(runMesh,true).toLocaleString()} cells${meshTopologyText(runMesh)}`;}
+    renderGeometry(geometry.x, geometry.y, geometry, mode === "mesh" ? state.preview?.mesh || runMesh : null);
   }
 }
 function jobStatus(job) {
@@ -1104,21 +1116,40 @@ function jobStatus(job) {
   window.LudwigOutputControls?.render(job);
   const status = String(job.status || "queued");
   state.displayJobStatus=status;
+  // One button at a time: Run, or Cancel while a job is active. The progress shows only when it says something.
+  const active=["queued","running","cancelling"].includes(status);
   el["cancel-button"].disabled=!job.id||!["queued","running"].includes(status);
-  el["cancel-button"].textContent=status==="cancelling"?"Cancelling…":"Cancel run";
+  el["cancel-button"].textContent=status==="cancelling"?"Stopping…":"Cancel run";
+  const focused=document.activeElement;
+  el["cancel-button"].hidden=!active;el["run-button"].hidden=active;
+  if(focused===el["run-button"]&&active&&!el["cancel-button"].disabled)el["cancel-button"].focus({preventScroll:true});
+  else if(focused===el["cancel-button"]&&!active)el["run-button"].focus({preventScroll:true});
+  el["run-status"].hidden=!active&&!["failed","partial","cancelled"].includes(status);
+  el["run-status"].dataset.active=String(active);
   const stalled = status === "failed" && /stopped without convergence/i.test(String(job.message || ""));
   const diagnosticResult=['failed','partial'].includes(status)&&!job.error&&(job.result?.results||[]).some(p=>['not_converged','stopped_without_convergence'].includes(p.status)&&finite(p.cl)&&finite(p.cd));
-  el["job-title"].textContent = diagnosticResult ? "Results saved · convergence incomplete" : stalled ? "Stopped without convergence" : ({ queued: "Queued", running: "Julia solvers running", cancelling: "Stopping after the current operation", cancelled: "Analysis cancelled", completed: "Analysis complete", partial: "Analysis finished with partial results", failed: "Analysis failed" })[status] || status;
-  el["job-message"].textContent = job.error || job.message || ({ queued: "Waiting for the worker.", running: "Computing the requested operating points.", completed: "Results are ready below." })[status] || "";
+  el["job-title"].textContent = diagnosticResult ? "Results saved · convergence incomplete" : stalled ? "Stopped without convergence" : ({ queued: "Queued", running: "Running", cancelling: "Stopping after the current operation", cancelled: "Cancelled", completed: "Complete", partial: "Finished with partial results", failed: "The run failed" })[status] || status;
+  el["job-message"].textContent = job.error || plainMessage(job.message,job.request||state.analysisCase) || ({ queued: "Waiting for the worker.", running: "Computing the requested operating points.", completed: "" })[status] || "";
   let progress = Number(job.progress);
   if (!Number.isFinite(progress)) progress = ["completed","partial","failed","cancelled"].includes(status) ? 100 : 0;
   else if (progress > 0 && progress <= 1) progress *= 100;
   progress = Math.max(0, Math.min(100, progress));
-  el["job-percent"].textContent = `${Math.round(progress)}%`;
-  el["progress-bar"].style.width = `${progress}%`;
-  el["job-progress"].setAttribute("aria-valuenow",String(Math.round(progress)));
+  // The steady solver stops when it has converged, long before its step limit: a share of that limit says nothing.
+  const asked=job.request||state.analysisCase,openEnded=status==="running"&&steadyLowSpeed(asked)&&!asked?.sweep?.enabled&&(asked?.alphas||[]).length<2,since=Date.parse(job.created_at||"");
+  const seconds=Math.max(0,Math.round((Date.now()-since)/1000));
+  el["job-percent"].textContent = openEnded ? (Number.isFinite(seconds)?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`:"") : `${Math.round(progress)} %`;
+  el["job-percent"].title = openEnded ? "Time since the start" : "";
+  el["job-progress"].classList.toggle("open-ended",openEnded);
+  el["progress-bar"].style.width = openEnded ? "" : `${progress}%`;
+  if(openEnded)el["job-progress"].removeAttribute("aria-valuenow");else el["job-progress"].setAttribute("aria-valuenow",String(Math.round(progress)));
   el["job-id"].textContent = job.id ? `Job ${job.id}` : "";
   syncRunStatusDetails(job);refreshPointOverlays();
+}
+const steadyLowSpeed=item=>(item?.backends||[]).join()==="lowspeed"&&item?.flow?.lowspeed_march!=="time";
+// The service's progress line in words: which solver, which angle, which step, the loads to the digits that mean something.
+function plainMessage(text,item){
+  return String(text||"").replace(/^(?:Running )?(\w+) at α=(-?[\d.]+)°/,(all,backend,alpha)=>backendName[backend]?`${labelBackend(backend)} at α ${String(Number(alpha)).replace("-","−")}°`:all)
+    .replace(/: iteration (\d+)\/(\d+), CL=(\S+), CD=(\S+)$/,(all,step,limit,cl,cd)=>`, step ${step}${steadyLowSpeed(item)?"":` of ${limit}`}: CL ${Number(cl).toFixed(4)}, CD ${Number(cd).toFixed(5)}`.replace("CL -","CL −"));
 }
 function syncRunStatusDetails(job=state.job) {
   const failed=(state.result?.results||[]).filter(point=>!["completed","converged","ok","experimental_physical_state"].includes(point.status||"completed"));
@@ -1166,7 +1197,32 @@ function attachPointOverlay(hostId) {
   overlay.dataset.state=value.kind;
   if(!Array.from(node.children).includes(overlay))node.append(overlay);
 }
-function refreshPointOverlays(){for(const id of pointOverlayHosts)if(pointOverlays.has(id))attachPointOverlay(id);}
+function refreshPointOverlays(){for(const id of pointOverlayHosts)if(pointOverlays.has(id))attachPointOverlay(id);renderResultBar();}
+// The state of a computed point in one or two words, with the full statement as its explanation.
+function pointState(p) {
+  const evidence=pointEvidence(p),raw=String(p?.status||"").toLowerCase(),long=String(p?.convergence||p?.message||p?.error||p?.status||"").replaceAll("_"," ");
+  if(["failed","invalid_physical_state","unsupported","error"].includes(raw))return {label:"Failed",kind:"failed",title:long};
+  if(evidence.ok)return {label:({"Sample mean":"Time mean","Run mean":"Run mean"})[evidence.label]||"Converged",kind:"ok",
+    title:`${evidence.label==="Numerical result"?"The solver's own stopping limits were met.":"Mean over the recorded time."} This does not show agreement with an experiment or independence of the mesh.`};
+  return {label:evidence.label==="Review plateau"?"Residual plateau":p?.status==="experimental_physical_state"?"Experimental":raw==="not_converged"||raw==="stopped_without_convergence"||p?.converged===false?"Not converged":"Needs review",kind:"warning",title:long||"Look at the convergence and the notes before using this point."};
+}
+// The bar above the views: what is shown, its forces and its state. During a run it follows the live values.
+function renderResultBar() {
+  const bar=el["result-bar"];if(!bar)return;
+  const point=currentResult(),active=["queued","running","cancelling"].includes(state.displayJobStatus||state.job?.status);
+  bar.hidden=!state.analysisCase||!point&&!active;
+  if(bar.hidden)return;
+  const shown=pointOverlayData("cp-chart"),evidence=point?pointEvidence(point):shown;
+  const re=finite(shown.re)?shown.re>=1e6?`${Number((shown.re/1e6).toPrecision(4))} M`:String(Number(shown.re.toPrecision(4))):"—";
+  el["result-name"].textContent=plainName(shown.name);
+  el["result-conditions"].textContent=[`Re ${re}`,finite(shown.mach)&&shown.mach>0?`M ${Number(shown.mach.toPrecision(4))}`:"",el["result-alpha"].options.length<2&&finite(shown.alpha)?`α ${numberText(shown.alpha,2)}°`:"",
+    el["result-backend"].options.length<2&&shown.backend?labelBackend(shown.backend):""].filter(Boolean).join(" · ");
+  const {cl,cd,cm}=evidence,kpi=(name,value,title="")=>`<span class="kpi" title="${title}"><small>${name}</small><b>${value.replace("-","−")}</b></span>`;
+  el["selected-coefficients"].innerHTML=finite(cl)||finite(cd)?kpi("C<sub>L</sub>",numberText(cl,4),"Lift coefficient")+kpi("C<sub>D</sub>",numberText(cd,5),"Drag coefficient")+
+    (finite(cm)?kpi("C<sub>M</sub>",numberText(cm,4),"Moment coefficient about the quarter chord"):"")+(finite(cl)&&finite(cd)&&cd>0?kpi("L/D",numberText(cl/cd,1),"Lift to drag ratio"):""):"";
+  const chip=el["result-state"],status=point?pointState(point):{label:shown.kind==="live"?`Live · step ${(shown.label.match(/n=(\d+)/)||[])[1]||""}`:active?"Waiting for the solver":shown.label,kind:active?"live":"warning",title:""};
+  chip.textContent=status.label;chip.className=`chip ${status.kind}`;chip.title=status.title;
+}
 function resetLog() {
   state.logCursor = 0;
   state.historyCursor = 0;
@@ -1178,7 +1234,7 @@ function resetLog() {
   el["log-view"].replaceChildren(el["log-empty"]);
   el["log-empty"].textContent = "Waiting for process messages…";
   el["log-count"].textContent = "0 lines";
-  el["log-state"].textContent = "Submitting case to Julia…";
+  el["log-state"].textContent = "Submitting the case…";
   el["log-warning"].classList.add("hidden");
   el["log-warning"].textContent = "";
   el["log-download"].classList.add("hidden");
@@ -1326,7 +1382,7 @@ async function pollJob(id, generation) {
       await Promise.allSettled([pollLogs(id, generation, true), pollHistory(id, generation, true)]); // Collect final messages and telemetry.
       if (generation !== state.pollGeneration) return;
       state.finishAnalysis?.(); state.finishAnalysis=null;
-      if (!state.job?.restored) loadRecentResults();
+      if (!state.job?.restored) showFinishedView();
 
       if(job.exports?.status==='generating'){state.pollTimer=setTimeout(()=>pollJob(id,generation),1500);return;}
       return;
@@ -1335,6 +1391,12 @@ async function pollJob(id, generation) {
     el["job-message"].textContent = `Status request failed: ${jobOutcome.reason.message}. Retrying…`;
   }
   state.pollTimer = setTimeout(() => pollJob(id, generation), jobOutcome.status === "fulfilled" ? 1000 : 2000);
+}
+// When a run ends the page opens what answers the question, unless the user has chosen a view during the run.
+function showFinishedView() {
+  if(state.viewChosen||!state.result?.results?.length)return;
+  const data=window.AirfoilWorkflow?.availability();if(!data)return;
+  switchTab(state.analysisCase?.sweep?.enabled&&data.polar?"polar":data.field&&isCfdBackend(currentResult()?.backend)?"field":"results");
 }
 async function cancelAnalysis(){
   const job=state.job;
@@ -1351,7 +1413,8 @@ async function runAnalysis() {
   if(window.SectionEngineering?.running){displayError(new Error("Finish or stop the design search before running a solver."));return;}
   if(state.checkingSolver)return;
   state.checkingSolver=true;
-  const checked=beginOperation("service-check","Checking Julia service…",[[el["run-button"],"Checking Julia…"]]);
+  window.dispatchEvent(new Event("workbench-show-results"));
+  const checked=beginOperation("service-check","Checking the solver service…",[[el["run-button"],"Starting…"]]);
   try {await requireCurrentService();}catch(err){displayError(err);return;}finally{checked();state.checkingSolver=false;}
   if(window.SectionEngineering?.running){displayError(new Error("Finish or stop the design search before running a solver."));return;}
   let value;
@@ -1359,8 +1422,8 @@ async function runAnalysis() {
   if (state.pollTimer) clearTimeout(state.pollTimer);
   clearTimeout(state.historyTimer);
   const generation = ++state.pollGeneration;
-  state.job = null; state.result = null; state.jobWire = wireFormat;
-  state.analysisCase=value;
+  state.job = null; state.result = null; state.jobWire = wireFormat; state.viewChosen = false;
+  state.analysisCase=value;state.analysisSetup=setupKey(value);
   state.analysisGeometryKey=geometrySourceKey(value.airfoil,value.flow);
   state.analysisMeshKey=meshSettingsKey();
   state.requestedAlpha = value.flow.alpha_deg; state.meshKeys = "";
@@ -1374,8 +1437,8 @@ async function runAnalysis() {
   el["download-result"].disabled = true;
   renderSelection(); renderPolars(); renderTable();
   state.finishAnalysis?.();
-  state.finishAnalysis=beginOperation("analysis", "Julia analysis running…", [[el["run-button"], "Analysis running…"]]);
-  jobStatus({ status: "queued", message: "Submitting case to Julia…", progress: 0 });
+  state.finishAnalysis=beginOperation("analysis", "Running…", [[el["run-button"], "Running…"]]);
+  jobStatus({ status: "queued", message: "Submitting the case…", progress: 0 });
   try {
     const job = await request("/api/jobs", { method: "POST", value, format: state.jobWire });
     if (!job.id) throw new Error("The service returned no job ID.");
@@ -1391,12 +1454,25 @@ async function runAnalysis() {
   }
 }
 
+// A set-up as text, with its keys in order, to tell whether the form still describes the shown result.
+function setupKey(value) {
+  const ordered=item=>Array.isArray(item)?item.map(ordered):item&&typeof item==="object"?Object.fromEntries(Object.keys(item).sort().filter(key=>item[key]!==undefined).map(key=>[key,ordered(item[key])])):item;
+  const {airfoil,flow,sweep,backends}=value||{};
+  return JSON.stringify(ordered([airfoil,flow,sweep?.enabled?sweep:{enabled:false},backends]));
+}
 function pointValue(p, key) { return finite(p?.[key]) ? p[key] : null; }
 function polyline(series, options = {}) {
   return series.some(s => s.points?.some(p => finite(p?.x) && finite(p?.y))) ? { series, options } : null;
 }
+// Round axis values (1, 2, 2.5 or 5 times a power of ten) inside the range.
+function niceTicks(lo, hi, count) {
+  const raw=(hi-lo)/Math.max(1,count),power=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(v=>v*power).find(v=>v>=raw*(1-1e-9)) || 10*power;
+  const first=Math.ceil(lo/step-1e-9),ticks=[];
+  for(let k=first;k*step<=hi+step*1e-9&&ticks.length<50;k++)ticks.push(Math.abs(k*step)<step*1e-9?0:k*step);
+  return {ticks,step};
+}
 function polylineMarkup(series, options = {}) {
-  const W = options.width || 600, H = options.height || 245, m = { left: 57, right: 18, top: 27, bottom: 31 };
+  const W = options.width || 600, H = options.height || 245, m = { left: 56, right: 16, top: 26, bottom: 38 };
   const all = series.flatMap(s => (s.points || []).filter(p => finite(p?.x) && finite(p?.y)));
   if (!all.length) return null;
   let xmin = Math.min(...all.map(p => p.x)), xmax = Math.max(...all.map(p => p.x));
@@ -1411,21 +1487,21 @@ function polylineMarkup(series, options = {}) {
   if (options.viewport) ({ xmin, xmax, ymin, ymax } = options.viewport);
   const px = x => m.left + (x - xmin) / (xmax - xmin) * (W - m.left - m.right);
   const py = y => m.top + (options.invertY ? (y - ymin) : (ymax - y)) / (ymax - ymin) * (H - m.top - m.bottom);
-  const xticks = Array.from({ length: 5 }, (_, i) => xmin + (xmax - xmin) * i / 4);
-  const yticks = Array.from({ length: 5 }, (_, i) => ymin + (ymax - ymin) * i / 4);
-  const tickText=(v,span)=>{const d=Math.max(0,Math.min(15,1-Math.floor(Math.log10(span/4))));const significant=Math.max(3,Math.min(15,2+Math.ceil(Math.log10(Math.max(Math.abs(v),span)/span))));return (Math.abs(v)>1e7||span<1e-7)?v.toExponential(significant):v.toFixed(d);};
+  const {ticks:xticks,step:xstep}=niceTicks(xmin,xmax,Math.max(2,Math.floor((W-m.left-m.right)/90))),{ticks:yticks,step:ystep}=niceTicks(ymin,ymax,Math.max(2,Math.floor((H-m.top-m.bottom)/44)));
+  const tickText=(v,step)=>{if(v===0)return "0";const d=Math.max(0,Math.min(15,Math.ceil(-Math.log10(step)-1e-9)+(Math.abs(step/10**Math.floor(Math.log10(step)+1e-9)-2.5)<1e-6?1:0)));return (Math.abs(v)>=1e6||step<1e-7)?v.toExponential(Math.max(1,Math.min(15,Math.ceil(Math.log10(Math.abs(v)/step)+.5)))):v.toFixed(d).replace("-","−");};
   const gridLine=attributes=>state.gridVisible?`<line class="coordinate-grid" ${attributes} stroke="var(--grid)"/>`:"";
-  const grid = xticks.map(t => `${gridLine(`x1="${px(t)}" y1="${m.top}" x2="${px(t)}" y2="${H-m.bottom}"`)}<text x="${px(t)}" y="${H-8}" text-anchor="middle" fill="#8295a1" font-size="10">${tickText(t,xmax-xmin)}</text>`).join("") + yticks.map(t => `${gridLine(`x1="${m.left}" y1="${py(t)}" x2="${W-m.right}" y2="${py(t)}"`)}<text x="${m.left-7}" y="${py(t)+3}" text-anchor="end" fill="#8295a1" font-size="10">${tickText(t,ymax-ymin)}</text>`).join("");
+  const grid = xticks.map(t => `${gridLine(`x1="${px(t)}" y1="${m.top}" x2="${px(t)}" y2="${H-m.bottom}"`)}<text x="${px(t)}" y="${H-m.bottom+16}" text-anchor="middle" fill="var(--text-2)" font-size="11">${tickText(t,xstep)}</text>`).join("") + yticks.map(t => `${gridLine(`x1="${m.left}" y1="${py(t)}" x2="${W-m.right}" y2="${py(t)}"`)}<text x="${m.left-8}" y="${py(t)+4}" text-anchor="end" fill="var(--text-2)" font-size="11">${tickText(t,ystep)}</text>`).join("") +
+    `<path d="M${m.left} ${m.top}V${H-m.bottom}H${W-m.right}" fill="none" stroke="var(--line-strong)"/>`;
   const lines = series.map(s => {
     const good = (s.points || []).filter(p => finite(p?.x) && finite(p?.y));
     if (!good.length) return "";
     const path = good.map((p, i) => `${i ? "L" : "M"}${px(p.x).toFixed(2)} ${py(p.y).toFixed(2)}`).join(" ");
-    const line = good.length > 1 && s.connect !== false ? `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2.5" ${s.dash ? `stroke-dasharray="${escapeHtml(s.dash)}"` : ""} stroke-linecap="round" stroke-linejoin="round"/>` : "";
-    const dots = options.markers === false && good.length > 1 && s.marker !== "hollow" ? "" : good.map(p => s.marker === "hollow" ? `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="${options.short ? 4.5 : 3.5}" fill="var(--paper)" stroke="${s.color}" stroke-width="2.3"><title>Diagnostic only: α=${numberText(p.x,2)}°, value=${numberText(p.y,4)}</title></circle>` : `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="${options.short ? 3.6 : 2.5}" fill="${s.color}"/>`).join("");
+    const line = good.length > 1 && s.connect !== false ? `<path d="${path}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? `stroke-dasharray="${escapeHtml(s.dash)}"` : ""} stroke-linecap="round" stroke-linejoin="round"/>` : "";
+    const dots = options.markers === false && good.length > 1 && s.marker !== "hollow" && s.connect !== false ? "" : good.map(p => s.marker === "hollow" ? `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="${options.short ? 4.5 : 3.5}" fill="var(--paper)" stroke="${s.color}" stroke-width="2"/>` : `<circle cx="${px(p.x)}" cy="${py(p.y)}" r="${options.short ? 4 : 2.5}" fill="${s.color}"/>`).join("");
     return line + dots;
   }).join("");
   const clipId = `chart-clip-${++chartClipSequence}`;
-  return { bounds: {xmin,xmax,ymin,ymax}, width: W, height: H, margin: m, html: `<svg class="plot-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(options.title || "Data chart")}"><defs><clipPath id="${clipId}"><rect x="${m.left}" y="${m.top}" width="${W-m.left-m.right}" height="${H-m.top-m.bottom}"/></clipPath></defs>${grid}<g clip-path="url(#${clipId})">${lines}</g>${options.xLabel ? `<text x="${W-m.right}" y="${H-1}" text-anchor="end" font-size="9">${escapeHtml(options.xLabel)}</text>` : ""}${options.yLabel ? `<text x="${m.left}" y="10" font-size="9">${escapeHtml(options.yLabel)}</text>` : ""}</svg><div class="plot-legend">${series.filter(s => s.points?.length).map(s => `<span><i class="${s.marker === "hollow" ? "hollow" : ""}" style="${s.marker === "hollow" ? `background:var(--paper);border-color:${s.color}` : `background:${s.color}`}"></i>${escapeHtml(s.name)}</span>`).join("")}</div>` };
+  return { bounds: {xmin,xmax,ymin,ymax}, width: W, height: H, margin: m, html: `<svg class="plot-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(options.title || "Data chart")}"><defs><clipPath id="${clipId}"><rect x="${m.left}" y="${m.top}" width="${W-m.left-m.right}" height="${H-m.top-m.bottom}"/></clipPath></defs>${grid}<g clip-path="url(#${clipId})">${lines}</g>${options.xLabel ? `<text x="${(m.left+W-m.right)/2}" y="${H-5}" text-anchor="middle" fill="var(--text-2)" font-size="12">${escapeHtml(options.xLabel)}</text>` : ""}${options.yLabel ? `<text x="${m.left-8}" y="14" fill="var(--text-2)" font-size="12">${escapeHtml(options.yLabel)}</text>` : ""}</svg><div class="plot-legend"${series.filter(s => s.points?.length).length > 1 ? "" : " hidden"}>${series.filter(s => s.points?.length).map(s => `<span><i class="${s.marker === "hollow" ? "hollow" : ""}" style="${s.marker === "hollow" ? `background:var(--paper);border-color:${s.color}` : `background:${s.color}`}"></i>${escapeHtml(s.name)}</span>`).join("")}</div>` };
 }
 let chartClipSequence = 0;
 const chartMemory = new Map(), chartViews = new Map();
@@ -1475,7 +1551,7 @@ class DataChart {
   save(){chartMemory.set(this.id,{...this.bounds});}
   zoomAt(factor,p){const b=this.currentBounds,w=this.world(p),fx=(w.x-b.xmin)/(b.xmax-b.xmin),fy=(w.y-b.ymin)/(b.ymax-b.ymin);const dx=Math.max((b.xmax-b.xmin)/factor,Math.max(1,Math.abs(w.x))*Number.EPSILON*64),dy=Math.max((b.ymax-b.ymin)/factor,Math.max(1,Math.abs(w.y))*Number.EPSILON*64);if(!finite(dx)||!finite(dy))return;this.bounds={xmin:w.x-fx*dx,xmax:w.x+(1-fx)*dx,ymin:w.y-fy*dy,ymax:w.y+(1-fy)*dy};this.save();this.draw();}
   fit(){this.bounds=null;chartMemory.delete(this.id);this.draw();}
-  draw(){const r=this.node.getBoundingClientRect();const plot=polylineMarkup(this.spec.series,{...this.spec.options,viewport:this.bounds,width:Math.max(240,r.width),height:Math.max(110,r.height-28)});if(!plot)return;this.currentBounds=plot.bounds;this.width=plot.width;this.height=plot.height;this.margin=plot.margin;this.node.innerHTML=plot.html;window.AirfoilPlotTools?.toolbar(this);if(this.id==="cp-chart")attachPointOverlay(this.id);}
+  draw(){const r=this.node.getBoundingClientRect(),legend=this.spec.series.filter(s=>s.points?.length).length>1?28:0;const plot=polylineMarkup(this.spec.series,{...this.spec.options,viewport:this.bounds,width:Math.max(240,r.width),height:Math.max(110,r.height-legend)});if(!plot)return;this.currentBounds=plot.bounds;this.width=plot.width;this.height=plot.height;this.margin=plot.margin;this.node.innerHTML=plot.html;window.AirfoilPlotTools?.toolbar(this);if(this.id==="cp-chart")attachPointOverlay(this.id);}
 }
 function putChart(id, content, emptyText) {
   const node = el[id] || document.getElementById(id);
@@ -1584,7 +1660,7 @@ function renderIterationHistory(point = currentResult()) {
   const label = alpha == null ? "current point" : `${numberText(Number(alpha), 2)}°`;
   const physical=running ? analysisUsesPhysicalClock(backend) || !!state.physicalProgress?.[key] : isPhysicalPoint(point);
   const guard = !running&&!physical ? point?.diagnostics?.convergence_guard : null;
-  const guardText = guard?.status ? ` · ${guard.stopped_without_convergence || guard.status === "stalled_stop" ? "stalled; stopped without convergence" : "stop guard: " + String(guard.status).replaceAll("_", " ")}${guard.stopped_early ? " at n=" + rows[rows.length - 1]?.iteration : ""}` : "";
+  const guardText = guard?.status ? ` · ${guard.stopped_without_convergence || guard.status === "stalled_stop" ? "stalled; stopped without convergence" : String(guard.status).replaceAll("_", " ")}${guard.stopped_early ? " at step " + rows[rows.length - 1]?.iteration : ""}` : "";
   const latestNet = rows[rows.length-1]?.mass_net_frac;
   const netText = finite(latestNet) ? ` · signed net mass ${latestNet.toExponential(2)}/(ρU∞c)` : "";
   const progress=state.physicalProgress?.[key]||{},diag=point?.diagnostics||{},stats=!running&&physical ? diag.time_statistics : null;
@@ -1601,7 +1677,7 @@ function renderIterationHistory(point = currentResult()) {
   const times=rows.map(r=>r.t_ctu).filter(finite),elapsed=!running&&finite(diag.elapsed_ctu) ? diag.elapsed_ctu : times.length ? Math.max(...times) : progress.elapsed_ctu;
   const requested=!running ? diag.requested_duration_ctu : progress.requested_duration_ctu ?? (backend==="transonic" ? state.analysisCase?.flow?.cfd_duration_ctu : state.analysisCase?.flow?.cav_duration_ctu);
   const timeText=physical ? underwater?` · physical time ${finite(seconds)?Number(seconds).toPrecision(5):"pending"}${finite(requestedSeconds)?" / "+requestedSeconds:""} s${finite(elapsed)?` · ${Number(elapsed).toPrecision(4)} CTU`:""}`:` · physical time ${finite(elapsed)?Number(elapsed).toPrecision(5):"pending"}${finite(requested)?" / "+requested:""} CTU` : "";
-  el["convergence-state"].textContent = rows.length ? `${label} · ${labelBackend(backend)}${timeText} · ${rows.length} recorded iteration${rows.length === 1 ? "" : "s"} · latest n=${rows[rows.length-1].iteration}${netText}${guardText}` : `Waiting for CFD ${physical?"physical-time":"iteration"} output.${timeText}`;
+  el["convergence-state"].textContent = rows.length ? `${label} · ${labelBackend(backend)}${timeText} · ${rows[rows.length-1].iteration===rows.length?`${rows.length} step${rows.length===1?"":"s"}`:`step ${rows[rows.length-1].iteration}, ${rows.length} recorded`}${netText}${guardText}` : `Waiting for CFD ${physical?"physical-time":"iteration"} output.${timeText}`;
   const assessment=diag.steady_assessment;
   const methodText=diag.rans_acceleration_method&&diag.rans_acceleration_method!=="standard"?` · ${diag.rans_acceleration_method}`:"";
   el["convergence-state"].textContent+=methodText;
@@ -1616,15 +1692,15 @@ function renderIterationHistory(point = currentResult()) {
     if(underwater){el["sampling-state"].textContent=`${projection?"Experimental inviscid physical state":"Experimental inviscid startup"} · instantaneous fields and loads only · no SST, energy or phase change · cavitation, drag and stall parity unqualified`;el["sampling-state"].title="The physical clock advances only through accepted solver steps. A step-limit stop may occur before the requested duration.";}
   }
   const secondsAxis=underwater&&secondTimes.length>0,physicalAxis=physical&&times.length>0;
-  el["diagnostics-axis-note"].textContent=`Live updates every 0.5 s. Wheel: zoom · drag: box zoom · right drag: pan · double click: fit. Horizontal axis: ${secondsAxis?"actual physical time, seconds":physicalAxis?"actual physical time t U∞ / c (CTU)":"solver iteration"}.${underwater?` Residual: ${residualLabel}. Experimental startup diagnostics do not establish steady convergence or stall parity.${projection?" Pressure iteration residuals describe the inner linear solve separately.":""}`:lbmHistory?" LBM 3D: the solver's force samples (about 16 per convective time); the residual is the change of CL plus CD between samples, not an equation residual. Horizontal axis: LBM time step.":lowspeedHistory?" Residual: the low-speed solver's own steady residual of the momentum equation (ρU²/c per unit volume); its steady stop also needs the k and ω residuals below the configured limit and the far-field circulation settled. The solver's mass balance is exact to round-off at every step.":" Residual shows volume-scaled continuity mass flux divergence."}${physical?" The iteration budget can end before the requested physical duration.":""}`;
+  el["diagnostics-axis-note"].textContent=`Horizontal axis: ${secondsAxis?"actual physical time, seconds":physicalAxis?"actual physical time t U∞ / c (CTU)":"solver iteration"}.${underwater?` Residual: ${residualLabel}. Experimental startup diagnostics do not establish steady convergence or stall parity.${projection?" Pressure iteration residuals describe the inner linear solve separately.":""}`:lbmHistory?" LBM 3D: the solver's force samples (about 16 per convective time); the residual is the change of CL plus CD between samples, not an equation residual. Horizontal axis: LBM time step.":lowspeedHistory?" Residual: the low-speed solver's own steady residual of the momentum equation (ρU²/c per unit volume); its steady stop also needs the k and ω residuals below the configured limit and the far-field circulation settled. The solver's mass balance is exact to round-off at every step.":" Residual shows volume-scaled continuity mass flux divergence."}${physical?" The iteration budget can end before the requested physical duration.":""}`;
   for (const [field, id, color, transform] of [
-    [residualField, "history-residual", colors.blue || "#3e69ac", v => v > 0 ? Math.log10(v) : null],
-    ["cl", "history-cl", colors.jxfoil, v => v],
-    ["cd", "history-cd", colors.transonic, v => v]
+    [residualField, "history-residual", "var(--series-1)", v => v > 0 ? Math.log10(v) : null],
+    ["cl", "history-cl", "var(--series-1)", v => v],
+    ["cd", "history-cd", "var(--series-1)", v => v]
   ]) {
     const points = rows.map(row => ({ x: secondsAxis?row.t_seconds:physicalAxis ? row.t_ctu : row.iteration, y: finite(row[field]) ? transform(row[field]) : null })).filter(row => finite(row.x)&&finite(row.y));
     const residual=id==="history-residual";
-    putChart(id, polyline([{ name: residual ? `log₁₀ ${residualLabel}` : field.toUpperCase(), color, points }], { short: true, compact: true, markers: false, logY:residual, xLabel:secondsAxis?"physical time, s":physicalAxis?"t U∞ / c (CTU)":"iteration", title: `${residual?residualLabel:field} over ${physicalAxis||secondsAxis?"physical time":"CFD iterations"}` }), `Waiting for ${residual?residualLabel:field.toUpperCase()} samples.`);
+    putChart(id, polyline([{ name: residual ? `log₁₀ ${residualLabel}` : field.toUpperCase(), color, points }], { short: true, compact: true, markers: false, logY:residual, xLabel:secondsAxis?"physical time, s":physicalAxis?"t U∞ / c (CTU)":"iteration",yLabel:residual?"log₁₀":field.toUpperCase(), title: `${residual?residualLabel:field} over ${physicalAxis||secondsAxis?"physical time":"CFD iterations"}` }), `Waiting for ${residual?residualLabel:field.toUpperCase()} samples.`);
   }
 }
 
@@ -1710,21 +1786,25 @@ class SpatialPlot {
     const c=this.ctx; if (!c) return;
     const css=getComputedStyle(document.documentElement);
     const variable=(name,fallback)=>css.getPropertyValue(name).trim() || fallback;
-    c.clearRect(0,0,this.width,this.height); c.fillStyle=variable("--soft","#f7fafb"); c.fillRect(0,0,this.width,this.height);
+    c.clearRect(0,0,this.width,this.height); c.fillStyle=variable("--viewer","#f7fafb"); c.fillRect(0,0,this.width,this.height);
     this.painter(c,this);
     const showAxes=!this.options.hideAxes;
     if (showAxes) {
       const worldStep=80/this.scale, power=Math.pow(10,Math.floor(Math.log10(worldStep)));
       const step=[1,2,5,10].map(v=>v*power).find(v=>v>=worldStep) || 10*power;
       const xmin=this.worldX(0), xmax=this.worldX(this.width), ymin=this.worldY(this.height), ymax=this.worldY(0);
-      c.strokeStyle=variable("--grid","#dce8ec"); c.fillStyle=variable("--muted","#1f3e50"); c.lineWidth=1; c.font="10px Segoe UI, Arial, sans-serif";
+      // Over a coloured field the grid is a faint shade, so that the flow stays the picture; every number has a halo.
+      const faint=this.options.field?"rgba(10,20,30,.13)":null,label=(value,x,y)=>{const text=String(value).replace("-","−");c.strokeText(text,x,y);c.fillText(text,x,y);};
+      const line=colour=>{c.strokeStyle=colour;c.lineWidth=1;},ink=()=>{c.strokeStyle=variable("--viewer","#fff");c.lineWidth=3;c.lineJoin="round";};
+      c.fillStyle=variable(this.options.field?"--ink":"--muted","#1f3e50"); c.font="11px Segoe UI, Arial, sans-serif";
       const tickText=v=>step<1e-4||step>1e5?v.toExponential(Math.max(3,Math.min(15,1+Math.ceil(Math.log10(Math.max(Math.abs(v),step)/step))))):v.toFixed(Math.max(0,Math.min(15,-Math.floor(Math.log10(step)))));
       const xfirst=Math.ceil(xmin/step), yfirst=Math.ceil(ymin/step);
-      for (let k=0;k<1000;k++) {const x=(xfirst+k)*step;if(x>xmax)break;const px=this.x(x); if(state.gridVisible){c.beginPath(); c.moveTo(px,0); c.lineTo(px,this.height); c.stroke();} c.fillText(tickText(x),px+3,this.height-7); }
-      for (let k=0;k<1000;k++) {const y=(yfirst+k)*step;if(y>ymax)break;const py=this.y(y); if(state.gridVisible){c.beginPath(); c.moveTo(0,py); c.lineTo(this.width,py); c.stroke();} c.fillText(tickText(y),6,py-4); }
-      if(state.gridVisible){c.strokeStyle=variable("--line","#b2c7d0"); c.beginPath(); c.moveTo(this.x(0),0); c.lineTo(this.x(0),this.height); c.moveTo(0,this.y(0)); c.lineTo(this.width,this.y(0)); c.stroke();}
+      for (let k=0;k<1000;k++) {const x=(xfirst+k)*step;if(x>xmax)break;const px=this.x(x); if(state.gridVisible){line(faint||variable("--grid","#dce8ec"));c.beginPath(); c.moveTo(px,0); c.lineTo(px,this.height); c.stroke();} ink();label(tickText(x),px+4,this.height-8); }
+      for (let k=0;k<1000;k++) {const y=(yfirst+k)*step;if(y>ymax)break;const py=this.y(y); if(py<26||py>this.height-24)continue; if(state.gridVisible){line(faint||variable("--grid","#dce8ec"));c.beginPath(); c.moveTo(0,py); c.lineTo(this.width,py); c.stroke();} ink();label(tickText(y),8,py-5); }
+      if(state.gridVisible){line(this.options.field?"rgba(10,20,30,.3)":variable("--line-strong","#b2c7d0")); c.beginPath(); c.moveTo(this.x(0),0); c.lineTo(this.x(0),this.height); c.moveTo(0,this.y(0)); c.lineTo(this.width,this.y(0)); c.stroke();}
     }
-    if (showAxes) { c.fillStyle=variable("--ink","#456174"); c.font="11px Segoe UI, Arial, sans-serif"; c.fillText(this.options.axisUnits==="m"?"x, m":"x/c",this.width-35,this.height-7); c.fillText(this.options.axisUnits==="m"?"y, m":"y/c",7,14); }
+    if (showAxes) { c.fillStyle=variable("--ink","#456174");c.strokeStyle=variable("--viewer","#fff");c.lineWidth=3;c.font="600 12px Segoe UI, Arial, sans-serif";
+      for(const [text,x,y] of [[this.options.axisUnits==="m"?"x, m":"x/c",this.width-34,this.height-24],[this.options.axisUnits==="m"?"y, m":"y/c",8,18]]){c.strokeText(text,x,y);c.fillText(text,x,y);} }
     if(state.showAirfoilName&&this.labelGeometry) drawFoilName(c,this,this.labelGeometry);
   }
 }
@@ -1734,8 +1814,10 @@ function drawFoil(ctx, plot, xs, ys, fill = null, name = null) {
   const css=getComputedStyle(document.documentElement);
   ctx.fillStyle=fill || css.getPropertyValue("--foil-fill").trim() || "#ffffff";
   ctx.fill(); ctx.strokeStyle=css.getPropertyValue("--ink").trim() || "#17354b"; ctx.lineWidth=2; ctx.stroke();
-  plot.labelGeometry={xs,ys,name:name || (plot.kind==="geometry" ? state.preview?.geometry?.name : state.result?.geometry?.name) || "Airfoil"};
+  plot.labelGeometry={xs,ys,name:plainName(name || (plot.kind==="geometry" ? state.preview?.geometry?.name : state.result?.geometry?.name) || "Airfoil")};
 }
+// "NACA2412" of the geometry library, as it is written.
+function plainName(name){return String(name).replace(/^NACA(\d{4,5})$/i,"NACA $1");}
 function drawFoilName(ctx,plot,{xs,ys,name}){
   let area=0,cx=0,cy=0;
   for(let i=0;i<xs.length;i++){const j=(i+1)%xs.length,q=Number(xs[i])*Number(ys[j])-Number(xs[j])*Number(ys[i]);area+=q;cx+=(Number(xs[i])+Number(xs[j]))*q;cy+=(Number(ys[i])+Number(ys[j]))*q;}
@@ -1749,7 +1831,6 @@ function renderGeometry(xs, ys, geometry=null, mesh=null) {
   const wall=meshWall(grid);
   const contour=wall || {x:xs,y:ys};
   const si=spatialCoordinatesSI(null,grid)||geometry?.units==="m";
-  el["geometry-axis-label"].textContent=si?"x, m · y, m":"x/c · y/c";
   const bounds=si?coordinateBounds(grid?meshBlocks(grid):[contour]):{xmin:-0.07,xmax:1.07,ymin:-0.18,ymax:0.18};
   const gurneyBase=!si&&state.preview?.gurney&&state.preview.geometry===geometry;
   new SpatialPlot("geometry",el["geometry-chart"],bounds,(ctx,plot)=>{if(grid)drawMeshLines(ctx,plot,grid);drawFoil(ctx,plot,contour.x,contour.y,null,geometry?.name);const bm=grid?.baffles?grid:mesh;if(Array.isArray(bm?.baffles)&&bm.baffles.length)drawBaffles(ctx,plot,bm);else if(gurneyBase)drawGurneyPlate(ctx,plot,state.preview.gurney);if(!si)window.AirfoilLBM?.drawSection(ctx,plot,state.preview,geometry);if(grid)drawStreamlines(ctx,plot,grid.streamlines?grid:mesh);},null,{axisUnits:si?"m":"chord"});
@@ -1818,7 +1899,7 @@ function renderPorcupine(geometry) {
   const {points,scale,chord}=data, xmin=Math.min(...points.flatMap(p=>[p.x,p.ex])),xmax=Math.max(...points.flatMap(p=>[p.x,p.ex]));
   const ymin=Math.min(...points.flatMap(p=>[p.y,p.ey])),ymax=Math.max(...points.flatMap(p=>[p.y,p.ey])),pad=.05*Math.max(chord,1e-6);
   const nearest=(x,y)=>{let best=null,d=Infinity;for(const p of points){const q=(p.x-x)**2+(p.y-y)**2;if(q<d){d=q;best=p;}}return `${geometry?.units==="m"?"x, m":"x/c"} ${numberText(best.x,5)} · raw κc ${numberText(best.kappa*chord,4)} · Δ/c ${numberText(best.distance/chord,5)} · ${data.mapping} scale ${scale.toPrecision(4)}`;};
-  const si=geometry?.units==="m";el["geometry-axis-label"].textContent=si?"x, m · y, m":"x/c · y/c";
+  const si=geometry?.units==="m";
   const plot=new SpatialPlot("curvature",el["curvature-chart"],{xmin:xmin-pad,xmax:xmax+pad,ymin:ymin-pad,ymax:ymax+pad},(ctx,view)=>{
     const css=getComputedStyle(document.documentElement),magenta=css.getPropertyValue("--curvature-line").trim()||"#d318ae";
     // Draw the body first so signed inward rays remain visible in concavities.
@@ -1875,7 +1956,7 @@ function fieldResolutionStatus(point=currentResult(),message=null) {
   const pending=url&&!state.fullFields.has(url);
   const sonic=point?.backend==='transonic'&&!point?.fields?.speed_column&&document.getElementById('field-sonic')?.checked;
   node.hidden=!pending&&!error;
-  node.querySelector('span').textContent=error?`Full-resolution field needs attention: ${error}`:pending?`Loading all CFD cells; the preview is decimated.${sonic?' The Mach = 1 contour, where present, uses the full data.':''}`:'';
+  node.querySelector('span').textContent=error?`The full field could not be read: ${error}`:pending?`Reading every cell of the field. Until then the picture is a preview.${sonic?' The Mach = 1 contour, where present, uses the full data.':''}`:'';
   node.querySelector('button').hidden=!error;
 }
 document.getElementById('field-resolution-retry')?.addEventListener('click',()=>{
@@ -2103,36 +2184,34 @@ function renderPoint() {
   const result = state.result;
   const point = currentResult();
   renderPointDownloads(point);
-  const strip=document.getElementById('selected-coefficients');
-  const evidence=pointEvidence(point);
-  if(strip)strip.innerHTML=point?`<span>C<sub>L</sub> <b>${numberText(evidence.cl,5)}</b></span><span>C<sub>D</sub> <b>${numberText(evidence.cd,6)}</b></span><span>C<sub>M,c/4</sub> <b>${numberText(evidence.cm,5)}</b></span><small>Moment about (0.25c, 0). ${escapeHtml(evidence.label+(evidence.ok?"":" · "+(point.status||"Unconfirmed")))}</small>`:'No computed coefficients yet.';
+  markSelectedRow();
   renderSelectedGeometry();
   const cp = point?.cp || {};
   const cpPoint = p => Array.isArray(p) ? { x: Number(p[0]), y: Number(p[1]) } : { x: Number(p.x), y: Number(p.cp) };
   const cpSeries = [
-    { name: "Upper surface", color: colors.jxfoil, points: (cp.upper || []).map(cpPoint) },
-    { name: "Lower surface", color: colors.transonic, points: (cp.lower || []).map(cpPoint) }
+    { name: "Upper surface", color: colors.upper, points: (cp.upper || []).map(cpPoint) },
+    { name: "Lower surface", color: colors.lower, points: (cp.lower || []).map(cpPoint) }
   ];
   if(Array.isArray(point?.base_cp)&&point.base_cp.length){
     const xte=Math.max(...[...(cp.upper||[]),...(cp.lower||[])].map(p=>cpPoint(p).x).filter(finite),1);
-    cpSeries.push({ name: point?.baffle ? "Base (at the TE station)" : point?.geometry?.gurney ? "Base + Gurney plate back face (at the TE station)" : "Base (at the TE station)", color: "#c2185b", points: point.base_cp.map(p=>({x:xte,y:Number(p[1])})), connect: false });
+    cpSeries.push({ name: point?.baffle ? "Base (at the TE station)" : point?.geometry?.gurney ? "Base + Gurney plate back face (at the TE station)" : "Base (at the TE station)", color: colors.base, points: point.base_cp.map(p=>({x:xte,y:Number(p[1])})), connect: false });
   }
   if(point?.baffle_cp){      // the Gurney baffle: its front (upstream, foil-side) and back (downstream, wake-side) faces, at the TE station
     const xte=Math.max(...[...(cp.upper||[]),...(cp.lower||[])].map(p=>cpPoint(p).x).filter(finite),1);
     for(const [plate,sides] of Object.entries(point.baffle_cp))for(const [side,rows] of Object.entries(sides)){
       if(!Array.isArray(rows)||!rows.length)continue;
-      cpSeries.push({ name: `Gurney plate ${plate}, ${side==="front"?"front (upstream) face":"back (downstream) face"}`, color: side==="front"?"#e0a000":"#7a3b00", points: rows.map(r=>({x:xte,y:Number(r[1])})).filter(q=>finite(q.y)), connect: false });
+      cpSeries.push({ name: `Gurney plate ${plate}, ${side==="front"?"front (upstream) face":"back (downstream) face"}`, color: side==="front"?colors.plateFront:colors.plateBack, points: rows.map(r=>({x:xte,y:Number(r[1])})).filter(q=>finite(q.y)), connect: false });
     }
   }
   const referenceMatch = matchingReference(point);
   if (referenceMatch) {
     const refCp = referenceMatch.match.cp || {};
     cpSeries.push(
-      { name: "Experimental upper", color: "#7555ac", points: (refCp.upper || []).map(cpPoint), dash: "6 3" },
-      { name: "Experimental lower", color: "#527f44", points: (refCp.lower || []).map(cpPoint), dash: "6 3" }
+      { name: "Measured, upper", color: colors.upper, points: (refCp.upper || []).map(cpPoint), connect: false, marker: "hollow" },
+      { name: "Measured, lower", color: colors.lower, points: (refCp.lower || []).map(cpPoint), connect: false, marker: "hollow" }
     );
   }
-  putChart("cp-chart", polyline(cpSeries, { invertY: true, xLabel:'x/c',yLabel:'Cp',title: "Surface pressure coefficient" }), "Surface pressure is unavailable for this point.");
+  putChart("cp-chart", polyline(cpSeries, { invertY: true, markers: false, xLabel:'x/c',yLabel:'Cp',title: "Surface pressure coefficient" }), "Surface pressure is unavailable for this point.");
   const refNote = el["reference-note"];
   if (refNote) {
     refNote.classList.toggle("hidden", !referenceMatch);
@@ -2191,7 +2270,9 @@ function renderFieldChoices(point) {
   const keys = choices.map(c => c[0]);
   const prior = el["field-kind"].value;
   el["field-kind"].replaceChildren(...choices.map(([key, name]) => { const o = document.createElement("option"); o.value = key; o.textContent = name; return o; }));
-  if (keys.includes(prior)) el["field-kind"].value = prior;
+  // Before there is a flow only the mesh can be shown; the first flow takes its place unless the mesh was picked by hand.
+  const onlyMesh=!state.fieldKindPicked&&prior==="mesh:grid"&&keys.some(key=>key!=="mesh:grid");
+  if (keys.includes(prior)&&!onlyMesh) el["field-kind"].value = prior;
   el["field-kind"].disabled = !keys.length;
   renderField(point);
   window.AirfoilWorkflow?.refresh();
@@ -2256,8 +2337,8 @@ function meshTopologyText(mesh){
   const supported=mesh?.solver_supported===false?` · solver blocked${mesh.solver_support_message?`: ${mesh.solver_support_message}`:""}`:"";
   const qualification=mesh?.geometry_metadata?.qualification;
   const marched=marchedMeshReport(mesh);
-  if(marched)return `${topology?` · topology ${topology}`:""}${marchedMeshText(marched)}${supported}${qualification?` · ${qualification}`:""}`;
-  return `${topology?` · topology ${topology}`:""}${streamlineMeshText(mesh)}${passed===true?(Array.isArray(mesh?.quality?.pbcav_gates)?" · PBCav mesh-audit gates passed":" · air geometry checks passed"):passed===false?(Array.isArray(mesh?.quality?.pbcav_gates)?" · PBCav mesh-audit gates FAILED":" · air geometry checks FAILED"):""}${failures?` · ${failures}`:""}${supported}${qualification?` · ${qualification}`:""}`;
+  if(marched)return `${topology?` · topology ${topology}`:""}${marchedMeshText(marched)}${supported}${qualification?` · ${String(qualification).replace("PBCav mesh audit against version 1's G2 reference limits (not registered for this family)","judged by the limits of a related mesh family")}`:""}`;
+  return `${topology?` · topology ${topology}`:""}${streamlineMeshText(mesh)}${passed===true?" · mesh checks passed":passed===false?" · mesh checks FAILED":""}${failures?` · ${failures}`:""}${supported}${qualification?` · ${String(qualification).replace("PBCav mesh audit against version 1's G2 reference limits (not registered for this family)","judged by the limits of a related mesh family")}`:""}`;
 }
 // The label of a streamline-aligned mesh (development): the JXfoil path, the admission rule and the gates that got worse.
 function streamlineMeshText(mesh){
@@ -2287,6 +2368,8 @@ function quantityUnits(point,key,mesh=currentMesh(point)){
   if(spatialCoordinatesSI(point,mesh))return({pressure:"Pa",dynamic_pressure:"Pa",hydrostatic_pressure:"Pa",density:"kg/m³",speed:"m/s",velocity:"m/s",u:"m/s",ux:"m/s",v:"m/s",temperature:"K",vorticity:"1/s",nut:"m²/s"})[key]||"SI";
   return fieldUnits[key]||"solver units";
 }
+// The unit beside the name of a quantity, unless the name already says it or there is none.
+function scaleUnit(point,key,mesh){const unit=quantityUnits(point,key,mesh);return unit==="dimensionless"||quantityLabel(point,key).includes(unit)?"":unit;}
 function meshQualityText(mesh) {
   const quality = mesh?.quality_report||mesh?.quality;
   const q = quality?.near_foil;
@@ -2328,7 +2411,7 @@ function drawMeshLines(ctx,plot,mesh){
 }
 function drawMeshBlockLines(ctx,plot,mesh){
   const ni=Number(mesh.ni),nj=Number(mesh.nj),coords=(i,j)=>[Number(mesh.x[j*ni+i]),Number(mesh.y[j*ni+i])];
-  ctx.lineWidth=0.65;ctx.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue("--mesh-line").trim()||"#4a8ba2";
+  ctx.lineWidth=0.65;ctx.strokeStyle=plot.options.field?"rgba(10,20,30,.4)":getComputedStyle(document.documentElement).getPropertyValue("--mesh-line").trim()||"#4a8ba2";
   const first=Array.isArray(mesh.i_indices)?mesh.i_indices.indexOf(mesh.wall_i_start):Number(mesh.wall_i_start)-1;
   const last=Array.isArray(mesh.i_indices)?mesh.i_indices.indexOf(mesh.wall_i_end):Number(mesh.wall_i_end)-1;
   for(const j of meshLineIndices(nj,plot.height,plot.zoom,[0,1,2,3,nj-1])){ctx.beginPath();for(let i=0;i<ni;i++){const[x,y]=coords(i,j);if(i)ctx.lineTo(plot.x(x),plot.y(y));else ctx.moveTo(plot.x(x),plot.y(y));}ctx.stroke();}
@@ -2346,7 +2429,7 @@ function renderMesh2D(mesh) {
     drawBaffles(ctx,plot,mesh?.baffles?mesh:currentMesh());
   }, (x,y) => `${meshIsFull(mesh) ? "Full mesh" : "Mesh preview"}${meshTopologyText(mesh)} · ${spatialCoordinateText(x,y,si)}`,{axisUnits:si?"m":"chord"});
   el["field-legend"].classList.remove("hidden");
-  el["field-legend"].replaceChildren(document.createTextNode(`${meshIsFull(mesh) ? "Full mesh" : "Mesh preview"} ${meshDimensionsText(mesh)} nodes${meshTopologyText(mesh)}${si?" · coordinates in metres":""} · adaptive line spacing; zoom to inspect every line · available while CFD runs${meshQualityText(mesh)}`));
+  el["field-legend"].replaceChildren(document.createTextNode(`${meshIsFull(mesh) ? "Full mesh" : "Mesh preview"} ${meshDimensionsText(mesh)} nodes${meshTopologyText(mesh)}${si?" · coordinates in metres":""}${meshQualityText(mesh)} · zoom in to see every line`));
   const href = safeHref(mesh.artifact || mesh.preview_artifact);
   if (href) { const a=document.createElement("a"); a.href=href; a.textContent="Download full mesh"; a.target="_blank"; a.rel="noopener noreferrer"; el["field-legend"].append(document.createTextNode(" · "), a); }
   return true;
@@ -2455,10 +2538,11 @@ function safeHref(url) {
   try { const parsed = new URL(url, location.href); return ["http:", "https:"].includes(parsed.protocol) ? parsed.href : null; }
   catch { return null; }
 }
-function fieldLegend(name, min, max, extra = "") {
+// The line under a flow picture. The colour scale stands here only for the fields that have none in the picture itself.
+function fieldLegend(name, min, max, extra = "", scale = true) {
   if(window.LudwigPalettes)el["field-legend"].style.setProperty('--result-ramp',window.LudwigPalettes.gradient(window.LudwigPalettes.get(),min,max));
   el["field-legend"].classList.remove("hidden");
-  el["field-legend"].innerHTML = `<span>${escapeHtml(name)}${extra ? ` · ${escapeHtml(extra)}` : ""}</span><span>${numberText(min, 3)}</span><span class="legend-ramp"></span><span>${numberText(max, 3)}</span>`;
+  el["field-legend"].innerHTML = `<span>${escapeHtml(name)}${extra ? ` · ${escapeHtml(extra)}` : ""}</span>${scale ? `<span>${numberText(min, 3)}</span><span class="legend-ramp"></span><span>${numberText(max, 3)}</span>` : ""}`;
 }
 // Every structured block retains its own connectivity. Flattening C and H
 // samples would invent triangles across their unrelated row indices.
@@ -2494,17 +2578,39 @@ function renderSamples(point, key) {
   const gx=wall?.x||point?.native_geometry?.x||state.result?.geometry?.x||[],gy=wall?.y||point?.native_geometry?.y||state.result?.geometry?.y||[];
   if(spatialViews.field?.image)spatialMemory.field=null;
   let probeRasters=[];
+  // The rasters of the blocks as one picture. Cell values stand at cell centres, so a strip one cell wide is empty where
+  // two blocks (or the two sides of the wake cut) meet: up to three empty pixels between two painted ones take their mean.
+  const closeSeams=raster=>{
+    const {width,height,values,pixels}=raster,reach=3,source=values.slice(),near=(at,step,room)=>{for(let k=1;k<=Math.min(reach,room);k++)if(finite(source[at+k*step]))return source[at+k*step];return NaN;};
+    for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+      const at=row*width+col;if(finite(source[at]))continue;
+      let a=near(at,-width,row),b=near(at,width,height-1-row);
+      if(!finite(a)||!finite(b)){a=near(at,-1,col);b=near(at,1,width-1-col);}
+      if(!finite(a)||!finite(b))continue;
+      const value=(a+b)/2,c=ramp(Math.max(0,Math.min(1,(value-vmin)/(vmax-vmin||1))),vmin,vmax),o=4*at;
+      values[at]=value;pixels[o]=c[0];pixels[o+1]=c[1];pixels[o+2]=c[2];pixels[o+3]=255;
+    }
+    return raster;
+  };
   new SpatialPlot("field",el["field-view"],si?coordinateBounds(blocks):{xmin:-0.65,xmax:1.65,ymin:-0.58,ymax:0.58},(ctx,plot)=>{
     probeRasters=[];
+    let whole=null;
     for(const block of blocks){
       if(block.structured){
         const raster=rasterizeStructuredSamples(block.pts,block.ni,block.nj,plot,vmin,vmax,Math.min(plot.dpr||1,1.5));
-        probeRasters.push(raster);
-        const off=document.createElement("canvas");off.width=raster.width;off.height=raster.height;
-        const offctx=off.getContext("2d"),image=offctx.createImageData(raster.width,raster.height);
-        image.data.set(raster.pixels);offctx.putImageData(image,0,0);
-        ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,plot.width,plot.height);
-      }else{
+        if(!whole)whole=raster;
+        else for(let at=0;at<raster.values.length;at++)if(finite(raster.values[at])){whole.values[at]=raster.values[at];for(let k=4*at;k<4*at+4;k++)whole.pixels[k]=raster.pixels[k];}
+      }
+    }
+    if(whole){
+      probeRasters=[closeSeams(whole)];
+      const off=document.createElement("canvas");off.width=whole.width;off.height=whole.height;
+      const offctx=off.getContext("2d"),image=offctx.createImageData(whole.width,whole.height);
+      image.data.set(whole.pixels);offctx.putImageData(image,0,0);
+      ctx.imageSmoothingEnabled=true;ctx.drawImage(off,0,0,plot.width,plot.height);
+    }
+    for(const block of blocks){
+      if(!block.structured){
         const radius=Math.max(1.8,Math.min(4,Math.sqrt(plot.width*plot.height/count)*0.25));
         for(const p of block.pts){const x=plot.x(p.x),y=plot.y(p.y);if(x<0||y<0||x>plot.width||y>plot.height)continue;ctx.fillStyle=color(p.v);ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
       }
@@ -2520,23 +2626,21 @@ function renderSamples(point, key) {
       for(const raster of probeRasters){
         const col=Math.floor(plot.x(x)*raster.width/plot.width),row=Math.floor(plot.y(y)*raster.height/plot.height);
         const value=col>=0&&row>=0&&col<raster.width&&row<raster.height?raster.values[row*raster.width+col]:NaN;
-        if(finite(value))return `${spatialCoordinateText(x,y,si)} ? ${quantityLabel(point,key)} ${numberText(value,4)} ${units}`;
+        if(finite(value))return `${spatialCoordinateText(x,y,si)} · ${quantityLabel(point,key)} ${numberText(value,4)} ${units}`;
       }
       return spatialCoordinateText(x,y,si);
     }
     let best=null,d2=Infinity;
     for(const block of blocks)for(const p of block.pts){const d=(p.x-x)**2+(p.y-y)**2;if(d<d2){best=p;d2=d;}}
-    return best&&Math.sqrt(d2)*spatialViews.field.scale<35?`${spatialCoordinateText(x,y,si)} ? ${quantityLabel(point,key)} ${numberText(best.v,4)} ${units}`:spatialCoordinateText(x,y,si);
-  },{axisUnits:si?"m":"chord"});
+    return best&&Math.sqrt(d2)*spatialViews.field.scale<35?`${spatialCoordinateText(x,y,si)} · ${quantityLabel(point,key)} ${numberText(best.v,4)} ${units}`:spatialCoordinateText(x,y,si);
+  },{axisUnits:si?"m":"chord",field:true});
   const clipped=range?.manual;
-  const sampling=selected.full?"full cell field":`sampled preview, stride ${Number(point?.fields?.sample_stride)||"?"}`;
+  const sampling=selected.full?"every cell shown":"preview";
   const topology=blocks.length>1?` · ${blocks.map(block=>block.id||"block").join(" + ")} blocks`:"";
-  fieldLegend(quantityLabel(point,key),vmin,vmax,`${units} · ${count} ${selected.full?"cells":"samples"} · ${sampling}${topology}${clipped?' · manual colour limits':''}${sonic.length?' · black: Mach = 1':''}`);
-  window.WingLegends?.render(document.getElementById('field-scale'),[{kind:'flow',paletteKey:'flow',title:quantityLabel(point,key),unit:units,min:vmin,max:vmax,limitKey:`airfoil:${key}`,gradient:window.LudwigPalettes.gradient(window.LudwigPalettes.get(),vmin,vmax)}],{scope:'airfoil'});
-  const artifact=safeHref(point?.fields?.artifact);
-  if(artifact){const a=document.createElement("a");a.href=artifact;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Download sampled field";el["field-legend"].append(a);}
-  const fullArtifact=safeHref(point?.fields?.full_artifact);
-  if(fullArtifact){const a=document.createElement("a");a.href=fullArtifact;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Download full field";el["field-legend"].append(a);}
+  fieldLegend(quantityLabel(point,key),vmin,vmax,`${scaleUnit(point,key,mesh)?`${units} · `:""}${count.toLocaleString()} ${selected.full?"cells":"samples"} · ${sampling}${topology}${clipped?' · manual colour limits':''}${sonic.length?' · black: Mach = 1':''}`,false);
+  window.WingLegends?.render(document.getElementById('field-scale'),[{kind:'flow',paletteKey:'flow',title:quantityLabel(point,key),unit:scaleUnit(point,key,mesh),min:vmin,max:vmax,limitKey:`airfoil:${key}`,gradient:window.LudwigPalettes.gradient(window.LudwigPalettes.get(),vmin,vmax)}],{scope:'airfoil'});
+  const artifact=safeHref(point?.fields?.full_artifact)||safeHref(point?.fields?.artifact);
+  if(artifact){const a=document.createElement("a");a.href=artifact;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Download this field";el["field-legend"].append(a);}
   return true;
 }
 function renderImage(point, key) {
@@ -2566,10 +2670,10 @@ function renderImage(point, key) {
 function renderSurface(point, key) {
   const bl = point?.boundary_layer || {};
   const series = [
-    { name: "Upper surface", color: colors.jxfoil, points: surfaceRows(bl.upper).map(p => ({x:p.x,y:p[key]})) },
-    { name: "Lower surface", color: colors.transonic, points: surfaceRows(bl.lower).map(p => ({x:p.x,y:p[key]})) }
+    { name: "Upper surface", color: colors.upper, points: surfaceRows(bl.upper).map(p => ({x:p.x,y:p[key]})) },
+    { name: "Lower surface", color: colors.lower, points: surfaceRows(bl.lower).map(p => ({x:p.x,y:p[key]})) }
   ];
-  const chart = polyline(series, { title: `${key} along the surface` });
+  const chart = polyline(series, { markers: false, xLabel: "x/c", yLabel: el["field-kind"].selectedOptions?.[0]?.textContent || key, title: `${key} along the surface` });
   if (!chart) return false;
   spatialViews.field?.destroy(); spatialViews.field = null;
   putChart("field-view",chart,"");
@@ -2601,10 +2705,11 @@ function renderField(point = currentResult()) {
       el["field-legend"].classList.remove("hidden");
       const count = fieldCellCount(selectedField?.fields);
       const blocks=fieldBlocks(selectedField?.fields),range=window.AirfoilBabylon?.scalarColorRange?.();
-      const extra=`${quantityUnits(displayPoint,key,mesh)}${spatialCoordinatesSI(displayPoint,mesh)?" · coordinates in metres":""} · ${count} ${selectedField?.full ? "full field cells" : "sampled preview points"}${blocks.length>1?` · ${blocks.map(block=>block.id).join(" + ")} blocks`:""} · vertex interpolation · drag to orbit · right drag to pan · scroll to zoom`;
+      const extra=[scaleUnit(displayPoint,key,mesh),spatialCoordinatesSI(displayPoint,mesh)?"coordinates in metres":"",`${count.toLocaleString()} ${selectedField?.full ? "cells" : "sampled preview points"}`,
+        blocks.length>1?`${blocks.map(block=>block.id).join(" + ")} blocks`:"","the height shows the value","drag to orbit, right drag to pan, wheel to zoom"].filter(Boolean).join(" · ");
       if(range){
-        fieldLegend(quantityLabel(displayPoint,key),range.low,range.high,extra);
-        window.WingLegends?.render(document.getElementById('field-scale'),[{kind:'flow',paletteKey:'flow',title:quantityLabel(displayPoint,key),unit:quantityUnits(displayPoint,key,mesh),min:range.low,max:range.high,limitKey:`airfoil:${key}`,gradient:window.LudwigPalettes.gradient(window.LudwigPalettes.get(),range.low,range.high)}]);
+        fieldLegend(quantityLabel(displayPoint,key),range.low,range.high,extra,false);
+        window.WingLegends?.render(document.getElementById('field-scale'),[{kind:'flow',paletteKey:'flow',title:quantityLabel(displayPoint,key),unit:scaleUnit(displayPoint,key,mesh),min:range.low,max:range.high,limitKey:`airfoil:${key}`,gradient:window.LudwigPalettes.gradient(window.LudwigPalettes.get(),range.low,range.high)}]);
       }
       else el["field-legend"].textContent=`${quantityLabel(displayPoint,key)} · ${extra}`;
     }
@@ -2650,7 +2755,7 @@ function renderField(point = currentResult()) {
     target.drawImage(off,plot.x(xlo),plot.y(yhi),(xhi-xlo)*plot.scale,(yhi-ylo)*plot.scale);
     const gx=state.result?.geometry?.x||[], gy=state.result?.geometry?.y||[];
     if(xaxis&&yaxis&&gx.length>1&&gx.length===gy.length) drawFoil(target,plot,gx,gy);
-  });
+  },null,{field:true});
   fieldLegend(fieldNames[key] || key, min, max, field?.units || "");
 }
 function validCfdPolarPoint(r) {
@@ -2672,11 +2777,19 @@ function polarSeries(rows, key) {
     const physicalMeans=points(backendRows.filter(r=>isPhysicalPoint(r)&&validCfdPolarPoint(r)).map(r=>({...r,[key]:r.diagnostics.time_statistics[key+"_mean"]})));
     const diagnostic=points(backendRows.filter(r => !validCfdPolarPoint(r)));
     return [
-      {name:`${labelBackend(backend)} · ${backend==="lowspeed"?"solver steady stop (unvalidated)":backend==="lbm"?"mean of the last third of the run (unvalidated)":"continuity/force gated (unvalidated)"}`,color,points:stationary},
-      {name:`${labelBackend(backend)} · physical mean (sampling qualified, stall unvalidated)`,color,points:physicalMeans},
-      {name:`${labelBackend(backend)} · diagnostic only`,color,points:diagnostic,connect:false,marker:"hollow"}
+      {name:`${labelBackend(backend)}${backend==="lbm"?" · run mean":""}`,color,points:stationary},
+      {name:`${labelBackend(backend)} · time mean`,color,points:physicalMeans},
+      {name:`${labelBackend(backend)} · not converged`,color,points:diagnostic,connect:false,marker:"hollow"}
     ].filter(s => s.points.length);
   });
+}
+// Lift against drag: the same series and states as the two curves against the angle.
+function dragPolarSeries(rows) {
+  const lift=polarSeries(rows,"cl"),drag=polarSeries(rows,"cd");
+  return lift.map(series=>{
+    const cd=new Map((drag.find(other=>other.name===series.name)?.points||[]).map(p=>[p.x,p.y]));
+    return {...series,points:series.points.filter(p=>cd.has(p.x)).map(p=>({x:cd.get(p.x),y:p.y}))};
+  }).filter(series=>series.points.length);
 }
 function renderPolars() {
   const rawRows = state.result?.results || [];
@@ -2705,31 +2818,44 @@ function renderPolars() {
     if (reference?.points) {
       const measured = reference.points.filter(p => p[key] != null && finite(Number(p[key])))
         .map(p => ({x:Number(p.alpha_deg),y:Number(p[key])}));
-      if (measured.length) series.push({name:`${reference.name} experiment`,color:"#9b5bc4",points:measured,connect:false});
+      if (measured.length) series.push({name:"Measured",color:colors.measured,points:measured,connect:false,marker:"hollow"});
     }
     if (key === "cl" && nearbyRange) nearby.forEach((e,i)=>{
       const pts=e.points.map(p=>({x:Number(p.alpha_deg),y:Number(p.cl)})).filter(p=>finite(p.x)&&finite(p.y)&&p.x>=nearbyRange[0]&&p.x<=nearbyRange[1]);
-      if (pts.length) series.push({name:`${e.name}, ${e.conditions} · nearby condition, digitized`,color:["#8a5a1f","#4f6d8f"][i%2],points:pts,connect:false,dash:"2 3"});
+      if (pts.length) series.push({name:`${e.name}, ${e.conditions} · nearby condition, digitized`,color:["var(--series-4)","var(--series-6)"][i%2],points:pts,connect:false,marker:"hollow"});
     });
     const hasNegativeDrag = key === "cd" && series.some(s => s.points.some(p => p.y < 0));
-    putChart(id, polyline(series, { short: true, xLabel:'alpha (degrees)',yLabel:key==='cm'?'CM,c/4':key.toUpperCase(),title: `${key.toUpperCase()} versus angle of attack`, digits, singlePad: key === "cd" ? 0.005 : 0, nonnegative: key === "cd" && !hasNegativeDrag }), `No ${key.toUpperCase()} polar values were returned.`);
+    putChart(id, polyline(series, { short: true, xLabel:'angle of attack, °',yLabel:key.toUpperCase(),title: `${key.toUpperCase()} versus angle of attack`, digits, singlePad: key === "cd" ? 0.005 : 0, nonnegative: key === "cd" && !hasNegativeDrag }), `No ${key.toUpperCase()} polar values were returned.`);
   }
+  const drag=dragPolarSeries(rawRows),measured=(reference?.points||[]).filter(p=>p.cl!=null&&p.cd!=null&&finite(Number(p.cl))&&finite(Number(p.cd))).map(p=>({x:Number(p.cd),y:Number(p.cl)}));
+  if(measured.length)drag.push({name:"Measured",color:colors.measured,points:measured,connect:false,marker:"hollow"});
+  putChart("polar-drag", polyline(drag, { short: true, xLabel:'CD', yLabel:'CL', title:'Lift against drag' }), "No drag polar values were returned.");
 }
 function renderTable() {
   const rows = state.result?.results || [];
-  if (!rows.length) { el["points-body"].innerHTML = '<tr><td colspan="6" class="table-empty">No computed points were returned.</td></tr>'; return; }
-  el["points-body"].innerHTML = rows.map(r => {
-    const checked = validCfdPolarPoint(r);
-    const warning = !pointEvidence(r).ok;
+  if (!rows.length) { el["points-body"].innerHTML = '<tr><td colspan="6" class="table-empty">No computed points yet.</td></tr>'; el["result-notes"].replaceChildren(); return; }
+  el["points-body"].innerHTML = rows.map((r, index) => {
+    const checked = validCfdPolarPoint(r), summary = pointState(r);
     const status = r.backend==="lbm" ? (window.AirfoilLBM?.statusLabel(r) || String(r.status || "Computed")) : r.backend==="lowspeed" ? (checked ? `Steady stop at step ${r.diagnostics?.steps ?? "?"} · unvalidated` : r.status==="not_converged" ? `${String(r.diagnostics?.solver_outcome||"not steady").toLowerCase()} · diagnostic only` : (r.status || "Computed")) : r.status==="experimental_physical_state"?experimentalStateLabel(r):isCfdBackend(r.backend) && checked ? isPhysicalPoint(r) ? "Sampling qualified · stall unvalidated" : "Continuity/force gated · unvalidated" : !checked && ["converged","completed","ok"].includes(String(r.status || "completed").toLowerCase()) ? "Unverified CFD" : (r.status || "Computed");
-    return `<tr><td>${escapeHtml(labelBackend(r.backend))}</td><td>${numberText(Number(r.alpha_deg), 2)}</td><td>${numberText(r.cl)}</td><td>${numberText(r.cd, 5)}</td><td>${numberText(r.cm)}</td><td><span class="status-tag ${warning ? "warning" : ""}">${escapeHtml(pointEvidence(r).label==="Review plateau"?"Review plateau":status)}</span></td></tr>`;
+    return `<tr data-point="${index}" tabindex="0" title="Show this point"><td>${escapeHtml(labelBackend(r.backend))}</td>${[[Number(r.alpha_deg),2],[r.cl,4],[r.cd,5],[r.cm,4]].map(([v,d])=>`<td>${numberText(v,d).replace("-","−")}</td>`).join("")}<td><span class="status-tag ${summary.kind}" title="${escapeHtml(status)}">${escapeHtml(summary.label)}</span></td></tr>`;
   }).join("");
+  markSelectedRow();
   const describe = value => Array.isArray(value) ? value.join("; ") : typeof value === "object" ? JSON.stringify(value) : String(value);
   const notes = [...new Set((state.result?.results || []).flatMap(r => {
     const prefix = `${labelBackend(r.backend)} at ${numberText(Number(r.alpha_deg), 2)}°`;
     return [["Error",r.error],["Message",r.message],["Notes",r.notes],["Convergence",r.convergence],["Validation",r.validation],["Geometry transform",r.geometry_transform || r.geometry],["Comparison role",r.comparison_role],["Analysis Mach",r.analysis_mach],["Requested Mach",r.requested_mach],["Coefficient method",r.coefficient_method],["Diagnostics",r.diagnostics],["Provenance",r.provenance]].filter(([,v]) => v != null && v !== "").map(([label,v]) => `${prefix} · ${label}: ${describe(v)}`);
   }))];
   el["result-notes"].innerHTML = notes.map(n => `<p>${escapeHtml(n)}</p>`).join("");
+}
+function markSelectedRow() {
+  const rows=state.result?.results||[],point=currentResult();
+  for(const row of el["points-body"].querySelectorAll("[data-point]"))row.setAttribute("aria-selected",String(rows[Number(row.dataset.point)]===point));
+}
+// Show one computed point in every view.
+function selectPoint(point) {
+  if(!point)return;
+  el["result-backend"].value=point.backend;renderAlphaChoices();
+  el["result-alpha"].value=String(point.alpha_deg);renderPoint();window.AirfoilWorkflow?.refresh();
 }
 function renderResult() {
   const result = state.result;
@@ -2742,7 +2868,7 @@ function renderResult() {
     const details=experimental.slice(0,3).map(point=>{
       const d=point.diagnostics||{},elapsed=d.elapsed_seconds??d.elapsed_seconds_physical,requested=d.requested_duration_seconds??d.duration_seconds_requested;
       const steps=d.steps??point.steps,max=d.max_steps??point.max_steps,stop=d.stop_reason??point.stop_reason;
-      return `${experimental.length>1?`${numberText(Number(point.alpha_deg),2)}°: `:""}${finite(elapsed)?`actual physical time ${Number(elapsed).toPrecision(5)}${finite(requested)?` / requested ${Number(requested).toPrecision(5)}`:""} s`:"physical time recorded in Diagnostics"}${finite(steps)?` · ${steps}${finite(max)?` / ${max}`:""} steps`:""}${stop?` · ${String(stop).replaceAll("_"," ")}`:""}`;
+      return `${experimental.length>1?`${numberText(Number(point.alpha_deg),2)}°: `:""}${finite(elapsed)?`actual physical time ${Number(elapsed).toPrecision(5)}${finite(requested)?` / requested ${Number(requested).toPrecision(5)}`:""} s`:"physical time recorded under Convergence"}${finite(steps)?` · ${steps}${finite(max)?` / ${max}`:""} steps`:""}${stop?` · ${String(stop).replaceAll("_"," ")}`:""}`;
     });
     el["job-message"].textContent=`${details.join("; ")}${experimental.length>3?`; ${experimental.length-3} more saved states`:""}. Instantaneous inviscid fields and pressure loads are diagnostic; cavitation, drag and stall parity remain unqualified.`;
   } else if (stalled.length && stalled.length===incomplete.length && ["completed","partial","failed"].includes(state.job?.status)) {
@@ -2798,13 +2924,8 @@ async function importDatFile(file) {
   }catch(error){if(generation===state.datImportGeneration){el["dat-status"].textContent=error.message;displayError(error);}}
   finally {el["dat-file"].value="";}
 }
-function setTheme(mode) {
-  if (["light", "dark"].includes(mode)) document.documentElement.dataset.theme = mode;
-  else document.documentElement.dataset.theme = window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  localStorage.setItem("airfoil-theme", mode);
-  Object.values(spatialViews).forEach(view=>view?.schedule());
-  window.AirfoilBabylon?.redrawTheme();
-}
+// workbench.js holds the theme; the canvases are drawn again in the new colours.
+window.addEventListener("workbench-theme",()=>{Object.values(spatialViews).forEach(view=>view?.schedule());window.AirfoilBabylon?.redrawTheme();});
 function switchTab(name) {
   const tab = document.querySelector(`[data-tab-target="${name}"]`);
   if (!tab) return;
@@ -2825,6 +2946,7 @@ function switchTab(name) {
     if (el["field-renderer"].value === "3d") renderField();
     else spatialViews.field?.resize();
   } else window.AirfoilBabylon?.hide();
+  window.dispatchEvent(new Event("airfoil-view-changed"));
 }
 // ---- Low-speed CFD live flow fields: the running point's committed state, written every few dozen steps. -------------
 const lowspeedFieldMeta={speed_column:"mach",hidden_quantities:["density","temperature"],
@@ -2907,28 +3029,26 @@ function recentLabel(item) {
   const foil=item?.airfoil?(item.airfoil.kind==="naca4"?`NACA ${item.airfoil.id}`:String(item.airfoil.id||item.airfoil.kind||"?")):"?";
   const short={lbm:"LBM 3D",lowspeed:"Low-speed CFD",xfoil:"XFOIL",jxfoil:"JXfoil",transonic:"Compressible CFD",cavitation:"Species CFD"};
   const backends=(Array.isArray(item?.backends)?item.backends:[]).map(b=>short[b]||b).join(" + ");
+  const state=({completed:"",partial:"partial results",not_converged:"not converged"})[item?.status]??String(item?.status||"").replaceAll("_"," ");
   const a=Array.isArray(item?.alphas)?item.alphas.map(Number).filter(finite):[];
-  const alpha=a.length>1?`α ${a[0]}…${a[a.length-1]}° (${a.length})`:a.length?`α ${a[0]}°`:"";
+  const alpha=(a.length>1?`α ${a[0]} to ${a[a.length-1]}° (${a.length} angles)`:a.length?`α ${a[0]}°`:"").replaceAll("-","−");
   const re=finite(Number(item?.reynolds))?`Re ${Number(item.reynolds)>=1e6?`${(Number(item.reynolds)/1e6).toPrecision(3)}M`:Number(item.reynolds).toPrecision(3)}`:"";
   const date=new Date(item?.updated_at||item?.saved_at||item?.created_at||"");
   const when=Number.isNaN(date.getTime())?"":date.toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false});
-  return [foil,backends,alpha,re,when,item?.status].filter(Boolean).join(" · ");
+  return {title:[foil,backends].filter(Boolean).join(" · "),detail:[alpha,re,when,state].filter(Boolean).join(" · ")};
 }
 async function loadRecentResults() {
   try {
     const data=await request("/api/recent",{format:wireFormat});
     const items=Array.isArray(data?.items)?data.items.filter(item=>typeof item?.id==="string"&&/^[0-9a-f-]{36}$/.test(item.id)):[];
     state.recentResults=items;
-    const prior=el["recent-select"].value;
-    const options=items.length?items.map(item=>{const o=document.createElement("option");o.value=item.id;o.textContent=recentLabel(item);o.title=item.message||"";return o;}):
-      [Object.assign(document.createElement("option"),{value:"",textContent:"No saved results yet"})];
-    el["recent-select"].replaceChildren(...options);
-    if(items.some(item=>item.id===prior))el["recent-select"].value=prior;
-    el["recent-select"].disabled=!items.length;el["recent-open"].disabled=!items.length;
-    el["recent-status"].textContent=items.length?`${items.length} saved job${items.length===1?"":"s"}, newest first. Open one to show its fields, Cp, polar and history.`:"No saved results yet.";
+    el["recent-list"].replaceChildren(...items.map(item=>{
+      const row=document.createElement("button"),title=document.createElement("strong"),detail=document.createElement("span"),label=recentLabel(item);
+      row.type="button";row.dataset.job=item.id;title.textContent=label.title;detail.textContent=label.detail;row.title=item.message||"";row.append(title,detail);return row;}));
+    el["recent-status"].textContent=items.length?`${items.length} saved run${items.length===1?"":"s"}, newest first.`:"No saved runs yet.";
     return items;
   } catch (err) {
-    el["recent-status"].textContent=`Saved results unavailable: ${err.message}`;
+    el["recent-status"].textContent=`The saved runs could not be read: ${err.message}`;
     return [];
   }
 }
@@ -2994,10 +3114,12 @@ function applySavedRequestToForm(saved) {
   window.AirfoilWorkflow?.revealAdvanced({collapse:true});
   return true;
 }
-async function openSavedJob(id=el["recent-select"].value,{restoreForm=true,rethrow=false}={}) {
+async function openSavedJob(id,{restoreForm=true,rethrow=false}={}) {
   if(!id||!/^[0-9a-f-]{36}$/.test(id))return;
-  clearError();
-  const done=beginOperation("open-saved","Opening saved result…",[[el["recent-open"],"Opening…"]]);
+  clearError();state.openedJob=id;
+  if(window.AirfoilWorkflow?.selected==="engineering")window.AirfoilWorkflow.select("model");   // the result is shown in the lab
+  window.dispatchEvent(new Event("workbench-show-results"));
+  const done=beginOperation("open-saved","Opening the saved run…");
   try {
     const wire=wireFormat;
     const job=await request(`/api/jobs/${encodeURIComponent(id)}`,{format:wire});
@@ -3012,6 +3134,9 @@ async function openSavedJob(id=el["recent-select"].value,{restoreForm=true,rethr
     const formUpdated=restoreForm?applySavedRequestToForm(saved):false;
     state.analysisGeometryKey=geometrySourceKey({kind:state.analysisCase.airfoil.kind,id:state.analysisCase.airfoil.id},state.analysisCase.flow||{});
     state.analysisMeshKey=formUpdated?meshSettingsKey():null;
+    // The form as restored stands for this result; the saved request itself can hold keys that the form adds or leaves out.
+    state.analysisSetup=null;state.viewChosen=true;
+    if(formUpdated)try{state.analysisSetup=setupKey(collectCase());}catch{/* an incomplete form differs from any run */}
     if(formUpdated)scheduleGeometryPreview();
     state.requestedAlpha=state.analysisCase.flow?.alpha_deg??null;state.meshKeys="";
     state.fullMeshes.clear();state.meshLoading.clear();state.fullFields.clear();state.fieldLoading.clear();state.fieldErrors.clear();state.liveField=null;state.liveFieldLoading=null;state.liveAutoShown=false;
@@ -3020,20 +3145,19 @@ async function openSavedJob(id=el["recent-select"].value,{restoreForm=true,rethr
     resetLog();window.AirfoilBabylon?.hide();el["download-result"].disabled=true;
     renderSelection();renderPolars();renderTable();
     state.finishAnalysis?.();state.finishAnalysis=null;
-    if(["queued","running","cancelling"].includes(job.status))state.finishAnalysis=beginOperation("analysis","Julia analysis running…",[[el["run-button"],"Analysis running…"]]);
+    if(["queued","running","cancelling"].includes(job.status)){state.viewChosen=false;state.finishAnalysis=beginOperation("analysis","Running…",[[el["run-button"],"Running…"]]);}
     state.job=job;state.result=job.result||null;renderSelection();renderPolars();renderTable();jobStatus(job);
-    const savedAt=new Date(job.saved_at||job.updated_at||"");
+    const data=restoreForm&&window.AirfoilWorkflow?.availability();
+    if(data?.results&&state.activeTab==="geometry")switchTab(data.polar&&state.analysisCase.sweep?.enabled?"polar":data.field&&isCfdBackend(currentResult()?.backend)?"field":"results");
     // A low-speed result from before the steady mode: say that a new run uses another method.
-    const timeMarched=formUpdated&&el["lowspeed-march"].value==="steady"&&results.some(p=>p.backend==="lowspeed"&&p.diagnostics&&p.diagnostics.march!=="steady");
-    el["recent-status"].textContent=job.restored?`Reopened saved result${Number.isNaN(savedAt.getTime())?"":` from ${savedAt.toLocaleString([],{hour12:false})}`} (read-only; Run analysis computes it again${timeMarched?" with the steady mode, now the default; this result came from the time march":""}).`:
-      ["queued","running","cancelling"].includes(job.status)?"Attached to the running job: live charts continue.":"Opened a job from this server session.";
+    if(formUpdated&&el["lowspeed-march"].value==="steady"&&results.some(p=>p.backend==="lowspeed"&&p.diagnostics&&p.diagnostics.march!=="steady"))
+      el["log-state"].title="This result came from the time march; a new run uses the steady mode, now the default.";
     pollTelemetry(id,generation);pollJob(id,generation);return job;
   } catch(err) {displayError(err);if(rethrow)throw err;} finally {done();}
 }
 el["source-kind"].addEventListener("change", sourceChanged);
 el["dat-file"].addEventListener("change",()=>importDatFile(el["dat-file"].files?.[0]));
-el["recent-open"].addEventListener("click",()=>openSavedJob());
-el["recent-refresh"].addEventListener("click",()=>loadRecentResults());
+el["recent-list"].addEventListener("click",event=>{const id=event.target.closest("[data-job]")?.dataset.job;if(id){document.getElementById("open-dialog").close();openSavedJob(id);}});
 el["reynolds"].addEventListener("input",()=>{state.reynoldsEdited=true;});
 el["cav-reference-select"].addEventListener("change",selectCavitationReference);
 el.backend.addEventListener("change", () => {
@@ -3091,8 +3215,8 @@ el["rans-method"].addEventListener("change",()=>{
   // the method decides the mesh: the marched mesh for Implicit Newton, the app's own meshes otherwise
   updateSetup();invalidatePreviewMesh();
 });
-["geometry-streamlines","field-streamlines"].forEach(id=>el[id].addEventListener("change", () => {state.showStreamlines=el[id].checked;el["geometry-streamlines"].checked=el["field-streamlines"].checked=state.showStreamlines;renderSelectedGeometry();if(state.activeTab==="field")renderField();}));
-el["geometry-display"].addEventListener("change", renderSelectedGeometry);
+el["show-streamlines"].addEventListener("change", () => {state.showStreamlines=el["show-streamlines"].checked;renderSelectedGeometry();if(state.activeTab==="field")renderField();});
+el["geometry-display"].addEventListener("change", geometryDisplayChanged);
 el["curvature-scale"].addEventListener("input", renderSelectedGeometry);
 state.curvatureMapping=localStorage.getItem("airfoil-curvature-mapping")==="log" ? "log" : "linear";
 document.querySelectorAll("input[name='curvature-mapping']").forEach(radio=>{
@@ -3106,22 +3230,26 @@ el["run-button"].addEventListener("click", runAnalysis);
 el["cancel-button"].addEventListener("click", cancelAnalysis);
 el["result-backend"].addEventListener("change", renderAlphaChoices);
 el["result-alpha"].addEventListener("change", renderPoint);
-el["field-kind"].addEventListener("change", () => renderField());
+for(const [id,step] of [["alpha-previous",-1],["alpha-next",1]])el[id].addEventListener("click",()=>{
+  const select=el["result-alpha"],next=select.selectedIndex+step;
+  if(next>=0&&next<select.options.length){select.selectedIndex=next;renderPoint();window.AirfoilWorkflow?.refresh();}
+});
+el["points-body"].addEventListener("click",event=>selectPoint(state.result?.results?.[Number(event.target.closest("[data-point]")?.dataset.point)]));
+el["points-body"].addEventListener("keydown",event=>{if(["Enter"," "].includes(event.key)&&event.target.dataset.point){event.preventDefault();event.target.click();}});
+el["field-kind"].addEventListener("change", () => {state.fieldKindPicked=true;renderField();});
 el["field-renderer"].addEventListener("change", () => renderField());
 el["field-grid"].addEventListener("change", () => {state.gridVisible=el["field-grid"].checked;Object.values(spatialViews).forEach(view=>view?.schedule());for(const view of chartViews.values())view.updateSpec(view.spec);});
 el["field-mesh-overlay"].addEventListener("change", () => {state.meshOverlay=el["field-mesh-overlay"].checked;renderField();});
-document.querySelectorAll("input[name='airfoil-label']").forEach(radio=>radio.addEventListener("change",()=>{state.showAirfoilName=radio.value==="show";Object.values(spatialViews).forEach(view=>view?.schedule());}));
+el["show-section-name"].addEventListener("change", () => {state.showAirfoilName=el["show-section-name"].checked;Object.values(spatialViews).forEach(view=>view?.schedule());});
 el["show-reference"].addEventListener("change", () => { renderPoint(); renderPolars(); });
-el["theme-mode"].value = ["auto", "light", "dark"].includes(localStorage.getItem("airfoil-theme")) ? localStorage.getItem("airfoil-theme") : "dark";
-el["theme-mode"].addEventListener("change", () => setTheme(el["theme-mode"].value));
 document.querySelectorAll("[data-tab-target]").forEach(tab => {
-  tab.addEventListener("click", () => switchTab(tab.dataset.tabTarget));
+  tab.addEventListener("click", () => {state.viewChosen=true;switchTab(tab.dataset.tabTarget);});
   tab.addEventListener("keydown", event => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-    const tabs = [...document.querySelectorAll("[data-tab-target]")].filter(node => !node.classList.contains("hidden"));
+    const tabs = [...document.querySelectorAll("[data-tab-target]")].filter(node => !node.classList.contains("hidden")&&!node.hidden);
     const at = tabs.indexOf(tab);
     const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-    event.preventDefault(); tabs[next].focus(); switchTab(tabs[next].dataset.tabTarget);
+    event.preventDefault(); state.viewChosen=true; tabs[next].focus(); switchTab(tabs[next].dataset.tabTarget);
   });
 });
 el["download-result"].addEventListener("click", downloadResult);
@@ -3157,15 +3285,10 @@ document.querySelectorAll(".view-tools").forEach(tools => tools.addEventListener
   else if (action === "zoom-out") plot.zoomAt(1/1.5);
 }));
 window.addEventListener("ludwig-palette-change",()=>{window.WingLegends?.setPalette('flow',window.LudwigPalettes.get());if(state.activeTab==="field")renderField();else spatialViews.field?.schedule();});
-setTheme(el["theme-mode"].value); updateSetup(); loadHealth(); scheduleGeometryPreview();
-
-// Saved results (a separate line: the Node viewer tests remove the line above exactly).
-loadRecentResults();
-
+updateSetup(); loadHealth(); scheduleGeometryPreview();
 
 window.WingLegends?.configure({getPalette:()=>window.LudwigPalettes.get(),
   setPalette:name=>window.LudwigPalettes.set(name),
   palettes:Object.entries(window.LudwigPalettes.labels).map(([value,label])=>({value,label,gradient:entry=>window.LudwigPalettes.gradient(value,entry.min,entry.max)})),
   onLimitsChange:()=>renderField(),onChange:()=>window.AirfoilStudies?.markDirty()});
 document.getElementById('field-sonic')?.addEventListener('change',()=>renderField());
-document.getElementById('chart-interrogate')?.addEventListener('change',()=>{for(const view of chartViews.values())view.node.querySelector('.chart-probe')?.remove();});

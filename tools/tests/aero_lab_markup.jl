@@ -1,11 +1,11 @@
 # Aero Lab page, scripts and requests, without a browser or a solver run:
-#   - the page markup: unique ids, the solver choice above numbered steps, closed Advanced groups, step actions;
+#   - the page markup: unique ids, the solver choice above the set-up sections, closed Advanced groups, one of each action;
 #   - every control id the scripts name exists in the page, and no removed control is named anywhere;
 #   - for each solver the page offers, the request the page's own builder makes from the page's default values
 #     (tools/tests/fixtures/aero_request_dom.cjs, Node), validated by the backend and written as a case file that
 #     carries only keys that solver reads; the octree block for default settings, exactly;
 #   - the page's own scripts run on the page markup with a small DOM and no 3D engine
-#     (tools/tests/fixtures/aero_page_dom.cjs, Node): steps, solver choice, restoring a saved case, the request.
+#     (tools/tests/fixtures/aero_page_dom.cjs, Node): sections, solver choice, restoring a saved case, the request.
 # Layout, styles and the 3D view are not checked here.
 #   julia --startup-file=no --project=third_party/JXfoil tools/tests/aero_lab_markup.jl
 using Test, HTTP, JSON3
@@ -22,9 +22,9 @@ const PAGE = read(joinpath(STATIC, "aero_lab.html"), String)
 const SCRIPT_NAMES = sort!(filter(name -> startswith(name, "aero_") && endswith(name, ".js"), readdir(STATIC)))
 const SCRIPTS = Dict(name => read(joinpath(STATIC, name), String) for name in SCRIPT_NAMES)
 const PAGE_IDS = [m.captures[1] for m in eachmatch(r"\bid\s*=\s*\"([^\"]+)\"", PAGE)]
-const ASIDE = match(r"(?s)<aside\b[^>]*class=\"setup panel\"[^>]*>(.*?)</aside>", PAGE).captures[1]
-const NAV = match(r"(?s)<nav\b[^>]*workflow-bar[^>]*>(.*?)</nav>", PAGE).captures[1]
-panel(name) = match(Regex("(?s)<section\\b[^>]*data-parameter-panel=\"$name\"[^>]*>(.*?)</section>"), ASIDE).captures[1]
+const ASIDE = match(r"(?s)<aside\b[^>]*class=\"setup-column\"[^>]*>(.*?)</aside>", PAGE).captures[1]
+# A set-up section reaches to the next one, the last one to the footer with the buttons.
+panel(name) = match(Regex("(?s)<details\\b[^>]*data-parameter-panel=\"$name\"[^>]*>(.*?)(?=<details\\b[^>]*data-parameter-panel=|<div class=\"run-panel\"|\\z)"), ASIDE).captures[1]
 select_options(id) = [m.captures[1] for m in eachmatch(r"<option\b[^>]*\bvalue=\"([^\"]*)\"",
     match(Regex("(?s)<select\\b[^>]*\\bid=\"" * id * "\"[^>]*>(.*?)</select>"), PAGE).captures[1])]
 
@@ -34,35 +34,29 @@ const REMOVED_IDS = ["lattice", "lattice-label", "lattice-title", "lattice-note"
     "surface-budget-note", "study-save-menu", "run-live-results", "results-menu-summary",
     "menu-file", "menu-model", "menu-domain", "menu-solver", "menu-analysis", "menu-results", "menu-view", "menu-help"]
 
-@testset "Aero Lab page: ids, solver choice, numbered steps, Advanced groups" begin
+@testset "Aero Lab page: ids, solver choice, set-up sections, Advanced groups" begin
     @test !isempty(PAGE_IDS) && allunique(PAGE_IDS)
-    # The solver decides which inputs exist: one selector, above every step panel, offering the runnable solvers.
+    # The solver decides which inputs exist: one selector, above every section, offering the runnable solvers.
     @test first(findfirst("id=\"solver\"", ASIDE)) < first(findfirst("data-parameter-panel=", ASIDE))
     @test occursin(r"<span>Solver</span>\s*<select id=\"solver\"", ASIDE)
     @test select_options("solver") == [String(choice.id) for choice in A.SOLVER_CHOICES] == ["main_d3q27", "main_d3q39", "pond_thermal", "q19_octree"]
-    # The navigation is a flat row of numbered steps in working order, then the other panels after a separator.
-    @test !occursin("<details", NAV) && !occursin("menu-popover", NAV) && !occursin("top-menu", PAGE)
-    steps = [(m.captures[1], m.captures[2]) for m in
-        eachmatch(r"workflow-step\"[^>]*data-parameter-target=\"([^\"]+)\"[^>]*><span class=\"step-number\">(\d)</span>", NAV)]
-    @test steps == [("model", "1"), ("domain", "2"), ("flow", "3"), ("mesh", "4"), ("run", "5"), ("results", "6")]
-    separator = findfirst("workflow-separator", NAV)
-    @test separator !== nothing
-    @test all(first(findfirst("data-parameter-target=\"$name\"", NAV)) > first(separator) for name in ("study", "display", "help"))
-    # Every destination exists exactly once.
-    targets = unique(m.captures[1] for m in eachmatch(r"data-parameter-target=\"([^\"]+)\"", PAGE))
-    panels = [m.captures[1] for m in eachmatch(r"data-parameter-panel=\"([^\"]+)\"", PAGE)]
-    @test allunique(panels) && sort(panels) == sort(["model", "domain", "flow", "mesh", "run", "results", "study", "display", "help"])
-    @test isempty(setdiff(targets, panels))
-    focus = unique(m.captures[1] for m in eachmatch(r"data-focus-control=\"([^\"]+)\"", PAGE))
-    @test isempty(setdiff(focus, PAGE_IDS))
-    # Rarely needed settings sit in one Advanced group per step, closed in the page source; no other disclosure in the setup pane.
+    # The set-up is one column of sections in working order. The two that every run needs are open.
     details = [m.match for m in eachmatch(r"<details\b[^>]*>", ASIDE)]
-    @test [match(r"id=\"([^\"]+)\"", d).captures[1] for d in details] ==
-        ["advanced-model", "advanced-domain", "advanced-flow", "advanced-mesh", "advanced-results", "advanced-display"]
-    @test all(d -> occursin("advanced-group", d) && !occursin(r"\sopen\b", d), details)
-    # Each step ends with its action, and each quantity has one control.
-    @test occursin("id=\"build-mesh\"", panel("mesh")) && occursin("id=\"run-solver\"", panel("run")) && occursin("id=\"cancel-job\"", panel("run"))
-    @test occursin("id=\"model-file\"", panel("model")) && occursin("id=\"steps\"", panel("run")) && occursin("id=\"study-save\"", panel("study"))
+    sections = filter(d -> occursin("setup-section", d), details)
+    @test [match(r"data-parameter-panel=\"([^\"]+)\"", d).captures[1] for d in sections] == ["model", "flow", "domain", "mesh", "run", "outputs"]
+    @test [occursin(r"\sopen\b", d) for d in sections] == [true, true, false, false, false, false]
+    # Rarely needed settings sit in at most one closed group per section; no other disclosure in the set-up column.
+    advanced = filter(d -> occursin("advanced-group", d), details)
+    @test length(sections) + length(advanced) == length(details)
+    @test [match(r"id=\"([^\"]+)\"", d).captures[1] for d in advanced] == ["advanced-model", "advanced-flow", "advanced-domain", "advanced-mesh", "advanced-run"]
+    @test !any(d -> occursin(r"\sopen\b", d), advanced)
+    # One button to make the mesh, one to run, one to stop, below the column and always in view; study actions in the header.
+    foot = last(findlast("</details>", ASIDE))
+    @test all(id -> first(findfirst("id=\"$id\"", ASIDE)) > foot, ("build-mesh", "run-solver", "cancel-job"))
+    @test first(findfirst("id=\"study-save\"", PAGE)) < first(findfirst("<main", PAGE))
+    @test occursin("id=\"model-file\"", panel("model")) && occursin("id=\"steps\"", panel("run"))
+    # Every result tab has its pane.
+    @test all(m -> "panel-" * m.captures[1] in PAGE_IDS, eachmatch(r"data-result-target=\"([^\"]+)\"", PAGE))
     for id in ("octree-controls", "octree-wall-function", "octree-threads", "octree-seal-cavities", "gpu-mesh-controls", "target-vram")
         @test occursin("id=\"$id\"", panel("mesh"))
     end

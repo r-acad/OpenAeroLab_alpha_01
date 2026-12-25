@@ -1,15 +1,17 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Airfoil Lab | Julia analysis</title>
+  <title>Airfoil Lab | OpenAeroLab</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <link rel="stylesheet" href="/static/styles/app.css">
-  <link rel="stylesheet" href="/static/styles/ergonomics.css">
+  <link rel="stylesheet" href="/common-static/workbench.css">
   <link rel="stylesheet" href="/static/styles/output_controls.css">
+  <link rel="stylesheet" href="/static/styles/app.css">
+  <link rel="stylesheet" href="/static/styles/nurbs_editor.css">
   <script src="/common-static/palettes.js" defer></script>
+  <script src="/common-static/workbench.js" defer></script>
   <script src="/static/vendor/babylon.js" defer></script>
   <script src="/static/scripts/babylon_view.js" defer></script>
   <script src="/static/scripts/output_controls.js" defer></script>
@@ -21,11 +23,6 @@
   <script src="/static/scripts/nurbs_math.js" defer></script>
   <script src="/static/scripts/nurbs_editor.js" defer></script>
   <script src="/static/scripts/studies.js" defer></script>
-  <link rel="stylesheet" href="/common-static/workbench.css">
-  <link rel="stylesheet" href="/static/styles/studies.css">
-  <link rel="stylesheet" href="/static/styles/plots.css">
-  <link rel="stylesheet" href="/static/styles/nurbs_editor.css">
-  <script src="/common-static/workbench.js" defer></script>
   <script src="/static/scripts/workflow_help.js" defer></script>
   <script src="/static/scripts/workflow.js" defer></script>
   <script src="/static/scripts/engineering.js" defer></script>
@@ -34,443 +31,448 @@
 <body data-workbench="airfoil">
   <a class="skip-link" href="#results">Skip to results</a>
   <div class="app-shell">
-    <header class="masthead">
-      <a class="brand-mark" href="/" aria-label="Return to Ludwig workbenches" title="Ludwig workbenches"><span aria-hidden="true"></span></a>
-      <div class="brand-copy"><h1>Airfoil Lab</h1><span>Julia section analysis</span></div>
-      <div class="header-meta">
-        <div id="operation-feedback" class="operation-feedback hidden" role="status" aria-live="polite"><span class="operation-spinner" aria-hidden="true"></span><span id="operation-label">Working…</span><span class="operation-track" aria-hidden="true"></span></div>
-        <span id="server-state" class="status-pill"><i></i> Connecting</span>
-        <label class="header-control">Theme
-          <select id="theme-mode" aria-label="Color theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-        </label>
+    <header class="app-header">
+      <a class="brand" href="/" title="Start page"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2470c2"/><path d="M7 35c15-10 32-10 50-3-19 3-35 7-50 3Z" fill="#fff"/></svg>OpenAeroLab</a>
+      <nav class="app-nav" aria-label="Workspaces">
+        <a href="/airfoil-lab" data-workspace="analysis" aria-current="page">Airfoil Lab</a>
+        <a href="/airfoil-lab#design" data-workspace="engineering">Design search</a>
+        <a href="/aero-lab">Aero Lab</a>
+        <a href="/solvers">Solver guide</a>
+      </nav>
+      <div class="header-tools">
+        <span id="server-state" class="status-pill" role="status">Connecting…</span>
+        <div class="study-block"><strong id="study-name">Untitled study</strong><span id="study-status" role="status" aria-live="polite"></span></div>
+        <div class="button-group" role="group" aria-label="Study">
+          <button type="button" id="study-new" title="Start a new study">New</button>
+          <button type="button" id="study-open" title="Open a saved run, a study or a published case (Ctrl+O)">Open…</button>
+          <button type="button" id="study-save" title="Save the study (Ctrl+S)">Save</button>
+          <button type="button" id="study-save-as" title="Save the study under another name or folder (Ctrl+Shift+S)">Save as…</button>
+        </div>
       </div>
     </header>
 
-<nav class="menu-bar panel workflow-bar" aria-label="Airfoil Lab workflow" role="tablist">
-  <button id="menu-model" type="button" class="workflow-tab workflow-step is-active" data-workflow-target="model" role="tab" aria-selected="true"><span class="step-number">1</span> Airfoil</button>
-  <button type="button" class="workflow-tab workflow-step" data-workflow-target="flow" role="tab"><span class="step-number">2</span> Flow</button>
-  <button id="menu-mesh" type="button" class="workflow-tab workflow-step" data-workflow-target="mesh" role="tab"><span class="step-number">3</span> Mesh</button>
-  <button type="button" class="workflow-tab workflow-step" data-workflow-target="solver" role="tab"><span class="step-number">4</span> Solver settings</button>
-  <button type="button" class="workflow-tab workflow-step" data-workflow-target="outputs" role="tab"><span class="step-number">5</span> Run and outputs</button>
-  <button id="menu-results" type="button" class="workflow-tab workflow-step" data-workflow-target="result-controls" role="tab" disabled><span class="step-number">6</span> Results</button>
-  <span class="workflow-separator" aria-hidden="true"></span>
-  <button type="button" class="workflow-tab workflow-secondary" id="menu-design" data-workflow-target="engineering" role="tab">Design</button>
-  <button id="menu-project" type="button" class="workflow-tab workflow-secondary" data-workflow-target="study" role="tab" aria-controls="workflow-study">Study</button>
-  <button id="menu-view" type="button" class="workflow-tab workflow-secondary" data-workflow-target="display" role="tab" hidden>Display</button>
-  <button id="menu-validation" type="button" class="workflow-tab workflow-secondary" data-workflow-target="validation" role="tab">Validation</button>
-  <button id="menu-help" type="button" class="workflow-tab workflow-secondary" data-workflow-target="help" role="tab">Help</button>
-</nav>
-    <div class="study-strip panel" aria-label="Current study"><strong id="study-name">Untitled study</strong><span id="study-status" role="status" aria-live="polite"></span></div>
-    <section id="engineering-workspace" data-airfoil-panel="engineering" data-parameter-title="Design" hidden></section>
-    <div class="workspace">
-      <aside class="setup-column panel" aria-label="Analysis setup">
-        <div class="solver-bar">
-          <label class="field"><span>Solver</span>
-            <select id="backend"><optgroup label="Single solver"><option value="lowspeed" selected>Low-speed 2D CFD</option><option value="transonic">Compressible CFD</option><option value="cavitation">Species / cavitation CFD</option><option value="lbm">LBM 3D (choose D3Q27 or D3Q39)</option><option value="jxfoil">JXfoil (Julia clone)</option><option value="xfoil">XFOIL executable</option></optgroup><optgroup label="Comparison runs"><option value="both">JXfoil + compressible CFD</option><option value="cfd_both">Compressible + Species CFD</option><option value="xfoil_cfd_both">XFOIL + both CFD backends</option><option value="xfoil_lowspeed">XFOIL + low-speed CFD</option></optgroup></select>
-          </label>
-        </div>
-        <div class="setup-title"><span class="eyebrow">Setup</span><strong id="airfoil-parameter-title">1 · Airfoil</strong></div>
-        <div class="setup-groups">
-          <div data-airfoil-panel="model" data-parameter-title="1 · Airfoil"><section class="setup-group" aria-labelledby="airfoil-heading">
-            <h2 id="airfoil-heading">Airfoil coordinates</h2>
-            <button type="button" class="text-button" id="screen-airfoil">Compare this section in Design →</button>
-            <div class="form-grid">
-              <label class="field"><span>Source</span>
-                <select id="source-kind">
-                  <option value="naca4">NACA 4 digit</option>
-                  <option value="rae2822">RAE 2822</option>
-                  <option value="oat15a">ONERA OAT15A</option>
-                  <option value="uiuc">UIUC database</option>
-                  <option value="dat" selected>XFOIL coordinate file (.dat)</option>
-                  <option value="nurbs">NURBS designer</option>
-                  <option value="cavitation_reference">Cavitation references</option>
-                </select>
-              </label>
-              <div id="naca-picker"><label class="field"><span>Designation</span><input id="naca-code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="2412" placeholder="2412"></label></div>
-              <div id="cav-reference-picker" class="hidden"><label class="field"><span>Reference case</span><select id="cav-reference-select" disabled aria-label="Cavitation reference case"></select></label></div>
-            </div>
-            <div id="cav-reference-meta" class="hidden">
-              <p id="cav-reference-status" class="hint" role="status">Reference cases have not been loaded.</p>
-              <section class="workflow-section"><h3>Case and boundary conditions</h3><p id="cav-reference-note" class="hint"></p><a id="cav-reference-link" class="hint hidden" target="_blank" rel="noopener noreferrer">Reference source</a></section>
-            </div>
-            <div id="benchmark-controls" class="hidden"><label class="field"><span>Published comparison case</span><select id="benchmark-select" title="Selecting a case replaces the operating conditions with the published values"></select></label><button type="button" id="benchmark-apply" title="Restore this case, clear geometry additions and show its measured Cp">Apply published case</button><p id="benchmark-match" class="hint" role="status"></p><section class="workflow-section"><h3>Conditions and numerical choices</h3><p id="benchmark-note" class="hint"></p></section></div>
-            <div id="uiuc-picker" class="hidden">
-              <label class="field"><span>Search catalog</span><input id="airfoil-search" type="search" placeholder="Name or airfoil ID" autocomplete="off"></label>
-              <label class="field"><span>Airfoil</span><select id="airfoil-select" aria-label="UIUC airfoil selection"></select></label>
-              <p id="catalog-status" class="hint" role="status">Catalog not loaded yet.</p>
-              <div id="airfoil-meta" class="airfoil-meta hidden"><strong id="airfoil-name"></strong><p id="airfoil-description"></p><a id="airfoil-link" target="_blank" rel="noopener noreferrer" class="hidden">View source</a></div>
-            </div>
-            <div id="dat-picker" class="hidden"><label class="field"><span>Airfoil coordinate file</span><input id="dat-file" type="file" accept=".dat,text/plain" title="Choose an XFOIL .dat text file: optional title, then x y points from the trailing edge around the leading edge and back. Coordinates are normalized to unit chord."></label><p id="dat-status" class="hint" role="status">Choose a .dat file. Its coordinates are embedded when you save the study.</p></div>
-            <div id="nurbs-picker" class="nurbs-picker hidden">
-              <p id="nurbs-status" class="hint" role="status">Fit a start shape, then edit it on the Designer tab.</p>
-              <section class="workflow-section"><h3>Start shape</h3>
-                <div class="nurbs-row"><label class="field"><span>NACA 4 digit</span><input id="nurbs-naca" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="0012" placeholder="0012"></label><button id="nurbs-fit-naca" class="secondary-button" type="button" title="Fit a curve of the order and control-point count below to this NACA section">Fit</button></div>
-                <div class="nurbs-row"><button id="nurbs-fit-previous" class="secondary-button" type="button" disabled title="Fit the section that was selected before the designer was opened">Fit previous section</button><button id="nurbs-open" class="secondary-button" type="button" title="Open a definition file written by the designer or by the adjoint optimiser's converter">Open definition…</button><input id="nurbs-file" type="file" accept=".json,application/json" class="hidden" aria-label="NURBS definition file"></div>
-              </section>
-              <section class="workflow-section"><h3>Curve</h3>
-                <div class="form-grid">
-                  <label class="field"><span>Order (degree + 1)</span><select id="nurbs-order" title="Changing the order keeps the knots and refits the control points. The adjoint optimiser needs order 5 or more."><option value="3">3 (quadratic)</option><option value="4">4 (cubic)</option><option value="5" selected>5 (quartic)</option><option value="6">6 (quintic)</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label>
-                  <label class="field"><span>Nose knot growth ratio</span><input id="nurbs-ratio" type="number" min="1" max="10" step="0.1" placeholder="Auto" title="Each knot interval is this many times the one nearer the nose. Blank: the optimiser's value of 3, reduced for large knot counts."></label>
-                  <label class="field"><span>Control points</span><input id="nurbs-ncp" type="number" min="3" max="80" step="1" value="15" title="Control points = interior knots + order. Changing the count places all knots again by the optimiser's rule."></label>
-                  <label class="field"><span>Interior knots</span><input id="nurbs-nknots" type="number" min="0" max="77" step="1" value="10" title="Interior knots = control points − order. Changing the count places all knots again by the optimiser's rule."></label>
-                </div>
-                <div class="nurbs-row"><button id="nurbs-redistribute" class="secondary-button" type="button" title="Refit the present shape with knots placed as the adjoint optimiser places them: clustered at the nose, growing by the ratio towards the trailing edge">Place knots by the optimiser's rule</button></div>
-                <p class="hint">On the Designer tab: drag a knot along the curve, double-click the curve to add one, right-click a knot to remove it.</p>
-              </section>
-              <section class="workflow-section"><h3>Trailing edge</h3>
-                <div class="nurbs-row"><label class="check-line" title="Closed: the two ends of the curve coincide (sharp edge). Open: a flat base of the given thickness."><input id="nurbs-te-open" type="checkbox"><span>Open trailing edge</span></label><label class="field"><span>Thickness / chord</span><input id="nurbs-te-thickness" type="number" min="0.0001" max="0.1" step="0.0005" value="0.002" disabled></label></div>
-              </section>
-              <section class="workflow-section"><h3>Selected control point</h3>
-                <div class="form-grid"><label class="field"><span>x / chord</span><input id="nurbs-point-x" type="number" step="0.0005" disabled></label><label class="field"><span>y / chord</span><input id="nurbs-point-y" type="number" step="0.0005" disabled></label></div>
-              </section>
-              <section class="workflow-section"><h3>Section name and export</h3>
-                <label class="field"><span>Name</span><input id="nurbs-name" type="text" maxlength="100" value="section" autocomplete="off"></label>
-                <div class="form-grid"><label class="field"><span>Chord, mm</span><input id="nurbs-chord-mm" type="number" min="0.001" step="any" value="1000"></label><label class="field"><span>Span, mm (0 = curve only)</span><input id="nurbs-span-mm" type="number" min="0" step="any" value="0" title="0: the section curve in the plane z = 0. Above 0: the section extruded along z (STEP: a closed solid; IGES: its surfaces)."></label></div>
-                <div class="nurbs-row"><button class="secondary-button" type="button" data-nurbs-export="step" title="STEP AP214: the exact curve, or a solid when the span is above 0">STEP</button><button class="secondary-button" type="button" data-nurbs-export="iges" title="IGES 5.3: the exact curve (entity 126), or its extruded surfaces when the span is above 0">IGES</button><button class="secondary-button" type="button" data-nurbs-export="json" title="The NURBS definition: order, knots and control points. This is the file the adjoint optimiser starts from.">Definition</button><button class="secondary-button" type="button" data-nurbs-export="dat" title="XFOIL coordinate file of the outline the solvers use">.dat</button></div>
-              </section>
-            </div>
-            <section id="gurney-group" class="gurney-group workflow-section">
-              <h3>Gurney flap (optional)</h3>
-              <label class="check-line" title="Add a thin plate perpendicular to the chord. Low-speed flaps require finite trailing-edge coordinates; the source section is preserved."><input id="gurney-enabled" type="checkbox"><span>Gurney flap</span></label>
-              <div id="gurney-controls" class="form-grid hidden">
-                <label class="field"><span>Plate height h/c</span><input id="gurney-height" type="number" min="0.001" max="0.05" step="0.001" value="0.01" title="Plate height h/c, perpendicular to the chord at the TE, zero thickness, sharp (0.001 to 0.05)"></label>
-                <label class="field"><span>Side</span><select id="gurney-mode" title="One side: the plate stands on that trailing-edge point and extends h away from the airfoil. Symmetric: a T, h/2 above and h/2 below the trailing edge."><option value="lower" selected>Lower (pressure) side</option><option value="upper">Upper side</option><option value="symmetric">Symmetric T (h/2 above, h/2 below)</option></select></label>
-              </div>
-              <p id="gurney-note" class="hint hidden">Plate height h/c, perpendicular to the chord at the TE, zero thickness, sharp.</p>
-              <p id="gurney-range" class="hint hidden"></p>
-            </section>
-            <section id="lbm-spoiler-group" class="workflow-section hidden">
-              <h3>Spoiler (LBM 3D, optional)</h3>
-              <label class="check-line" title="LBM 3D only: a flat plate hinged on the upper surface, deflected from the local surface tangent, over the full span. Its thickness is the LBM plate thickness (lattice cells)."><input id="lbm-spoiler" type="checkbox"><span>Spoiler (LBM 3D)</span></label>
-              <div id="lbm-spoiler-controls" class="form-grid hidden">
-                <label class="field"><span>Hinge x/c</span><input id="lbm-spoiler-hinge" type="number" value="0.7" min="0.2" max="0.95" step="0.01" title="Hinge on the upper surface at this x/c (0.2 to 0.95)"></label>
-                <label class="field"><span>Length l/c</span><input id="lbm-spoiler-length" type="number" value="0.1" min="0.01" max="0.3" step="0.005" title="Plate length from the hinge (0.01 to 0.3 chords)"></label>
-                <label class="field"><span>Deflection, &deg;</span><input id="lbm-spoiler-deflection" type="number" value="30" min="10" max="90" step="1" title="Angle from the local upper-surface tangent (10 to 90 deg)"></label>
-              </div>
-              <p id="lbm-spoiler-note" class="hint hidden">Spoiler: rear face from the hinge, front face down to the surface; the cove under the plate is fluid.</p>
-            </section>
-            <div class="step-actions"><button type="button" class="secondary-button" data-workflow-next>Next step</button></div>
-          </section></div>
+    <section id="engineering-workspace" data-airfoil-page="engineering" aria-label="Design search" hidden></section>
 
-          <section data-airfoil-panel="flow" data-parameter-title="2 · Flow" class="setup-group" aria-labelledby="flow-heading" hidden>
-            <h2 id="flow-heading">Flow conditions</h2>
-            <div class="form-grid">
-              <label class="field"><span>Mach</span><input id="mach" type="number" value="0" min="0" max="5" step="0.01"></label>
-              <label class="field"><span>Reynolds</span><input id="reynolds" type="number" value="3000000" min="1" step="10000"></label>
-              <label class="field"><span>Angle, &deg;</span><input id="alpha" type="number" value="4" min="-30" max="30" step="any"></label>
-              <label class="field"><span>Transition Ncrit</span><input id="ncrit" type="number" value="9" min="0.1" max="20" step="0.5"></label>
+    <div class="workspace">
+      <aside class="setup-column" aria-label="Analysis set-up">
+        <div class="solver-choice">
+          <label class="field"><span>Solver</span>
+            <select id="backend"><optgroup label="Single solver"><option value="lowspeed" selected>Low-speed 2D CFD</option><option value="transonic">Compressible CFD</option><option value="cavitation">Species / cavitation CFD</option><option value="lbm">LBM 3D</option><option value="jxfoil">JXfoil (panel method, seconds)</option><option value="xfoil">XFOIL (panel method, external program)</option></optgroup><optgroup label="Comparison runs"><option value="both">JXfoil + compressible CFD</option><option value="cfd_both">Compressible + species CFD</option><option value="xfoil_cfd_both">XFOIL + both CFD solvers</option><option value="xfoil_lowspeed">XFOIL + low-speed CFD</option></optgroup></select>
+          </label>
+          <p id="backend-note" class="hint clamped"></p>
+        </div>
+
+        <div class="setup-groups">
+          <details class="setup-section" data-airfoil-panel="model" open>
+            <summary><span class="section-title">Airfoil</span><span class="section-summary" id="summary-model"></span></summary>
+            <div class="section-body">
+              <div class="form-grid">
+                <label class="field"><span>Source</span>
+                  <select id="source-kind">
+                    <optgroup label="Your section">
+                      <option value="naca4" selected>NACA 4 digit</option>
+                      <option value="uiuc">UIUC database</option>
+                      <option value="dat">Coordinate file (.dat)</option>
+                      <option value="nurbs">NURBS designer</option>
+                    </optgroup>
+                    <optgroup label="Published test cases">
+                      <option value="rae2822">RAE 2822</option>
+                      <option value="oat15a">ONERA OAT15A</option>
+                      <option value="cavitation_reference">Cavitation references</option>
+                    </optgroup>
+                  </select>
+                </label>
+                <div id="naca-picker"><label class="field"><span>Designation</span><input id="naca-code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="2412" placeholder="2412"></label></div>
+                <div id="cav-reference-picker" class="hidden"><label class="field"><span>Reference case</span><select id="cav-reference-select" disabled aria-label="Cavitation reference case"></select></label></div>
+              </div>
+              <div id="cav-reference-meta" class="hidden">
+                <p id="cav-reference-status" class="hint" role="status">Reference cases have not been loaded.</p>
+                <p id="cav-reference-note" class="hint"></p><a id="cav-reference-link" class="hint hidden" target="_blank" rel="noopener noreferrer">Reference source</a>
+              </div>
+              <div id="benchmark-controls" class="note-box hidden">
+                <label class="field"><span>Published case</span><select id="benchmark-select" title="Selecting a case replaces the operating conditions with the published values"></select></label>
+                <p id="benchmark-match" class="hint" role="status"></p>
+                <button type="button" id="benchmark-apply" title="Restore this case, clear geometry additions and show its measured Cp">Restore published conditions</button>
+                <p id="benchmark-note" class="hint clamped"></p>
+              </div>
+              <div id="uiuc-picker" class="stacked hidden">
+                <label class="field"><span>Search the catalogue</span><input id="airfoil-search" type="search" placeholder="Name or airfoil ID" autocomplete="off"></label>
+                <label class="field"><span>Airfoil</span><select id="airfoil-select" aria-label="UIUC airfoil selection"></select></label>
+                <p id="catalog-status" class="hint" role="status">Catalogue not loaded yet.</p>
+                <div id="airfoil-meta" class="note-box hidden"><strong id="airfoil-name"></strong><p id="airfoil-description" class="hint"></p><a id="airfoil-link" target="_blank" rel="noopener noreferrer" class="hidden">View source</a></div>
+              </div>
+              <div id="dat-picker" class="stacked hidden"><label class="field"><span>Coordinate file</span><input id="dat-file" type="file" accept=".dat,text/plain" title="Choose an XFOIL .dat text file: optional title, then x y points from the trailing edge around the leading edge and back. Coordinates are normalized to unit chord."></label><p id="dat-status" class="hint" role="status">Choose a .dat file. Its coordinates are embedded when you save the study.</p></div>
+              <div id="nurbs-picker" class="stacked hidden">
+                <p id="nurbs-status" class="hint" role="status">Fit a start shape, then edit it on the Designer tab.</p>
+                <section class="sub-section"><h3>Start shape</h3>
+                  <div class="nurbs-row"><label class="field"><span>NACA 4 digit</span><input id="nurbs-naca" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value="0012" placeholder="0012"></label><button id="nurbs-fit-naca" type="button" title="Fit a curve of the order and control-point count below to this NACA section">Fit</button></div>
+                  <div class="button-row"><button id="nurbs-fit-previous" type="button" disabled title="Fit the section that was selected before the designer was opened">Fit previous section</button><button id="nurbs-open" type="button" title="Open a definition file written by the designer or by the adjoint optimiser's converter">Open definition…</button><input id="nurbs-file" type="file" accept=".json,application/json" class="hidden" aria-label="NURBS definition file"></div>
+                </section>
+                <section class="sub-section"><h3>Curve</h3>
+                  <div class="form-grid">
+                    <label class="field"><span>Order (degree + 1)</span><select id="nurbs-order" title="Changing the order keeps the knots and refits the control points. The adjoint optimiser needs order 5 or more."><option value="3">3 (quadratic)</option><option value="4">4 (cubic)</option><option value="5" selected>5 (quartic)</option><option value="6">6 (quintic)</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option></select></label>
+                    <label class="field"><span>Nose knot growth ratio</span><input id="nurbs-ratio" type="number" min="1" max="10" step="0.1" placeholder="Auto" title="Each knot interval is this many times the one nearer the nose. Blank: the optimiser's value of 3, reduced for large knot counts."></label>
+                    <label class="field"><span>Control points</span><input id="nurbs-ncp" type="number" min="3" max="80" step="1" value="15" title="Control points = interior knots + order. Changing the count places all knots again by the optimiser's rule."></label>
+                    <label class="field"><span>Interior knots</span><input id="nurbs-nknots" type="number" min="0" max="77" step="1" value="10" title="Interior knots = control points − order. Changing the count places all knots again by the optimiser's rule."></label>
+                  </div>
+                  <button id="nurbs-redistribute" type="button" title="Refit the present shape with knots placed as the adjoint optimiser places them: clustered at the nose, growing by the ratio towards the trailing edge">Place knots by the optimiser's rule</button>
+                </section>
+                <section class="sub-section"><h3>Trailing edge</h3>
+                  <div class="form-grid"><label class="check-line" title="Closed: the two ends of the curve coincide (sharp edge). Open: a flat base of the given thickness."><input id="nurbs-te-open" type="checkbox"><span>Open trailing edge</span></label><label class="field"><span>Thickness / chord</span><input id="nurbs-te-thickness" type="number" min="0.0001" max="0.1" step="0.0005" value="0.002" disabled></label></div>
+                </section>
+                <section class="sub-section"><h3>Selected control point</h3>
+                  <div class="form-grid"><label class="field"><span>x / chord</span><input id="nurbs-point-x" type="number" step="0.0005" disabled></label><label class="field"><span>y / chord</span><input id="nurbs-point-y" type="number" step="0.0005" disabled></label></div>
+                </section>
+                <section class="sub-section"><h3>Name and export</h3>
+                  <label class="field"><span>Name</span><input id="nurbs-name" type="text" maxlength="100" value="section" autocomplete="off"></label>
+                  <div class="form-grid"><label class="field"><span>Chord, mm</span><input id="nurbs-chord-mm" type="number" min="0.001" step="any" value="1000"></label><label class="field"><span>Span, mm (0 = curve only)</span><input id="nurbs-span-mm" type="number" min="0" step="any" value="0" title="0: the section curve in the plane z = 0. Above 0: the section extruded along z (STEP: a closed solid; IGES: its surfaces)."></label></div>
+                  <div class="button-row"><button type="button" data-nurbs-export="step" title="STEP AP214: the exact curve, or a solid when the span is above 0">STEP</button><button type="button" data-nurbs-export="iges" title="IGES 5.3: the exact curve (entity 126), or its extruded surfaces when the span is above 0">IGES</button><button type="button" data-nurbs-export="json" title="The NURBS definition: order, knots and control points. This is the file the adjoint optimiser starts from.">Definition</button><button type="button" data-nurbs-export="dat" title="XFOIL coordinate file of the outline the solvers use">.dat</button></div>
+                </section>
+              </div>
+              <section id="gurney-group" class="stacked">
+                <label class="check-line" title="Add a thin plate perpendicular to the chord. Low-speed flaps require finite trailing-edge coordinates; the source section is preserved."><input id="gurney-enabled" type="checkbox"><span>Gurney flap</span></label>
+                <div id="gurney-controls" class="form-grid hidden">
+                  <label class="field"><span>Plate height h/c</span><input id="gurney-height" type="number" min="0.001" max="0.05" step="0.001" value="0.01" title="Plate height h/c, perpendicular to the chord at the TE, zero thickness, sharp (0.001 to 0.05)"></label>
+                  <label class="field"><span>Side</span><select id="gurney-mode" title="One side: the plate stands on that trailing-edge point and extends h away from the airfoil. Symmetric: a T, h/2 above and h/2 below the trailing edge."><option value="lower" selected>Lower (pressure) side</option><option value="upper">Upper side</option><option value="symmetric">Symmetric T (h/2 above, h/2 below)</option></select></label>
+                </div>
+                <p id="gurney-note" class="hint hidden"></p>
+                <p id="gurney-range" class="hint hidden"></p>
+              </section>
+              <section id="lbm-spoiler-group" class="stacked hidden">
+                <label class="check-line" title="LBM 3D only: a flat plate hinged on the upper surface, deflected from the local surface tangent, over the full span. Its thickness is the LBM plate thickness (lattice cells)."><input id="lbm-spoiler" type="checkbox"><span>Spoiler</span></label>
+                <div id="lbm-spoiler-controls" class="three-fields hidden">
+                  <label class="field"><span>Hinge x/c</span><input id="lbm-spoiler-hinge" type="number" value="0.7" min="0.2" max="0.95" step="0.01" title="Hinge on the upper surface at this x/c (0.2 to 0.95)"></label>
+                  <label class="field"><span>Length l/c</span><input id="lbm-spoiler-length" type="number" value="0.1" min="0.01" max="0.3" step="0.005" title="Plate length from the hinge (0.01 to 0.3 chords)"></label>
+                  <label class="field"><span>Deflection, &deg;</span><input id="lbm-spoiler-deflection" type="number" value="30" min="10" max="90" step="1" title="Angle from the local upper-surface tangent (10 to 90 deg)"></label>
+                </div>
+                <p id="lbm-spoiler-note" class="hint hidden">Rear face from the hinge, front face down to the surface; the cove under the plate is fluid.</p>
+              </section>
             </div>
-            <label id="sigma-field" class="field hidden"><span>Cavitation number &sigma;</span><input id="sigma" type="number" value="1.0" min="0.01" max="20" step="0.1"></label>
-            <label class="field"><span>Transition</span><select id="transition-mode"><option value="default">Native defaults / XFOIL natural</option><option value="forced">Prescribed trips</option></select></label>
-            <div id="trip-controls" class="form-grid hidden">
-              <label class="field"><span>Upper trip x/c</span><input id="trip-upper" type="number" value="0.05" min="0" max="1" step="0.01"></label>
-              <label class="field"><span>Lower trip x/c</span><input id="trip-lower" type="number" value="0.05" min="0" max="1" step="0.01"></label>
-            </div>
-            <label id="jx-trip-line" class="switch-line hidden"><span>Apply both trips to JXfoil too</span><input type="checkbox" role="switch" id="jx-trip-pair"></label>
-            <p id="flow-hint" class="hint">Ncrit applies to XFOIL and JXfoil boundary layers.</p>
-            <section class="workflow-section" aria-labelledby="sweep-heading">
-              <h3 id="sweep-heading">Alpha sweep</h3>
-              <label class="switch-line"><span>Compute multiple angles</span><input id="sweep-enabled" type="checkbox" role="switch"></label>
+          </details>
+
+          <details class="setup-section" data-airfoil-panel="flow" open>
+            <summary><span class="section-title">Flow</span><span class="section-summary" id="summary-flow"></span></summary>
+            <div class="section-body">
+              <div class="form-grid">
+                <label class="field"><span>Reynolds number</span><input id="reynolds" type="number" value="3000000" min="1" step="10000"></label>
+                <label class="field"><span>Angle of attack, &deg;</span><input id="alpha" type="number" value="4" min="-30" max="30" step="any"></label>
+                <label class="field"><span>Mach number</span><input id="mach" type="number" value="0" min="0" max="5" step="0.01"></label>
+                <label class="field"><span>Transition Ncrit</span><input id="ncrit" type="number" value="9" min="0.1" max="20" step="0.5"></label>
+                <label id="sigma-field" class="field hidden"><span>Cavitation number &sigma;</span><input id="sigma" type="number" value="1.0" min="0.01" max="20" step="0.1"></label>
+              </div>
+              <label class="field"><span>Transition</span><select id="transition-mode"><option value="default">Free (the solver's own rule)</option><option value="forced">Prescribed trips</option></select></label>
+              <div id="trip-controls" class="form-grid hidden">
+                <label class="field"><span>Upper trip x/c</span><input id="trip-upper" type="number" value="0.05" min="0" max="1" step="0.01"></label>
+                <label class="field"><span>Lower trip x/c</span><input id="trip-lower" type="number" value="0.05" min="0" max="1" step="0.01"></label>
+              </div>
+              <label id="jx-trip-line" class="switch-line hidden"><span>Apply both trips to JXfoil too</span><input type="checkbox" role="switch" id="jx-trip-pair"></label>
+              <label class="switch-line"><span>Sweep the angle of attack</span><input id="sweep-enabled" type="checkbox" role="switch"></label>
               <div id="sweep-controls" class="sweep-grid hidden">
                 <label class="field"><span>Start, &deg;</span><input id="alpha-start" type="number" value="-4" min="-30" max="30" step="0.25"></label>
                 <label class="field"><span>Stop, &deg;</span><input id="alpha-stop" type="number" value="12" min="-30" max="30" step="0.25"></label>
                 <label class="field"><span>Step, &deg;</span><input id="alpha-step" type="number" value="2" step="0.25"></label>
               </div>
-              <label id="guarded-start-line" class="switch-line hidden" title="If the preceding angle fails steady checks, start the next point cold. Applies to the compressible march and to the low-speed time march; the low-speed steady mode always starts from solved angles only."><span>Reuse only qualified steady solutions</span><input id="guarded-start" type="checkbox" role="switch" checked></label>
+              <label id="guarded-start-line" class="switch-line hidden" title="If the preceding angle fails steady checks, start the next point cold. Applies to the compressible march and to the low-speed time march; the low-speed steady mode always starts from solved angles only."><span>Start each angle from a converged one only</span><input id="guarded-start" type="checkbox" role="switch" checked></label>
               <p id="sweep-count" class="hint hidden"></p>
-            </section>
-            <details id="advanced-flow" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <div class="form-grid">
-                <label class="field" data-workflow-physics="lowspeed"><span>Freestream Tu, %</span><input id="lowspeed-tu" type="number" value="1" min="0.0001" max="19" step="any"></label>
-                <label class="field" data-workflow-physics="lowspeed"><span>Freestream μt/μ</span><input id="lowspeed-mut-ratio" type="number" value="10" min="0.0001" max="10000" step="any"></label>
-<label class="field" data-workflow-physics="lowspeed"><span>Boundary layer</span><select id="lowspeed-transition"><option value="predicted" selected>Laminar up to predicted transition</option><option value="turbulent">Turbulent from the nose</option></select></label>
-              </div>
-              <div id="gas-physics-fields" class="form-grid hidden">
-                <label class="field"><span>Air viscosity</span><select id="cfd-viscosity-model"><option value="sutherland" selected>Sutherland</option><option value="constant_dynamic">Constant dynamic (RAE workshop)</option><option value="constant_kinematic">Constant kinematic</option></select></label>
-                <label id="cfd-temperature-field" class="field"><span>Freestream T (K)</span><input id="cfd-temperature" type="number" value="288.15" min="100" max="2000" step="any"></label>
-              </div>
-            </div></details>
-            <div class="step-actions"><button type="button" class="secondary-button" data-workflow-next>Next step</button></div>
-          </section>
-
-          <section data-airfoil-panel="mesh" data-parameter-title="3 · Mesh" class="setup-group" hidden>
-            <h2>Mesh</h2>
-            <p class="hint">Run creates the mesh automatically. Create mesh builds the same mesh first and shows it in the geometry view with its cell count and quality report. Mesh contours use equations for NACA sections and a smooth C² reconstruction for coordinate files.</p>
-            <label class="field"><span>Mesh resolution</span><select id="preview-resolution"><option value="standard">Standard</option><option value="fine">Fine</option><option value="very_fine">Very fine</option></select></label>
-            <label class="field"><span>Low-speed mesh</span><select id="lowspeed-resolution"><option value="auto" selected>Standard (recommended)</option><option value="fine">Fine (four times the cells, slower)</option></select></label>
-            <details id="advanced-mesh" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <label class="field"><span>CFD trailing-edge thickness / chord (blank = native)</span><input id="trailing-edge-thickness" type="number" min="0" max="0.05" step="0.0001" placeholder="Native geometry"></label>
-              <label class="field"><span>Mesh refinement at the flap tip</span><select id="gurney-refine"><option value="auto" selected>Off (the section's own mesh)</option><option value="standard">Standard (tip cells 1/4)</option><option value="fine">Fine (tip cells 1/6)</option></select></label>
-              <label class="check-line" title="DEVELOPMENT, NOT VALIDATED: move the CFD mesh lines onto JXfoil's wake path (from the trailing edge) and stagnation streamline at the analysis angle of attack. Low-speed CFD with a Gurney flap, or the compressible CFD on a finite trailing edge (both on the C+H mesh). Off: the mesh is exactly as before."><input id="streamline-align" type="checkbox"><span>Align mesh with streamlines (JXfoil, development)</span></label>
-              <div id="streamline-controls" class="form-grid hidden">
-                <label class="field"><span>Streamline path</span><select id="streamline-mode" title="Viscous: JXfoil's coupled solution, through the inviscid flow around its displacement body (the viscous lift). Inviscid: XFOIL's own wake definition."><option value="viscous" selected>Viscous (JXfoil, displacement body)</option><option value="inviscid">Inviscid (XFOIL wake definition)</option></select></label>
-                <label class="field"><span>Mesh admission</span><select id="streamline-admission" title="Demo: convex cells, conforming C/H interfaces and an unchanged wall first spacing are required; every quality gate's change is reported, none refuses. Strict: every gate that passed still passes and no failing gate gets worse (the morph is reduced or refused otherwise)."><option value="demo" selected>Demo (report gate changes)</option><option value="strict">Strict (no gate may get worse)</option></select></label>
-                <label class="check-line" title="When JXfoil's viscous solution is refused (not converged, or trailing-edge separation over 0.10 c), use the inviscid path, labelled as a fallback, instead of refusing the point."><input id="streamline-fallback" type="checkbox"><span>Inviscid fallback if viscous is refused</span></label>
-              </div>
-              <p id="streamline-note" class="hint hidden">Development, not validated.</p>
-            </div></details>
-            <div class="step-actions"><button type="button" id="create-mesh-step" class="secondary-button">Create mesh</button><button type="button" class="secondary-button" data-workflow-next>Next step</button></div>
-          </section>
-
-          <section class="setup-group" data-airfoil-panel="solver" data-parameter-title="4 · Solver settings" aria-labelledby="solver-heading" hidden>
-            <h2 id="solver-heading">Solver settings</h2>
-            <p id="backend-note" class="hint">The default low-speed solver creates the mesh and saves final fields.</p>
-            <div id="rans-method-line" class="hidden">
-              <label class="field"><span>Steady solution method</span><select id="rans-method"><option value="standard">Standard explicit</option><option value="newton">Implicit Newton (CPU) · development</option></select></label>
-              <p id="rans-method-note" class="experimental-note" role="status"></p>
-            </div>
-            <div id="lowspeed-controls" class="hidden">
-              <p class="experimental-note">Low-speed CFD uses an incompressible pressure-based solver with the SST turbulence model in free air. Boundary layer in Flow sets a laminar layer up to the predicted transition, the default, or a layer turbulent from the nose. It runs on the GPU when the machine has one, otherwise on the CPU with the configured thread count. Mach is ignored. The solver remains in development; inspect mesh quality and convergence.</p>
-              <label class="check-line" title="Run the low-speed CFD on the GPU (CUDA). Selected when the machine has an NVIDIA GPU; the run waits while another solver holds the GPU. Clear it to run on the CPU."><input id="lowspeed-gpu" type="checkbox"><span>Run on GPU (CUDA)</span></label>
-              <p id="lowspeed-gpu-note" class="hint hidden">GPU (CUDA): the mesh is built on the CPU and shown first; the run then waits for the shared GPU lock (the job status says who holds it) and marches on the GPU with the solver's adopted CUDA speed settings (Float64).</p>
-              <p id="lowspeed-note" class="hint">Defaults: Tu 1%, μt/μ 10. Looser steady limits may stop earlier; inspect mesh quality, residuals and loads before interpreting coefficients.</p>
-            </div>
-            <div id="lbm-controls" class="hidden">
-              <p class="experimental-note"><strong>Choose D3Q27 + cumulant or D3Q39 + entropic.</strong> The pinned solver accepts up to 7 periodic-Y AMR levels when the domain, span, and memory permit. D3Q27 uses a fixed low-Mach carrier; D3Q39 uses the Mach input and compressible thermal flow. Both run on the GPU on the section extruded along a periodic span. Higher-level D3Q39 AMR and airfoil predictions are development paths; inspect mesh, interfaces, and convergence.</p>
-              <div class="form-grid">
-                <label class="field"><span>LBM lattice / collision</span><select id="lbm-lattice"><option value="d3q27">D3Q27 + cumulant</option><option value="d3q39">D3Q39 + entropic</option></select></label>
-                <label class="field"><span>Span / chord</span><input id="lbm-span-ratio" type="number" value="0.25" min="0.05" max="2" step="0.0625" title="The extrusion length in chords; snapped to whole blocks of the coarsest level (8 cells, times 2 per extra level)"></label>
-                <label class="field"><span>Cells per chord</span><input id="lbm-cells" type="number" value="128" min="16" max="1024" step="8" title="Lattice resolution: the finest level's cells per chord"></label>
-                <label class="field"><span>Convective times</span><input id="lbm-ctu" type="number" value="5" min="0.05" max="50" step="0.5" title="Run length in c/U (lattice steps = cells per chord / 0.08 per convective time)"></label>
-                <label class="field"><span>Mid-plane frames</span><input id="lbm-frames" type="number" value="60" min="2" max="400" step="1" title="Mid-span slices written by the solver (the video frames)"></label>
-                <label class="field"><span>Refinement levels</span><select id="lbm-levels" title="Grid levels (periodic-Y AMR): cells per chord is the finest level's; each coarser level halves it. Available when the app's LBM solver snapshot has periodic-Y AMR."><option value="1">1 (uniform)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
-                <label class="field"><span>Mesh sizing</span><select id="lbm-sizing"><option value="manual">Manual cells per chord</option><option value="vram">Fit a VRAM target</option></select></label>
-                <label class="field"><span>Target available VRAM, %</span><input id="lbm-target-vram" type="number" min="1" max="100" step="1" value="80" disabled title="Percentage of currently free GPU memory"><small id="lbm-vram-target-note">Available VRAM is measured at mesh sizing and checked again before running.</small></label>
-              </div>
-              <p id="lbm-estimate" class="hint"></p>
-              <p id="lbm-note" class="hint"></p>
-            </div>
-            <div id="cfd-run-controls" class="hidden">
-              <label class="field toggle-field"><span>GPU (CUDA)</span><input id="cfd-gpu" type="checkbox" checked></label>
-              <div id="cfd-march-controls">
-                <label id="cfd-time-mode-field" class="field"><span>Time integration</span><select id="cfd-time-mode"><option value="steady">Steady pseudo-time</option><option value="physical">Physical time</option></select></label>
-                <div id="physical-time-controls" class="form-grid hidden">
-                  <label class="field"><span>Duration, CTU</span><input id="cfd-duration-ctu" type="number" min="0.001" max="10000" step="any" value="100"></label>
-                  <label class="field"><span>Discard first, CTU</span><input id="cfd-burnin-ctu" type="number" min="0" max="10000" step="any" value="50"></label>
-                </div>
+              <p id="flow-hint" class="hint"></p>
+              <details id="advanced-flow" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
                 <div class="form-grid">
-                  <label class="field"><span>CFD steps</span><input id="cfd-steps" type="number" value="500000" min="100" step="1000"></label>
-                  <label id="cfd-auto-stop-field" class="field toggle-field"><span>Smart stop</span><input id="cfd-auto-stop" type="checkbox" checked></label>
+                  <label class="field" data-workflow-physics="lowspeed"><span>Freestream Tu, %</span><input id="lowspeed-tu" type="number" value="1" min="0.0001" max="19" step="any"></label>
+                  <label class="field" data-workflow-physics="lowspeed"><span>Freestream μt/μ</span><input id="lowspeed-mut-ratio" type="number" value="10" min="0.0001" max="10000" step="any"></label>
                 </div>
-                <p id="cfd-time-note" class="hint">Smart stop checks residuals and load history over two windows, then waits 20,000 more iterations.</p>
+                <label class="field" data-workflow-physics="lowspeed"><span>Boundary layer</span><select id="lowspeed-transition"><option value="predicted" selected>Laminar up to predicted transition</option><option value="turbulent">Turbulent from the nose</option></select></label>
+                <div id="gas-physics-fields" class="form-grid hidden">
+                  <label class="field"><span>Air viscosity</span><select id="cfd-viscosity-model"><option value="sutherland" selected>Sutherland</option><option value="constant_dynamic">Constant dynamic (RAE workshop)</option><option value="constant_kinematic">Constant kinematic</option></select></label>
+                  <label id="cfd-temperature-field" class="field"><span>Freestream temperature, K</span><input id="cfd-temperature" type="number" value="288.15" min="100" max="2000" step="any"></label>
+                </div>
+              </div></details>
+            </div>
+          </details>
+
+          <details class="setup-section" data-airfoil-panel="mesh">
+            <summary><span class="section-title">Mesh</span><span class="section-summary" id="summary-mesh"></span></summary>
+            <div class="section-body">
+              <label class="field"><span>Resolution</span><select id="preview-resolution"><option value="standard">Standard</option><option value="fine">Fine</option><option value="very_fine">Very fine</option></select></label>
+              <label class="field"><span>Resolution</span><select id="lowspeed-resolution"><option value="auto" selected>Standard (recommended)</option><option value="fine">Fine (four times the cells, slower)</option></select></label>
+              <button id="create-mesh" type="button">Create mesh</button>
+              <p class="hint">Run creates the mesh by itself. Create it here to look at it first.</p>
+              <details id="advanced-mesh" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
+                <label class="field"><span>Trailing-edge thickness / chord</span><input id="trailing-edge-thickness" type="number" min="0" max="0.05" step="0.0001" placeholder="As in the section"></label>
+                <label class="field"><span>Refinement at the flap tip</span><select id="gurney-refine"><option value="auto" selected>Off (the section's own mesh)</option><option value="standard">Standard (tip cells 1/4)</option><option value="fine">Fine (tip cells 1/6)</option></select></label>
+                <label class="check-line" title="DEVELOPMENT, NOT VALIDATED: move the CFD mesh lines onto JXfoil's wake path (from the trailing edge) and stagnation streamline at the analysis angle of attack. Low-speed CFD with a Gurney flap, or the compressible CFD on a finite trailing edge (both on the C+H mesh). Off: the mesh is exactly as before."><input id="streamline-align" type="checkbox"><span>Align the mesh with streamlines (development)</span></label>
+                <div id="streamline-controls" class="stacked hidden">
+                  <label class="field"><span>Streamline path</span><select id="streamline-mode" title="Viscous: JXfoil's coupled solution, through the inviscid flow around its displacement body (the viscous lift). Inviscid: XFOIL's own wake definition."><option value="viscous" selected>Viscous (JXfoil, displacement body)</option><option value="inviscid">Inviscid (XFOIL wake definition)</option></select></label>
+                  <label class="field"><span>Mesh admission</span><select id="streamline-admission" title="Demo: convex cells, conforming C/H interfaces and an unchanged wall first spacing are required; every quality gate's change is reported, none refuses. Strict: every gate that passed still passes and no failing gate gets worse (the morph is reduced or refused otherwise)."><option value="demo" selected>Demo (report gate changes)</option><option value="strict">Strict (no gate may get worse)</option></select></label>
+                  <label class="check-line" title="When JXfoil's viscous solution is refused (not converged, or trailing-edge separation over 0.10 c), use the inviscid path, labelled as a fallback, instead of refusing the point."><input id="streamline-fallback" type="checkbox"><span>Inviscid path if the viscous one is refused</span></label>
+                </div>
+                <p id="streamline-note" class="hint hidden">Development, not validated.</p>
+              </div></details>
+            </div>
+          </details>
+
+          <details class="setup-section" data-airfoil-panel="solver">
+            <summary><span class="section-title">Solver settings</span><span class="section-summary" id="summary-solver"></span></summary>
+            <div class="section-body">
+              <div id="rans-method-line" class="stacked hidden">
+                <label class="field"><span>Steady solution method</span><select id="rans-method"><option value="standard">Standard explicit</option><option value="newton">Implicit Newton (CPU) · development</option></select></label>
+                <p id="rans-method-note" class="hint" role="status"></p>
               </div>
-              <div id="cav-controls" class="hidden">
+              <div id="lowspeed-controls" class="stacked hidden">
+                <label class="switch-line" title="Run the low-speed CFD on the GPU (CUDA). Selected when the machine has an NVIDIA GPU; the run waits while another solver holds the GPU. Clear it to run on the CPU."><span>Run on the GPU</span><input id="lowspeed-gpu" type="checkbox" role="switch"></label>
+              </div>
+              <div id="lbm-controls" class="stacked hidden">
                 <div class="form-grid">
-                  <label class="field"><span>Fluid</span><select id="cav-fluid"><option value="water">Water / vapor</option><option value="air">Isothermal air (low Mach)</option></select></label>
-                  <label class="field"><span>Domain</span><select id="cav-domain"><option value="tunnel">Tunnel</option><option value="free_fluid">Free fluid (far boundaries)</option><option value="underwater">Nonlinear free surface (experimental)</option></select></label>
-                  <label id="cav-air-mode-field" class="field hidden"><span>Air time integration</span><select id="cav-air-mode"><option value="steady">Steady</option><option value="physical">Physical time</option></select></label>
-                  <label id="cav-depth-field" class="field hidden"><span>Depth / chord</span><input id="cav-depth" type="number" value="1" min="0.01" step="0.1"></label>
-                  <label id="cav-chord-field" class="field hidden"><span>Physical chord, m</span><input id="cav-chord" type="number" value="1" min="0.001" step="any"></label>
+                  <label class="field wide"><span>Lattice and collision</span><select id="lbm-lattice"><option value="d3q27">D3Q27 + cumulant (low Mach)</option><option value="d3q39">D3Q39 + entropic (compressible)</option></select></label>
+                  <label class="field"><span>Span / chord</span><input id="lbm-span-ratio" type="number" value="0.25" min="0.05" max="2" step="0.0625" title="The extrusion length in chords; snapped to whole blocks of the coarsest level (8 cells, times 2 per extra level)"></label>
+                  <label class="field"><span>Refinement levels</span><select id="lbm-levels" title="Grid levels (periodic-Y AMR): cells per chord is the finest level's; each coarser level halves it. Available when the app's LBM solver snapshot has periodic-Y AMR."><option value="1">1 (uniform)</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option></select></label>
+                  <label class="field wide"><span>Cell size from</span><select id="lbm-sizing"><option value="manual">Cells per chord</option><option value="vram">A GPU memory target</option></select></label>
+                  <label class="field"><span>Cells per chord</span><input id="lbm-cells" type="number" value="128" min="16" max="1024" step="8" title="Lattice resolution: the finest level's cells per chord"></label>
+                  <label class="field"><span>Free GPU memory to use, %</span><input id="lbm-target-vram" type="number" min="1" max="100" step="1" value="80" disabled title="Percentage of currently free GPU memory"></label>
+                  <label class="field"><span>Run length, chord times</span><input id="lbm-ctu" type="number" value="5" min="0.05" max="50" step="0.5" title="Run length in c/U (lattice steps = cells per chord / 0.08 per convective time)"></label>
+                  <label class="field"><span>Mid-plane frames</span><input id="lbm-frames" type="number" value="60" min="2" max="400" step="1" title="Mid-span slices written by the solver (the video frames)"></label>
                 </div>
-                <p id="cav-domain-note" class="hint">Tunnel walls reproduce the cavitation validation setup. Free fluid has far boundaries and no air/water free surface.</p>
-                <div id="cav-fs-controls" class="hidden">
-                  <label class="field"><span>Free-surface formulation</span><select id="cav-fs-formulation"><option value="incompressible_projection" selected>Incompressible projection (experimental)</option><option value="barotropic_explicit">Barotropic explicit (acoustic startup)</option></select></label>
-                  <p class="experimental-note">Experimental inviscid startup: nonlinear water/air/vapor interface with gravity. No SST, viscosity, energy equation or phase change. Results do not qualify cavitation, drag or stall parity.</p>
-                  <p id="cav-fs-formulation-note" class="hint">Projection advances the nonlinear interface on a convective/gravity timestep. Pressure loads remain experimental.</p>
+                <p id="lbm-vram-target-note" class="hint">Available memory is measured when the mesh is sized and checked again before running.</p>
+                <p id="lbm-estimate" class="hint"></p>
+                <p id="lbm-note" class="hint clamped"></p>
+              </div>
+              <div id="cfd-run-controls" class="stacked hidden">
+                <label class="switch-line"><span>Run on the GPU</span><input id="cfd-gpu" type="checkbox" role="switch" checked></label>
+                <div id="cfd-march-controls" class="stacked">
+                  <label id="cfd-time-mode-field" class="field"><span>Time integration</span><select id="cfd-time-mode"><option value="steady">Steady pseudo-time</option><option value="physical">Physical time</option></select></label>
+                  <div id="physical-time-controls" class="form-grid hidden">
+                    <label class="field"><span>Duration, chord times</span><input id="cfd-duration-ctu" type="number" min="0.001" max="10000" step="any" value="100"></label>
+                    <label class="field"><span>Discard first, chord times</span><input id="cfd-burnin-ctu" type="number" min="0" max="10000" step="any" value="50"></label>
+                  </div>
+                  <label class="field"><span>Step limit</span><input id="cfd-steps" type="number" value="500000" min="100" step="1000"></label>
+                  <label id="cfd-auto-stop-field" class="switch-line"><span>Stop when converged</span><input id="cfd-auto-stop" type="checkbox" role="switch" checked></label>
+                  <p id="cfd-time-note" class="hint clamped"></p>
+                </div>
+                <div id="cav-controls" class="stacked hidden">
                   <div class="form-grid">
-                    <label class="field"><span>Speed, m/s</span><input id="cav-speed" type="number" value="3" min="0.001" step="any"></label>
-                    <label class="field"><span>Physical duration, s</span><input id="cav-fs-duration" type="number" value="0.1" min="0.000001" step="any"></label>
-                    <label class="field"><span>Maximum steps</span><input id="cav-fs-max-steps" type="number" value="2000" min="1" step="1"></label>
-                    <label class="field"><span>Free-surface grid</span><select id="cav-fs-resolution"><option value="coarse">Coarse (64 × 16)</option><option value="standard" selected>Standard (96 × 24)</option><option value="fine">Fine (128 × 32)</option></select></label>
+                    <label class="field"><span>Fluid</span><select id="cav-fluid"><option value="water">Water / vapor</option><option value="air">Isothermal air (low Mach)</option></select></label>
+                    <label class="field"><span>Domain</span><select id="cav-domain"><option value="tunnel">Tunnel</option><option value="free_fluid">Free fluid (far boundaries)</option><option value="underwater">Nonlinear free surface (experimental)</option></select></label>
+                    <label id="cav-air-mode-field" class="field hidden"><span>Air time integration</span><select id="cav-air-mode"><option value="steady">Steady</option><option value="physical">Physical time</option></select></label>
+                    <label id="cav-depth-field" class="field hidden"><span>Depth / chord</span><input id="cav-depth" type="number" value="1" min="0.01" step="0.1"></label>
+                    <label id="cav-chord-field" class="field hidden"><span>Chord, m</span><input id="cav-chord" type="number" value="1" min="0.001" step="any"></label>
+                  </div>
+                  <p id="cav-domain-note" class="hint"></p>
+                  <div id="cav-fs-controls" class="stacked hidden">
+                    <label class="field"><span>Free-surface formulation</span><select id="cav-fs-formulation"><option value="incompressible_projection" selected>Incompressible projection (experimental)</option><option value="barotropic_explicit">Barotropic explicit (acoustic startup)</option></select></label>
+                    <p id="cav-fs-formulation-note" class="hint"></p>
+                    <div class="form-grid">
+                      <label class="field"><span>Speed, m/s</span><input id="cav-speed" type="number" value="3" min="0.001" step="any"></label>
+                      <label class="field"><span>Duration, s</span><input id="cav-fs-duration" type="number" value="0.1" min="0.000001" step="any"></label>
+                      <label class="field"><span>Maximum steps</span><input id="cav-fs-max-steps" type="number" value="2000" min="1" step="1"></label>
+                      <label class="field"><span>Free-surface grid</span><select id="cav-fs-resolution"><option value="coarse">Coarse (64 × 16)</option><option value="standard" selected>Standard (96 × 24)</option><option value="fine">Fine (128 × 32)</option></select></label>
+                    </div>
+                  </div>
+                  <div id="cav-conventional-controls" class="form-grid">
+                    <label id="water-factor-field" class="field wide hidden"><span>Water time-step factor</span><input id="water-factor" type="number" value="0.99" min="0.5" max="1" step="any" aria-describedby="water-factor-hint"><small id="water-factor-hint">Default 0.99. Try 0.90 if steps often need retries. Compare at the same physical time.</small></label>
+                    <label class="field"><span>Warm-up steps</span><input id="cav-warm-steps" type="number" value="300000" min="0" step="10000"></label>
+                    <label id="cav-duration-field" class="field"><span>Duration, chord times</span><input id="cav-duration" type="number" value="10" min="0.001" step="any"></label>
+                    <label class="field"><span>Output frames</span><input id="cav-frames" type="number" value="30" min="2" max="500" step="1"></label>
+                    <label id="cav-channel-field" class="field"><span>Channel height / chord</span><input id="cav-channel" type="number" value="1.28" min="0.2" step="0.01"></label>
                   </div>
                 </div>
-                <div id="cav-conventional-controls" class="form-grid">
-                  <label id="water-factor-field" class="field hidden"><span>Water time-step factor</span><input id="water-factor" type="number" value="0.99" min="0.5" max="1" step="any" aria-describedby="water-factor-hint"><small id="water-factor-hint" class="hint">Default 0.99. Try 0.90 if steps often need retries. Compare at the same physical time.</small></label>
-                  <label class="field"><span>Warmup steps</span><input id="cav-warm-steps" type="number" value="300000" min="0" step="10000"></label>
-                  <label id="cav-duration-field" class="field"><span>Duration, CTU</span><input id="cav-duration" type="number" value="10" min="0.001" step="any"></label>
-                  <label class="field"><span>Output frames</span><input id="cav-frames" type="number" value="30" min="2" max="500" step="1"></label>
-                  <label id="cav-channel-field" class="field"><span>Channel height / chord</span><input id="cav-channel" type="number" value="1.28" min="0.2" step="0.01"></label>
-                </div>
               </div>
-            </div>
-            <details id="advanced-solver" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <div class="form-grid">
-                <label id="cfd-block-field" class="field hidden"><span>Statistics block, CTU</span><input id="cfd-block-ctu" type="number" min="0.001" max="1000" step="any" value="5"></label>
-                <label id="cfd-rk-field" class="field toggle-field hidden"><span>Conservative RK weights</span><input id="cfd-rk" type="checkbox" checked></label>
-                <label id="cfd-mass-ceiling-field" class="field hidden"><span>Scaled mass ceiling</span><input id="cfd-mass-ceiling" type="number" value="0.1" min="0.000001" max="1000" step="any"></label>
-                <label id="cfd-sfd-field" class="field hidden"><span>SFD filter precision</span><select id="cfd-sfd-storage"><option value="float64" selected>Float64</option><option value="float32">Float32</option></select></label>
-              </div>
-              <div class="form-grid" data-workflow-physics="lowspeed">
-                <label class="field"><span>Momentum steady limit</span><input id="lowspeed-steady-tol" type="number" value="1e-6" min="1e-9" max="1e-3" step="any" title="PB_STEADY_TOL. The original default is 1e-6; a larger value may stop earlier and needs independent checks."></label>
-                <label class="field"><span>SST steady limit</span><input id="lowspeed-turb-steady-tol" type="number" value="1e-7" min="1e-9" max="1e-3" step="any" title="PB_TURB_STEADY_TOL. The original default is 1e-7; a larger value may stop earlier and needs independent checks."></label>
-                <label class="field"><span>Solution method</span><select id="lowspeed-march"><option value="steady" selected>Steady mode (fast)</option><option value="time">Time march (slow, for comparison)</option></select></label>
-              </div>
-              <div id="cav-fs-extent" class="hidden"><h3>Water and air extent</h3><div class="form-grid">
-                <label class="field"><span>Water depth / chord</span><input id="cav-water-depth" type="number" value="4" min="0.1" step="any"></label>
-                <label class="field"><span>Air height / chord</span><input id="cav-air-height" type="number" value="2" min="0.1" step="any"></label>
-                <label class="field" title="Initial vapor nuclei only; this experimental worker does not create vapor through a phase-change model."><span>Initial vapor fraction</span><input id="cav-fs-vapor" type="number" value="0.000001" min="0" max="0.01" step="any"></label>
-              </div></div>
-              <div data-workflow-physics="lbm" hidden>
+              <details id="advanced-solver" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
                 <div class="form-grid">
-                  <label class="field"><span>Upstream, c</span><input id="lbm-upstream" type="number" value="2" min="0.5" max="10" step="0.5"></label>
-                  <label class="field"><span>Downstream, c</span><input id="lbm-downstream" type="number" value="3" min="1" max="20" step="0.5"></label>
-                  <label class="field"><span>Above / below, c</span><input id="lbm-height" type="number" value="2" min="0.5" max="10" step="0.5" title="Domain extent above and below the body (slip walls with a freestream sponge)"></label>
-                  <label class="field"><span>Plate thickness, cells</span><input id="lbm-plate-cells" type="number" value="2" min="1.5" max="8" step="0.5" title="Gurney and spoiler plate thickness in lattice cells: the immersed boundary needs at least about 1.5-2 cells"></label>
-                  <label class="field"><span>Top / bottom walls</span><select id="lbm-z-walls" title="The domain's top and bottom faces. Slip: an exact specular reflection (the subgrid models WALE and SVV keep a small non-mirrored ghost, 1 to 3.4e-4 U, so it is nearly, not exactly, a symmetry plane). No-slip: stationary walls; they grow a boundary layer along each wall from the inlet, which may or may not be wanted, depending on what the case represents. Either wall type makes the domain a tunnel, not free air: the lift depends on the domain height (blockage and streamline curvature), more so for small heights."><option value="slip" selected>Slip</option><option value="no_slip" disabled title="needs the solver update (lbm-zwalls)">No-slip (needs the solver update)</option></select></label>
+                  <label id="cfd-block-field" class="field hidden"><span>Statistics block, chord times</span><input id="cfd-block-ctu" type="number" min="0.001" max="1000" step="any" value="5"></label>
+                  <label id="cfd-mass-ceiling-field" class="field hidden"><span>Scaled mass ceiling</span><input id="cfd-mass-ceiling" type="number" value="0.1" min="0.000001" max="1000" step="any"></label>
+                  <label id="cfd-sfd-field" class="field hidden"><span>SFD filter precision</span><select id="cfd-sfd-storage"><option value="float64" selected>Float64</option><option value="float32">Float32</option></select></label>
                 </div>
-                <label class="check-line" id="lbm-level-visc-line" title="Experimental. The solver's default rule gives each coarse level 4^(L-l) x the physical viscosity (measured 4.005 x one level up). This option cuts it to the physical value where the stability floor, tau of at least 0.501, allows: at 128 cells per chord and Re 2e4, 1.3 x and 2.6 x physical on the two coarse levels of three. Its app-length stability screen (24 c/U) did not pass: the growth of the C_L fluctuation amplitude differed from that of the twin run with the default rule (1.5 x against 0.96 x); no numerical instability was seen. In that screen the peak velocity on the coarsest level after 8 c/U was 9-20 % above the twin's. Results with it are not validated. Off by default; it has no effect with one level."><input id="lbm-level-visc" type="checkbox" disabled><span>Physical viscosity on coarse levels (experimental)</span></label>
-              </div>
-            </div></details>
-            <p class="hint">See the <a href="/solvers">complete solver guide</a> for each method, application, maturity, and research paths that are not selectable here.</p>
-            <div class="step-actions"><button type="button" class="secondary-button" data-workflow-next>Next step</button></div>
-          </section>
-
-          <section id="output-options" data-airfoil-panel="outputs" data-parameter-title="5 · Run and outputs" class="setup-group output-options" hidden>
-            <h2>Saved files</h2>
-            <div id="output-controls" class="output-controls"></div>
-            <details id="advanced-outputs" class="advanced-group"><summary>Advanced</summary><div class="advanced-body"></div></details>
-            <p class="hint">Run analysis builds the mesh, solves the selected angles and saves the results. Progress and Cancel run stay below every step.</p>
-            <div class="step-actions"><button type="button" id="run-step-button" class="primary-button">Run analysis</button></div>
-          </section>
-
-          <section data-airfoil-panel="result-controls" data-parameter-title="6 · Results" class="setup-group" hidden>
-            <h2>Saved result</h2>
-            <div class="toolbar-selects">
-              <label class="field compact"><span>Backend</span><select id="result-backend" disabled></select></label>
-              <label class="field compact"><span title="Angle of attack">&alpha;</span><select id="result-alpha" aria-label="Result angle of attack" disabled></select></label>
-              <button id="download-result" type="button" class="secondary-button" title="Download result JSON" disabled>Save JSON</button>
+                <label id="cfd-rk-field" class="switch-line hidden"><span>Conservative RK weights</span><input id="cfd-rk" type="checkbox" role="switch" checked></label>
+                <div class="form-grid" data-workflow-physics="lowspeed">
+                  <label class="field"><span>Momentum steady limit</span><input id="lowspeed-steady-tol" type="number" value="1e-6" min="1e-9" max="1e-3" step="any" title="PB_STEADY_TOL. The original default is 1e-6; a larger value may stop earlier and needs independent checks."></label>
+                  <label class="field"><span>SST steady limit</span><input id="lowspeed-turb-steady-tol" type="number" value="1e-7" min="1e-9" max="1e-3" step="any" title="PB_TURB_STEADY_TOL. The original default is 1e-7; a larger value may stop earlier and needs independent checks."></label>
+                  <label class="field wide"><span>Solution method</span><select id="lowspeed-march"><option value="steady" selected>Steady mode (fast)</option><option value="time">Time march (slow, for comparison)</option></select></label>
+                </div>
+                <div id="cav-fs-extent" class="stacked hidden"><h3>Water and air extent</h3><div class="form-grid">
+                  <label class="field"><span>Water depth / chord</span><input id="cav-water-depth" type="number" value="4" min="0.1" step="any"></label>
+                  <label class="field"><span>Air height / chord</span><input id="cav-air-height" type="number" value="2" min="0.1" step="any"></label>
+                  <label class="field" title="Initial vapor nuclei only; this experimental worker does not create vapor through a phase-change model."><span>Initial vapor fraction</span><input id="cav-fs-vapor" type="number" value="0.000001" min="0" max="0.01" step="any"></label>
+                </div></div>
+                <div class="stacked" data-workflow-physics="lbm" hidden>
+                  <div class="form-grid">
+                    <label class="field"><span>Upstream, chords</span><input id="lbm-upstream" type="number" value="2" min="0.5" max="10" step="0.5"></label>
+                    <label class="field"><span>Downstream, chords</span><input id="lbm-downstream" type="number" value="3" min="1" max="20" step="0.5"></label>
+                    <label class="field"><span>Above / below, chords</span><input id="lbm-height" type="number" value="2" min="0.5" max="10" step="0.5" title="Domain extent above and below the body (slip walls with a freestream sponge)"></label>
+                    <label class="field"><span>Plate thickness, cells</span><input id="lbm-plate-cells" type="number" value="2" min="1.5" max="8" step="0.5" title="Gurney and spoiler plate thickness in lattice cells: the immersed boundary needs at least about 1.5-2 cells"></label>
+                    <label class="field wide"><span>Top / bottom walls</span><select id="lbm-z-walls" title="The domain's top and bottom faces. Slip: an exact specular reflection (the subgrid models WALE and SVV keep a small non-mirrored ghost, 1 to 3.4e-4 U, so it is nearly, not exactly, a symmetry plane). No-slip: stationary walls; they grow a boundary layer along each wall from the inlet, which may or may not be wanted, depending on what the case represents. Either wall type makes the domain a tunnel, not free air: the lift depends on the domain height (blockage and streamline curvature), more so for small heights."><option value="slip" selected>Slip</option><option value="no_slip" disabled title="needs the solver update (lbm-zwalls)">No-slip (needs the solver update)</option></select></label>
+                  </div>
+                  <label class="check-line" id="lbm-level-visc-line" title="Experimental. The solver's default rule gives each coarse level 4^(L-l) x the physical viscosity (measured 4.005 x one level up). This option cuts it to the physical value where the stability floor, tau of at least 0.501, allows: at 128 cells per chord and Re 2e4, 1.3 x and 2.6 x physical on the two coarse levels of three. Its app-length stability screen (24 c/U) did not pass: the growth of the C_L fluctuation amplitude differed from that of the twin run with the default rule (1.5 x against 0.96 x); no numerical instability was seen. In that screen the peak velocity on the coarsest level after 8 c/U was 9-20 % above the twin's. Results with it are not validated. Off by default; it has no effect with one level."><input id="lbm-level-visc" type="checkbox" disabled><span>Physical viscosity on coarse levels (experimental)</span></label>
+                </div>
+              </div></details>
             </div>
-            <button type="button" id="literature-menu" class="hidden">Published reference distributions</button>
-            <section id="exported-files" class="saved-results workflow-section"><h3>Reports and exported files</h3><div id="output-results" class="output-results-body"></div></section>
-          </section>
+          </details>
 
-          <section id="workflow-study" data-airfoil-panel="study" data-parameter-title="Study" class="setup-group" hidden>
-            <h2>Study and saved runs</h2><div class="workflow-actions"><button type="button" id="study-new" title="Start a new study">New study</button><button type="button" id="study-open" title="Open a study (Ctrl+O)">Open study…</button><button type="button" id="study-save" title="Save study (Ctrl+S)">Save study</button><button type="button" id="study-save-as" title="Choose another folder and filename (Ctrl+Shift+S)">Save study as…</button></div>
-            <p class="hint">Save the study to choose its home folder. New runs go into separate date-and-time folders there. Existing runs are preserved.</p>
-            <p id="study-result-location" class="hint" role="status">Unsaved studies use the private results folder.</p>
-            <button type="button" id="study-load-results" disabled title="Open the result linked by this study">Open linked results</button>
-            <section class="saved-results workflow-section">
-              <h3>Saved results</h3>
-              <div class="saved-results-body">
-                <label class="field"><span>Saved job</span><select id="recent-select" aria-label="Recent saved results" disabled><option value="">No saved results loaded</option></select></label>
-                <div class="recent-actions"><button id="recent-open" type="button" class="secondary-button" disabled>Open result</button><button id="recent-refresh" type="button" class="secondary-button">Refresh list</button></div>
-                <p id="recent-status" class="hint" role="status">The latest 20 saved jobs can reopen after a server restart.</p>
-              </div>
-            </section>
-            <a href="/">All workbenches</a>
-          </section>
-          <section data-airfoil-panel="display" data-parameter-title="Display" class="setup-group" hidden><h2>Display</h2><label class="field"><span>Contour palette</span><select id="results-palette" title="Colours for saved numeric fields"></select><small>Display changes do not change the solver or saved images.</small></label><label class="check-line coordinate-grid-option" title="Show coordinate grid in geometry, curvature and 2D result charts"><input id="field-grid" type="checkbox" checked><span>Grid</span></label><label class="plot-option"><input id="chart-interrogate" type="checkbox" checked title="Show the nearest measured or computed chart sample under the cursor">Probe values</label></section>
-          <section data-airfoil-panel="validation" data-parameter-title="Validation" class="setup-group" hidden><h2>Published comparison cases</h2><div class="workflow-actions"><button type="button" data-validation="rae2822-case9">RAE 2822 · AGARD Case 9</button><button type="button" data-validation="oat15a-2.5">ONERA OAT15A · DPW steady</button><button type="button" data-validation="naca0012-stall">NACA 0012 · NASA stall polar</button></div><p class="hint">These cases load published flow conditions and reference data. A reference overlay does not establish mesh independence or convergence.</p><label class="check-line"><input id="show-reference" type="checkbox" checked><span>Show matching validation reference</span></label></section>
-          <section data-airfoil-panel="help" data-parameter-title="Help" class="setup-group" hidden><h2>How to run a case</h2><p class="hint">First choose the solver, above the steps. Every step then shows only what that solver uses.</p><ol class="workflow-steps"><li>Airfoil: open a coordinate file or pick a section. A Gurney flap is added here.</li><li>Flow: set Reynolds number and angle, Mach where the solver uses it, and a sweep for a polar.</li><li>Mesh: choose the resolution. Create mesh shows the mesh that Run will use.</li><li>Solver settings: method, GPU and stopping limits. The defaults suit an ordinary run.</li><li>Run and outputs: choose the saved files, then Run analysis.</li><li>Results: check Diagnostics before using forces or fields.</li></ol><p class="hint">Each step ends with its action. Advanced groups hold rarely needed settings; they stay closed unless a loaded study or preset uses one.</p><p class="hint">Implicit Newton (CPU): a steady method of Compressible CFD, chosen in Solver settings. It runs steady compressible cases on the CPU in minutes per case, for a sharp or a blunt trailing edge, always on the Marched regular mesh. Development result, not validated.</p><button type="button" data-airfoil-workflow-help>Workflow help</button><p><a href="/solvers">Solver methods and limitations</a></p></section>
+          <details class="setup-section" id="output-options" data-airfoil-panel="outputs">
+            <summary><span class="section-title">Saved files</span><span class="section-summary" id="summary-outputs"></span></summary>
+            <div class="section-body">
+              <div id="output-controls" class="output-controls"></div>
+              <p id="study-result-location" class="hint" role="status">Unsaved studies use the private results folder.</p>
+              <details id="advanced-outputs" class="advanced-group"><summary>Advanced</summary><div class="advanced-body"></div></details>
+            </div>
+          </details>
         </div>
+
         <div class="run-panel">
-          <button id="run-button" type="button" class="primary-button" title="Build the mesh and solve the current airfoil and flow conditions">Run analysis <span aria-hidden="true">&#8599;</span></button><button id="cancel-button" type="button" class="secondary-button" title="Stop the current job; completed results and files are retained" disabled>Cancel run</button>
-          <section id="run-status" class="run-status workflow-section" aria-live="polite">
-            <h3><span id="job-title">Ready to analyze</span><span id="job-percent">0%</span></h3>
-            <div class="run-status-body"><p id="job-message">Select an airfoil and flow conditions, then run the Julia solvers.</p><span id="job-id" class="mono"></span><p id="current-run-location" class="hint" hidden></p></div>
-          </section>
-          <div id="job-progress" class="progress-track" role="progressbar" aria-label="Analysis progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div></div>
           <p id="form-error" class="error-message hidden" role="alert"></p>
+          <section id="run-status" class="run-status" aria-label="State of the run" hidden>
+            <div class="run-status-head"><strong id="job-title" role="status">Ready</strong><span id="job-percent">0%</span></div>
+            <div id="job-progress" class="progress-track" role="progressbar" aria-label="Analysis progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="progress-bar"></div></div>
+            <p id="job-message" class="hint"></p>
+          </section>
+          <button id="run-button" type="button" class="primary-button" title="Build the mesh and solve the current airfoil and flow conditions">Run analysis</button>
+          <button id="cancel-button" type="button" class="danger-button" title="Stop the current job; completed results and files are kept" disabled hidden>Cancel run</button>
         </div>
       </aside>
 
-      <main id="results" class="results-column">
-        <div class="results-toolbar">
-          <div class="toolbar-title"><h2>Results</h2></div>
-        </div>
+      <main id="results" class="stage">
+        <section id="result-bar" class="result-bar" aria-label="Selected result" hidden>
+          <div class="result-case"><strong id="result-name"></strong><span id="result-conditions"></span></div>
+          <div class="inline-field" id="result-backend-field"><span>Solver</span><select id="result-backend" aria-label="Result solver" disabled></select></div>
+          <div class="inline-field" id="result-alpha-field"><span>Angle</span><button id="alpha-previous" type="button" class="icon-button" aria-label="Previous angle" title="Previous angle">&#8249;</button><select id="result-alpha" aria-label="Result angle of attack" disabled></select><button id="alpha-next" type="button" class="icon-button" aria-label="Next angle" title="Next angle">&#8250;</button></div>
+          <div id="selected-coefficients" class="kpis"></div>
+          <span id="result-state" class="chip"></span>
+          <span id="result-stale" class="chip warning" title="The set-up on the left has been edited since this result was computed. Run again to update it." hidden>Set-up edited since</span>
+        </section>
 
-        <div class="display-tabs" role="tablist" aria-label="Analysis displays">
-          <button id="tab-button-geometry" class="display-tab is-active" type="button" role="tab" data-tab-target="geometry" aria-controls="tab-geometry" aria-selected="true">Geometry</button>
-          <button id="tab-button-designer" class="display-tab hidden" type="button" role="tab" data-tab-target="designer" aria-controls="tab-designer" aria-selected="false" tabindex="-1">Designer</button>
-          <button id="tab-button-results" class="display-tab" type="button" role="tab" data-tab-target="results" aria-controls="tab-results" aria-selected="false">Results</button>
-          <button id="tab-button-field" class="display-tab" type="button" role="tab" data-tab-target="field" aria-controls="tab-field" aria-selected="false">Flow field</button>
-          <button id="tab-button-polar" class="display-tab" type="button" role="tab" data-tab-target="polar" aria-controls="tab-polar" aria-selected="false">Polar</button>
-          <button id="tab-button-diagnostics" class="display-tab" type="button" role="tab" data-tab-target="diagnostics" aria-controls="tab-diagnostics" aria-selected="false">Diagnostics</button>
-          <button id="tab-button-log" class="display-tab" type="button" role="tab" data-tab-target="log" aria-controls="tab-log" aria-selected="false">Run log <span id="log-count" class="mono">0</span></button>
+        <div class="stage-bar">
+          <div class="display-tabs" role="tablist" aria-label="Views">
+            <button id="tab-button-geometry" class="display-tab is-active" type="button" role="tab" data-tab-target="geometry" aria-controls="tab-geometry" aria-selected="true">Geometry</button>
+            <button id="tab-button-designer" class="display-tab hidden" type="button" role="tab" data-tab-target="designer" aria-controls="tab-designer" aria-selected="false" tabindex="-1">Designer</button>
+            <button id="tab-button-results" class="display-tab" type="button" role="tab" data-tab-target="results" aria-controls="tab-results" aria-selected="false" hidden>Results</button>
+            <button id="tab-button-field" class="display-tab" type="button" role="tab" data-tab-target="field" aria-controls="tab-field" aria-selected="false" hidden>Flow field</button>
+            <button id="tab-button-polar" class="display-tab" type="button" role="tab" data-tab-target="polar" aria-controls="tab-polar" aria-selected="false" hidden>Polar</button>
+            <button id="tab-button-diagnostics" class="display-tab" type="button" role="tab" data-tab-target="diagnostics" aria-controls="tab-diagnostics" aria-selected="false" hidden>Convergence</button>
+            <button id="tab-button-log" class="display-tab" type="button" role="tab" data-tab-target="log" aria-controls="tab-log" aria-selected="false" hidden>Log and files</button>
+          </div>
+          <div id="operation-feedback" class="operation-feedback hidden" role="status" aria-live="polite"><span class="operation-spinner" aria-hidden="true"></span><span id="operation-label">Working…</span></div>
+          <div id="view-tools" class="view-tools" data-view="geometry" role="toolbar" aria-label="View">
+            <label class="toggle-chip" title="Coordinate grid"><input id="field-grid" type="checkbox" checked><span>Grid</span></label>
+            <label class="toggle-chip" title="Name on the section"><input id="show-section-name" type="checkbox" checked><span>Name</span></label>
+            <label class="toggle-chip" title="JXfoil wake path and stagnation streamline of a streamline-aligned mesh" hidden><input id="show-streamlines" type="checkbox" checked><span>Streamlines</span></label>
+            <div class="button-group"><button type="button" data-action="center" title="Fit the whole section (F)">Fit</button><button type="button" data-action="le" title="Leading-edge close-up">LE</button><button type="button" data-action="te" title="Trailing-edge close-up">TE</button><button type="button" data-action="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button><button type="button" data-action="zoom-in" title="Zoom in" aria-label="Zoom in">+</button></div>
+          </div>
         </div>
 
         <div class="tab-stack">
           <section id="tab-geometry" class="tab-pane is-active" role="tabpanel" aria-labelledby="tab-button-geometry" data-tab-panel="geometry">
-            <div class="panel pane-panel geometry-panel">
-              <div class="chart-heading"><div><h3 id="geometry-title">Airfoil geometry</h3><p id="geometry-status">Open an airfoil coordinate file to preview its geometry.</p></div><span id="geometry-axis-label">x/c &middot; y/c</span></div>
-              <div class="geometry-controls">
-                <label class="header-control">Display <select id="geometry-display"><option value="outline">Geometry</option><option value="mesh">Geometry + mesh</option><option value="curvature">Curvature porcupine</option><option id="native-result-geometry" value="native" disabled hidden>Native result geometry</option></select></label>
-                <span id="underwater-mesh-note" class="hint hidden">Native TE · annular development mesh</span>
-                <label id="curvature-scale-field" class="header-control hidden" title="Normal distance / chord = scale × signed outward curvature × chord. Leave blank for automatic scaling.">κ scale <input id="curvature-scale" type="number" min="0" step="any" placeholder="Auto" aria-label="Curvature normal distance scale"></label>
-                <fieldset id="curvature-mapping-field" class="name-options curvature-options hidden" aria-describedby="curvature-mapping-help"><legend>κ mapping</legend><label><input type="radio" name="curvature-mapping" value="linear" checked>Linear</label><label><input type="radio" name="curvature-mapping" value="log">Log</label></fieldset>
-                <button id="create-mesh" class="secondary-button" type="button">Create mesh</button>
-              </div>
-              <p id="curvature-mapping-help" class="hint curvature-help hidden">Log uses signed log1p(|κc|), preserving zero and concavity. The probe shows the original κc.</p>
-              <div class="view-tools" data-view="geometry"><details class="view-help"><summary title="Mouse and keyboard controls">Controls</summary><p>Wheel: zoom at cursor<br>Left drag: zoom window<br>Right/middle or Shift/Ctrl drag: pan<br>Double click or F/Home: fit<br>Esc: cancel zoom window</p></details><button type="button" data-action="zoom-out" title="Zoom out">&minus;</button><button type="button" data-action="zoom-in" title="Zoom in">+</button><button type="button" data-action="center" title="Fit the airfoil">Fit</button><button type="button" data-action="te" title="Trailing-edge close-up (with a Gurney plate: the plate and the base)">TE</button><button type="button" data-action="le" title="Leading-edge close-up (centred on the stagnation point when JXfoil streamlines are present)">LE</button><label class="check-line view-check" title="Draw the JXfoil wake path and stagnation streamline of a streamline-aligned mesh"><input id="geometry-streamlines" type="checkbox" checked><span>JXfoil streamlines</span></label></div>
-              <div id="geometry-chart" class="chart spatial-view empty-chart">Open an airfoil coordinate file to preview its geometry.</div>
-              <div id="curvature-chart" class="chart spatial-view hidden empty-chart">Curvature will appear with the geometry.</div>
+            <div class="pane-bar">
+              <select id="geometry-display" data-segmented aria-label="Show"><option value="outline">Outline</option><option value="mesh">Mesh</option><option value="curvature">Curvature</option><option id="native-result-geometry" value="native" disabled hidden>As solved</option></select>
+              <label id="curvature-scale-field" class="inline-field hidden" title="Normal distance / chord = scale × signed outward curvature × chord. Leave blank for automatic scaling."><span>Scale</span><input id="curvature-scale" type="number" min="0" step="any" placeholder="Auto" aria-label="Curvature normal distance scale"></label>
+              <fieldset id="curvature-mapping-field" class="segmented hidden" title="Log uses signed log1p(|κc|), which keeps zero and concavity. The probe shows the original κc."><legend class="visually-hidden">Curvature mapping</legend><label><input type="radio" name="curvature-mapping" value="linear" checked><span>Linear</span></label><label><input type="radio" name="curvature-mapping" value="log"><span>Log</span></label></fieldset>
+              <p class="pane-status"><strong id="geometry-title">Airfoil geometry</strong> <span id="geometry-status"></span><span id="underwater-mesh-note" class="hidden"> · Native TE · annular development mesh</span></p>
+            </div>
+            <div class="viewport">
+              <div id="geometry-chart" class="spatial-view empty-chart">Loading the section…</div>
+              <div id="curvature-chart" class="spatial-view hidden empty-chart">Curvature will appear with the geometry.</div>
             </div>
           </section>
 
           <section id="tab-designer" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-designer" data-tab-panel="designer" hidden>
-            <div class="panel pane-panel nurbs-panel">
-              <div class="chart-heading"><div><h3>NURBS section designer</h3><p id="nurbs-summary">Choose the NURBS designer as the airfoil source.</p></div><span>x/c &middot; y/c</span></div>
-              <div class="geometry-controls nurbs-controls">
-                <label class="check-line"><input id="nurbs-show-comb" type="checkbox" checked><span>Curvature comb</span></label>
-                <label class="header-control" title="Log: tooth = scale × log10(1 + |κc| / 0.1), which shows the nose and the flat parts together. Linear: tooth = scale × κc.">κ mapping <select id="nurbs-comb-mapping"><option value="log" selected>Log</option><option value="linear">Linear</option></select></label>
-                <label class="header-control" title="Tooth length scale in chords. Blank: 0.03 for the log mapping, automatic for the linear one.">κ scale <input id="nurbs-comb-scale" type="number" min="0" step="any" placeholder="Auto" aria-label="Curvature comb scale"></label>
-                <label class="check-line"><input id="nurbs-show-polygon" type="checkbox" checked><span>Control polygon</span></label>
-                <label class="check-line"><input id="nurbs-show-knots" type="checkbox" checked><span>Knots</span></label>
-                <label class="check-line"><input id="nurbs-show-reference" type="checkbox" checked><span>Start shape</span></label>
-              </div>
-              <div class="nurbs-tools"><details class="view-help"><summary title="Mouse and keyboard controls">Controls</summary><p>Drag a control point (circle): move it &middot; Shift: along the curve normal &middot; arrow keys: nudge (Shift ×10)<br>Drag a trailing-edge end (square): move the edge up or down<br>Drag a knot (diamond, or its line in the curvature chart): slide it &middot; double-click the curve: add a knot &middot; right-click or Delete: remove it<br>Wheel: zoom at the cursor &middot; drag empty space: pan &middot; double-click empty space or F: fit &middot; Ctrl+Z / Ctrl+Y: undo, redo</p></details><button id="nurbs-undo" type="button" disabled title="Undo (Ctrl+Z)">Undo</button><button id="nurbs-redo" type="button" disabled title="Redo (Ctrl+Y)">Redo</button><button id="nurbs-reset" type="button" disabled title="Back to the start shape">Reset</button><button type="button" data-nurbs-view="out" title="Zoom out">&minus;</button><button type="button" data-nurbs-view="in" title="Zoom in">+</button><button type="button" data-nurbs-view="fit" title="Fit the section">Fit</button><button type="button" data-nurbs-view="le" title="Leading-edge close-up">LE</button><button type="button" data-nurbs-view="te" title="Trailing-edge close-up">TE</button></div>
-              <div class="nurbs-box nurbs-shape"><canvas id="nurbs-shape-canvas" tabindex="0" aria-label="Section outline with its control points and knots; drag to edit"></canvas></div>
-              <p id="nurbs-readout" class="nurbs-readout" role="status">&nbsp;</p>
-              <div class="nurbs-box nurbs-curvature"><canvas id="nurbs-curvature-canvas" aria-label="Curvature along the outline from the lower trailing edge round the nose to the upper trailing edge, with the knots"></canvas></div>
+            <div class="pane-bar">
+              <div class="button-group"><button id="nurbs-undo" type="button" disabled title="Undo (Ctrl+Z)">Undo</button><button id="nurbs-redo" type="button" disabled title="Redo (Ctrl+Y)">Redo</button><button id="nurbs-reset" type="button" disabled title="Back to the start shape">Reset</button></div>
+              <label class="toggle-chip"><input id="nurbs-show-polygon" type="checkbox" checked><span>Control polygon</span></label>
+              <label class="toggle-chip"><input id="nurbs-show-knots" type="checkbox" checked><span>Knots</span></label>
+              <label class="toggle-chip"><input id="nurbs-show-reference" type="checkbox" checked><span>Start shape</span></label>
+              <label class="toggle-chip"><input id="nurbs-show-comb" type="checkbox" checked><span>Curvature comb</span></label>
+              <label class="inline-field" title="Log: tooth = scale × log10(1 + |κc| / 0.1), which shows the nose and the flat parts together. Linear: tooth = scale × κc."><span>Mapping</span><select id="nurbs-comb-mapping"><option value="log" selected>Log</option><option value="linear">Linear</option></select></label>
+              <label class="inline-field" title="Tooth length scale in chords. Blank: 0.03 for the log mapping, automatic for the linear one."><span>Scale</span><input id="nurbs-comb-scale" type="number" min="0" step="any" placeholder="Auto" aria-label="Curvature comb scale"></label>
+              <div class="button-group push"><button type="button" data-nurbs-view="fit" title="Fit the section">Fit</button><button type="button" data-nurbs-view="le" title="Leading-edge close-up">LE</button><button type="button" data-nurbs-view="te" title="Trailing-edge close-up">TE</button><button type="button" data-nurbs-view="out" title="Zoom out" aria-label="Zoom out">&minus;</button><button type="button" data-nurbs-view="in" title="Zoom in" aria-label="Zoom in">+</button></div>
+              <button type="button" class="text-button" data-help="designer">How to edit</button>
             </div>
+            <p id="nurbs-summary" class="pane-note hint">Choose the NURBS designer as the airfoil source.</p>
+            <div class="nurbs-box nurbs-shape"><canvas id="nurbs-shape-canvas" tabindex="0" aria-label="Section outline with its control points and knots; drag to edit"></canvas></div>
+            <p id="nurbs-readout" class="pane-note hint nurbs-readout" role="status">&nbsp;</p>
+            <div class="nurbs-box nurbs-curvature"><canvas id="nurbs-curvature-canvas" aria-label="Curvature along the outline from the lower trailing edge round the nose to the upper trailing edge, with the knots"></canvas></div>
           </section>
 
           <section id="tab-results" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-results" data-tab-panel="results" hidden>
-            <section id="literature-panel" class="panel pane-panel hidden"><div class="chart-heading"><h3 id="literature-title">Published reference</h3><label class="field compact"><span>Published case (updates setup)</span><select id="literature-select" title="Choose measured data and load its operating conditions"></select></label></div><div id="literature-chart" class="chart"></div><p id="literature-note" class="hint"></p><p class="hint"><a id="literature-source" target="_blank" rel="noopener noreferrer">Experimental data source</a> &middot; <a id="literature-conditions" target="_blank" rel="noopener noreferrer">Published CFD conditions</a></p></section>
-            <div class="results-pane-grid">
-              <section class="panel pane-panel cp-panel"><div class="chart-heading"><h3>Surface pressure</h3><span>Cp &middot; x/c</span></div><div id="selected-coefficients" class="coefficient-strip"></div><div id="cp-chart" class="chart empty-chart">Surface pressure appears when the backend provides it.</div><p id="reference-note" class="hint hidden"></p></section>
-              <section class="panel pane-panel points-panel"><div class="chart-heading"><div><h3>Computed points</h3><p>Solver provenance and convergence for each result</p></div></div><div class="table-wrap"><table><thead><tr><th>Backend</th><th>&alpha; (&deg;)</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>C<sub>M,c/4</sub></th><th>Status</th></tr></thead><tbody id="points-body"><tr><td colspan="6" class="table-empty">No computed points yet.</td></tr></tbody></table></div><div id="result-notes" class="result-notes"></div></section>
+            <div class="results-grid">
+              <section class="card cp-panel"><div class="card-head"><h3>Surface pressure</h3><label class="check-line" title="Show measured data when the operating conditions match a published case"><input id="show-reference" type="checkbox" checked><span>Published data</span></label></div><div id="cp-chart" class="chart empty-chart">Surface pressure appears when the solver provides it.</div><p id="reference-note" class="hint hidden"></p></section>
+              <div class="results-side">
+                <section id="literature-panel" class="card hidden"><div class="card-head"><h3 id="literature-title">Published reference</h3></div><p id="literature-note" class="hint"></p><p class="hint"><a id="literature-source" target="_blank" rel="noopener noreferrer">Measured data</a> &middot; <a id="literature-conditions" target="_blank" rel="noopener noreferrer">Published conditions</a></p></section>
+                <section class="card points-panel"><div class="card-head"><h3>Computed points</h3><span class="card-tools"><button id="points-check" type="button" class="text-button" aria-pressed="false" hidden>Show the ones to check</button><button id="export-csv" type="button" class="text-button" title="Save the points in the list as a spreadsheet file">Save CSV</button></span></div><div class="table-wrap"><table><thead><tr><th>Solver</th><th>&alpha;, &deg;</th><th>C<sub>L</sub></th><th>C<sub>D</sub></th><th>C<sub>M</sub></th><th>Status</th></tr></thead><tbody id="points-body"><tr><td colspan="6" class="table-empty">No computed points yet.</td></tr></tbody></table></div></section>
+                <section id="result-checks" class="card lab-review" hidden></section>
+                <details class="card solver-notes"><summary>Solver notes</summary><div id="result-notes" class="result-notes"></div></details>
+              </div>
             </div>
           </section>
 
           <section id="tab-field" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-field" data-tab-panel="field" hidden>
-            <section class="panel pane-panel field-panel">
-              <div id="field-resolution-status" role="status" hidden><span></span> <button id="field-resolution-retry" type="button" title="Retry loading every saved CFD cell without rerunning the solver" hidden>Retry full field</button></div>
-              <div class="chart-heading"><div><h3>Flow field</h3><p>Inspect spatial quantities from CFD</p></div><div class="toolbar-selects">
-                <label class="field compact"><span>Saved snapshot</span><select id="field-snapshot" disabled title="Choose a saved wall-clock snapshot, or follow the latest live/final field. Snapshots are kept with the saved study."><option value="">Latest / final field</option></select></label>
-                <label class="field compact"><span>Quantity</span><select id="field-kind" disabled><option value="">No field data</option></select></label>
-                <label class="field compact"><span>View</span><select id="field-renderer"><option value="2d">2D</option><option value="3d">3D Babylon</option></select></label>
-              </div></div>
-              <div class="viewer-options"><label class="plot-option"><input id="field-sonic" type="checkbox" title="Draw the black Mach=1 contour on compressible 2D flow fields">Mach = 1</label><label class="check-line"><input id="field-mesh-overlay" type="checkbox"><span>Mesh overlay</span></label><label class="check-line" title="Draw the JXfoil wake path and stagnation streamline of a streamline-aligned mesh"><input id="field-streamlines" type="checkbox" checked><span>Show JXfoil streamlines</span></label><fieldset class="name-options"><legend>Airfoil name</legend><label><input type="radio" name="airfoil-label" value="show" checked> Show</label><label><input type="radio" name="airfoil-label" value="hide"> Hide</label></fieldset></div>
-              <div class="view-tools" data-view="field"><details class="view-help"><summary title="Mouse and keyboard controls">Controls</summary><p>Wheel: zoom at cursor<br>Left drag: zoom window<br>Right/middle or Shift/Ctrl drag: pan<br>Double click or F/Home: fit<br>Esc: cancel zoom window</p></details><button type="button" data-action="zoom-out" title="Zoom out">&minus;</button><button type="button" data-action="zoom-in" title="Zoom in">+</button><button type="button" data-action="center" title="Fit near the airfoil">Fit</button><button type="button" data-action="te" title="Trailing-edge close-up (with a Gurney plate: the plate and the base)">TE</button><button type="button" data-action="le" title="Leading-edge close-up (centred on the stagnation point when JXfoil streamlines are present)">LE</button></div>
-              <div id="field-scale"></div><div id="field-view" class="field-view spatial-view empty-chart">Choose CFD to inspect a flow field.</div>
-              <div id="babylon-view" class="babylon-view hidden" aria-label="Interactive Babylon.js flow view"></div>
-              <div id="field-legend" class="field-legend hidden"></div>
-              <div id="point-downloads" class="point-downloads hidden" aria-label="Selected operating point files"></div>
-            </section>
+            <div class="pane-bar">
+              <label class="inline-field"><span>Show</span><select id="field-kind" disabled><option value="">No field data</option></select></label>
+              <select id="field-renderer" data-segmented aria-label="Dimension"><option value="2d">2D</option><option value="3d">3D</option></select>
+              <label class="inline-field"><span>Time</span><select id="field-snapshot" disabled title="Choose a saved wall-clock snapshot, or follow the latest live/final field. Snapshots are kept with the saved study."><option value="">Latest / final field</option></select></label>
+              <label class="toggle-chip field-only" title="Draw the mesh lines over the field"><input id="field-mesh-overlay" type="checkbox"><span>Mesh lines</span></label>
+              <label class="toggle-chip field-only" title="Draw the black line where the flow is sonic"><input id="field-sonic" type="checkbox"><span>Mach = 1</span></label>
+            </div>
+            <div id="field-resolution-status" class="pane-note" role="status" hidden><span></span> <button id="field-resolution-retry" type="button" title="Retry loading every saved CFD cell without rerunning the solver" hidden>Load the full field again</button></div>
+            <div class="viewport">
+              <div id="field-view" class="field-view spatial-view empty-chart">Run a CFD solver to see its flow field.</div>
+              <div id="babylon-view" class="babylon-view hidden" aria-label="Interactive 3D flow view"></div>
+              <div id="field-scale"></div>
+            </div>
+            <div id="field-legend" class="field-legend hidden"></div>
           </section>
 
-          <section id="tab-polar" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-polar" data-tab-panel="polar" hidden>
-            <section class="panel pane-panel polar-panel">
-              <div class="chart-heading"><div><h3>Polar</h3><p>Coefficients versus angle of attack</p><p id="polar-note" class="polar-note hidden"></p></div></div>
-              <div class="polar-grid"><div><h4>Lift &middot; C<sub>L</sub></h4><div id="polar-cl" class="polar-chart empty-chart">Enable an alpha sweep to build a polar.</div></div><div><h4>Drag &middot; C<sub>D</sub></h4><div id="polar-cd" class="polar-chart empty-chart">Enable an alpha sweep to build a polar.</div></div><div><h4>Moment &middot; C<sub>M,c/4</sub></h4><div id="polar-cm" class="polar-chart empty-chart">Enable an alpha sweep to build a polar.</div></div></div>
-            </section>
+          <section id="tab-polar" class="tab-pane scroll-pane" role="tabpanel" aria-labelledby="tab-button-polar" data-tab-panel="polar" hidden>
+            <div class="chart-grid">
+              <section class="card"><h3>Lift curve</h3><div id="polar-cl" class="chart empty-chart">Run an angle sweep to build a polar.</div></section>
+              <section class="card"><h3>Drag polar</h3><div id="polar-drag" class="chart empty-chart">Run an angle sweep to build a polar.</div></section>
+              <section class="card"><h3>Drag</h3><div id="polar-cd" class="chart empty-chart">Run an angle sweep to build a polar.</div></section>
+              <section class="card"><h3>Pitching moment about c/4</h3><div id="polar-cm" class="chart empty-chart">Run an angle sweep to build a polar.</div></section>
+            </div>
+            <p id="polar-note" class="pane-note hint hidden"></p>
           </section>
 
-          <section id="tab-diagnostics" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-diagnostics" data-tab-panel="diagnostics" hidden>
-            <section id="convergence-panel" class="panel pane-panel convergence-panel hidden" aria-label="CFD iteration history">
-              <div class="chart-heading"><div><h3>Live CFD diagnostics</h3><p id="convergence-state">Waiting for CFD iterations.</p><p id="sampling-state" class="hidden"></p></div></div>
-              <div class="convergence-grid">
-                <div><h4 id="history-residual-title">Mass residual (scaled L&#8734;) &middot; log&#8321;&#8320;</h4><div id="history-residual" class="history-chart empty-chart">Waiting for mass residuals.</div></div>
-                <div><h4>Lift &middot; C<sub>L</sub></h4><div id="history-cl" class="history-chart empty-chart">Waiting for lift history.</div></div>
-                <div><h4>Drag &middot; C<sub>D</sub></h4><div id="history-cd" class="history-chart empty-chart">Waiting for drag history.</div></div>
+          <section id="tab-diagnostics" class="tab-pane scroll-pane" role="tabpanel" aria-labelledby="tab-button-diagnostics" data-tab-panel="diagnostics" hidden>
+            <section id="convergence-panel" class="convergence-panel hidden" aria-label="Convergence history">
+              <p class="pane-note hint"><span id="convergence-state">Waiting for the first iterations.</span><span id="sampling-state" class="hidden"></span></p>
+              <div class="chart-grid history-grid">
+                <section class="card"><h3 id="history-residual-title">Residual</h3><div id="history-residual" class="chart empty-chart">Waiting for residuals.</div></section>
+                <section class="card"><h3>Lift coefficient</h3><div id="history-cl" class="chart empty-chart">Waiting for lift history.</div></section>
+                <section class="card"><h3>Drag coefficient</h3><div id="history-cd" class="chart empty-chart">Waiting for drag history.</div></section>
               </div>
-              <p id="diagnostics-axis-note" class="hint">Live updates every 0.5 s. Wheel: zoom · drag: box zoom · right drag: pan · double click: fit. Horizontal axis: solver iteration. Residual shows volume-scaled continuity mass flux divergence.</p>
+              <p id="diagnostics-axis-note" class="pane-note hint"></p>
             </section>
-            <div class="panel diagnostics-empty">Live CFD diagnostics appear during compressible CFD runs.</div>
           </section>
+
           <section id="tab-log" class="tab-pane" role="tabpanel" aria-labelledby="tab-button-log" data-tab-panel="log" hidden>
-            <section class="panel pane-panel log-panel" aria-label="Solver process log">
-              <div class="log-heading"><div><h3>Solver log</h3><p id="log-state" role="status">Run an analysis to see Julia and CFD progress here.</p></div><div class="log-actions"><button id="log-follow" type="button" class="secondary-button hidden">Jump to latest</button><a id="log-download" class="secondary-button hidden" download="airfoil-job.log">Download full log</a></div></div>
-              <div id="log-view" class="log-view mono" role="log" aria-label="Live solver process output" aria-live="off"><p id="log-empty" class="log-empty">Process messages will appear as the job runs.</p></div>
-              <p id="log-warning" class="log-warning hidden"></p>
-            </section>
+            <div class="log-grid">
+              <section class="card log-panel" aria-label="Solver log">
+                <div class="card-head"><h3>Solver log <span id="log-count" class="hint">0 lines</span></h3><span id="log-state" class="hint" role="status"></span><button id="log-follow" type="button" class="text-button hidden">Jump to latest</button><a id="log-download" class="hidden" download="airfoil-job.log">Save log</a></div>
+                <div id="log-view" class="log-view mono" role="log" aria-label="Live solver process output" aria-live="off"><p id="log-empty" class="log-empty">Messages will appear as the job runs.</p></div>
+                <p id="log-warning" class="hint warning-text hidden"></p>
+              </section>
+              <section id="exported-files" class="card files-panel" aria-label="Files of this run">
+                <div class="card-head"><h3>Files of this run</h3></div>
+                <p id="current-run-location" class="hint" hidden></p>
+                <p id="job-id" class="hint mono"></p>
+                <button id="download-result" type="button" title="Save the set-up and all results as one JSON file" disabled>Save results (JSON)</button>
+                <div id="point-downloads" class="point-downloads hidden" aria-label="Selected operating point files"></div>
+                <div id="output-results" class="output-results-body"></div>
+              </section>
+            </div>
           </section>
         </div>
       </main>
     </div>
   </div>
-  <dialog id="study-open-dialog" class="study-dialog"><header><h2>Open Airfoil study</h2><form method="dialog"><button title="Close">&times;</button></form></header><p>Select a recent study for one-click loading, or browse your computer. Available linked results open automatically.</p><div id="study-recent-list" class="study-recent-list"></div><div class="study-actions"><button id="study-browse-open" type="button">Browse files...</button></div></dialog>
-  <dialog id="study-confirm" class="study-dialog"><h2>Keep the current study?</h2><p id="study-confirm-text"></p><form method="dialog" class="study-actions"><button value="cancel">Cancel</button><button value="discard">Discard changes</button><button value="save">Save study</button></form></dialog>
+
+  <dialog id="open-dialog" class="open-dialog" aria-labelledby="open-dialog-title">
+    <div class="dialog-head"><h2 id="open-dialog-title">Open</h2>
+      <div class="segmented" role="tablist" aria-label="What to open"><button type="button" role="tab" data-open-list="runs" aria-selected="true">Saved runs</button><button type="button" role="tab" data-open-list="studies" aria-selected="false">Studies</button><button type="button" role="tab" data-open-list="cases" aria-selected="false">Published cases</button></div>
+      <button type="button" class="icon-button" data-close-dialog aria-label="Close" title="Close (Esc)">&times;</button></div>
+    <div class="dialog-body">
+      <section data-open-panel="runs"><p id="recent-status" class="hint" role="status">Reading the saved runs…</p><div id="recent-list" class="open-list"></div></section>
+      <section data-open-panel="studies" hidden><p class="hint">A study holds the set-up, the section and a link to its results.</p><div id="study-recent-list" class="open-list"></div><div class="dialog-actions"><button id="study-browse-open" type="button">Browse files…</button></div></section>
+      <section data-open-panel="cases" hidden><p class="hint">Each case loads its published conditions and measured data. An overlay of measurements does not establish mesh independence or convergence.</p>
+        <div class="open-list"><button type="button" data-validation="rae2822-case9"><strong>RAE 2822 · AGARD Case 9</strong><span>Transonic, Mach 0.734 · measured pressure</span></button><button type="button" data-validation="oat15a-2.5"><strong>ONERA OAT15A · DPW steady</strong><span>Transonic, Mach 0.73 · measured pressure</span></button><button type="button" data-validation="naca0012-stall"><strong>NACA 0012 · NASA stall polar</strong><span>Low speed, Re 6 million · measured lift and drag</span></button></div></section>
+    </div>
+  </dialog>
+  <dialog id="study-confirm" class="open-dialog narrow" aria-labelledby="study-confirm-title"><div class="dialog-head"><h2 id="study-confirm-title">Keep the current study?</h2></div><div class="dialog-body"><p id="study-confirm-text"></p><form method="dialog" class="dialog-actions"><button value="cancel">Cancel</button><button value="discard" class="danger-button">Discard changes</button><button value="save" class="primary-button">Save study</button></form></div></dialog>
 </body>
 </html>

@@ -3,8 +3,8 @@
 window.AirfoilStudies = (() => {
   const $ = id => document.getElementById(id);
   let path=null, etag=null, resultLink=null, dirty=false, busy=false, restoring=false, edits=0;
-  const controls=()=>[...document.querySelectorAll('.setup-column input[id],.setup-column select[id]')]
-    .filter(node=>!['file','button','submit'].includes(node.type)&&!['recent-select','airfoil-search','benchmark-select'].includes(node.id));
+  const controls=()=>[...document.querySelectorAll('.setup-column input[id],.setup-column select[id],#show-reference')]
+    .filter(node=>!['file','button','submit'].includes(node.type)&&!['airfoil-search','benchmark-select'].includes(node.id));
   function captureControls() { return Object.fromEntries(controls().map(node=>[node.id,node.type==='checkbox'?node.checked:node.value])); }
   const defaults=captureControls();
   function restoreControls(saved) {
@@ -21,15 +21,14 @@ window.AirfoilStudies = (() => {
     return data;
   }
   function status(message='') {
-    $('study-name').textContent=(path?path.split(/[\\/]/).pop():'Untitled study')+(dirty?' *':'');
-    $('study-name').title=path||'Save study to choose a folder and filename';
-    if(message)$('study-status').textContent=message;
-    $('study-load-results').disabled=!resultLink;
+    $('study-name').textContent=(path?path.split(/[\\/]/).pop().replace(/\.ludwig-study$/,''):'Untitled study')+(dirty?' *':'');
+    $('study-name').title=(path||'Not saved yet')+(dirty?' · unsaved changes':'');
+    if(message)$('study-status').textContent=$('study-status').title=message;
     for(const id of ['study-new','study-open','study-save','study-save-as'])$(id).disabled=busy;
   }
   // A default that depends on the machine: applied to the open form unless a study was loaded or the user has edited it.
   function setDefault(id,value) { defaults[id]=value;if(!dirty&&!path)restoreControls({[id]:value}); }
-  function markDirty() { if(restoring)return;dirty=true;edits++;status('Unsaved changes'); }
+  function markDirty() { if(restoring)return;dirty=true;edits++;status(path?'Unsaved changes':'Not saved'); }
   function detach() {
     el['cfd-viscosity-model'].dataset.chosen='';   // the next setup's own viscosity law, or its default
     state.datImportGeneration=(state.datImportGeneration||0)+1;
@@ -37,14 +36,15 @@ window.AirfoilStudies = (() => {
     state.previewAbort?.abort();clearTimeout(state.previewTimer);state.previewGeneration++;
     state.cavitationReferenceSelection++;
     state.finishAnalysis?.();state.finishAnalysis=null;
-    Object.assign(state,{job:null,result:null,analysisCase:null,analysisGeometryKey:null,analysisMeshKey:null,preview:null,
+    Object.assign(state,{job:null,result:null,analysisCase:null,analysisGeometryKey:null,analysisMeshKey:null,analysisSetup:null,preview:null,
       previewReference:null,requestedAlpha:null,liveField:null,liveFieldLoading:null,liveAutoShown:false,meshKeys:'',embeddedAirfoil:null,presetFlow:{},lowspeedLayerHeld:false});
     state.fullMeshes.clear();state.meshLoading.clear();state.fullFields.clear();state.fieldLoading.clear();state.fieldErrors?.clear();
     chartMemory.clear();spatialMemory.geometry=null;spatialMemory.field=null;
     resetLog();window.AirfoilBabylon?.hide();clearError();
-    el['job-title'].textContent='Ready';el['job-message'].textContent='Choose the setup, then run an analysis.';
+    el['job-title'].textContent='Ready';el['job-message'].textContent='';
     el['job-id'].textContent='';el['job-percent'].textContent='0%';el['progress-bar'].style.width='0%';
     el['download-result'].disabled=true;el['cancel-button'].disabled=true;
+    el['cancel-button'].hidden=true;el['run-button'].hidden=false;el['run-status'].hidden=true;state.displayJobStatus=null;
     renderSelection();renderPolars();renderTable();
   }
   async function allowReplace() {
@@ -67,7 +67,7 @@ window.AirfoilStudies = (() => {
         window.WingLegends?.restore(null);
       state.machEdited=false;state.reynoldsEdited=false;
       updateSetup();window.AirfoilWorkflow?.revealAdvanced({collapse:true});scheduleGeometryPreview();await window.AirfoilBenchmarks.restore(null);
-      switchTab('geometry');window.AirfoilWorkflow?.select('model');dirty=false;status('New study. Save to choose its location.');
+      switchTab('geometry');window.AirfoilWorkflow?.select('model');dirty=false;status('New study');
     } finally {restoring=false;}
   }
   async function openPath(file) {
@@ -101,9 +101,11 @@ window.AirfoilStudies = (() => {
       }
       switchTab(['geometry','results','field','polar','diagnostics','log'].includes(study.view?.tab)?study.view.tab:resultLink?'results':'geometry');
       window.AirfoilWorkflow?.refresh();
-      if(study.view?.workflow_panel)requestAnimationFrame(()=>window.AirfoilWorkflow?.select(study.view.workflow_panel));
+      // Studies of the earlier page can name a panel that is no longer a section: then the lab with its first section.
+      requestAnimationFrame(()=>{const workflow=window.AirfoilWorkflow,panel=study.view?.workflow_panel;if(!workflow)return;
+        workflow.select(panel||'model');if(workflow.selected!==panel&&panel!=='engineering')workflow.select('model');});
       dirty=false;status(data.message+(resultsOpened?' · Linked results opened.':''));
-      $('study-open-dialog').close();return true;
+      $('open-dialog').close();return true;
     } catch(error) {displayError(error);status(error.message);return false;}
     finally {restoring=false;busy=false;status();}
   }
@@ -114,18 +116,25 @@ window.AirfoilStudies = (() => {
       if(!selected.cancelled)await openPath(selected.path);
     } catch(error){displayError(error);}
   }
-  async function showOpen() {
-    const dialog=$('study-open-dialog');dialog.showModal();
-    const list=$('study-recent-list');list.textContent='Loading saved studies…';
+  // The one Open window: saved runs, studies and published cases.
+  function showOpen(name='runs') {
+    const dialog=$('open-dialog');if(!dialog.open)dialog.showModal();
+    for(const button of dialog.querySelectorAll('[data-open-list]'))button.setAttribute('aria-selected',String(button.dataset.openList===name));
+    for(const panel of dialog.querySelectorAll('[data-open-panel]'))panel.hidden=panel.dataset.openPanel!==name;
+    if(name==='runs')loadRecentResults();
+    if(name==='studies')listStudies();
+  }
+  async function listStudies() {
+    const list=$('study-recent-list');list.textContent='Reading the saved studies…';
     try {
       const data=await api('recent');list.replaceChildren();
       for(const item of data.items||[]) {
-        const button=document.createElement('button'),name=document.createElement('strong'),location=document.createElement('small');
+        const button=document.createElement('button'),name=document.createElement('strong'),location=document.createElement('span');
         button.type='button';name.textContent=item.name;location.textContent=item.path+(item.available?'':' (unavailable)');
         button.append(name,location);button.disabled=!item.available;button.title='Open this study and its available linked results';
         button.addEventListener('click',()=>openPath(item.path));list.append(button);
       }
-      if(!list.children.length)list.textContent='No recent Airfoil studies. Browse to open an existing .ludwig-study file.';
+      if(!list.children.length)list.textContent='No studies saved yet. Browse to open an existing .ludwig-study file.';
     } catch(error){list.textContent=error.message;}
   }
   async function save(asNew=false) {
@@ -148,18 +157,17 @@ window.AirfoilStudies = (() => {
     } catch(error){displayError(error);status(error.message);return false;}
     finally {busy=false;status();}
   }
-  async function loadResults() {
-    if(!resultLink)return;
-    try {await openSavedJob(resultLink.job_id,{restoreForm:false,rethrow:true});switchTab('results');status('Linked results opened. Study setup preserved.');}
-    catch(error){displayError(error);status('Linked results unavailable: '+error.message);}
-  }
-  for(const [id,fn] of [['study-new',newStudy],['study-open',showOpen],['study-save',()=>save()],['study-save-as',()=>save(true)],['study-browse-open',browseOpen],['study-load-results',loadResults]])
+  for(const [id,fn] of [['study-new',newStudy],['study-open',()=>showOpen()],['study-save',()=>save()],['study-save-as',()=>save(true)],['study-browse-open',browseOpen]])
     $(id).addEventListener('click',fn);
+  for(const button of document.querySelectorAll('[data-open-list]'))button.addEventListener('click',()=>showOpen(button.dataset.openList));
+  for(const button of document.querySelectorAll('[data-close-dialog]'))button.addEventListener('click',()=>button.closest('dialog').close());
+  $('open-dialog').addEventListener('click',event=>{if(event.target===event.currentTarget)event.currentTarget.close();});
   document.addEventListener('input',event=>{if(controls().includes(event.target))markDirty();});
   document.addEventListener('change',event=>{if(controls().includes(event.target))markDirty();});
   window.addEventListener('airfoil-job-updated',event=>{
     if(restoring||!event.detail?.id||event.detail.id===resultLink?.job_id)return;
-    resultLink={job_id:event.detail.id};markDirty();status('New analysis linked. Save study to retain its results link.');
+    resultLink={job_id:event.detail.id};
+    if(state.openedJob!==event.detail.id)markDirty();     // looking at a saved run is not an edit
   });
   window.addEventListener('beforeunload',event=>{if(dirty){event.preventDefault();event.returnValue='';}});
   document.addEventListener('keydown',event=>{
@@ -167,6 +175,6 @@ window.AirfoilStudies = (() => {
     if(event.key.toLowerCase()==='s'){event.preventDefault();save(event.shiftKey);}
     if(event.key.toLowerCase()==='o'){event.preventDefault();showOpen();}
   });
-  status('New study. Study → Save study chooses its home folder and stores the setup and source geometry.');
-  return {save,openPath,newStudy,showOpen,loadResults,markDirty,captureControls,setDefault,get path(){return path;},get dirty(){return dirty;}};
+  status('New study');
+  return {save,openPath,newStudy,showOpen,markDirty,captureControls,setDefault,get path(){return path;},get dirty(){return dirty;}};
 })();

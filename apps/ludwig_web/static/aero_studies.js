@@ -7,13 +7,13 @@
   const MAX_GEOMETRY_BYTES=50_000_084,MAX_STUDY_BYTES=136_000_000;
   const activeStatuses=new Set(['meshing','sizing','mesh_sizing','waiting_for_gpu','running','queued','starting']);
   let busy=false,sourceTarget=null,recentDialog=null,recentList=null,recentHelp=null;
-  function status(text,error=false){$('study-status').textContent=text;$('study-status').classList.toggle('warning',error);}
-  function setBusy(value){busy=value;for(const id of ['study-save','study-save-as','study-open'])if($(id))$(id).disabled=value;}
-  function associate(target){
-    sourceTarget=target;ctx.state.studySource=target;window.LudwigAeroPathUI?.refresh();
-    for(const id of ['study-folder','study-filename'])if($(id)){$(id).readOnly=Boolean(target);$(id).title=target?'Associated study destination. Use Save study as to choose another file.':'Choose a destination on Save study as.';}
-    if($('study-browse')){$('study-browse').disabled=Boolean(target);$('study-browse').title=target?'Use Save study as to change the associated file.':'Choose a study folder.';}
+  // A short word in the header, the whole sentence on hover; a problem also opens as a message over the 3D view.
+  function status(text,error=false,short=''){
+    const node=$('study-status');node.textContent=short||(error?'Needs attention':text);node.title=text;node.classList.toggle('study-warning',error);
+    if(error)window.LudwigAeroLayout?.showMessage(text,{urgent:true,title:'Study'});
   }
+  function setBusy(value){busy=value;for(const id of ['study-new','study-save','study-save-as','study-open'])if($(id))$(id).disabled=value;}
+  function associate(target){sourceTarget=target;ctx.state.studySource=target;window.LudwigAeroPathUI?.refresh();}
   function activeCase(){return ctx.state.importing||ctx.state.uploading||ctx.state.resumePending||activeStatuses.has(ctx.state.job?.status);}
   function openAllowed(){
     if(!activeCase())return true;
@@ -51,16 +51,18 @@
     }
   }
   async function save(saveAs=false){
-    if(busy)return;setBusy(true);status('Preparing the study and embedded geometry…');
+    if(busy)return;setBusy(true);status('Preparing the study with its geometry…',false,'Saving…');
     try{
       const setup=ctx.caseSettings(),view=ctx.getStudyView?.()||{};
       const body={name:$('study-name').value.trim()||'Aero study',case:setup,view,job_id:ctx.state.jobId||null,results:ctx.state.studyResults||null};
       let target=saveAs?null:sourceTarget;
       let folder=$('study-folder')?.value?.trim(),fileName=$('study-filename')?.value?.trim();
       if(saveAs||(!target&&!folder)){
-        const initial=sourceTarget?.path||(folder?folder.replace(/[\\/]$/,'')+'/'+(fileName||'Aero study.ludwig-study'):(fileName||'Aero study.ludwig-study'));
+        const own=fileName||body.name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_')+'.ludwig-study';
+        const initial=sourceTarget?.path||(folder?folder.replace(/[\\/]$/,'')+'/'+own:own);
         const chosen=await request('/api/aero/studies/choose-save',{path:initial,title:'Save study as'});
-        if(chosen.cancelled){status('Save cancelled.');return;}
+        if(chosen.cancelled){status(sourceTarget?'Not saved again.':'Not saved.',false,'Not saved');return;}
+        if(body.name==='Aero study'){body.name=chosen.file_name.replace(/\.ludwig-study$/i,'');$('study-name').value=body.name;}   // an unnamed study takes the name of its file
         target={path:chosen.path,sha256:chosen.existing_sha256};folder=chosen.folder;fileName=chosen.file_name;
       }
       if(target){const normalized=target.path.replace(/\\/g,'/'),split=normalized.lastIndexOf('/');folder=normalized.slice(0,split);fileName=normalized.slice(split+1);if(target.sha256){body.overwrite=true;body.overwrite_sha256=target.sha256;}}
@@ -73,14 +75,14 @@
       }
       if(!saved.saved_path){const link=document.createElement('a');link.href=saved.url;link.download=saved.file_name;document.body.appendChild(link);link.click();link.remove();}
       if(saved.saved_path){associate({path:saved.saved_path,sha256:saved.saved_sha256});if($('study-folder'))$('study-folder').value=saved.folder||folder;if($('study-filename'))$('study-filename').value=saved.file_name;}
-      status(saved.saved_path?`Saved study to ${saved.saved_path}.`:`Downloaded ${saved.file_name}. A retained copy is stored at ${saved.storage_path}.`);
+      status(saved.saved_path?`Saved to ${saved.saved_path}.`:`Downloaded ${saved.file_name}. A copy is stored at ${saved.storage_path}.`,false,'Saved '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}));
     }catch(error){status(`Study could not be saved: ${error.message}`,true);}finally{setBusy(false);}
   }
   async function open(file=null,recentId=null){
     if(busy)return;
     if(!openAllowed()){$('study-file').value='';return;}
     const initialModelId=ctx.state.modelId,initialJobId=ctx.state.jobId;
-    setBusy(true);status(file?`Opening ${file.name}...`:'Choose a study file...');
+    setBusy(true);status(file?`Opening ${file.name}…`:'Opening a study…',false,'Opening…');
     try{
       let document=null,loaded;
       if(file){
@@ -92,7 +94,7 @@
         loaded=await request('/api/aero/studies/open-recent',{id:recentId});
       }else{
         loaded=await request('/api/aero/studies/open-native',{path:sourceTarget?.path||$('study-folder')?.value||'',title:'Open Ludwig study'});
-        if(loaded.cancelled){status('Open cancelled.');return;}
+        if(loaded.cancelled){status('No study was opened.',false,sourceTarget?'Saved':'Not saved');return;}
       }
       const state=ctx.state;
       if(activeCase()||state.modelId!==initialModelId||state.jobId!==initialJobId)
@@ -101,7 +103,7 @@
       ctx.clearImportedResults?.(false);
       state.source=null;state.sourceBounds=null;state.sourceModelId=null;state.amr=null;state.amrUrl=null;state.surface=null;
       state.lastSurfaceKey=null;state.cutRenderKey=null;state.vectorKey=null;state.vectorData=null;state.selectedCut=null;
-      state.pendingStudyCamera=null;
+      state.pendingStudyCamera=null;state.keepCamera=false;
       state.modelId=loaded.case.model_id;state.activeConfig=loaded.case;state.draftDirty=false;
       state.studyResults=loaded.results||null;
       state.originalFile=document?sourceFile(document):null;state.mode='geometry';
@@ -111,7 +113,7 @@
       if(sourceTarget){const normalized=sourceTarget.path.replace(/\\/g,'/'),split=normalized.lastIndexOf('/');if($('study-folder'))$('study-folder').value=normalized.slice(0,split);if($('study-filename'))$('study-filename').value=normalized.slice(split+1);}else{if($('study-folder'))$('study-folder').value='';if($('study-filename'))$('study-filename').value=file?.name||loaded.file_name;}
       $('metric-triangles').textContent=loaded.model.triangles.toLocaleString();
       $('metric-cells').textContent='—';$('metric-memory').textContent='—';$('metric-fit').textContent='Create a mesh';
-      $('case-link').hidden=true;$('artifact-links').replaceChildren();$('output-results').replaceChildren();
+      $('case-link').hidden=true;$('output-results').replaceChildren();
       $('job-progress').value=0;ctx.progress('Study loaded. Inspect the setup, then create a mesh to run it.','Study ready');
       ctx.updateActions();await ctx.loadStoredModel(state.modelId);
       ctx.restoreStudyView?.(loaded.view||{});ctx.queueRender();
@@ -125,10 +127,10 @@
         }catch(error){resultError=error.message||'The referenced result case is unavailable.';}
       }
       renderReferences(loaded.results,attached?resultId:loaded.job_id,attached&&!matching);
-      if(attached&&matching)status(`Opened ${loaded.name}. Matching results are loaded; use Results for surface fields, recorded planes and images.`);
-      else if(attached)status(`Opened ${loaded.name}. Historical results from the saved run are loaded. They belong to a different setup; the editable study is preserved. Create a new mesh to run the edited setup.`,true);
-      else if(resultError)status(`Opened ${loaded.name}. Geometry and setup are restored. Saved results could not be loaded: ${resultError} Use Results to read saved native / VTK files.`,true);
-      else status(`Opened ${loaded.name}. Geometry and setup are restored; result references are listed below.`);
+      if(attached&&matching)status(`Opened ${loaded.name} with its results.`,false,'Opened');
+      else if(attached)status(`Opened ${loaded.name}. The results in view belong to an earlier set-up of this study. Create a new mesh to run the present one.`,true,'Opened');
+      else if(resultError)status(`Opened ${loaded.name} without its results: ${resultError} The result files can be read under Loads and files.`,true,'Opened');
+      else status(`Opened ${loaded.name}.`,false,'Opened');
     }catch(error){status(`Study could not be opened: ${error.message}`,true);}finally{setBusy(false);$('study-file').value='';}
   }
   function pickerButton(text,handler,className=''){
@@ -139,17 +141,15 @@
     const dialog=document.createElement('dialog');
     // Native browsing remains available in browsers without HTML dialogs.
     if(typeof dialog.showModal!=='function')return null;
-    dialog.className='study-picker';dialog.setAttribute('aria-labelledby','study-picker-title');
-    const header=document.createElement('div');header.className='study-picker-header';
-    const title=document.createElement('h2');title.id='study-picker-title';title.textContent='Open study';
-    const close=pickerButton('Close',()=>dialog.close());close.title='Close the study picker and keep the current study';
-    header.appendChild(title);header.appendChild(close);dialog.appendChild(header);
-    const actions=document.createElement('div');actions.className='study-picker-actions';
-    const browse=pickerButton('Browse other study…',()=>{dialog.close();open();});browse.title='Navigate to another .ludwig-study file using the system file dialog';
-    const refresh=pickerButton('Refresh list',()=>loadRecentList());refresh.title='Refresh available saved studies and run snapshots';
-    actions.appendChild(browse);actions.appendChild(refresh);dialog.appendChild(actions);
-    recentHelp=document.createElement('p');recentHelp.className='study-picker-help';dialog.appendChild(recentHelp);
-    recentList=document.createElement('div');recentList.className='study-picker-list';recentList.setAttribute('aria-label','Previously saved studies');dialog.appendChild(recentList);
+    dialog.className='open-dialog';dialog.setAttribute('aria-labelledby','study-picker-title');
+    const header=document.createElement('div');header.className='dialog-head';
+    const title=document.createElement('h2');title.id='study-picker-title';title.textContent='Open a study';
+    const browse=pickerButton('Choose a file…',()=>{dialog.close();open();});browse.title='Open a .ludwig-study file from any folder';
+    const close=pickerButton('×',()=>dialog.close(),'icon-button');close.setAttribute('aria-label','Close');
+    header.append(title,browse,close);dialog.appendChild(header);
+    const content=document.createElement('div');content.className='dialog-body';dialog.appendChild(content);
+    recentHelp=document.createElement('p');recentHelp.className='hint';content.appendChild(recentHelp);
+    recentList=document.createElement('div');recentList.className='open-list';recentList.setAttribute('aria-label','Saved studies');content.appendChild(recentList);
     document.body.appendChild(dialog);recentDialog=dialog;return dialog;
   }
   async function loadRecentList(){
@@ -159,19 +159,18 @@
       const response=await fetch('/api/aero/studies/recent',{headers:{'Accept':'application/json'}}),result=await response.json();
       if(!response.ok||result.ok===false)throw new Error(result.error||`HTTP ${response.status}`);
       const entries=Array.isArray(result.studies)?result.studies:[];recentList.replaceChildren();
-      recentHelp.textContent=entries.length?'Click a study to restore its setup, geometry and available results. Files stay in their saved folders.':'No previously saved studies were found. Use Browse other study to choose a file.';
+      recentHelp.textContent=entries.length?'A study opens with its model, its set-up and its results.':'No saved studies yet. Choose a file opens a study from any folder.';
       for(const entry of entries){
         if(typeof entry.id!=='string'||typeof entry.path!=='string')continue;
-        const row=pickerButton('',()=>{if(busy||!openAllowed())return;recentDialog.close();open(null,entry.id);},'study-recent-row');
-        row.title='Open this study and automatically restore matching saved results';
-        const name=document.createElement('span');name.className='study-recent-name';name.textContent=entry.name||'Aero study';
-        const meta=document.createElement('span');meta.className='study-recent-meta';
+        const row=pickerButton('',()=>{if(busy)return;recentDialog.close();if(openAllowed())open(null,entry.id);});
+        const name=document.createElement('strong');name.textContent=entry.name||'Aero study';
+        const meta=document.createElement('span');
         const modified=entry.modified_utc?new Date(entry.modified_utc):null;
-        meta.textContent=[entry.kind==='run snapshot'?'Run snapshot':'Study',modified&&!Number.isNaN(modified.getTime())?modified.toLocaleString():null,entry.results_hint||'Setup and geometry'].filter(Boolean).join(' · ');
-        const path=document.createElement('span');path.className='study-recent-path';path.textContent=entry.path;
-        row.appendChild(name);row.appendChild(meta);row.appendChild(path);recentList.appendChild(row);
+        meta.textContent=[entry.kind==='run snapshot'?'Run snapshot':'Study',modified&&!Number.isNaN(modified.getTime())?modified.toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):null,entry.results_hint||'Set-up and model'].filter(Boolean).join(' · ');
+        const folder=document.createElement('small');folder.textContent=entry.path;
+        row.title=entry.path;row.append(name,meta,folder);recentList.appendChild(row);
       }
-    }catch(error){recentHelp.textContent=`The recent list could not be read: ${error.message}. Use Browse other study to open a file.`;}
+    }catch(error){recentHelp.textContent=`The list of studies could not be read: ${error.message}. Choose a file still works.`;}
     finally{setBusy(false);}
   }
   async function chooseOpen(){
@@ -183,14 +182,15 @@
   $('study-save-as')?.addEventListener('click',()=>save(true));
   $('study-open').addEventListener('click',chooseOpen);
   $('study-file').addEventListener('change',event=>open(event.target.files?.[0]));
-  async function browseFolder(){
-    const button=$('study-browse');button.disabled=true;
-    try{
-      const path=await window.LudwigOutputControls.chooseFolder({path:$('study-folder')?.value||'',title:'Choose study folder'});
-      if(path){$('study-folder').value=path;status(`Study folder: ${path}`);}
-    }catch(error){status(error.message,true);window.LudwigAeroLayout?.showMessage(error.message,{urgent:true,title:'Folder selection'});}
-    finally{button.disabled=false;}
+  $('start-study')?.addEventListener('click',chooseOpen);
+  $('study-new')?.addEventListener('click',()=>{
+    if(busy||!openAllowed()||(ctx.state.modelId&&!window.confirm('Start again with an empty set-up? Changes that are not saved are lost.')))return;
+    ctx.clearPersistedJob();window.location.assign('/aero-lab');
+  });
+  // The start page hands over the study chosen there; without one the list opens.
+  function openLinked(){
+    let id=null;try{id=sessionStorage.getItem('open-study');sessionStorage.removeItem('open-study');}catch{}
+    return /^[0-9a-f]{64}$/.test(id||'')?open(null,id):chooseOpen();
   }
-  $('study-browse')?.addEventListener('click',browseFolder);
-  window.LudwigAeroStudies={save,saveAs:()=>save(true),open:chooseOpen,getSource:()=>sourceTarget};
+  window.LudwigAeroStudies={save,saveAs:()=>save(true),open:chooseOpen,openLinked,getSource:()=>sourceTarget};
 })();

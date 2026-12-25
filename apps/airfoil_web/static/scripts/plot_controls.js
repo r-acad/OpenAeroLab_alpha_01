@@ -24,10 +24,12 @@ window.AirfoilPlotTools = (() => {
     const bg=document.createElementNS(ns,'rect');bg.setAttribute('width','100%');bg.setAttribute('height','100%');bg.setAttribute('fill',paper);svg.prepend(bg);
     for(const node of svg.querySelectorAll('text'))node.setAttribute('fill',ink);
     for(const node of svg.querySelectorAll('line'))node.setAttribute('stroke',style.getPropertyValue('--grid').trim()||'#cbd5dc');
-    for(const node of svg.querySelectorAll('[fill="var(--paper)"]'))node.setAttribute('fill',paper);
+    // a saved file has no page around it: write the colours that the variables stand for
+    const plain=value=>{const name=/^var\((--[\w-]+)\)$/.exec(value||'')?.[1];return name?style.getPropertyValue(name).trim()||ink:value;};
+    for(const key of ['fill','stroke'])for(const node of svg.querySelectorAll(`[${key}^="var("]`))node.setAttribute(key,plain(node.getAttribute(key)));
     legendRows.forEach((row,index)=>{
       const y=view.height+18+18*index;
-      if(row.color){const line=document.createElementNS(ns,'path');line.setAttribute('d',`M12 ${y-4}h22`);line.setAttribute('stroke',row.color);line.setAttribute('stroke-width','2.5');if(row.dash)line.setAttribute('stroke-dasharray',row.dash);svg.append(line);}
+      if(row.color){const line=document.createElementNS(ns,'path');line.setAttribute('d',`M12 ${y-4}h22`);line.setAttribute('stroke',plain(row.color));line.setAttribute('stroke-width','2.5');if(row.dash)line.setAttribute('stroke-dasharray',row.dash);svg.append(line);}
       const label=document.createElementNS(ns,'text');label.setAttribute('x',row.color?'42':'12');label.setAttribute('y',y);label.setAttribute('fill',ink);label.setAttribute('font-size','11');label.textContent=row.text;svg.append(label);
     });
     const title=document.createElementNS(ns,'title');title.textContent=view.spec.options.title||view.id;svg.prepend(title);
@@ -35,12 +37,11 @@ window.AirfoilPlotTools = (() => {
   }
   function toolbar(view) {
     const bar=document.createElement('div');bar.className='chart-tools';
-    const button=document.createElement('button');button.type='button';button.textContent='Export SVG';button.title='Export the current chart, zoom and legend as a vector SVG file';
+    const button=document.createElement('button');button.type='button';button.textContent='SVG';button.title='Save this chart as a vector picture (SVG), as shown';
     button.addEventListener('pointerdown',e=>e.stopPropagation());button.onclick=()=>exportChart(view);bar.append(button);view.node.append(bar);
   }
   function probe(view,e) {
     let box=view.node.querySelector('.chart-probe');
-    if(!document.getElementById('chart-interrogate')?.checked){box?.remove();return;}
     const p=view.position(e);if(!p)return;
     const b=view.currentBounds,m=view.margin;let best=null,distance=Infinity;
     for(const series of view.spec.series)for(const q of series.points||[]){

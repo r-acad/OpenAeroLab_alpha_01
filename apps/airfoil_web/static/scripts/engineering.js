@@ -57,7 +57,7 @@ async function open(){
  if(!loading)loading=(async()=>{
    root.textContent="Loading engineering tools…";
    const [html,DATA]=await Promise.all([fetch("/static/engineering.html").then(r=>{if(!r.ok)throw Error("Design controls unavailable.");return r.text();}),requestDesign("catalog")]);
-   root.innerHTML='<link rel="stylesheet" href="/static/styles/engineering.css">'+html;
+   root.innerHTML='<link rel="stylesheet" href="/common-static/workbench.css"><link rel="stylesheet" href="/static/styles/engineering.css">'+html;
    ui=mount(DATA);
    if(pending)ui.restore(pending);
    window.dispatchEvent(new Event("design-mounted"));
@@ -69,12 +69,14 @@ window.SectionEngineering={open,capture:()=>ui?ui.capture():pending,
  restore(config){pending=config||null;if(ui)ui.restore(pending);},
  showBrief(){ui?.showBrief();},
  get running(){return Boolean(ui?.running());}};
-document.getElementById("screen-airfoil").addEventListener("click",async()=>{
- window.AirfoilWorkflow.select("engineering");(await open())?.take();
-});
 function followLink(){
- const target=new Map([["#design","engineering"],["#study","study"],["#validation","validation"]]).get(location.hash);
- if(target)window.AirfoilWorkflow.select(target);
+ if(location.hash==="#design")window.AirfoilWorkflow.select("engineering");
+ const list=new Map([["#open","runs"],["#study","studies"],["#validation","cases"]]).get(location.hash);
+ let study=null;try{study=sessionStorage.getItem("open-study");sessionStorage.removeItem("open-study");}catch{}   // chosen on the start page
+ if(list==="studies"&&study)window.AirfoilStudies.openPath(study);
+ else if(list)window.AirfoilStudies.showOpen(list);
+ const run=location.hash.match(/^#run=([0-9a-f-]{36})$/);
+ if(run){history.replaceState(null,"",location.pathname);openSavedJob(run[1]);}
  if(location.hash==="#evidence"){
    window.AirfoilWorkflow.select("engineering");
    open().then(app=>{if(location.hash==="#evidence")app?.showEvidence();});
@@ -84,7 +86,7 @@ window.addEventListener("hashchange",followLink);
 followLink();
 function mount(DATA){
 const $=id=>root.getElementById(id), $$=sel=>[...root.querySelectorAll(sel)];
-const fmt=(x,n=3)=>Number.isFinite(x)?x.toFixed(n):"—", pct=x=>fmt(100*x,1)+"%";
+const fmt=(x,n=3)=>Number.isFinite(x)?x.toFixed(n).replace("-","−"):"—", at=x=>x.toFixed(2), pct=x=>fmt(100*x,1)+"%";
 const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const tag=(t,c="")=>`<span class="tag ${c}">${esc(t)}</span>`;
 const tile=(name,val)=>`<div class="tile"><span>${esc(name)}</span><b>${esc(val)}</b></div>`;
@@ -95,50 +97,61 @@ function save(name,text,type="application/json"){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 const request=requestDesign;
+// Round axis values that cover lo..hi: steps of 1, 2 or 5 times a power of ten.
+function ticks(lo,hi,n=8){
+ const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),step=p*[1,2,5,10].find(k=>k*p>=raw),out=[];
+ for(let k=Math.ceil(lo/step-1e-9);k*step<=hi+1e-9*step;k++)out.push(k*step);
+ return {values:out,digits:Math.max(0,-Math.floor(Math.log10(step)+1e-9))};
+}
 function foil(p){
  if(!p)return "";
- return `<svg class="plot" role="img" aria-label="Nominal section, equal scale" viewBox="0 0 760 194"><defs><pattern id="grid" width="35" height="35" x="30" y="27" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="var(--line)"/></pattern></defs><rect width="760" height="194" fill="url(#grid)"/><path d="M30 97H730" stroke="#9bb6c1" stroke-dasharray="4 4"/><polygon points="${p.x.map((x,i)=>fmt(30+700*x,2)+","+fmt(97-700*p.y[i],2)).join(" ")}" fill="var(--accent)" fill-opacity=".12" stroke="var(--teal-dark)" stroke-width="2"/><text x="30" y="182">Leading edge</text><text x="730" y="182" text-anchor="end">Trailing edge</text></svg>`;
+ return `<svg class="plot" role="img" aria-label="Nominal section, equal scale" viewBox="0 0 760 194"><defs><pattern id="grid" width="35" height="35" x="30" y="27" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" fill="none" stroke="var(--line)"/></pattern></defs><rect width="760" height="194" fill="url(#grid)"/><path d="M30 97H730" stroke="var(--line-strong)" stroke-dasharray="4 4"/><polygon points="${p.x.map((x,i)=>at(30+700*x)+","+at(97-700*p.y[i])).join(" ")}" fill="var(--accent)" fill-opacity=".16" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><text x="30" y="182">Leading edge</text><text x="730" y="182" text-anchor="end">Trailing edge</text></svg>`;
 }
 function pressure(r,limit=null,taps=[]){
  if(!r?.upper||!r.lower)return "";
  const vals=[...r.upper.cp,...r.lower.cp,...taps.map(t=>t.cp),...(limit===null?[]:[limit])];
  const mn=Math.min(...vals)-.04,mx=Math.max(...vals)+.04,X=x=>60+655*x,Y=y=>15+218*(y-mn)/(mx-mn);
  let lines="",labels="";
- for(let i=0;i<6;i++){
-  const y=mn+i*(mx-mn)/5;
-  lines+=`<path d="M60 ${Y(y)}H715M${X(i/5)} 15V233" stroke="var(--line)" fill="none"/><text x="49" y="${Y(y)+4}" text-anchor="end">${fmt(y,2)}</text><text x="${X(i/5)}" y="254" text-anchor="middle">${fmt(i/5,1)}</text>`;
- }
- if(limit!==null)lines+=`<path d="M60 ${Y(limit)}H715" stroke="#ae3e49" stroke-dasharray="6 4" stroke-width="1.8"/>`;
- for(const [s,color] of [[r.upper,"#007b7b"],[r.lower,"#b66222"]])
+ const axis=ticks(mn,mx);
+ for(const y of axis.values)lines+=`<path d="M60 ${at(Y(y))}H715" stroke="var(--line)" fill="none"/><text x="51" y="${at(Y(y)+4)}" text-anchor="end">${fmt(y,axis.digits)}</text>`;
+ for(let i=0;i<6;i++)lines+=`<path d="M${X(i/5)} 15V233" stroke="var(--line)" fill="none"/><text x="${X(i/5)}" y="251" text-anchor="middle">${fmt(i/5,1)}</text>`;
+ lines+='<text x="14" y="124" text-anchor="middle">Cp</text>';
+ if(limit!==null)lines+=`<path d="M60 ${Y(limit)}H715" stroke="var(--bad)" stroke-dasharray="6 4" stroke-width="1.8"/>`;
+ for(const [s,color] of [[r.upper,"var(--series-1)"],[r.lower,"var(--series-2)"]])
  lines+=`<polyline fill="none" stroke="${color}" stroke-width="2.1" points="${s.x.map((x,i)=>[X(x),Y(s.cp[i])].join(",")).join(" ")}"/>`;
- for(const t of taps) lines+=`<circle cx="${X(t.x)}" cy="${Y(t.cp)}" r="2.6" stroke="#243754" fill="white"><title>${t.side} · ${t.x} · ${t.cp}</title></circle>`;
- return `<svg class="plot" viewBox="0 0 760 274" role="img" aria-label="Pressure coefficient across the chord">${lines}<text x="386" y="272">x/c</text></svg><div class="legend"><b>Upper</b> &nbsp; / &nbsp; <em>Lower</em> &nbsp; · &nbsp; More suction at top ${limit===null?"":" · Dashed line marks the shallow pressure limit including allowance"}${taps.length?" · Circles show measured pressures":""}</div>`;
+ for(const t of taps) lines+=`<circle cx="${X(t.x)}" cy="${Y(t.cp)}" r="2.6" stroke="var(--text)" fill="var(--surface)"><title>${esc(t.side)} surface · x/c ${fmt(t.x,3)} · Cp ${fmt(t.cp,3)}</title></circle>`;
+ return `<svg class="plot" viewBox="0 0 760 274" role="img" aria-label="Pressure coefficient across the chord">${lines}<text x="386" y="272">x/c</text></svg><div class="legend"><span><i class="key upper"></i>Upper surface</span><span><i class="key lower"></i>Lower surface</span>${limit===null?"":'<span><i class="key limit"></i>Pressure limit at the shallow depth, with the allowance</span>'}${taps.length?"<span>○ Measured</span>":""}</div>`;
 }
 let dat="",study=null,idx=0,row=0,running=false,job="",timer,version=0;
 const nums=["chord"];
 for(const s of DATA.library)$("section").add(new Option("Library · P"+s.id,"p"+s.id));
 function fields(target,list){
  for(const [id,title,scope] of list){
-  $(target).insertAdjacentHTML("beforeend",`<label class="${scope||""}" id="field_${id}"><span>${title}</span><input type="number" step="any" id="${id}" required></label>`);nums.push(id);
+  $(target).insertAdjacentHTML("beforeend",`<label class="field ${scope||""}" id="field_${id}"><span>${title}</span><input type="number" step="any" id="${id}" required></label>`);nums.push(id);
  }
 }
-fields("conditions",[["speed","Speed · kn"],["variation","Speed ± kn","water"],["lift","Lift · kN/m","water"],["depth","Depth · m","water"],["heave","Depth ± m","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Min. transition x/c","air"]]);
-fields("fluid",[["rho","Density · kg/m³"],["nu","Viscosity · mm²/s"],["air","Ambient · kPa","water"],["vapour","Vapour · kPa","water"],["trip","Trip x/c"]]);
-fields("shape",[["flap","Flap · °","flaps"],["flaprange","Flap ± °","flaps"],["sizechange","Thickness ± %"],["camber","Camber ± %"],["manufacture","Build error ± %"],["minth","Min. t/c · %"],["minrad","Min. radius/c · %"]]);
+fields("conditions",[["speed","Speed, kn"],["variation","Speed ±, kn","water"],["lift","Lift, kN/m","water"],["depth","Depth, m","water"],["heave","Depth ±, m","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Earliest transition, x/c","air"]]);
+fields("fluid",[["rho","Density, kg/m³"],["nu","Viscosity, mm²/s"],["air","Ambient pressure, kPa","water"],["vapour","Vapour pressure, kPa","water"],["trip","Transition trip, x/c"]]);
+fields("shape",[["sizechange","Thickness ±, %"],["camber","Camber ±, %"],["flap","Flap angle, °","flaps"],["flaprange","Flap angle ±, °","flaps"],["manufacture","Build error ±, %"],["minth","Least thickness, % chord"],["minrad","Least nose radius, % c"]]);
 function options(){
  const w=$("kind").value==="Water",s=$("section").value,free=$("kind").value==="Laminar";
  for(const el of $$(".water,.air,.flaps")){
   el.hidden=el.classList.contains("water")?!w:el.classList.contains("air")?w:s.startsWith("p");
   el.querySelector("input").disabled=el.hidden;
  }
- $("field_speed").firstChild.textContent=w?"Speed · kn":"Speed · m/s";
+ $("field_speed").firstChild.textContent=w?"Speed, kn":"Speed, m/s";
  $("code").hidden=s!=="naca";$("upload").hidden=s!=="dat";
  if(s.startsWith("p")){$("flap").value=0;$("flaprange").value=0;}
  $("trip").readOnly=free;if(free)$("trip").value=1;
- $("browse").textContent=dat?"File loaded":"Load file";
+ $("browse").textContent=dat?"Loaded · change…":"Load file…";
+ const v=k=>$(k).value,spread=k=>+v(k)?` ± ${v(k)}`:"";
+ $("sum-section").textContent=s==="naca"?"NACA "+v("naca"):s==="dat"?(dat?"Loaded outline":"No outline yet"):$("section").selectedOptions[0]?.textContent||"";
+ $("sum-range").textContent=w?`${v("speed")}${spread("variation")} kn · ${v("lift")} kN/m`:`${v("speed")} m/s · CL ${v("cl")}${spread("dc")}`;
+ $("sum-fluid").textContent=free?"Free transition":"Trip at "+v("trip")+" c";
  const n=["sizechange","camber","flaprange"].reduce((v,k)=>v*(+$(k).value?3:1),1);
  const cases=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1);
- const solves=cases*($("mode").selectedIndex+1); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} planned ${solves===1?"solve":"solves"}. First run includes Julia setup.`;
+ const solves=cases*($("mode").selectedIndex+1); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
+ $("sum-shapes").textContent=n===1?"This shape only":n+" shapes";
  $("submit").textContent=n>1?"Search designs":"Evaluate section";
 }
 function load(x){
@@ -175,10 +188,10 @@ function updateOutline(){
 function reset(){
  study=null;$("downloads").hidden=true;$("progress").textContent="";$("heading").textContent="Section comparison";
  const p=DATA.library.find(s=>"p"+s.id===$("section").value);
- $("result").innerHTML=`<article class="hero"><div class="bar"><h2>${p?esc(DATA.title)+" · point "+p.id:$("section").value==="naca"?"NACA "+esc($("naca").value):dat?"File loaded":"Choose DAT or Airfoil Lab NURBS"}</h2>${tag("Ready to analyse")}</div>
- <p>${p?"Original reference outline with the flap already built in.":"Check the nominal outline before running."} Set the load and operating range. Open Geometry and search to vary the design.</p>
- ${p?foil(p.profile):'<div id="outline-preview" role="status"></div>'}<div class="tiles small">${tile("Numerical check",$("mode").value)}${tile("Flow model","JXfoil · M 0") }${tile("Evidence","Screening")}</div></article>
- <div class="side"><article><h2>Which section works?</h2><p>Each candidate must clear every sampled condition. The shortlist includes designs within 2% of the lowest worst drag per metre.</p></article><article><h2>How confident can I be?</h2><p>Design and Verify repeat the calculation from different angles. A stable result can still miss a pressure limit. These runs cannot establish physical accuracy.</p></article></div>${airReference()}`;
+ $("result").innerHTML=`<article><h2>${p?esc(DATA.title)+" · point "+p.id:$("section").value==="naca"?"NACA "+esc($("naca").value):dat?"Loaded outline":"Load a file or use the Airfoil Lab section"}</h2>
+ <p>${p?"Reference outline with its flap already built in. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
+ ${p?foil(p.profile):'<div id="outline-preview" role="status"></div>'}</article>
+ <div class="side"><article><h2>Which section works?</h2><p>Each candidate must meet every sampled condition. The shortlist holds the designs within 2% of the lowest worst-case drag per metre.</p></article><article><h2>How sure is it?</h2><p>JXfoil at zero Mach number solves every case. Two or three starts repeat the calculation from different angles. A repeatable result can still miss a pressure limit, and it says nothing about physical accuracy.</p></article></div>${airReference()}`;
  updateOutline();
 }
 function inputs(){
@@ -187,6 +200,8 @@ function inputs(){
  for(const k of ["kind","section","mode","naca"])x[k]=$(k).value;
  return x;
 }
+function busy(on){$("fields").disabled=$("mode").disabled=on;$("submit").hidden=on;$("stop").hidden=!on;}
+function toTop(){for(const node of $$(".work,.page"))node.scrollTop=0;}
 $("settings").oninput=()=>{if(!running){options();reset();dirty();}};
 $("kind").onchange=()=>{
  const kind=$("kind").value;
@@ -217,14 +232,14 @@ $("settings").onsubmit=async e=>{
  e.preventDefault();if(running)return;
  if(active()){$("progress").textContent="Wait for the active solver run to finish.";return;}
  reset();clearTimeout(previewTimer);if($("outline-preview"))$("outline-preview").textContent="Solving the operating points…";
- const x=inputs();running=true;window.dispatchEvent(new Event("design-run-updated"));job=crypto.randomUUID();const launched=job;$("fields").disabled=true;$("stop").hidden=false;
- $("progress").textContent="Solving locally… First use may take a few minutes.";host.scrollTop=0;$("settings").scrollTop=$("settings").scrollHeight;
- let polling=false;const started=Date.now();timer=setInterval(async()=>{const id=job;if(polling){$("progress").textContent="Solving locally · "+Math.floor((Date.now()-started)/1000)+" s elapsed";return;} polling=true;try{const p=await request("progress",{id});if(id===job&&p.running)$("progress").textContent="Working · "+p.done+" geometry and operating checks started";}catch{}finally{polling=false;}},3500);
+ const x=inputs();running=true;window.dispatchEvent(new Event("design-run-updated"));job=crypto.randomUUID();const launched=job;busy(true);
+ $("progress").textContent="Solving… The first use may take a few minutes.";toTop();
+ let polling=false;const started=Date.now();timer=setInterval(async()=>{const id=job;if(polling){$("progress").textContent="Solving · "+Math.floor((Date.now()-started)/1000)+" s";return;} polling=true;try{const p=await request("progress",{id});if(id===job&&p.running)$("progress").textContent="Working · "+p.done+" geometry and operating checks started";}catch{}finally{polling=false;}},3500);
  try{
-  const data=await request("solve",{...x,id:job});if(launched!==job)return;study=data;idx=0;row=0;render();if(!$("design").hidden){host.scrollTop=0;$("settings").scrollTop=0;}
+  const data=await request("solve",{...x,id:job});if(launched!==job)return;study=data;idx=0;row=0;render();if(!$("design").hidden)toTop();
   $("progress").textContent="Complete · review excluded results before choosing.";
  }catch(err){if(launched===job)$("progress").textContent=err.message;}finally{
-  running=false;if(!study)updateOutline();window.dispatchEvent(new Event("design-run-updated"));job="";clearInterval(timer);$("fields").disabled=false;$("stop").hidden=true;
+  running=false;if(!study)updateOutline();window.dispatchEvent(new Event("design-run-updated"));job="";clearInterval(timer);busy(false);
  }
 };
 $("stop").onclick=async()=>{try{await request("cancel",{id:job});$("progress").textContent="Stopping after the current solve…";}catch(e){$("progress").textContent=e.message;}};
@@ -236,14 +251,14 @@ function render(){
  $("result").innerHTML=`<p>${esc(summary)} · ${x.chord} mm · trip ${x.trip} · ${esc(x.mode)}</p><p>Density ${x.rho} kg/m³ · Viscosity ${x.nu} mm²/s ${w?`· Ambient ${x.air} kPa · Vapour ${x.vapour} kPa`:""} · Minimum thickness ${x.minth}% and nose radius ${x.minrad}% of chord</p>
  <div class="banner ${pick?"":"warn"}"><b>${pick?pick+" shortlisted of "+d.candidates.length:"No candidate clears this study"}</b> · Worst case per metre across all samples. Treat differences up to 2% from the best eligible result as a tie.</div>
  <article><h2>Design choices</h2><p>Thickness and camber are factors relative to the source. The first row uses the requested baseline.</p>
- ${table(["Design","Thickness","Camber","Flap","Worst N/m",w?"Min. margin":"Starts","Decision"],d.candidates.map((q,i)=>tr([button("choice",i,i?"#"+(i+1):"Baseline"),fmt(q.thick,1)+"%",fmt(q.camber,1)+"%",fmt(q.flap,1)+"°",fmt(q.worst,2),w?fmt(q.clearance,4):q.rows.reduce((a,b)=>a+b.attempts.length,0),tag(q.group,q.eligible?"ok":"hold")],i===idx)))}
+ ${table(["Design","Thickness","Camber","Flap","Worst drag, N/m",w?"Min. margin":"Starts","Decision"],d.candidates.map((q,i)=>tr([button("choice",i,i?"#"+(i+1):"Baseline"),fmt(q.thick,1)+"%",fmt(q.camber,1)+"%",fmt(q.flap,1)+"°",fmt(q.worst,2),w?fmt(q.clearance,4):q.rows.reduce((a,b)=>a+b.attempts.length,0),tag(q.group,q.eligible?"ok":"hold")],i===idx)))}
  <p>${tag(c.quality,c.quality==="Indicative"?"":"hold")} &nbsp; ${esc(c.reason)}</p>
- <div class="bar"><h3>${idx?"Design "+(idx+1):"Baseline"} · nominal</h3><div class="actions">${g?button("export","dat","DAT")+button("export","step","STEP")+(c.smooth?button("export","nurbs.json",x.section.startsWith("p")?"Lab fit":"Lab curve"):""):""}</div></div>
+ <div class="bar"><h3>${idx?"Design "+(idx+1):"Baseline"} · nominal</h3><div class="actions">${g?button("export","dat","Save DAT")+button("export","step","Save STEP")+(c.smooth?button("export","nurbs.json",x.section.startsWith("p")?"Save fitted curve":"Save curve"):""):""}</div></div>
  ${foil(c.profile)}
  ${g?`<div class="actions">${button("apply","shape","Use in Airfoil Lab")}${r?.ok&&r.err===0?button("apply","flow","Copy shape + Reynolds + angle")+button("apply","match","Recheck in JXfoil"):""}</div><p>Transfers the nominal outline as unit-chord coordinates. Copying a point replaces the angle sweep. Recheck selects JXfoil with Mach zero, Ncrit 9 and both trips. Other transfers keep the existing solver. Check flow settings before running.</p>`:""}
- <p>Thickness ${fmt(g?.tc,2)}% · Nose radius ${fmt(g?.rad,3)}% chord · Build error ±${x.manufacture}% of thickness. ${c.smooth?(x.section.startsWith("p")?"STEP exports the original curve. Lab fit is an approximation for editing. Analyse it again before use.":"STEP exports the smooth curve. Lab curve exports its editable definition."):"STEP exports a segmented wire outline."}</p></article>
+ <p>Thickness ${fmt(g?.tc,2)}% · Nose radius ${fmt(g?.rad,3)}% chord · Build error ±${x.manufacture}% of thickness. ${c.smooth?(x.section.startsWith("p")?"STEP exports the original curve. The fitted curve is an approximation for editing. Analyse it again before use.":"STEP exports the smooth curve. Save curve exports its editable definition."):"STEP exports a segmented wire outline."}</p></article>
  ${c.rows.length?`<article><h2>Operating points</h2><p>Drag and margin use the least favourable successful start. Other numbers and curves show the first accepted solution.</p>
- ${table([w?"kn":"CL target","Build","Angle","CL","Drag N/m",w?"Margin":"Trip U / L","Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),w?fmt(v.margin,4):fmt(v.top,2)+" / "+fmt(v.bottom,2),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
+ ${table([w?"kn":"CL target","Build","Angle","CL","Drag, N/m",w?"Margin":"Transition, upper / lower","Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),w?fmt(v.margin,4):fmt(v.top,2)+" / "+fmt(v.bottom,2),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
  ${r?`<article><div class="bar"><h2>Selected condition</h2>${tag(r.evidence||r.quality)}</div>
  ${r.ok?`<div class="tiles">${tile("Drag CD",fmt(r.cd,5))}${tile("Moment Cm",fmt(r.cm,4))}${tile("Minimum Cp",fmt(r.cp,4))}${tile("Location",r.side+" "+pct(r.x))}</div>
  ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.margin,4):""}</p>`:esc(r.reason)}
@@ -275,7 +290,7 @@ $("csv").onclick=()=>{
 };
 function operatingRange(i=0){
  const a=DATA.points,p=a[i],f=p.fixed,m=p.matched;
- $("ac").innerHTML=`<div class="bar"><div><div class="eyebrow">02 &nbsp; / &nbsp; Hydrofoil demonstrator</div><h1>${esc(DATA.title)}</h1></div><div class="actions">${button("download","ac","Study data")}</div></div>
+ $("ac").innerHTML=`<div class="bar"><h1>${esc(DATA.title)}</h1><div class="actions">${button("download","ac","Study data")}</div></div>
  <div class="banner warn">Physical validation pending. The pressure screen uses a ±0.01 allowance and ±1% lift requirement. These thresholds are engineering choices. The two-phase checks remain unresolved.</div>
  <article><h2>Where does the pressure difference come from?</h2>
  <p>Compare the original flow calculation (W) with JXfoil at the same angle and again at the requested lift. A more negative pressure margin is less favourable.</p>
@@ -297,7 +312,7 @@ $("ac").onclick=e=>{
 };
 function trans(){
  const {pairs,tests}=DATA.aero;
- $("trans").innerHTML=`<div class="bar"><div><div class="eyebrow">03 &nbsp; / &nbsp; Transonic airfoils</div><h1>RAE 2822 · design range</h1></div>${button("download","trans","Evidence data")}</div>
+ $("trans").innerHTML=`<div class="bar"><h1>RAE 2822 · design range</h1>${button("download","trans","Evidence data")}</div>
  <p>Archived compressible flow solutions · stock and optimized sections · Re 6.5 million · fully turbulent. Select the operating points required for a comparison.</p>
  <article><div class="bar"><h2>Worst drag at matched lift</h2><div class="actions">${button("pick","all","All 14") + button("pick","lift","Mach 0.734") + button("pick","mach","CL 0.824") +button("pick","none","Clear")}</div></div>
  <div id="compare" class="banner"></div>
@@ -326,7 +341,7 @@ $("trans").onclick=e=>{
 };
 function evidenceView(){
  const e=DATA.evidence,box=$("evidence");
- box.innerHTML=`<div class="bar"><div><div class="eyebrow">Measured performance · 2D sections</div><h2>Solver evidence</h2></div>
+ box.innerHTML=`<div class="bar"><h1>Solver evidence</h1>
  <div class="actions"><label>Comparison<select id="topic"><option>Low-speed CFD</option><option>Water and cavitation</option><option>Transonic CFD</option><option>JXfoil and XFOIL</option></select></label>
  <button id="export-evidence">Download data</button></div></div><div id="reading"></div>`;
  if(!e){
@@ -352,17 +367,17 @@ function evidenceView(){
      if(!Number.isFinite(t.predicted)){pen=false;continue;}
      path+=(pen?"L":"M")+X(t.x)+","+Y(t.predicted);pen=true;
    }
-   const ticks=Array.from({length:6},(_,i)=>i/5);
+   const cp=ticks(top,bottom),along=ticks(0,zoom,5);
    const s=p.shock,shock=side==="upper"&&zoom===1&&s?.measured?.status==="resolved"?
-     `<rect x="${X(s.measured.left)}" y="25" width="${X(s.measured.right)-X(s.measured.left)}" height="208" fill="#edb370" opacity=".23"/>`:"";
+     `<rect x="${X(s.measured.left)}" y="25" width="${X(s.measured.right)-X(s.measured.left)}" height="208" fill="var(--warn)" opacity=".23"/>`:"";
    return `<svg class="plot" viewBox="0 0 706 282" role="img" aria-label="Measured and calculated pressure at ${esc(side)} surface taps. Suction increases upward.">
-   ${ticks.map(t=>`<line x1="65" y1="${Y(top+t*(bottom-top))}" x2="680" y2="${Y(top+t*(bottom-top))}" stroke="var(--line)"/>
-   <text x="54" text-anchor="end" y="${Y(top+t*(bottom-top))+4}">${fmt(top+t*(bottom-top),2)}</text>
-   <text x="${X(t*zoom)}" text-anchor="middle" y="252">${fmt(t*zoom,2)}</text>`).join("")}
+   ${cp.values.map(t=>`<line x1="65" y1="${at(Y(t))}" x2="680" y2="${at(Y(t))}" stroke="var(--line)"/>
+   <text x="56" text-anchor="end" y="${at(Y(t)+4)}">${fmt(t,cp.digits)}</text>`).join("")}
+   ${along.values.map(t=>`<text x="${at(X(t))}" text-anchor="middle" y="252">${fmt(t,along.digits)}</text>`).join("")}
    <text x="54" y="14" text-anchor="end">Cp</text><text x="373" y="275" text-anchor="middle">Position along chord · x/c</text>
-   ${shock}<path d="${path}" stroke="var(--accent)" stroke-width="2.4" fill="none"/>
-   ${rows.map(t=>`<circle cx="${X(t.x)}" cy="${Y(t.measured)}" r="3.5" stroke="#ad591f" stroke-width="1.8" fill="var(--paper)"><title>x/c ${fmt(t.x,4)} · Measured ${fmt(t.measured,4)} · Computed ${fmt(t.predicted,4)}</title></circle>`).join("")}</svg>
-   <div class="legend"><span>○ Measured taps</span><strong>━ Computed at taps</strong>${shock?"<span>Shaded band · measured shock bracket</span>":""}</div>`;
+   ${shock}<path d="${path}" stroke="var(--series-1)" stroke-width="2.4" fill="none"/>
+   ${rows.map(t=>`<circle cx="${X(t.x)}" cy="${Y(t.measured)}" r="3.5" stroke="var(--series-2)" stroke-width="1.8" fill="var(--surface)"><title>x/c ${fmt(t.x,4)} · Measured ${fmt(t.measured,4)} · Computed ${fmt(t.predicted,4)}</title></circle>`).join("")}</svg>
+   <div class="legend"><span><i class="key tap"></i>Measured</span><span><i class="key upper"></i>Computed at the taps</span>${shock?'<span><i class="key band"></i>Where the measured shock lies</span>':""}</div>`;
  }
  function curves(items){
    const choices=items.filter(t=>t.p);
@@ -375,7 +390,7 @@ function evidenceView(){
      const item=choices[+$("curve").value],p=item.p,s=p.shock,f=$("face"),a=p.all;
      f.hidden=!p.rows.some(t=>t.side==="lower");if(f.hidden)f.value="upper";
      $("plotted").innerHTML=`<div class="e-grid"><div>${plot(p,f.value,+$("zoom").value)}</div><aside>
-       <div class="eyebrow">All available faces · full chord</div><div class="tiles small">
+       <h3>All measured faces, full chord</h3><div class="tiles small">
        ${tile("Taps covered",a.count+" / "+a.total)}${tile("Mean |ΔCp|",fmt(a.mae,4))}${tile("Maximum |ΔCp|",fmt(a.worst,4))}${tile("Mean bias",num(a.bias,4))}
        ${tile("First 10% · mean |ΔCp|",fmt(p.nose.mae,4))}${tile("Upper peak ΔCp",num(p.peak?.error,4))}
        ${s?tile("Shock x/c",s.computed.status==="resolved"?fmt(s.computed.x,4):s.computed.status)+tile("Measured x/c",s.measured.status==="resolved"?fmt(s.measured.x,4):s.measured.status):""}</div>
@@ -389,7 +404,7 @@ function evidenceView(){
  function low(){
    const fresh=e.fresh,saved=e.saved;
    $("reading").innerHTML=note("NACA 0012 · Compare forces at 6 million Reynolds number and pressure at 2.88 million separately. The sharp trailing edge, transition and tunnel Mach number limit the comparison.")+
-     `<article><div class="bar"><h3>Lift and drag · earlier fine mesh</h3><label>Surface trip<select id="grit"><option>80 grit · primary</option><option>120 grit</option><option>180 grit</option></select></label></div>
+     `<article><div class="bar"><h3>Lift and drag · earlier fine mesh</h3><label class="inline-field"><span>Surface trip</span><select id="grit"><option>80 grit · primary</option><option>120 grit</option><option>180 grit</option></select></label></div>
      <div id="forces"></div><p><button id="sharpdat">Download sharp NACA 0012</button> Import this DAT file for a like-for-like sharp section. A standard four-digit section has a different trailing edge.</p><p>Ladson, NASA TM 4074 · tripped at Mach 0.15. PBCav ran incompressible and fully turbulent. Differences are calculated minus measured. Matched lift uses the rising branch only. Review |ΔCL| above 0.05 or drag errors over 10%.</p></article>
      <article>${summary("Matched pressure check · 10°","Gregory & O’Reilly · approximate digitization, upper surface only. No drag in this record.")}<p>${fresh.qualified?tag("Steady","ok"):tag("Diagnostic only","hold")} ${flags(fresh)}</p>${saved?`<p>Separate saved-field run · ${saved.qualified?tag("Steady","ok"):tag("Diagnostic only","hold")} ${flags(saved)}. Both runs share the original step budget.</p>`:""}<div id="curvebox"></div></article>
      <article>${summary("Coverage and exclusions","Angles between records remain untested. Earlier runs use a previous solver revision. Mesh failures and unfinished points contribute no accuracy credit.")}
@@ -446,11 +461,10 @@ function evidenceView(){
  low();
 }
 function tab(k){
- root.querySelector(".top>.actions").hidden=k==="evidence";
  if(k==="evidence"&&!$("evidence").children.length)evidenceView();
  for(const el of $$("main>section"))el.hidden=el.id!==k;
- for(const el of $$("nav button"))el.classList.toggle("selected",el.dataset.tab===k);
- if(k==="trans")compare();host.scrollTop=0;
+ for(const el of $$("nav button"))el.setAttribute("aria-selected",String(el.dataset.tab===k));
+ if(k==="trans")compare();toTop();
 }
 for(const el of $$("nav button"))el.onclick=()=>tab(el.dataset.tab);
 

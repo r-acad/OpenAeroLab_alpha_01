@@ -227,7 +227,7 @@
       scene=new BABYLON.Scene(engine);
       sceneTheme(scene);
       const home=si?physicalHome(meshMode?grids:data):{x:.5,y:0,radius:2.45};
-      camera=new BABYLON.ArcRotateCamera("orbit",-Math.PI/2,0.78,home.radius,new BABYLON.Vector3(home.x,0,home.y),scene);
+      camera=new BABYLON.ArcRotateCamera("orbit",-1.95,1.02,home.radius,new BABYLON.Vector3(home.x,0,home.y),scene);
       camera.lowerBetaLimit=0.08;
       camera.upperBetaLimit=Math.PI-0.08;
       camera.lowerRadiusLimit=Number.EPSILON;

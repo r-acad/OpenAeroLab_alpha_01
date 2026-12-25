@@ -59,7 +59,9 @@
     if(cadence!=null)$('display-every').value=String(cadence);
     for(const key of kinds)if(typeof options[key]==='boolean')$('output-'+key).checked=options[key];
     const folder=options.folder||saved?.output_directory||'';
-    $('output-profile').value='custom';$('output-folder').value=folder;
+    const saves=key=>!capabilities||!(saved?.backends?.length)||saved.backends.some(name=>capabilities[name]&&capabilities[name][key]!==false);   // a kind that the solver cannot write says nothing
+    const same=wanted=>kinds.every(key=>!saves(key)||$('output-'+key).checked===Boolean(wanted(key)));
+    $('output-profile').value=same(key=>defaults[key])?'standard':same(()=>true)?'all':same(key=>key==='csv_history')?'minimal':'custom';$('output-folder').value=folder;
     $('output-report').value=options.report?'html':'none'; $('output-charts').value=options.charts?(options.chart_format||'png'):'none';
     $('output-render').value=options.renders_3d?'png':'none'; $('output-quantity').value=options.surface_quantity||'cp'; $('output-camera').value=options.camera||'perspective';
     const size=`${options.image_width||1600}x${options.image_height||1000}`;
@@ -92,14 +94,17 @@
     const exports=job?.exports||job?.output_exports;
     host.dataset.available=String(Boolean(exports));
     const line=document.createElement('p');line.className='hint';
-    line.textContent=exports?`Exports: ${exports.status||'pending'}`:'Selected exports and Makie reports appear here after a run.';host.appendChild(line);
+    const words={completed:'',ready:'',partial:'',failed:'The files could not be written.',generating:'Writing the files…'};
+    line.textContent=exports?words[exports.status]??`Files: ${exports.status||'pending'}`:'The chosen files and reports appear here after a run.';if(line.textContent)host.appendChild(line);
     if(!exports)return;
-    if(exports.folder){const folder=document.createElement('p');folder.className='output-path';folder.textContent=exports.folder;host.appendChild(folder);}
+    if(exports.folder&&document.body.dataset.workbench!=='airfoil'){const folder=document.createElement('p');folder.className='output-path';folder.textContent=exports.folder;host.appendChild(folder);}
     const list=document.createElement('div');list.className='output-export-links';
     for(const file of exports.files||[]){const url=file.url||file.href;if(typeof url!=='string'||!url.startsWith('/api/'))continue;
       const link=document.createElement('a');link.href=url;link.textContent=file.name||file.label||url.split('/').at(-1);link.target='_blank';link.rel='noopener noreferrer';list.appendChild(link);}
-    host.appendChild(list);
-    for(const warning of exports.warnings||[]){const p=document.createElement('p');p.className='hint output-warning';p.textContent=String(warning);host.appendChild(p);}
+    if(list.children.length>6){
+      const group=document.createElement('details'),name=document.createElement('summary');name.textContent=`All ${list.children.length} exported files`;group.append(name,list);host.appendChild(group);
+    }else host.appendChild(list);
+    for(const warning of exports.warnings||[]){const p=document.createElement('p');p.className='hint';p.textContent=String(warning).replace(/^No (\w+) artifact was produced.*$/,(all,kind)=>labels[kind]?`${labels[kind]}: this solver did not write one.`:all);host.appendChild(p);}
     const requested=job.case?.display_every??job.request?.display_every??job.output_settings?.display_every_requested;
     const interval=job.display_interval||job.output_settings?.display_interval||(requested?{requested,effective:job.case?.effective_display_every??requested}:null);
     if(interval){const p=document.createElement('p');p.className='hint';p.textContent=typeof interval==='string'?interval:`Display interval: ${interval.effective??interval.requested} iterations.`;host.appendChild(p);}

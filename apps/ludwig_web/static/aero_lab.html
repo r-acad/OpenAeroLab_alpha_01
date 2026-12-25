@@ -4,265 +4,341 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Aero Lab | LUDWIG</title>
+  <title>Aero Lab · OpenAeroLab</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <link rel="stylesheet" href="/workbench-static/aero_lab.css">
+  <link rel="stylesheet" href="/common-static/workbench.css">
   <link rel="stylesheet" href="/static/styles/output_controls.css">
+  <link rel="stylesheet" href="/workbench-static/aero_lab.css">
   <script src="/common-static/palettes.js" defer></script>
   <script src="/static/vendor/babylon.js" defer></script>
   <script src="/workbench-static/vendor/babylonjs.loaders.min.js" defer></script>
-  <script src="/static/scripts/output_controls.js?v=20261111-aero-output-v1" defer></script>
-  <script src="/workbench-static/aero_request.js?v=20261114-steps-v1" defer></script>
+  <script src="/static/scripts/output_controls.js" defer></script>
+  <script src="/common-static/workbench.js" defer></script>
+  <script src="/workbench-static/aero_request.js" defer></script>
   <script src="/workbench-static/aero_mesh_inspector.js" defer></script>
   <script src="/workbench-static/aero_sections.js" defer></script>
-  <script src="/workbench-static/aero_layout.js?v=20261114-steps-v1" defer></script>
-  <script src="/workbench-static/aero_model_tools.js?v=20261106-linkpatch-v25" defer></script>
-  <script src="/workbench-static/aero_result_browser.js?v=20261106-linkpatch-v25" defer></script>
-  <script src="/workbench-static/aero_wall_surface.js?v=20261111-surface-picking-v1" defer></script>
-  <script src="/workbench-static/aero_reference.js?v=20261106-linkpatch-v25" defer></script>
-  <script src="/workbench-static/aero_lab.js?v=20261114-steps-v1" defer></script>
-  <script src="/workbench-static/aero_studies.js?v=20261114-steps-v1" defer></script>
-  <script src="/workbench-static/aero_results.js?v=20261106-linkpatch-v25" defer></script>
-  <script src="/workbench-static/aero_view_capture.js?v=20261114-steps-v1" defer></script>
-  <link rel="stylesheet" href="/common-static/workbench.css">
-  <script src="/common-static/workbench.js" defer></script>
+  <script src="/workbench-static/aero_layout.js" defer></script>
+  <script src="/workbench-static/aero_model_tools.js" defer></script>
+  <script src="/workbench-static/aero_result_browser.js" defer></script>
+  <script src="/workbench-static/aero_wall_surface.js" defer></script>
+  <script src="/workbench-static/aero_reference.js" defer></script>
+  <script src="/workbench-static/aero_lab.js" defer></script>
+  <script src="/workbench-static/aero_studies.js" defer></script>
+  <script src="/workbench-static/aero_results.js" defer></script>
+  <script src="/workbench-static/aero_view_capture.js" defer></script>
 </head>
 <body data-workbench="aero">
-  <a class="skip-link" href="#result-pane">Skip to results</a>
+  <a class="skip-link" href="#panel-scene">Skip to the 3D view</a>
   <div class="app-shell">
-    <header class="masthead">
-      <a class="brand-mark" href="/" aria-label="Return to Ludwig workbenches" title="Ludwig workbenches"><span aria-hidden="true"></span></a>
-      <div class="brand-copy"><h1>Aero Lab</h1><span>3D flow analysis</span></div>
-      <div class="header-meta">
-        <div class="header-notices" aria-label="Information and messages"><button id="solver-progress-open" type="button" class="header-button" aria-controls="solver-progress-overlay" aria-expanded="false" hidden>Solver log</button><button id="mesh-visibility" type="button" class="header-button" aria-pressed="true" title="Hide or show the mesh without changing the model or case">Hide mesh</button><button id="mesh-notice-open" type="button" class="header-button" title="Inspect mesh dimensions, levels, wall coverage and geometry checks" aria-controls="mesh-notice" aria-expanded="false" hidden>Mesh details</button><button id="viewer-message-open" type="button" class="header-button" aria-controls="viewer-message" aria-expanded="false" hidden>Messages</button><button id="viewer-info" type="button" class="header-button info-button" aria-label="3D view information" title="3D view information" aria-controls="viewer-info-panel" aria-expanded="false">i</button></div>
-        <span id="connection" class="connection" role="status">Connecting</span>
-        <label class="header-control">Theme <select id="theme-mode" aria-label="Color theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <header class="app-header">
+      <a class="brand" href="/" title="Start page"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#2470c2"/><path d="M7 35c15-10 32-10 50-3-19 3-35 7-50 3Z" fill="#fff"/></svg>OpenAeroLab</a>
+      <nav class="app-nav" aria-label="Workspaces">
+        <a href="/airfoil-lab">Airfoil Lab</a>
+        <a href="/airfoil-lab#design">Design search</a>
+        <a href="/aero-lab" aria-current="page">Aero Lab</a>
+        <a href="/solvers">Solver guide</a>
+      </nav>
+      <div class="header-tools">
+        <span id="connection" class="status-pill" role="status">Connecting…</span>
+        <div class="study-block"><input id="study-name" type="text" maxlength="160" value="Aero study" aria-label="Study name" title="Study name. Click to change it."><span id="study-status" role="status" aria-live="polite">Not saved</span></div>
+        <div class="button-group" role="group" aria-label="Study">
+          <button id="study-new" type="button" title="Start again with an empty set-up">New</button>
+          <button id="study-open" type="button" title="Open a saved study or a run">Open…</button>
+          <button id="study-save" type="button" title="Save the set-up, the model and the links to its results">Save</button>
+          <button id="study-save-as" type="button" title="Save the study under another name or folder">Save as…</button>
+        </div>
+        <input id="study-file" type="file" accept=".ludwig-study,application/json" hidden>
+        <input id="study-folder" type="hidden" value=""><input id="study-filename" type="hidden" value="">
       </div>
     </header>
 
-    <nav class="menu-bar panel workflow-bar" aria-label="Aero Lab workflow">
-      <button id="step-model" type="button" class="workflow-tab workflow-step" data-parameter-target="model"><span class="step-number">1</span> Model</button>
-      <button id="step-domain" type="button" class="workflow-tab workflow-step" data-parameter-target="domain"><span class="step-number">2</span> Domain</button>
-      <button id="step-flow" type="button" class="workflow-tab workflow-step" data-parameter-target="flow"><span class="step-number">3</span> Flow</button>
-      <button id="step-mesh" type="button" class="workflow-tab workflow-step" data-parameter-target="mesh"><span class="step-number">4</span> Mesh</button>
-      <button id="step-run" type="button" class="workflow-tab workflow-step" data-parameter-target="run"><span class="step-number">5</span> Run and outputs</button>
-      <button id="step-results" type="button" class="workflow-tab workflow-step" data-parameter-target="results" title="Open a saved study or read saved result files"><span class="step-number">6</span> Results</button>
-      <span class="workflow-separator" aria-hidden="true"></span>
-      <button id="step-study" type="button" class="workflow-tab workflow-secondary" data-parameter-target="study">Study</button>
-      <button id="step-display" type="button" class="workflow-tab workflow-secondary" data-parameter-target="display">Display</button>
-      <button id="step-help" type="button" class="workflow-tab workflow-secondary" data-parameter-target="help">Help</button>
-    </nav>
+    <main class="workspace">
+      <aside class="setup-column" aria-label="Analysis set-up">
+        <div class="solver-choice">
+          <label class="field"><span>Solver</span><select id="solver" title="The solver decides which settings exist"><option value="main_d3q27" selected>GPU lattice Boltzmann · D3Q27 cumulant</option><option value="main_d3q39">GPU lattice Boltzmann · D3Q39 entropic, compressible</option><option value="pond_thermal">GPU thermal kinetic finite volume (experimental)</option><option value="q19_octree">CPU octree lattice Boltzmann · D3Q19 (development)</option></select></label>
+          <p id="solver-note" class="hint clamped">Low-speed flow, Mach at most 0.6. Cartesian AMR mesh with 1 to 7 levels. Needs an NVIDIA GPU.</p>
+        </div>
 
-    <main class="layout">
-      <aside class="setup panel" aria-label="Aero Lab setup">
-        <div class="solver-choice"><label class="field"><span>Solver</span><select id="solver" title="The solver decides which settings exist. Every step shows only what the selected solver uses."><option value="main_d3q27" selected>GPU lattice Boltzmann · D3Q27 cumulant</option><option value="main_d3q39">GPU lattice Boltzmann · D3Q39 entropic, compressible</option><option value="pond_thermal">GPU thermal kinetic finite volume (experimental)</option><option value="q19_octree">CPU octree lattice Boltzmann · D3Q19 (development)</option></select></label><p id="solver-note" class="hint" role="note">Low-speed flow, Mach at most 0.6. Cartesian AMR mesh with 1 to 7 levels. Needs an NVIDIA GPU.</p></div>
-        <div class="setup-title"><span id="parameter-step" class="eyebrow">Step 1</span><strong id="parameter-title">Model</strong></div>
         <div class="setup-groups">
-<section id="parameters-model" class="parameter-panel" data-parameter-panel="model" aria-label="Model"><h2 class="parameter-heading">Model</h2><div class="group-body">
-        <label class="field"><span>Model file</span><input id="model-file" type="file" accept=".stl,.obj,.glb,model/stl,model/obj,model/gltf-binary"><small>STL, OBJ or GLB. Dimensions are metres after scaling.</small></label>
-        <p id="model-state" class="inline-status" role="status">Choose a model to begin, or open a saved study under Study.</p>
-        <button id="review-case-link" type="button" class="secondary-button">Review setup →</button>
-        <h3 class="parameter-subtitle">Scale, rotate and place</h3><div class="three-fields"><label class="field"><span>Scale X</span><input id="scale-x" type="number" min="0.00001" max="100000" step="any" value="1"></label><label class="field"><span>Y</span><input id="scale-y" type="number" min="0.00001" max="100000" step="any" value="1"></label><label class="field"><span>Z</span><input id="scale-z" type="number" min="0.00001" max="100000" step="any" value="1"></label></div>
-        <div class="three-fields"><label class="field"><span>Rotate X °</span><input id="rotate-x" type="number" min="-360" max="360" step="any" value="0"></label><label class="field"><span>Y °</span><input id="rotate-y" type="number" min="-360" max="360" step="any" value="0"></label><label class="field"><span>Z °</span><input id="rotate-z" type="number" min="-360" max="360" step="any" value="0"></label></div>
-        <div class="three-fields"><label class="field"><span>Offset X, m</span><input id="move-x" type="number" min="-10000" max="10000" step="any" value="0"></label><label class="field"><span>Y, m</span><input id="move-y" type="number" min="-10000" max="10000" step="any" value="0"></label><label class="field"><span>Z, m</span><input id="move-z" type="number" min="-10000" max="10000" step="any" value="0"></label></div>
-        <p class="hint">Model X: flow · Y: lateral · Z: up. Rotation is about the model centre.</p>
-        <input id="model-widget" type="hidden" value="none">
-        <fieldset class="radio-choice-group"><legend>Drag in the 3D view</legend><div class="radio-options"><label><input id="model-widget-none" name="model-widget-mode" type="radio" value="none" checked> Off</label><label><input id="model-widget-move" name="model-widget-mode" type="radio" value="move"> Move</label><label><input id="model-widget-rotate" name="model-widget-mode" type="radio" value="rotate"> Rotate</label></div><p class="hint">Move and Rotate show coloured axes or rings on the model; the numbers above follow.</p></fieldset>
-        <button id="reset-transform" type="button" class="text-button">Reset scale, rotation and offset</button>
-        <label class="field"><span>Surface handling</span><select id="geometry-handling"><option value="closed_solid">Closed solid · check orientation</option><option value="two_sided_open">Two-sided / intentionally open surface</option></select><small>Two-sided accepts an open or ambiguously oriented surface. Open geometry can change the simulated flow.</small></label>
-        <details id="advanced-model" class="setup-subgroup advanced-group"><summary>Advanced</summary><div class="advanced-body">
-          <label class="field"><span>Maximum surface triangle edge, mm</span><input id="surface-triangle-max-edge-mm" type="number" min="0.1" max="100000" step="any" value="50" title="The solver surface is subdivided to this maximum edge length after model scaling. This refines the sampling of surface fields; the cell size under Mesh controls fluid resolution."><small>Default 50 mm. Applied when the mesh is created. Smaller triangles sample surface fields more closely; they do not add fluid cells.</small></label>
-        </div></details>
-        </div></section>
-<section id="parameters-domain" class="parameter-panel" data-parameter-panel="domain" aria-label="Fluid domain" hidden><h2 class="parameter-heading">Domain</h2><div class="group-body">
-              <label class="field"><span>Boundary condition</span><select id="boundary"><option value="free_air">Free air</option><option value="ground">Ground</option><option value="symmetry">Symmetry plane</option></select></label>
+          <details class="setup-section" id="parameters-model" data-parameter-panel="model" open>
+            <summary><span class="section-title">Model</span><span class="section-summary" id="summary-model"></span></summary>
+            <div class="section-body">
+              <label class="field"><span>Geometry file</span><input id="model-file" type="file" accept=".stl,.obj,.glb,model/stl,model/obj,model/gltf-binary"></label>
+              <p id="model-state" class="hint" role="status">Choose an STL, OBJ or GLB file, or open a study. Dimensions are metres after scaling.</p>
+              <div class="axis-grid" role="group" aria-label="Size and placement">
+                <span></span><b>X</b><b>Y</b><b>Z</b>
+                <span>Scale</span><input id="scale-x" aria-label="Scale X" type="number" min="0.00001" max="100000" step="any" value="1"><input id="scale-y" aria-label="Scale Y" type="number" min="0.00001" max="100000" step="any" value="1"><input id="scale-z" aria-label="Scale Z" type="number" min="0.00001" max="100000" step="any" value="1">
+                <span>Rotate, °</span><input id="rotate-x" aria-label="Rotate X, degrees" type="number" min="-360" max="360" step="any" value="0"><input id="rotate-y" aria-label="Rotate Y, degrees" type="number" min="-360" max="360" step="any" value="0"><input id="rotate-z" aria-label="Rotate Z, degrees" type="number" min="-360" max="360" step="any" value="0">
+                <span>Offset, m</span><input id="move-x" aria-label="Offset X, m" type="number" min="-10000" max="10000" step="any" value="0"><input id="move-y" aria-label="Offset Y, m" type="number" min="-10000" max="10000" step="any" value="0"><input id="move-z" aria-label="Offset Z, m" type="number" min="-10000" max="10000" step="any" value="0">
+              </div>
+              <p class="hint">X follows the flow, Y is lateral, Z is up. Rotation is about the model centre.</p>
+              <div class="split-line"><input id="model-widget" type="hidden" value="none">
+                <fieldset class="segmented" aria-label="Drag the model in the 3D view"><label><input id="model-widget-none" name="model-widget-mode" type="radio" value="none" checked><span>View</span></label><label><input id="model-widget-move" name="model-widget-mode" type="radio" value="move"><span>Move</span></label><label><input id="model-widget-rotate" name="model-widget-mode" type="radio" value="rotate"><span>Rotate</span></label></fieldset>
+                <button id="reset-transform" type="button" class="text-button" title="Scale 1, no rotation, no offset">Reset placement</button></div>
+              <details id="advanced-model" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
+                <label class="field"><span>Surface handling</span><select id="geometry-handling"><option value="closed_solid">Closed solid, orientation checked</option><option value="two_sided_open">Open or two-sided surface</option></select><small>Two-sided accepts an open or ambiguously oriented surface. An open model can change the simulated flow.</small></label>
+                <label class="field" id="surface-subdivision"><span>Largest surface triangle edge, mm</span><input id="surface-triangle-max-edge-mm" type="number" min="0.1" max="100000" step="any" value="50" title="The solver surface is subdivided to this edge length after scaling. This refines the sampling of surface fields; the cell size under Mesh sets the flow resolution."><small>Applied when the mesh is created. Smaller triangles sample surface fields more closely; they add no fluid cells.</small></label>
+              </div></details>
+            </div>
+          </details>
+
+          <details class="setup-section" id="parameters-flow" data-parameter-panel="flow" open>
+            <summary><span class="section-title">Flow</span><span class="section-summary" id="summary-flow"></span></summary>
+            <div class="section-body">
+              <fieldset id="thermal-flow-controls" class="stacked" hidden><div class="two-fields"><label class="field"><span>Mach number</span><input id="flow-mach" type="number" min="0.05" max="1.5" step="0.01" value="0.8" title="Accepted range 0.05 to 1.5. The range is not a validated range."></label><label class="field"><span>Temperature, K</span><input id="flow-temperature" type="number" min="100" max="2000" step="any" value="288.15" title="Static temperature of the free stream. Ideal air: gamma 1.4, gas constant 287.05 J/(kg K)."></label></div><label class="field"><span>Walls</span><select id="flow-wall-model" title="Slip walls give an inviscid calculation: no skin friction, no stall. No-slip walls use molecular viscosity without a turbulence model."><option value="slip">Inviscid, slip</option><option value="noslip">Laminar, no slip</option></select></label><p id="thermal-flow-summary" class="hint" role="status"></p></fieldset>
+              <div class="two-fields">
+                <label class="field"><span>Angle of attack, °</span><input id="flow-alpha" type="number" min="-85" max="85" step="any" value="0" title="Positive nose up. The model is rotated relative to the +X inlet."></label>
+                <label class="field"><span>Sideslip, °</span><input id="flow-beta" type="number" min="-85" max="85" step="any" value="0" title="Positive wind from the right. A symmetry plane requires no sideslip."></label>
+                <label class="field"><span>Speed, m/s</span><input id="velocity" type="number" min="0.01" max="1000" step="any" value="10"></label>
+                <label class="field"><span>Sound speed, m/s</span><input id="sound-speed" type="number" min="1" max="100000" step="any" value="343"></label>
+                <label class="field"><span>Density, kg/m³</span><input id="density" type="number" min="0.01" max="10000" step="any" value="1.225"></label>
+                <label class="field"><span>Kinematic viscosity, m²/s</span><input id="viscosity" type="number" min="0.0000000001" max="1" step="any" value="0.000015"></label>
+              </div>
+              <section class="sub-section"><h3>Reference values for the coefficients</h3>
+                <label class="field"><span>Full wing area, m²</span><input id="reference-area" type="number" min="0.000001" step="any" placeholder="Needed for CL and CD" title="Enter the area of the full aircraft. With a symmetry plane half of it is used for the half-domain loads."></label>
+                <div class="two-fields"><label class="field"><span>Chord, m</span><input id="reference-chord" type="number" min="0.000001" step="any" placeholder="Mean chord"></label><label class="field"><span>Span, m</span><input id="reference-span" type="number" min="0.000001" step="any" placeholder="Optional" title="Used for roll and yaw; without it the chord is used"></label></div>
+                <div class="axis-grid" role="group" aria-label="Moment reference point"><span></span><b>X</b><b>Y</b><b>Z</b><span>Moments about, m</span><input id="reference-x" aria-label="Moment reference point X, m" type="number" step="any" value="0"><input id="reference-y" aria-label="Moment reference point Y, m" type="number" step="any" value="0"><input id="reference-z" aria-label="Moment reference point Z, m" type="number" step="any" value="0"></div>
+                <p class="hint">Measured from the model centre after placement: X aft, Y right, Z up.</p>
+                <p id="coefficient-note" class="hint" role="status"></p>
+              </section>
+              <details id="advanced-flow" class="advanced-group" hidden><summary>Advanced</summary><div class="advanced-body">
+                <label class="field"><span>CFL number</span><input id="flow-cfl" type="number" min="0.01" max="0.4" step="0.01" value="0.25" title="Largest Courant number of the explicit time step. Smaller values add stability margin and run time."></label>
+              </div></details>
+            </div>
+          </details>
+
+          <details class="setup-section" id="parameters-domain" data-parameter-panel="domain">
+            <summary><span class="section-title">Domain</span><span class="section-summary" id="summary-domain"></span></summary>
+            <div class="section-body">
+              <label class="field"><span>Surroundings</span><select id="boundary"><option value="free_air">Free air</option><option value="ground">Ground</option><option value="symmetry">Symmetry plane</option></select></label>
               <input id="symmetry-placement" type="hidden" value="none"><input id="symmetry-placement-offset-y" type="hidden" value="0">
-              <fieldset id="symmetry-placement-controls" class="radio-choice-group" hidden><legend>Model placement at the symmetry plane</legend><div class="radio-options radio-options-stacked"><label><input id="symmetry-placement-none" name="symmetry-placement" type="radio" value="none" checked> Leave the model where it is</label><label><input id="symmetry-placement-center" name="symmetry-placement" type="radio" value="center"> Centre a full model on the plane</label><label><input id="symmetry-placement-wall" name="symmetry-placement" type="radio" value="wall"> Put a half model against the plane</label></div><p id="symmetry-alignment-status" class="hint" role="status">Keep the current Y position, centre a full model on Y = 0, or bring a prepared half model's minimum Y edge to the plane. Only the positive-Y domain is solved.</p></fieldset>
-              <div class="two-fields"><label class="field"><span>Upstream, m</span><input id="upstream" type="number" min="0.02" max="10000" step="any" value="2"></label><label class="field"><span>Downstream, m</span><input id="downstream" type="number" min="0.02" max="10000" step="any" value="3"></label></div>
-              <div class="two-fields"><label class="field"><span>Lateral clearance, m</span><input id="lateral" type="number" min="0.02" max="10000" step="any" value="2"></label><label class="field"><span>Vertical clearance, m</span><input id="height" type="number" min="0.02" max="10000" step="any" value="2"></label></div>
-              <p id="boundary-note" class="hint">The viewer shows the boundary faces and the resolved domain after meshing.</p>
-              <details id="advanced-domain" class="setup-subgroup advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <label class="field"><span>Domain sizing</span><select id="domain-sizing" title="How the domain dimensions follow from the clearances"><option value="minimum">Minimum clearances</option><option value="fixed">Fixed closed section</option><option value="proportions">Domain proportions</option></select><small id="domain-sizing-note">Minimum clearances may expand to retain the mesh levels. Ground and symmetry planes stay anchored; snapping to the mesh is reported.</small></label>
-              <fieldset id="domain-proportions-controls" class="domain-proportions-controls" hidden><legend>Domain proportions · X:Y:Z</legend><div class="three-fields"><label class="field"><span>X</span><input id="domain-ratio-x" type="number" min="0.000001" step="any" value="1"></label><label class="field"><span id="domain-ratio-y-label">Y</span><input id="domain-ratio-y" type="number" min="0.000001" step="any" value="1"></label><label class="field"><span>Z</span><input id="domain-ratio-z" type="number" min="0.000001" step="any" value="1"></label></div><p id="domain-ratio-note" class="hint">Target proportions respect minimum clearances and requested mesh levels; snapping to the mesh is reported.</p></fieldset>
-              <label class="field"><span>X domain offset, m</span><input id="domain-x-offset" type="number" min="-10000" max="10000" step="any" value="0" title="Positive shifts the domain downstream relative to the model; negative shifts it upstream. The model is not moved."><small>Positive: more wake space downstream. Minimum-clearance sizing grows the domain if needed; a fixed section keeps its size.</small></label>
-              </div></details>
-            </div></section>
-<section id="parameters-flow" class="parameter-panel" data-parameter-panel="flow" aria-label="Flow" hidden><h2 class="parameter-heading">Flow</h2><div class="group-body">
-              <fieldset id="thermal-flow-controls" hidden><legend>Thermal free stream</legend><div class="two-fields"><label class="field"><span>Freestream Mach</span><input id="flow-mach" type="number" min="0.05" max="1.5" step="0.01" value="0.8" title="Admitted range 0.05 to 1.5. The range is not a validated range."></label><label class="field"><span>Temperature, K</span><input id="flow-temperature" type="number" min="100" max="2000" step="any" value="288.15" title="Freestream static temperature. Ideal air: gamma 1.4, gas constant 287.05 J/(kg K)."></label></div><label class="field"><span>Walls</span><select id="flow-wall-model" title="Slip walls give an inviscid calculation: no skin friction, no stall. No-slip walls use molecular viscosity without a turbulence model."><option value="slip">Inviscid · slip</option><option value="noslip">Laminar · no slip</option></select></label><p id="thermal-flow-summary" class="hint" role="status"></p></fieldset>
-              <div class="two-fields"><label class="field"><span>Angle of attack α, °</span><input id="flow-alpha" type="number" min="-85" max="85" step="any" value="0" title="Positive nose up. The model is rotated relative to the +X inlet."></label><label class="field"><span>Sideslip β, °</span><input id="flow-beta" type="number" min="-85" max="85" step="any" value="0" title="Positive wind from the right. A symmetry plane requires β = 0."></label></div>
-              <div class="two-fields"><label class="field"><span>Speed, m/s</span><input id="velocity" type="number" min="0.01" max="1000" step="any" value="10"></label><label class="field"><span>Sound speed, m/s</span><input id="sound-speed" type="number" min="1" max="100000" step="any" value="343"></label></div>
-              <div class="two-fields"><label class="field"><span>Density, kg/m³</span><input id="density" type="number" min="0.01" max="10000" step="any" value="1.225"></label><label class="field"><span>Kinematic ν, m²/s</span><input id="viscosity" type="number" min="0.0000000001" max="1" step="any" value="0.000015"></label></div>
-              <h3 class="parameter-subtitle">Reference dimensions</h3>
-              <label class="field"><span>Total wing reference area, m²</span><input id="reference-area" type="number" min="0.000001" step="any" placeholder="Enter total wing area"><small>Enter the full aircraft area. With a symmetry plane half of it is used for the half-domain loads.</small></label>
-              <div class="two-fields"><label class="field"><span>Reference chord, m</span><input id="reference-chord" type="number" min="0.000001" step="any" placeholder="Mean aerodynamic chord"></label><label class="field"><span>Reference span, m</span><input id="reference-span" type="number" min="0.000001" step="any" placeholder="Optional"></label></div>
-              <p class="hint">Area and chord give the coefficients under Results. The span is used for roll and yaw; without it the chord is used.</p>
-              <h3 class="parameter-subtitle">Moment reference point, m</h3>
-              <div class="three-fields"><label class="field"><span>X</span><input id="reference-x" type="number" step="any" value="0"></label><label class="field"><span>Y</span><input id="reference-y" type="number" step="any" value="0"></label><label class="field"><span>Z</span><input id="reference-z" type="number" step="any" value="0"></label></div>
-              <p class="hint">Model axes: X aft, Y right, Z up, from the model centre after placement, before α and β. A symmetry plane requires Y = 0.</p>
-              <details id="advanced-flow" class="setup-subgroup advanced-group" hidden><summary>Advanced</summary><div class="advanced-body">
-              <label class="field"><span>CFL number</span><input id="flow-cfl" type="number" min="0.01" max="0.4" step="0.01" value="0.25" title="Largest Courant number of the explicit finite-volume time step. Smaller values add stability margin and run time."></label>
-              </div></details>
-            </div></section>
-<section id="parameters-mesh" class="parameter-panel" data-parameter-panel="mesh" aria-label="Mesh" hidden><h2 class="parameter-heading">Mesh</h2><div class="group-body">
-              <div class="two-fields"><label class="field"><span>Surface cell size, m</span><input id="surface-dx" type="number" min="0.00001" max="100" step="any" value="0.02"></label><label class="field"><span>Mesh levels</span><select id="levels"><option value="1">1 · uniform</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" disabled>8</option><option value="9" disabled>9</option><option value="10" disabled>10</option></select></label></div>
-              <div id="gpu-mesh-controls">
-                <label class="field"><span>Cell size from</span><select id="mesh-sizing"><option value="manual">The surface cell size above</option><option value="vram">A GPU memory target</option></select></label>
-                <label class="field"><span>GPU memory target, % of free VRAM</span><input id="target-vram" type="number" min="1" max="100" step="1" value="80"><small id="target-vram-resolved">The run must fit this share of the VRAM free now. With a memory target the mesher chooses the cell size.</small></label>
+              <fieldset id="symmetry-placement-controls" class="choice-list" hidden><legend>Model at the symmetry plane</legend><label class="check-field"><input id="symmetry-placement-none" name="symmetry-placement" type="radio" value="none" checked> Leave the model where it is</label><label class="check-field"><input id="symmetry-placement-center" name="symmetry-placement" type="radio" value="center"> Centre a full model on the plane</label><label class="check-field"><input id="symmetry-placement-wall" name="symmetry-placement" type="radio" value="wall"> Put a half model against the plane</label></fieldset>
+              <div class="two-fields">
+                <label class="field"><span>Upstream, m</span><input id="upstream" type="number" min="0.02" max="10000" step="any" value="2"></label>
+                <label class="field"><span>Downstream, m</span><input id="downstream" type="number" min="0.02" max="10000" step="any" value="3"></label>
+                <label class="field"><span>Lateral clearance, m</span><input id="lateral" type="number" min="0.02" max="10000" step="any" value="2"></label>
+                <label class="field"><span>Vertical clearance, m</span><input id="height" type="number" min="0.02" max="10000" step="any" value="2"></label>
               </div>
-              <fieldset id="octree-controls" hidden><legend>CPU octree</legend>
-                <div class="two-fields"><label class="field"><span>Finest band, cells</span><input id="octree-band-fine" type="number" min="3" max="64" step="1" value="8" title="Finest-level cells kept around the surface; the coarser levels add their own bands"></label><label class="field"><span>Coarser bands, cells</span><input id="octree-band" type="number" min="3" max="64" step="1" value="6" title="Cells of each coarser level beyond the next finer level"></label></div>
-                <div class="two-fields"><label class="field"><span>Wake length, body lengths</span><input id="octree-wake" type="number" min="0" max="20" step="any" value="1" title="Refined box downstream of the body, in units of its streamwise extent; 0 disables it"></label><label class="field"><span>Wake level below finest</span><input id="octree-wake-offset" type="number" min="0" max="4" step="1" value="1" title="The wake box is refined to the finest level minus this number"></label></div>
-                <label class="check-field"><input id="octree-seal-cavities" type="checkbox" title="Exclude cells that ray parity classifies inside the body even when small openings let the flood fill in. For external flow around a leaky model. Not for intended interior flow; the geometry is not repaired."> Exclude interior cells (external flow around a leaky model)</label>
+              <p id="boundary-note" class="hint">The view shows the boundary faces and the resolved domain after meshing.</p>
+              <details id="advanced-domain" class="advanced-group"><summary>Advanced</summary><div class="advanced-body">
+                <label class="field"><span>Domain sizing</span><select id="domain-sizing" title="How the domain dimensions follow from the clearances"><option value="minimum">Minimum clearances</option><option value="fixed">Fixed closed section</option><option value="proportions">Domain proportions</option></select><small id="domain-sizing-note"></small></label>
+                <fieldset id="domain-proportions-controls" class="stacked" hidden><legend>Proportions X : Y : Z</legend><div class="three-fields"><label class="field"><span>X</span><input id="domain-ratio-x" type="number" min="0.000001" step="any" value="1"></label><label class="field"><span id="domain-ratio-y-label">Y</span><input id="domain-ratio-y" type="number" min="0.000001" step="any" value="1"></label><label class="field"><span>Z</span><input id="domain-ratio-z" type="number" min="0.000001" step="any" value="1"></label></div><p id="domain-ratio-note" class="hint"></p></fieldset>
+                <label class="field"><span>Domain offset in X, m</span><input id="domain-x-offset" type="number" min="-10000" max="10000" step="any" value="0" title="Positive shifts the domain downstream relative to the model; negative shifts it upstream. The model is not moved."><small>Positive gives more room for the wake. With minimum clearances the domain grows if needed; a fixed section keeps its size.</small></label>
+              </div></details>
+            </div>
+          </details>
+
+          <details class="setup-section" id="parameters-mesh" data-parameter-panel="mesh">
+            <summary><span class="section-title">Mesh</span><span class="section-summary" id="summary-mesh"></span></summary>
+            <div class="section-body">
+              <div class="two-fields"><label class="field"><span>Surface cell size, m</span><input id="surface-dx" type="number" min="0.00001" max="100" step="any" value="0.02"></label><label class="field"><span>Mesh levels</span><select id="levels"><option value="1">1 (uniform)</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8" disabled>8</option><option value="9" disabled>9</option><option value="10" disabled>10</option></select></label></div>
+              <div id="gpu-mesh-controls" class="stacked">
+                <label class="field"><span>Cell size from</span><select id="mesh-sizing"><option value="manual">The value above</option><option value="vram">The GPU memory limit below</option></select></label>
+                <label class="field"><span>GPU memory limit, % of what is free</span><input id="target-vram" type="number" min="1" max="100" step="1" value="80"><small id="target-vram-resolved">The run must fit this share of the memory that is free now.</small></label>
+              </div>
+              <fieldset id="octree-controls" class="stacked" hidden>
+                <div class="two-fields"><label class="field"><span>Finest band, cells</span><input id="octree-band-fine" type="number" min="3" max="64" step="1" value="8" title="Finest-level cells kept around the surface; the coarser levels add their own bands"></label><label class="field"><span>Coarser bands, cells</span><input id="octree-band" type="number" min="3" max="64" step="1" value="6" title="Cells of each coarser level beyond the next finer level"></label>
+                <label class="field"><span>Wake length, body lengths</span><input id="octree-wake" type="number" min="0" max="20" step="any" value="1" title="Refined box downstream of the body, in units of its streamwise extent; 0 disables it"></label><label class="field"><span>Wake level below finest</span><input id="octree-wake-offset" type="number" min="0" max="4" step="1" value="1" title="The wake box is refined to the finest level minus this number"></label></div>
+                <label class="field"><span>CPU threads, 0 for one per core</span><input id="octree-threads" type="number" min="0" max="256" step="1" value="0"></label>
+                <label class="check-field"><input id="octree-seal-cavities" type="checkbox" title="Exclude cells that ray parity classifies inside the body even when small openings let the flood fill in. For external flow around a leaky model. Not for intended interior flow; the geometry is not repaired."> Leave out interior cells of a leaky model</label>
                 <label class="check-field"><input id="octree-wall-function" type="checkbox" title="An equilibrium wall function for wall cells too coarse to resolve the viscous sublayer. Experimental: in a turbulent channel at friction Reynolds number 2000 it gave a bulk velocity 23 % below the reference, against 12 % below with no-slip walls. Off (default): no-slip walls."> Wall function (experimental, not validated)</label>
-                <label class="field"><span>CPU threads (0 = one per core)</span><input id="octree-threads" type="number" min="0" max="256" step="1" value="0"></label>
-                <p class="hint">The bands set the refinement around the model. The solver uses system RAM; the estimate appears after the mesh is created.</p>
+                <p class="hint">This solver uses the computer's memory, not the GPU. The estimate appears after the mesh is created.</p>
               </fieldset>
-              <details id="advanced-mesh" class="setup-subgroup advanced-group" hidden><summary>Advanced</summary><div class="advanced-body">
-                <div class="two-fields"><label class="field"><span>Inlet lattice speed</span><input id="octree-u-lattice" type="number" min="0.00001" max="0.12" step="0.005" value="0.08" title="Sets the time step at the chosen physical speed: a smaller value gives a smaller time step. The speed in m/s is unchanged."></label><label class="field"><span>Hybrid collision number</span><input id="octree-hrr-sigma" type="number" min="0.5" max="1" step="0.01" value="0.98" title="Share of the stress taken from the populations in the hybrid regularised collision; the rest comes from velocity gradients, which keeps under-resolved high-Reynolds flow stable. 1 means no hybrid part."></label></div>
-                <div class="two-fields"><label class="field"><span>Checkpoints kept</span><input id="octree-checkpoint-keep" type="number" min="1" max="10" step="1" value="2" title="A checkpoint is written every 30 minutes. One more file is needed while the next is written."></label><label class="field"><span>Samples per saved plane, at most</span><input id="octree-plane-samples" type="number" min="10000" max="16000000" step="10000" value="4000000" title="Limits the sampling and file size of each recorded plane. Fluid cells and the solution are unchanged."></label></div>
+              <details id="advanced-mesh" class="advanced-group" hidden><summary>Advanced</summary><div class="advanced-body">
+                <div class="two-fields"><label class="field"><span>Inlet lattice speed</span><input id="octree-u-lattice" type="number" min="0.00001" max="0.12" step="0.005" value="0.08" title="Sets the time step at the chosen physical speed: a smaller value gives a smaller time step. The speed in m/s is unchanged."></label><label class="field"><span>Hybrid collision number</span><input id="octree-hrr-sigma" type="number" min="0.5" max="1" step="0.01" value="0.98" title="Share of the stress taken from the populations in the hybrid regularised collision; the rest comes from velocity gradients, which keeps under-resolved high-Reynolds flow stable. 1 means no hybrid part."></label>
+                <label class="field"><span>Checkpoints kept</span><input id="octree-checkpoint-keep" type="number" min="1" max="10" step="1" value="2" title="A checkpoint is written every 30 minutes. One more file is needed while the next is written."></label><label class="field"><span>Samples per saved plane</span><input id="octree-plane-samples" type="number" min="10000" max="16000000" step="10000" value="4000000" title="Upper limit. It bounds the sampling and file size of each recorded plane. Fluid cells and the solution are unchanged."></label></div>
               </div></details>
-              <div class="step-actions"><button id="build-mesh" type="button" class="primary-button" disabled>Create mesh</button></div>
-              <p class="hint">Creating the mesh applies steps 1 to 4. Inspect the mesh, its cell count and the memory estimate before running.</p>
-            </div></section>
-<section id="parameters-run" class="parameter-panel" data-parameter-panel="run" aria-label="Run and outputs" hidden><h2 class="parameter-heading">Run and outputs</h2><div class="group-body">
-              <label class="field"><span>Solver steps</span><input id="steps" type="number" min="8" max="1000000" step="1" value="1000"><small>Run length in coarse time steps. It can be changed without creating the mesh again.</small></label>
-              <div id="output-options"><div id="output-controls" class="output-controls"></div></div>
-              <h3 class="parameter-subtitle">Planes recorded during the run</h3>
-              <div id="cut-list" class="cut-list"><span class="empty-note">Default X, Y and Z midplanes will be recorded.</span></div>
-              <button id="add-cut" type="button" class="text-button">+ Add plane</button>
-              <p class="hint">Positions are metres from the domain origin. A plane placed with the movable section under Display can be added with Record plane.</p>
-              <div role="region" class="lab-review" id="case-review" aria-label="Run readiness">
-                <h3>Run readiness</h3>
-                <p id="case-status" role="status"></p>
-                <div class="review-buttons"><button id="case-action" type="button">Check model</button></div>
-                <h3>Setup comparison</h3>
-                  <div class="review-grid" id="case-summary"></div>
-                  <p id="case-diff"></p>
-                  <div class="review-buttons"><button id="case-pin" type="button">Pin setup</button><button type="button" id="case-clear" hidden>Clear</button><button id="case-report" type="button">Export review</button></div>
-                  <small>Pin a reference for this tab. The report includes settings and a readiness check. Use Study to save the model.</small>
-              </div>
-              <div class="step-actions"><button id="run-solver" type="button" class="primary-button" disabled>Run solver</button><button id="cancel-job" type="button" class="secondary-button cancel-button" disabled>Cancel</button></div>
-              <p class="hint">Run needs a created mesh and an output folder. Each run gets its own dated subfolder.</p>
-            </div></section>
-<section id="parameters-results" class="parameter-panel" data-parameter-panel="results" aria-label="Results" hidden><h2 class="parameter-heading">Results</h2><div class="group-body">
-              <label class="check-field live-results-option"><input id="live-results" type="checkbox" checked title="Read and show new result snapshots as they are written; off keeps the current view"> Show results as they appear</label>
-              <button id="results-refresh" type="button" class="text-button" title="Read and show the latest snapshots now, also when automatic display is off">Read latest results now</button>
-              <div id="results-availability-summary" class="results-availability-summary" role="status">Surface fields, volume fields and recorded planes are not available yet.</div>
-              <label class="field"><span>Show</span><select id="result-pane" aria-label="Result display"><option value="scene">3D view</option><option value="cuts">Recorded planes</option><option value="case">Images and files</option></select></label>
-              <h3 class="parameter-subtitle">Surface field</h3>
-              <label class="field"><span>Quantity</span><select id="surface-field"><option value="cp">Pressure coefficient Cp</option><option value="pressure">Pressure, Pa</option><option value="shear">Shear stress, Pa</option></select></label>
-              <label class="field"><span>Sampling</span><select id="surface-representation" title="Wall samples give the pressure at each wall cell of the solver. Facet averages give one value per model triangle, with a shear estimate."><option value="auto">Wall samples, when available</option><option value="native">Wall samples</option><option value="facet">Facet averages</option></select></label>
-              <p id="surface-sampling-note" class="hint">Wall samples show pressure where wall cells cut the model. Grey marks geometry without a sample; no value is invented.</p>
-              <label class="field"><span>Colour range</span><select id="surface-range-mode" title="High contrast spans the 2nd to 98th percentiles; the true extremes stay reported."><option value="contrast">High contrast: 2 to 98 %</option><option value="full">Full data range</option></select></label><span id="surface-range" class="range-note"></span>
-              <label class="field"><span>Velocity arrows</span><select id="velocity-vectors"><option value="inlet">Inlet velocity</option><option value="recorded">Velocity on the selected recorded plane</option><option value="both">Both</option><option value="none">None</option></select></label>
-              <h3 class="parameter-subtitle">Coefficients</h3>
-              <div id="aero-coefficients" class="aero-coefficients" role="status">Enter area and chord under Flow to evaluate the saved loads.</div>
-              <details id="advanced-results" class="setup-subgroup advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <fieldset id="surface-scale-controls"><legend>Colour limits</legend><label class="field"><span>Apply to</span><select id="scale-target" title="Each quantity keeps its own colour limits"><option value="surface">Surface field</option><option value="section">Movable section</option><option value="recorded">Recorded plane</option></select></label><div class="two-fields"><label class="field"><span>Minimum</span><input id="scale-min" type="number" step="any"></label><label class="field"><span>Maximum</span><input id="scale-max" type="number" step="any"></label></div><input id="scale-min-slider" type="range" min="0" max="1000" value="0" aria-label="Minimum colour limit"><input id="scale-max-slider" type="range" min="0" max="1000" value="1000" aria-label="Maximum colour limit"><div class="button-row"><button id="scale-apply" type="button">Apply limits</button><button id="scale-auto" type="button">Automatic</button></div><p id="scale-status" class="hint" role="status">Limits are saved per quantity. Clipping colours does not change result values.</p></fieldset>
-              <div id="results-capture-host"></div>
-              <h3 class="parameter-subtitle">Read other result files</h3>
-              <label class="field"><span>Result file or folder</span><div class="path-field"><input id="results-path" type="text" placeholder="Path to saved results"><button id="results-browse" type="button">Browse folder…</button></div></label>
-              <div class="actions"><button id="results-import" type="button" class="secondary-button">Read results</button><label class="secondary-button file-button">Choose files<input id="results-file" type="file" accept=".lbmw,.lbmwg,.lbmp,.lbmslice,.vtu,.vtp,.vtk,.json,.toml" multiple></label></div>
-              <label class="field"><span>Coordinates in file</span><select id="results-coordinates"><option value="auto">From the file's own metadata</option><option value="domain">Domain coordinates</option><option value="model">Model coordinates + offset</option></select></label>
-              <div class="three-fields"><label class="field"><span>Offset X, m</span><input id="results-offset-x" type="number" step="any" value="0"></label><label class="field"><span>Y, m</span><input id="results-offset-y" type="number" step="any" value="0"></label><label class="field"><span>Z, m</span><input id="results-offset-z" type="number" step="any" value="0"></label></div>
-              <label class="field"><span>Shown source</span><select id="results-source"><option value="simulation">Current simulation</option></select></label>
-              <label class="field"><span>Quantity of the read files</span><select id="results-field"><option value="cp">Pressure coefficient Cp</option><option value="pressure">Pressure</option><option value="shear">Shear stress</option><option value="velocity">Velocity magnitude</option><option value="density">Density</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select></label>
-              <p id="results-status" class="hint" role="status">Reads LBMP surfaces, LBMSLICE planes, inline VTU/VTP and ASCII legacy VTK. Add the mesh metadata file with a surface to recover its placement.</p>
+            </div>
+          </details>
+
+          <details class="setup-section" id="parameters-run" data-parameter-panel="run">
+            <summary><span class="section-title">Run</span><span class="section-summary" id="summary-run"></span></summary>
+            <div class="section-body">
+              <label class="field"><span>Solver steps</span><input id="steps" type="number" min="8" max="1000000" step="1" value="1000" title="Run length in coarse time steps. It can be changed without creating the mesh again."></label>
+              <section class="sub-section"><h3>Planes to record</h3>
+                <div id="cut-list" class="cut-list"><span class="empty-note">Default X, Y and Z midplanes will be recorded.</span></div>
+                <button id="add-cut" type="button">Add a plane</button>
+              </section>
+              <details id="advanced-run" class="advanced-group"><summary>Compare set-ups</summary><div class="advanced-body lab-review">
+                <p id="case-diff" class="hint"></p>
+                <div class="review-grid" id="case-summary"></div>
+                <div class="button-row"><button id="case-pin" type="button" title="Keep the present set-up to compare later changes with it">Pin set-up</button><button type="button" id="case-clear" hidden>Clear pin</button><button id="case-report" type="button" title="Save the settings and the readiness check as a file">Save review</button></div>
               </div></details>
-            </div></section>
-<section id="parameters-study" class="parameter-panel" data-parameter-panel="study" aria-label="Study" hidden><h2 class="parameter-heading">Study</h2><div class="group-body">
-                <div class="actions"><button id="study-open" type="button" class="secondary-button">Open study…</button><button id="study-save" type="button" class="secondary-button" title="Save to the study's file; the first save asks where">Save study</button><button id="study-save-as" type="button" class="secondary-button" title="Save under another name or folder">Save as…</button></div><input id="study-file" type="file" accept=".ludwig-study,application/json" hidden>
-                <label class="field"><span>Study name</span><input id="study-name" type="text" maxlength="160" value="Aero study"></label>
-                <label class="field"><span>Save folder</span><div class="path-field"><input id="study-folder" type="text" placeholder="Choose a folder"><button id="study-browse" type="button">Browse…</button></div></label>
-                <label class="field"><span>File name</span><input id="study-filename" type="text" value="Aero study.ludwig-study"></label>
-                <p class="hint">A study holds the setup, the geometry and the display settings. Results stay in their folders and are linked.</p>
-                <p id="study-status" class="inline-status" role="status">No study saved yet.</p>
-                <div id="study-results" class="hint" hidden></div></div></section>
-<section id="parameters-display" class="parameter-panel" data-parameter-panel="display" aria-label="Display" hidden><h2 class="parameter-heading">Display</h2><div class="group-body">
-              <label class="field"><span>View</span><select id="view-mode"><option value="geometry">Geometry</option><option value="mesh">Mesh</option><option value="surface" hidden>Surface field</option></select></label>
-              <div class="two-fields"><label class="field"><span>Camera</span><select id="camera-view"><option value="perspective">Perspective</option><option value="top">Top</option><option value="front">Front / inlet</option><option value="side">Side</option></select></label><label class="field"><span>Guides</span><select id="display-aids"><option value="all">All guides</option><option value="boundaries">Boundaries and flow</option><option value="axes">Axes only</option><option value="none">None</option></select></label></div>
-              <div class="button-row"><button id="fit-model" type="button" title="Fit the model in view">Fit model</button><button id="fit-domain" type="button" title="Fit the full fluid domain">Fit domain</button><button id="viewer-fullscreen" type="button" aria-label="Toggle fullscreen 3D view" title="Fullscreen">⛶</button></div>
-              <label class="field"><span>Contour palette</span><select id="results-palette" title="Colour scale of numeric surface and plane fields. Saved PNG files keep their colours."></select></label>
-              <h3 class="parameter-subtitle">Model</h3>
-              <label class="field"><span>Model opacity, % <output id="model-opacity-value">100</output></span><input id="model-opacity" type="range" min="0" max="100" step="1" value="100" title="Display only: see mesh and flow through the model. The solver geometry is unchanged."></label>
-              <label class="field"><span>Model appearance</span><select id="model-appearance"><option value="neutral">Neutral surface</option><option value="glb">GLB materials and textures</option></select></label>
-              <label class="field"><span>Placement projections</span><select id="model-projections"><option value="none">Off</option><option value="all" selected>Ground, inlet and lateral walls</option><option value="ground">Ground</option><option value="inlet">Inlet</option><option value="lateral">Lateral wall</option></select><small>Silhouettes of the model on the domain walls, to check its placement.</small></label>
-              <h3 class="parameter-subtitle">Mesh levels</h3>
-              <div class="amr-menu-body"><div class="button-row"><button id="amr-show-all" type="button">Show all</button><button id="amr-hide-all" type="button">Hide all</button></div><div id="amr-level-list" class="level-list">Create a mesh to inspect its levels.</div><label class="field"><span>Cells drawn as</span><select id="amr-render"><option value="blocks">Block outlines</option><option value="wire_voxels">Cell outlines</option><option value="solid_voxels">Solid cells</option><option value="translucent_voxels">Translucent cells</option></select></label><label class="field"><span>Cell opacity, %</span><input id="voxel-opacity" type="range" min="1" max="65" step="1" value="12"></label><p id="amr-render-note" class="hint"></p></div>
-              <h3 class="parameter-subtitle">Movable section</h3>
-              <div class="section-tools" aria-label="Movable cutting plane">
-              <label class="check-field"><input id="section-enabled" type="checkbox"> Section</label>
-              <select id="section-axis" aria-label="Section normal axis"><option value="x">X normal</option><option value="y">Y normal</option><option value="z" selected>Z normal</option></select>
-              <input id="section-slider" type="range" min="0" max="1" step="0.001" value="0.5" aria-label="Move section through domain">
-              <label class="compact-field"><input id="section-position" type="number" min="0" step="any" value="0.5" aria-label="Section position in metres"><span>m</span></label>
-              <select id="section-field" aria-label="Section field"><option value="mesh">Mesh levels</option><option value="velocity">Velocity magnitude</option><option value="pressure">Pressure</option><option value="density">Density</option><option value="vorticity">Vorticity</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select>
-              <label class="check-field"><input id="section-mesh" type="checkbox" checked> Cell edges</label>
-              <label class="check-field"><input id="section-clip" type="checkbox"> Clip</label>
-              <button id="section-record" type="button" class="text-button">Record plane</button><button id="section-show" type="button" class="text-button">2D section</button>
-              </div>
-              <label class="check-field"><input id="section-move-handle" type="checkbox"> Move the plane with an edge handle</label><label class="check-field"><input id="section-surface-curves" type="checkbox" checked> Surface field curves on the section</label><p id="section-note" class="section-note" role="status" hidden></p>
-              <p class="hint">The section shows the mesh, and fields where a volume snapshot or a matching recorded plane exists. Record plane adds its position to the planes of the next run.</p>
-              <details id="advanced-display" class="setup-subgroup advanced-group"><summary>Advanced</summary><div class="advanced-body">
-              <h3 class="parameter-subtitle">Aerodynamic axes in the 3D view</h3><label class="check-field"><input id="show-body-axes" type="checkbox" checked> Body B</label><label class="check-field"><input id="show-wind-axes" type="checkbox" checked> Wind W′</label><label class="check-field"><input id="show-stability-axes" type="checkbox"> Stability S</label><label class="check-field"><input id="show-flow-angles" type="checkbox" checked> α / β angle arcs</label><label class="check-field"><input id="show-moment-origin" type="checkbox"> Moment reference point</label>
-              <label class="field"><span>Stability reference α₀, °</span><input id="stability-alpha" type="number" min="-90" max="90" step="any" value="0"><small>Body and wind axes are forward / right / down. Stability axes stay at α₀.</small></label>
-              </div></details>
-            </div></section>
-<section id="parameters-help" class="parameter-panel" data-parameter-panel="help" aria-label="Help" hidden><h2 class="parameter-heading">How to run a case</h2><div class="group-body">
-              <p class="hint">First choose the solver, above the steps. Every step then shows only what that solver uses.</p>
-              <ol class="workflow-steps"><li>Model: load an STL, OBJ or GLB file, then scale, rotate and place it. A saved study is opened under Study.</li><li>Domain: choose free air, ground or a symmetry plane, and the clearances around the model.</li><li>Flow: set the angles, speed and fluid, and the reference area and chord for the coefficients.</li><li>Mesh: set the surface cell size and the number of levels, then Create mesh. Inspect the mesh and the memory estimate.</li><li>Run and outputs: set the run length, the output folder and the saved files, then Run solver.</li><li>Results: show surface fields, recorded planes, images and coefficients. Saved result files can be read here without a run.</li></ol>
-              <p class="hint">Each step ends with its action. Advanced groups hold rarely needed settings and stay closed. Changing steps 1 to 4 after a mesh exists needs a new mesh; step 5 does not.</p>
-              <p class="hint">Results of a completed run are instantaneous saved values: a finished run is not evidence of convergence.</p>
-              <div class="button-row"><button type="button" data-open-info>3D view information</button></div>
-              <p><a href="/solvers">Solver methods and limitations</a> · <a href="/airfoil-lab">Airfoil Lab</a> · <a href="/">Workbenches</a></p>
-            </div></section>
+            </div>
+          </details>
+
+          <details class="setup-section" id="parameters-outputs" data-parameter-panel="outputs">
+            <summary><span class="section-title">Saved files</span><span class="section-summary" id="summary-outputs"></span></summary>
+            <div class="section-body"><div id="output-controls" class="output-controls"></div></div>
+          </details>
+        </div>
+
+        <div class="run-panel" id="case-review" role="region" aria-label="Run">
+          <div class="next-step"><p id="case-status" role="status"></p><button id="case-action" type="button" class="text-button" hidden></button></div>
+          <div id="run-progress" class="run-progress" hidden><span id="job-progress-label">Solving…</span><progress id="job-progress" aria-label="Progress" max="100" value="0"></progress></div>
+          <button id="build-mesh" type="button" class="primary-button" disabled>Create mesh</button>
+          <button id="run-solver" type="button" class="primary-button" disabled hidden>Run solver</button>
+          <button id="cancel-job" type="button" class="danger-button" disabled hidden>Cancel</button>
         </div>
       </aside>
 
-      <section class="workspace" aria-label="Aero Lab results">
-        <div class="status-panel"><div class="status-copy"><h2 id="job-state">No case yet</h2></div><div class="metrics" aria-live="polite"><div title="Model triangles"><span>Triangles</span><strong id="metric-triangles">—</strong></div><div title="Lattice cells"><span>Cells</span><strong id="metric-cells">—</strong></div><div title="Estimated solver memory"><span id="metric-memory-label">VRAM</span><strong id="metric-memory">—</strong><small id="metric-fit">Create a mesh</small></div><div title="GPU budget available to this case"><span>Budget</span><strong id="metric-budget">—</strong></div></div><div class="progress-wrap"><span id="job-progress-label">Solver progress</span><progress id="job-progress" aria-label="Solver progress" max="100" value="0"></progress></div></div>
-
-        <div class="result-access-bar panel" aria-label="Results navigation">
-          <span class="result-access-label">Results</span>
-          <button id="results-show-surface" type="button" data-display-mode="surface" title="Load and show the surface field saved with this study. Returning here restores it after other views.">Surface</button>
-          <button id="results-show-cuts" type="button" data-result-target="cuts" title="Choose a saved plane and field quantity. Wheel to zoom and drag to pan.">Recorded planes</button>
-          <button id="results-show-files" type="button" data-result-target="case" title="Browse saved images, field snapshots and downloads, grouped by type and iteration.">Images &amp; files</button>
-          <button id="results-load-current" type="button" title="Read the latest complete field snapshots from this study's saved analysis and show the surface field.">Load saved results</button>
-          <button type="button" data-parameter-target="results" data-focus-control="results-path" title="Import native or VTK output from another saved analysis.">Open other results…</button>
-          <span id="results-view-status" class="result-view-status" role="status">Open a study to restore its analysis, or open saved result files.</span>
+      <section class="stage" aria-label="Results">
+        <div class="result-bar">
+          <div class="result-case"><strong id="case-name">No model loaded</strong><span id="results-view-status" role="status"></span></div>
+          <div id="aero-coefficients" class="kpis" role="status" aria-label="Coefficients of the shown run"></div>
+          <div class="mesh-facts" aria-live="polite">
+            <div title="Triangles of the model"><small>Triangles</small><b id="metric-triangles">—</b></div>
+            <div title="Fluid cells"><small>Cells</small><b id="metric-cells">—</b></div>
+            <div id="metric-memory-item"><small id="metric-memory-label">VRAM</small><b id="metric-memory">—</b></div>
+            <div title="GPU memory this case may use"><small>Limit</small><b id="metric-budget">—</b></div>
+          </div>
+          <span id="metric-fit" class="visually-hidden">Create a mesh</span>
+          <span id="job-state" class="chip">No case yet</span>
         </div>
-        <div class="result-workspace panel">
-          <section id="panel-scene" class="result-pane scene-pane" aria-label="Interactive 3D workbench">
-            <div class="viewer-wrap">
-              <canvas id="viewer" aria-label="Interactive model, axes, flow direction and boundary conditions"></canvas>
-              <aside id="surface-colour-legend" class="surface-colour-legend" aria-label="Surface field colour scale" hidden><strong id="surface-legend-title">Surface field</strong><div class="surface-colour-ramp" aria-hidden="true"></div><div class="surface-legend-limits"><span id="surface-legend-low"></span><span id="surface-legend-high"></span></div></aside>
-              <div id="viewer-labels" class="viewer-labels" aria-hidden="true" hidden></div>
-              <div id="viewer-overlay" class="viewer-overlay">Load a geometry file to preview the model and fluid domain.</div>
-              <section id="solver-progress-overlay" class="solver-progress-overlay" data-state="running" aria-labelledby="solver-progress-title" aria-busy="false" hidden><div class="mesh-build-heading"><h3 id="solver-progress-title">Solver progress</h3><strong id="solver-progress-percent" aria-live="polite">—</strong><button id="solver-progress-close" type="button" class="canvas-close" aria-label="Close solver progress log" hidden>×</button></div><progress id="solver-progress-bar" aria-label="Solver progress" max="100"></progress><p id="solver-progress-phase" role="status">Waiting for a solver run.</p><dl id="solver-progress-metrics" class="solver-progress-metrics"></dl><details class="mesh-build-log-disclosure"><summary>Solver activity log</summary><ol id="solver-progress-log" class="mesh-build-log" role="log" aria-live="polite" aria-relevant="additions text"></ol></details></section>
-              <section id="mesh-build-overlay" class="mesh-build-overlay" data-state="creating" aria-labelledby="mesh-build-title" aria-busy="true" hidden><div class="mesh-build-heading"><h3 id="mesh-build-title">Creating mesh</h3><strong id="mesh-build-percent" aria-live="polite">0%</strong><button id="mesh-build-close" type="button" class="canvas-close" aria-label="Close mesh build log" hidden>×</button></div><progress id="mesh-build-progress" aria-label="Mesh build progress" max="100" value="0"></progress><p id="mesh-build-stage" role="status">Preparing geometry…</p><details class="mesh-build-log-disclosure" open><summary>Activity log</summary><ol id="mesh-build-log" class="mesh-build-log" role="log" aria-live="polite" aria-relevant="additions text"></ol></details><div id="mesh-build-ready-actions" class="mesh-ready-actions" hidden><button id="mesh-build-inspect" type="button">Inspect mesh</button><button id="mesh-build-details" type="button">Mesh details</button></div></section>
-              <div class="canvas-tools" aria-label="Build and solver logs"><button id="mesh-build-open" type="button" aria-controls="mesh-build-overlay" aria-expanded="false" hidden>Build log</button></div>
-              <section id="viewer-info-panel" class="canvas-card canvas-info" aria-labelledby="viewer-info-title" hidden><div class="canvas-card-title"><h3 id="viewer-info-title">3D view information</h3><button id="viewer-info-close" type="button" class="canvas-close" aria-label="Close view information">×</button></div><div class="canvas-card-content"><div id="scene-info" class="scene-info">Load a model to inspect the domain, axes and boundary conditions.</div><p id="viewer-note" class="hint">Click the model to set the orbit centre · drag to orbit · right drag to pan · wheel to zoom · double click the background to fit.</p><p id="vector-note" class="hint">Arrows show the prescribed inlet velocity.</p><div class="axis-key" aria-label="Axis colors"><span class="axis-x">X</span><span class="axis-y">Y</span><span class="axis-z">Z</span></div></div></section>
-              <section id="mesh-notice" class="canvas-card canvas-mesh-notice" aria-labelledby="mesh-notice-title" hidden><div class="canvas-card-title"><h3 id="mesh-notice-title">Mesh and geometry details</h3><button id="mesh-notice-close" type="button" class="canvas-close" aria-label="Close mesh details">×</button></div><div id="mesh-details" class="mesh-details" role="status" hidden></div></section>
-              <div id="viewer-message-backdrop" class="canvas-modal-backdrop" hidden></div>
-              <section id="viewer-message" class="canvas-card canvas-message" role="alertdialog" aria-modal="true" aria-labelledby="viewer-message-title" aria-describedby="job-message" hidden><div class="canvas-card-title"><h3 id="viewer-message-title">Analysis message</h3><button id="viewer-message-close" type="button" class="canvas-close" aria-label="Close analysis message">×</button></div><p id="job-message" class="canvas-card-content" tabindex="0">Load a model and create a mesh to begin.</p><div class="message-recovery"><p id="mesh-proposal-note" class="hint" hidden></p><button id="mesh-proposal-apply" type="button" class="secondary-button" hidden>Use proposed mesh size</button><a id="viewer-message-diagnostic" target="_blank" rel="noopener noreferrer" hidden>Open diagnostic report</a></div></section>
+
+        <div class="stage-bar">
+          <div class="display-tabs" role="tablist" aria-label="Result views">
+            <button type="button" class="display-tab" role="tab" id="tab-scene" data-result-target="scene" aria-controls="panel-scene" aria-selected="true">3D view</button>
+            <button type="button" class="display-tab" role="tab" id="tab-cuts" data-result-target="cuts" aria-controls="panel-cuts" aria-selected="false" tabindex="-1" hidden>Planes</button>
+            <button type="button" class="display-tab" role="tab" id="tab-case" data-result-target="case" aria-controls="panel-case" aria-selected="false" tabindex="-1">Loads and files</button>
+          </div>
+          <input id="result-pane" type="hidden" value="scene">
+          <div class="view-tools" id="scene-tools">
+            <label class="inline-field"><select id="camera-view" aria-label="Camera"><option value="perspective">Perspective</option><option value="top">Top</option><option value="front">Front, from the inlet</option><option value="side">Side</option></select></label>
+            <div class="button-group" role="group" aria-label="Fit"><button id="fit-model" type="button" title="Fit the model in the view">Fit model</button><button id="fit-domain" type="button" title="Fit the whole fluid domain">Fit domain</button><button id="viewer-fullscreen" type="button" aria-label="Full screen" title="Full screen">⛶</button></div>
+            <button id="view-options-open" type="button" class="option-button" aria-controls="view-options" aria-expanded="false" title="Colours, cutting plane, mesh levels, model and axes">View options</button>
+          </div>
+        </div>
+
+        <section id="panel-scene" class="result-pane scene-pane" role="tabpanel" aria-labelledby="tab-scene">
+          <div class="pane-bar">
+            <select id="view-mode" data-segmented aria-label="Show"><option value="geometry">Model</option><option value="mesh">Mesh</option><option value="surface" hidden>Surface field</option></select>
+            <label class="inline-field" id="surface-field-pick" hidden><select id="surface-field" aria-label="Surface quantity"><option value="cp">Pressure coefficient Cp</option><option value="pressure">Pressure, Pa</option><option value="shear">Shear stress, Pa</option></select></label>
+            <label class="toggle-chip" title="Cut the domain with a plane you can move"><input id="section-enabled" type="checkbox"><span>Cutting plane</span></label>
+            <div class="notices push" aria-label="Messages and logs">
+              <button id="mesh-build-open" type="button" class="text-button" aria-controls="mesh-build-overlay" aria-expanded="false" hidden>Mesh log</button>
+              <button id="solver-progress-open" type="button" class="text-button" aria-controls="solver-progress-overlay" aria-expanded="false" hidden>Solver log</button>
+              <button id="mesh-notice-open" type="button" class="text-button" title="Mesh dimensions, levels, wall coverage and geometry checks" aria-controls="mesh-notice" aria-expanded="false" hidden>Mesh details</button>
+              <button id="viewer-message-open" type="button" class="text-button" aria-controls="viewer-message" aria-expanded="false" hidden>Message</button>
+              <button id="viewer-info" type="button" class="text-button" title="Domain, axes, boundaries and file paths" aria-controls="viewer-info-panel" aria-expanded="false">Scene details</button>
             </div>
-          </section>
+          </div>
+          <div class="scene-body">
+            <div class="viewer-wrap">
+              <canvas id="viewer" aria-label="Model, axes, flow direction and boundaries in 3D"></canvas>
+              <div class="colour-keys"><aside id="surface-colour-legend" class="surface-colour-legend" aria-label="Colour scale of the surface field" hidden><strong id="surface-legend-title">Surface field</strong><div class="surface-colour-ramp" aria-hidden="true"></div><div class="surface-legend-limits"><span id="surface-legend-low"></span><span id="surface-legend-high"></span></div></aside>
+              <aside id="plane-colour-legend" class="surface-colour-legend" aria-label="Colour scale of the cutting plane" hidden><strong id="plane-legend-title">Plane</strong><div class="surface-colour-ramp" aria-hidden="true"></div><div class="surface-legend-limits"><span id="plane-legend-low"></span><span id="plane-legend-high"></span></div></aside></div>
+              <div id="viewer-labels" class="viewer-labels" aria-hidden="true" hidden></div>
+              <div id="viewer-start" class="viewer-start"><h2>Start with a model</h2><p>Load an STL, OBJ or GLB file, or drop it here.</p><div class="button-row"><button type="button" id="start-model" class="primary-button">Choose a model…</button><button type="button" id="start-study">Open a study…</button></div></div>
+              <div id="viewer-overlay" class="viewer-overlay" hidden></div>
+              <section id="solver-progress-overlay" class="progress-card solver-progress-overlay" data-state="running" aria-labelledby="solver-progress-title" aria-busy="false" hidden><div class="mesh-build-heading"><h3 id="solver-progress-title">Solver running</h3><strong id="solver-progress-percent" aria-live="polite">—</strong><button id="solver-progress-close" type="button" class="canvas-close" aria-label="Close the solver log" hidden>×</button></div><progress id="solver-progress-bar" aria-label="Solver progress" max="100"></progress><p id="solver-progress-phase" role="status">Waiting for a solver run.</p><dl id="solver-progress-metrics" class="solver-progress-metrics"></dl><details class="mesh-build-log-disclosure"><summary>Activity log</summary><ol id="solver-progress-log" class="mesh-build-log" role="log" aria-live="polite" aria-relevant="additions text"></ol></details></section>
+              <section id="mesh-build-overlay" class="progress-card mesh-build-overlay" data-state="creating" aria-labelledby="mesh-build-title" aria-busy="true" hidden><div class="mesh-build-heading"><h3 id="mesh-build-title">Creating mesh</h3><strong id="mesh-build-percent" aria-live="polite">0%</strong><button id="mesh-build-close" type="button" class="canvas-close" aria-label="Close the mesh log" hidden>×</button></div><progress id="mesh-build-progress" aria-label="Mesh progress" max="100" value="0"></progress><p id="mesh-build-stage" role="status">Preparing geometry…</p><details class="mesh-build-log-disclosure"><summary>Activity log</summary><ol id="mesh-build-log" class="mesh-build-log" role="log" aria-live="polite" aria-relevant="additions text"></ol></details></section>
+              <section id="viewer-info-panel" class="canvas-card" aria-labelledby="viewer-info-title" hidden><div class="canvas-card-title"><h3 id="viewer-info-title">Scene details</h3><button id="viewer-info-close" type="button" class="canvas-close" aria-label="Close scene details">×</button></div><div class="canvas-card-content"><div id="scene-info" class="scene-info">Load a model to inspect the domain, axes and boundaries.</div><p id="viewer-note" class="hint"></p><p id="vector-note" class="hint"></p></div></section>
+              <section id="mesh-notice" class="canvas-card" aria-labelledby="mesh-notice-title" hidden><div class="canvas-card-title"><h3 id="mesh-notice-title">Mesh details</h3><button id="mesh-notice-close" type="button" class="canvas-close" aria-label="Close mesh details">×</button></div><div id="mesh-details" class="mesh-details" role="status" hidden></div></section>
+              <div id="viewer-message-backdrop" class="canvas-modal-backdrop" hidden></div>
+              <section id="viewer-message" class="canvas-card canvas-message" role="alertdialog" aria-modal="true" aria-labelledby="viewer-message-title" aria-describedby="job-message" hidden><div class="canvas-card-title"><h3 id="viewer-message-title">Message</h3><button id="viewer-message-close" type="button" class="canvas-close" aria-label="Close the message">×</button></div><p id="job-message" class="canvas-card-content" tabindex="0"></p><div class="message-recovery"><p id="mesh-proposal-note" class="hint" hidden></p><button id="mesh-proposal-apply" type="button" class="primary-button" hidden>Use the proposed mesh size</button><a id="viewer-message-diagnostic" target="_blank" rel="noopener noreferrer" hidden>Open the diagnostic report</a></div></section>
+            </div>
 
-          <section id="panel-cuts" class="result-pane cut-pane" aria-labelledby="cut-result-title" hidden>
-            <details id="interactive-section-panel" class="interactive-section-panel"><summary>Movable mesh / field section</summary><div class="section-zoom-tools"><span>Wheel: zoom at cursor · right drag: pan</span><button id="section-reset-zoom" type="button">Fit section</button></div><p id="section-2d-note" class="hint">Enable Section under Display to inspect the mesh.</p><canvas id="section-canvas" aria-label="Mesh, geometry and field section" hidden></canvas></details>
-            <div class="cut-toolbar"><h3 id="cut-result-title">Recorded cut planes</h3><div class="cut-pickers"><select id="cut-result-select" aria-label="Recorded cut plane" disabled><option value="">No recorded planes</option></select><select id="cut-field" aria-label="Cut plane quantity" disabled><option value="velocity">Velocity magnitude</option><option value="density">Density</option><option value="pressure">Pressure</option><option value="vorticity">Vorticity</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select></div></div>
-            <div class="section-zoom-tools recorded-cut-tools"><span>Wheel: zoom at cursor · drag: pan · double click: fit</span><button id="cut-zoom-out" type="button" title="Zoom out on the recorded plane">−</button><output id="cut-zoom-status" aria-live="polite">100%</output><button id="cut-zoom-in" type="button" title="Zoom in on the recorded plane">+</button><button id="cut-reset-zoom" type="button" title="Fit the entire recorded plane in the available view">Fit plane</button></div>
-            <p id="cut-result-note" class="hint">Choose a saved plane and quantity above. To record a new plane, add it under Run and outputs before the next run. Full-volume VTK enables arbitrary field sections.</p>
-            <div id="recorded-cut-viewport" class="cut-view recorded-cut-viewport"><canvas id="cut-canvas" role="img" aria-label="Numeric solver field on the selected cut plane" hidden></canvas><img id="cut-image" alt="Recorded solver field on the selected cut plane" hidden></div>
-          </section>
+            <aside id="view-options" class="view-options" aria-label="View options" hidden>
+              <details class="setup-section" open><summary><span class="section-title">Colours</span><span class="section-summary" id="surface-range"></span></summary><div class="section-body">
+                <label class="field"><span>Colour scale</span><select id="results-palette" title="Used for surface fields and planes. Saved PNG files keep their colours."></select></label>
+                <label class="field"><span>Range</span><select id="surface-range-mode" title="High contrast spans the 2nd to 98th percentiles; the true extremes stay reported"><option value="contrast">High contrast, 2 to 98 %</option><option value="full">Full data range</option></select></label>
+                <label class="field"><span>Surface values from</span><select id="surface-representation" title="Wall samples give the pressure at each wall cell of the solver. Facet averages give one value per model triangle, with a shear estimate."><option value="auto">Wall samples, when available</option><option value="native">Wall samples</option><option value="facet">Facet averages</option></select></label>
+                <p id="surface-sampling-note" class="hint">Grey marks geometry without a sample.</p>
+                <details id="surface-scale-controls" class="advanced-group"><summary>Set the limits</summary><div class="advanced-body"><label class="field"><span>Limits of</span><select id="scale-target" title="Each quantity keeps its own limits"><option value="surface">Surface field</option><option value="section">Cutting plane</option><option value="recorded">Recorded plane</option></select></label><div class="two-fields"><label class="field"><span>Minimum</span><input id="scale-min" type="number" step="any"></label><label class="field"><span>Maximum</span><input id="scale-max" type="number" step="any"></label></div><input id="scale-min-slider" type="range" min="0" max="1000" value="0" aria-label="Minimum colour limit"><input id="scale-max-slider" type="range" min="0" max="1000" value="1000" aria-label="Maximum colour limit"><div class="button-row"><button id="scale-apply" type="button">Apply</button><button id="scale-auto" type="button">Automatic</button></div><p id="scale-status" class="hint" role="status">Limits are kept per quantity. They change colours, not values.</p></div></details>
+              </div></details>
+              <details class="setup-section" id="view-section"><summary><span class="section-title">Cutting plane</span></summary><div class="section-body">
+                <div class="two-fields"><label class="field"><span>Normal to</span><select id="section-axis"><option value="x">X</option><option value="y">Y</option><option value="z" selected>Z</option></select></label><label class="field"><span>Position, m</span><input id="section-position" type="number" min="0" step="any" value="0.5"></label></div>
+                <input id="section-slider" type="range" min="0" max="1" step="0.001" value="0.5" aria-label="Move the plane through the domain">
+                <label class="field"><span>Show on the plane</span><select id="section-field"><option value="mesh">Mesh levels</option><option value="velocity">Velocity magnitude</option><option value="pressure">Pressure</option><option value="density">Density</option><option value="vorticity">Vorticity</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select></label>
+                <label class="check-field"><input id="section-mesh" type="checkbox" checked> Cell edges</label>
+                <label class="check-field"><input id="section-clip" type="checkbox"> Cut the model away on one side</label>
+                <label class="check-field"><input id="section-surface-curves" type="checkbox" checked> Surface values along the cut</label>
+                <label class="check-field"><input id="section-move-handle" type="checkbox"> Drag the plane by a handle</label>
+                <div class="button-row"><button id="section-show" type="button">Open in 2D</button><button id="section-record" type="button" title="Adds this position to the planes the next run records">Record in the next run</button></div>
+                <p id="section-note" class="hint" role="status" hidden></p>
+              </div></details>
+              <details class="setup-section"><summary><span class="section-title">Mesh levels</span></summary><div class="section-body">
+                <div id="amr-level-list" class="level-list">Create a mesh to see its levels.</div>
+                <div class="button-row"><button id="amr-show-all" type="button">Show all</button><button id="amr-hide-all" type="button">Hide all</button></div>
+                <label class="field"><span>Draw the mesh</span><select id="amr-render"><option value="none">On the cutting plane only</option><option value="blocks">Block outlines</option><option value="wire_voxels">Cell outlines</option><option value="solid_voxels">Solid cells</option><option value="translucent_voxels">Translucent cells</option></select></label>
+                <label class="field" id="voxel-opacity-pick" hidden><span>Cell opacity</span><input id="voxel-opacity" type="range" min="1" max="65" step="1" value="12"></label>
+                <p id="amr-render-note" class="hint"></p>
+              </div></details>
+              <details class="setup-section"><summary><span class="section-title">Model, arrows and axes</span></summary><div class="section-body">
+                <label class="field"><span>Model opacity, % <output id="model-opacity-value">100</output></span><input id="model-opacity" type="range" min="0" max="100" step="1" value="100"></label>
+                <label class="field"><span>Model appearance</span><select id="model-appearance"><option value="neutral">Plain surface</option><option value="glb">Materials of the GLB file</option></select></label>
+                <label class="field"><span>Velocity arrows</span><select id="velocity-vectors"><option value="inlet">At the inlet</option><option value="recorded">On the recorded plane</option><option value="both">Both</option><option value="none">None</option></select></label>
+                <label class="field"><span>Guides</span><select id="display-aids"><option value="all">All</option><option value="boundaries">Boundaries and flow</option><option value="axes">Axes only</option><option value="none">None</option></select></label>
+                <label class="field"><span>Model outline on the domain walls</span><select id="model-projections"><option value="none">Off</option><option value="all" selected>Ground, inlet and side</option><option value="ground">Ground</option><option value="inlet">Inlet</option><option value="lateral">Side</option></select></label>
+                <fieldset class="choice-list"><legend>Axes</legend><label class="check-field"><input id="show-body-axes" type="checkbox"> Body</label><label class="check-field"><input id="show-wind-axes" type="checkbox"> Wind</label><label class="check-field"><input id="show-stability-axes" type="checkbox"> Stability</label><label class="check-field"><input id="show-flow-angles" type="checkbox" checked> Flow angles</label><label class="check-field"><input id="show-moment-origin" type="checkbox"> Moment reference point</label></fieldset>
+                <label class="field"><span>Angle of the stability axes, °</span><input id="stability-alpha" type="number" min="-90" max="90" step="any" value="0"></label>
+              </div></details>
+              <details class="setup-section"><summary><span class="section-title">Updates and pictures</span></summary><div class="section-body">
+                <label class="switch-line"><span>Show new results as they are written</span><input id="live-results" type="checkbox" role="switch" checked></label>
+                <button id="results-refresh" type="button" title="Read the newest saved fields of this run">Read the latest results</button>
+                <div id="results-capture-host"></div>
+              </div></details>
+            </aside>
+          </div>
+        </section>
 
-          <section id="panel-case" class="result-pane case-pane" aria-labelledby="case-title" hidden>
-            <h3 id="case-title">Case files</h3><p class="hint">Open the solver geometry, mesh data, mesh summary and latest recorded fields.</p><div id="artifact-links" class="artifact-links"></div><section class="result-browser" aria-label="Available result files"><div id="result-availability" class="result-availability" role="status"></div><section id="result-image-gallery" class="result-image-gallery" aria-labelledby="result-image-title"><div class="result-gallery-toolbar"><h3 id="result-image-title">Generated images</h3><label class="check-field result-image-follow"><input id="result-image-follow" type="checkbox" checked title="Follow the newest generated flow image while live reading is enabled; choosing an image turns this off"> Follow latest image</label><div class="result-image-controls"><button id="result-image-prev" type="button" title="Display the previous generated image" disabled>←</button><select id="result-image-select" aria-label="Generated image" title="Choose a saved chart or render; your selection is retained while results update" disabled><option value="">No generated images</option></select><button id="result-image-next" type="button" title="Display the next generated image" disabled>→</button><button id="result-image-reload" type="button" title="Reload the selected image from disk" disabled>Reload</button></div></div><p id="result-image-empty" class="hint">No generated images are available yet.</p><div class="result-image-view"><img id="result-image" alt="Selected generated solver image" hidden></div><p id="result-image-caption" class="hint"></p></section><div id="result-file-browser" class="result-file-browser"></div></section><a id="case-link" class="case-link" target="_blank" rel="noopener noreferrer" hidden>Case link · resume this job</a>
-            <div id="output-results" class="output-results"></div>
-            <details class="case-help" open><summary>Reading the 3D view</summary><p>Domain axes stay fixed. Model axes follow the geometry rotation. Teal arrows show the prescribed inlet flow. Gold arrows show computed velocity from the selected recorded plane; their lengths are scaled for display. The i button lists inlet, outlet, and wall or far-field conditions; the domain faces are shaded by their role. Ground cases use solver Y as the vertical axis; other cases use Z.</p><p>Under Display, Mesh levels shows each level as block outlines, cell outlines or translucent cells. Large volume displays are sampled. The section uses actual cell sizes and omits coarse cells covered by finer levels. Drag the border of the movable section or use its slider under Display; fields at arbitrary positions require a saved full-volume VTK snapshot. Inspect the cell size, wall coverage and memory summary before running.</p></details>
-          </section>
-        </div>
+        <section id="panel-cuts" class="result-pane cut-pane" role="tabpanel" aria-labelledby="tab-cuts" hidden>
+          <div class="pane-bar">
+            <label class="inline-field"><span>Recorded plane</span><select id="cut-result-select" disabled><option value="">No recorded planes</option></select></label>
+            <label class="inline-field"><span>Quantity</span><select id="cut-field" disabled><option value="velocity">Velocity magnitude</option><option value="density">Density</option><option value="pressure">Pressure</option><option value="vorticity">Vorticity</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select></label>
+            <div class="button-group push" role="group" aria-label="Zoom of the recorded plane"><button id="cut-reset-zoom" type="button" title="Fit the whole plane">Fit</button><button id="cut-zoom-out" type="button" aria-label="Zoom out">−</button><button id="cut-zoom-in" type="button" aria-label="Zoom in">+</button></div><output id="cut-zoom-status" class="hint" aria-live="polite">100%</output>
+          </div>
+          <div class="cut-body">
+            <div id="recorded-cut-viewport" class="viewport recorded-cut-viewport"><canvas id="cut-canvas" role="img" aria-label="Solver field on the selected plane" hidden></canvas><img id="cut-image" alt="Solver field on the selected plane" hidden></div>
+            <div id="cut-scale" class="cut-scale" hidden><strong id="cut-scale-unit"></strong><span id="cut-scale-low"></span><i class="surface-colour-ramp" aria-hidden="true"></i><span id="cut-scale-high"></span></div>
+            <p id="cut-result-note" class="pane-note">Planes are recorded during a run; their positions are set under Run.</p>
+            <details id="interactive-section-panel" class="interactive-section-panel"><summary>Cutting plane in 2D</summary><div class="pane-bar"><p id="section-2d-note" class="hint">Switch on the cutting plane to see the mesh or a field on it.</p><button id="section-reset-zoom" type="button" class="push">Fit</button></div><canvas id="section-canvas" aria-label="Mesh, geometry and field on the cutting plane" hidden></canvas></details>
+          </div>
+        </section>
+
+        <section id="panel-case" class="result-pane case-pane" role="tabpanel" aria-labelledby="tab-case" hidden>
+          <div class="case-grid">
+            <div class="stacked">
+              <section class="card"><div class="card-head"><h3>Loads and coefficients</h3></div><div id="load-table" class="load-table"><p class="hint">Loads appear here after a run.</p></div></section>
+              <section class="card result-image-gallery" aria-labelledby="result-image-title"><div class="card-head"><h3 id="result-image-title">Pictures</h3><label class="check-field"><input id="result-image-follow" type="checkbox" checked title="Shows the newest picture while results are read live; choosing a picture turns this off"> Follow the latest</label></div>
+                <div class="result-image-controls"><button id="result-image-prev" type="button" aria-label="Previous picture" disabled>←</button><select id="result-image-select" aria-label="Picture" disabled><option value="">No pictures</option></select><button id="result-image-next" type="button" aria-label="Next picture" disabled>→</button><button id="result-image-reload" type="button" title="Read the picture from disk again" disabled>Reload</button></div>
+                <p id="result-image-empty" class="hint">No pictures yet.</p><div class="result-image-view"><img id="result-image" alt="Selected picture" hidden></div><p id="result-image-caption" class="hint"></p></section>
+              <section class="card"><div class="card-head"><h3>Files of this run</h3><a id="case-link" target="_blank" rel="noopener noreferrer" title="Opens this run in a new tab" hidden>Link to this run</a></div><div id="result-file-browser" class="result-file-browser"></div><div id="output-results" class="output-results"></div><div id="study-results" class="hint" hidden></div></section>
+            </div>
+            <div class="stacked">
+              <section class="card"><div class="card-head"><h3>What this run saved</h3></div><div id="result-availability" class="result-availability" role="status"></div></section>
+              <section class="card"><div class="card-head"><h3>Show other result files</h3></div><div class="stacked">
+                <p class="hint">Reads surfaces, planes and volumes of another run: LBMP, LBMSLICE, VTU, VTP and VTK. Add the mesh description with a surface to recover its place.</p>
+                <label class="field"><span>File or folder</span><span class="path-field"><input id="results-path" type="text" placeholder="Path to saved results"><button id="results-browse" type="button">Browse…</button></span></label>
+                <div class="button-row"><button id="results-import" type="button" class="primary-button">Read</button><label class="secondary-button file-button">Choose files…<input id="results-file" type="file" accept=".lbmw,.lbmwg,.lbmp,.lbmslice,.vtu,.vtp,.vtk,.json,.toml" multiple></label></div>
+                <label class="field"><span>Shown source</span><select id="results-source"><option value="simulation">Current simulation</option></select></label>
+                <label class="field"><span>Quantity of the read files</span><select id="results-field"><option value="cp">Pressure coefficient Cp</option><option value="pressure">Pressure</option><option value="shear">Shear stress</option><option value="velocity">Velocity magnitude</option><option value="density">Density</option><option value="u">Velocity X</option><option value="v">Velocity Y</option><option value="w">Velocity Z</option><option value="mach">Mach number</option><option value="temperature">Temperature</option></select></label>
+                <details class="advanced-group"><summary>Placement of the read files</summary><div class="advanced-body"><label class="field"><span>Coordinates</span><select id="results-coordinates"><option value="auto">As the file says</option><option value="domain">Of the domain</option><option value="model">Of the model, plus the offset</option></select></label><div class="axis-grid" role="group" aria-label="Offset"><span></span><b>X</b><b>Y</b><b>Z</b><span>Offset, m</span><input id="results-offset-x" aria-label="Offset X of the read files, m" type="number" step="any" value="0"><input id="results-offset-y" aria-label="Offset Y of the read files, m" type="number" step="any" value="0"><input id="results-offset-z" aria-label="Offset Z of the read files, m" type="number" step="any" value="0"></div></div></details>
+                <p id="results-status" class="hint" role="status"></p>
+              </div></section>
+            </div>
+          </div>
+        </section>
       </section>
     </main>
   </div>
+
+  <dialog id="aero-help" class="field-help-dialog" aria-labelledby="aero-help-title">
+    <div class="dialog-head"><h2 id="aero-help-title">How to run a 3D case</h2><button type="button" class="icon-button" data-close-dialog aria-label="Close">×</button></div>
+    <div class="dialog-body">
+      <ol>
+        <li>Choose the solver. Every section then shows only what that solver uses.</li>
+        <li>Load a model and set its size and place. Move and Rotate let you drag it in the 3D view.</li>
+        <li>Set the angle, speed and fluid, and the reference area and chord if you want coefficients.</li>
+        <li>Set the domain and the surface cell size, then create the mesh. Check the cells and the memory in the bar above the view.</li>
+        <li>Set the run length and the output folder, then run. Every run gets its own dated folder.</li>
+        <li>Look at the surface field, the planes, the loads and the files with the tabs above the view.</li>
+      </ol>
+      <p>In the 3D view, drag to turn, drag with the right button to move and use the wheel to zoom. Click the model to turn about that point; double-click the background to fit.</p>
+      <p>The inlet is yellow, the outlet blue and the lower face green. Teal arrows show the inlet flow; gold arrows show computed velocity on a recorded plane.</p>
+      <p>A change of the model, flow, domain or mesh needs a new mesh. The run length and the saved files do not. A finished run is not proof of convergence.</p>
+    </div>
+  </dialog>
 </body>
 </html>

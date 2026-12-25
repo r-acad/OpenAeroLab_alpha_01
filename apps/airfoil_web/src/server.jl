@@ -68,15 +68,14 @@ const STATIC_FILES = Dict(
     "engineering.html"=>"engineering.html",
     "scripts/analysis_review.js"=>"scripts/analysis_review.js",
     "index.html" => "index.html", "favicon.svg" => "favicon.svg",
-    "styles/app.css" => "styles/app.css", "styles/ergonomics.css" => "styles/ergonomics.css",
+    "styles/app.css" => "styles/app.css",
     "styles/output_controls.css"=>"styles/output_controls.css", "scripts/output_controls.js"=>"scripts/output_controls.js",
     "scripts/studies.js"=>"scripts/studies.js", "scripts/benchmarks.js"=>"scripts/benchmarks.js",
     "scripts/nurbs_math.js"=>"scripts/nurbs_math.js", "scripts/nurbs_editor.js"=>"scripts/nurbs_editor.js",
     "styles/nurbs_editor.css"=>"styles/nurbs_editor.css",
     "scripts/workflow_help.js"=>"scripts/workflow_help.js",
     "scripts/workflow.js"=>"scripts/workflow.js",
-    "styles/studies.css"=>"styles/studies.css",
-    "styles/plots.css"=>"styles/plots.css", "scripts/plot_controls.js"=>"scripts/plot_controls.js",
+    "scripts/plot_controls.js"=>"scripts/plot_controls.js",
     "scripts/app.js" => "scripts/app.js", "scripts/lbm.js" => "scripts/lbm.js",
     "scripts/babylon_view.js" => "scripts/babylon_view.js",
     "vendor/babylon.js" => "vendor/babylon.js",
@@ -1382,6 +1381,10 @@ function app_handler(req::HTTP.Request)
             return _error(404,"Not found",fmt)
         elseif method == "GET" && path == "/api/recent"
             items = _recent_jobs(20)
+            if occursin("application/json", lowercase(_header(req, "Accept")))   # the start page has no binary decoder
+                return HTTP.Response(200, ["Content-Type"=>"application/json; charset=utf-8", "Cache-Control"=>"no-store"],
+                    JSON3.write(Dict("items"=>_clean(items), "count"=>length(items))))
+            end
             return _response(200, Dict("items"=>items, "count"=>length(items)), fmt)
         elseif method == "GET" && path in ("/solvers", "/solvers/")
             return _solver_guide_response("solver_catalog.html", "text/html; charset=utf-8")

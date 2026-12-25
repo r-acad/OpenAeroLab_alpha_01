@@ -1,9 +1,9 @@
-/* Airfoil Lab's workflow help and contextual help. No solver settings live here. */
+/* Airfoil Lab help: how to use the page, and what each field means. No solver settings live here. */
 (() => {
   "use strict";
   const $=id=>document.getElementById(id);
   const descriptions={
-    "backend":["Solver","Choose the solver first: every step then shows only the inputs that solver uses. Low-speed 2D CFD is the default for clean airfoils and Gurney flaps. Compressible CFD covers Mach 0.02 to 0.98; Species / cavitation CFD covers water and vapor; LBM 3D extrudes the section along a periodic span; JXfoil and XFOIL are panel methods. Comparison runs start two or three solvers on the same case."],
+    "backend":["Solver","Choose the solver first: every section then shows only the inputs that solver uses. Low-speed 2D CFD is the default for clean airfoils and Gurney flaps. Compressible CFD covers Mach 0.02 to 0.98; Species / cavitation CFD covers water and vapor; LBM 3D extrudes the section along a periodic span; JXfoil and XFOIL are panel methods. Comparison runs start two or three solvers on the same case."],
     "source-kind":["Airfoil source","Open an XFOIL coordinate file for your own section, or choose a built-in airfoil."],
     "dat-file":["Airfoil coordinate file","Choose an XFOIL .dat text file. An optional title can precede x y coordinate pairs. Both a continuous contour and the two-surface count format are accepted. The chord is normalized to one; a saved study embeds the coordinates."],
     "reynolds":["Reynolds number","Re = freestream speed × chord / kinematic viscosity. Enter the value for your experiment or operating point. Low-speed CFD uses this to set viscosity; the default is 3 million."],
@@ -16,7 +16,7 @@
     "gurney-refine":["Flap mesh refinement","Off uses the section's own C+H mesh at the flap tip; it is the default. Standard and Fine add smaller cells near the tip and the wake, to test whether forces depend on mesh resolution there."],
     "preview-resolution":["Mesh resolution","The one resolution of the compressible and Species meshes: Create mesh and Run both use it. Standard uses curvature-aware leading-edge spacing. The actual block dimensions and total cells appear after Create mesh."],
     "trailing-edge-thickness":["CFD trailing-edge thickness","Optional override of the trailing-edge thickness used by the CFD mesh, as a fraction of chord. Leave blank to keep the section as given. XFOIL and JXfoil keep the source section."],
-    "rans-method":["Steady solution method","How steady compressible CFD approaches a solution. Standard explicit is the ordinary choice. Implicit Newton (CPU) is a development result, not validated: a Newton–Krylov march with SST on the CPU in double precision, always on the marched regular mesh, starting cold on three mesh levels at every angle. It is meant for steady compressible cases with a sharp or a blunt trailing edge and takes minutes per case. CFD steps limits its fine level (at most 600, the default). Its point is marked completed only when lift and drag settle on the fine mesh and the flow residuals fall below 1e-6 of their starting value; otherwise it is marked not converged and the fields remain a diagnostic state. The GPU switch, smart stop, the scaled mass ceiling, the SFD filter precision, the RK weights and streamline alignment do not apply to it."],
+    "rans-method":["Steady solution method","How steady compressible CFD approaches a solution. Standard explicit is the ordinary choice. Implicit Newton (CPU) is a development result, not validated: a Newton–Krylov march with SST on the CPU in double precision, always on the marched regular mesh, starting cold on three mesh levels at every angle. It is meant for steady compressible cases with a sharp or a blunt trailing edge and takes minutes per case. Step limit bounds its fine level (at most 600, the default). Its point is marked completed only when lift and drag settle on the fine mesh and the flow residuals fall below 1e-6 of their starting value; otherwise it is marked not converged and the fields remain a diagnostic state. The GPU switch, Stop when converged, the scaled mass ceiling, the SFD filter precision, the RK weights and streamline alignment do not apply to it."],
     "lowspeed-resolution":["Low-speed mesh","Standard is the recommended mesh. Fine subdivides the C+H mesh of a blunt trailing edge once more (four times the cells); on a sharp trailing edge it has 127,232 cells instead of 73,728, thinner at the wall and finer along the section. The mesh is built when you Run, or use Create mesh to inspect its quality first."],
     "lowspeed-march":["Low-speed solution method","Steady mode is the default: it solves for the steady flow directly, first on a mesh with every second line and then on this one, and stops at the same limits as the time march. Time march is the earlier method, many times slower; it gives the same forces and is kept for comparison."],
     "lowspeed-tu":["Freestream turbulence intensity","The turbulent velocity fluctuation level as a percentage of freestream speed. The default is 1%. Change it when a measured inlet condition is available."],
@@ -31,28 +31,38 @@
     "field-kind":["Flow field quantity","Choose a saved flow quantity. Low-speed velocity is shown relative to freestream speed; the app uses the units recorded with the field. A saved field can be inspected even if the run did not converge."],
     "show-reference":["Validation reference","Show measured data when matching reference conditions are available. A reference overlay does not establish that a computed case has converged or is independent of mesh resolution."]
   };
-  // The workflow in the order a user works; the list numbers are the step numbers of the tab row. The Help step shows
-  // the short form of the same steps.
-  const first="First choose the solver, above the steps. Every step then shows only what that solver uses. Low-speed 2D CFD is the default; Compressible CFD, Species / cavitation CFD, LBM 3D, JXfoil, XFOIL and comparison runs are the other choices.";
+  // How to use the page, in the order a user works.
   const workflow=[
-    "Airfoil: open an XFOIL .dat coordinate file or pick a built-in section. A Gurney flap is added here, for the low-speed CFD and LBM 3D.",
-    "Flow: enter Reynolds number and angle, and Mach where the solver uses it. Switch on the alpha sweep for a polar.",
-    "Mesh: choose the resolution. Create mesh builds and shows the mesh that Run will use; Run builds it anyway. A panel method has no mesh.",
-    "Solver settings: the method, the GPU switch and the stopping limits. The defaults suit an ordinary run.",
-    "Run and outputs: choose the saved files and press Run analysis. Run and Cancel also stay below every step; Cancel keeps the completed results.",
-    "Results: forces, surface pressure, fields, the polar and histories appear as data arrive. Check Diagnostics before using a force or a field."
+    "Solver: choose it first. Every section below then shows only what that solver uses. Low-speed 2D CFD is the default.",
+    "Airfoil: type a NACA number, search the UIUC database, open a coordinate file, or draw a section in the NURBS designer. A Gurney flap is added here, for the low-speed CFD and LBM 3D.",
+    "Flow: enter Reynolds number and angle, and Mach where the solver uses it. Switch on the angle sweep for a polar.",
+    "Mesh and Solver settings: the defaults suit an ordinary run. Run creates the mesh by itself; Create mesh shows it first.",
+    "Run analysis: the page follows the run and opens the flow field, the results or the polar when it ends. Cancel keeps what is complete.",
+    "Read the forces in the bar above the views, and look at Convergence before using a force or a field."
+  ];
+  const viewing=[
+    "Pictures and charts: turn the wheel to zoom, drag a box to zoom into it, drag with the right button (or Shift) to pan, double-click to fit.",
+    "LE and TE jump to the leading and trailing edge. Point at a picture or a curve to read its value.",
+    "In 3D, drag to orbit, drag with the right button to pan, and turn the wheel to zoom."
   ];
   const notes=[
-    "Advanced groups hold rarely needed settings. They stay closed unless a loaded study, saved job or preset uses one of them.",
-    "Study saves and reopens a setup; a saved study makes its own folder the default for new date-and-time run folders. Validation loads published comparison cases. Display holds the palette, grid and probe.",
-    "Implicit Newton (CPU): select Compressible CFD, then in Solver settings choose the steady solution method Implicit Newton (CPU). It is for steady compressible cases on the CPU, with a sharp or a blunt trailing edge, in minutes per case, and always runs on the Marched regular mesh (one block for a closed edge, a C block plus a strip for a blunt one). Development result, not validated."
+    "Each section heading shows the values it holds, so a closed section can still be read. Advanced groups hold rarely needed settings.",
+    "Open… brings back a saved run or study, or loads a published case with its measured data. Save keeps the set-up, the section and a link to its results.",
+    "Keyboard: Ctrl+K finds any setting, Ctrl+S saves, Ctrl+O opens, F fits the view.",
+    "Implicit Newton (CPU): select Compressible CFD, then the steady solution method Implicit Newton (CPU) in Solver settings. It is for steady compressible cases on the CPU, with a sharp or a blunt trailing edge, in minutes per case, and always runs on the Marched regular mesh (one block for a closed edge, a C block plus a strip for a blunt one). Development result, not validated."
+  ];
+  const designer=[
+    "Drag a control point (circle) to move it; with Shift it moves along the curve normal. Arrow keys nudge the selected point (Shift ×10).",
+    "Drag a trailing-edge end (square) to move the edge up or down.",
+    "Drag a knot (diamond, or its line in the curvature chart) to slide it. Double-click the curve to add a knot; right-click or Delete removes it.",
+    "Turn the wheel to zoom at the cursor, drag empty space to pan, double-click empty space or press F to fit. Ctrl+Z and Ctrl+Y undo and redo."
   ];
   let dialog;
   function openDialog(title,build){
     if(!dialog){
       dialog=document.createElement("dialog");dialog.className="field-help-dialog";dialog.id="field-help-dialog";
       dialog.setAttribute("aria-labelledby","field-help-title");
-      dialog.innerHTML='<h2 id="field-help-title"></h2><div id="field-help-body"></div><button type="button" class="secondary-button">Close</button>';
+      dialog.innerHTML='<div class="dialog-head"><h2 id="field-help-title"></h2><button type="button" class="icon-button" aria-label="Close" title="Close (Esc)">&times;</button></div><div id="field-help-body" class="dialog-body"></div>';
       dialog.querySelector("button").addEventListener("click",()=>dialog.close());document.body.append(dialog);
     }
     $("field-help-title").textContent=title;
@@ -60,27 +70,26 @@
     dialog.showModal();dialog.querySelector("button").focus();
   }
   const paragraph=text=>{const node=document.createElement("p");node.textContent=text;return node;};
+  const heading=text=>{const node=document.createElement("h3");node.textContent=text;return node;};
+  const listOf=(type,items)=>{const list=document.createElement(type);for(const text of items){const item=document.createElement("li");item.textContent=text;list.append(item);}return list;};
   function showHelp(title,text){openDialog(title,body=>body.append(paragraph(text)));}
   function showWorkflow(){
-    openDialog("Airfoil Lab workflow",body=>{
-      const list=document.createElement("ol");list.className="workflow-steps";
-      for(const step of workflow){const item=document.createElement("li");item.textContent=step;list.append(item);}
-      body.append(paragraph(first),list,...notes.map(paragraph));
-    });
+    openDialog("How to use Airfoil Lab",body=>body.append(listOf("ol",workflow),heading("Views"),listOf("ul",viewing),heading("Good to know"),listOf("ul",notes)));
   }
   function attach(id,title,text){
     const control=$(id);if(!control)return;
     control.title=text;
-    const label=control.closest("label"),heading=label?.querySelector(":scope > span");
-    if(!heading||heading.querySelector(".info-button"))return;
-    const button=document.createElement("button");button.type="button";button.className="info-button";button.textContent="i";
+    const label=control.closest("label"),name=label?.querySelector(":scope > span");
+    if(!name||name.querySelector(".info-button")||label.matches(".toggle-chip"))return;
+    const button=document.createElement("button");button.type="button";button.className="info-button";button.textContent="?";
     button.title=text;button.setAttribute("aria-label",`Information: ${title}`);button.setAttribute("aria-haspopup","dialog");
     button.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();showHelp(title,text);});
-    heading.append(button);
+    name.append(button);
   }
   for(const [id,[title,text]] of Object.entries(descriptions))attach(id,title,text);
   window.AirfoilContextHelp={refresh(){
     for(const [id,[,text]] of Object.entries(descriptions)){const control=$(id);if(control&&!control.disabled)control.title=text;}
   }};
-  document.querySelectorAll("[data-airfoil-workflow-help]").forEach(button=>button.addEventListener("click",showWorkflow));
+  document.querySelectorAll('[data-help="designer"]').forEach(button=>button.addEventListener("click",()=>openDialog("How to edit the section",body=>body.append(listOf("ul",designer)))));
+  window.addEventListener("workbench-help",showWorkflow);
 })();

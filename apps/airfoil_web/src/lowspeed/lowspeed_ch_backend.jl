@@ -300,7 +300,9 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     isempty(lowspeed_transition_caution(ls)) || _deliver_log(log, "Caution:" * lowspeed_transition_caution(ls))
     started = time()
     ok = _log_process(_lowspeed_ch_cmd(snap, cfg_path), joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
-                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)", sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
+                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)",
+                      every_history_row=get(ls, "march", "time") == "steady",   # a few dozen steps in all: the page shows each
+                      sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
     ok && isfile(joinpath(dir, "result.toml")) || _lowspeed_ch_failure(dir, joinpath(dir, "solver.log"), "low-speed CFD C+H worker failed")
     _collect_lowspeed_ch_output(dir, Float64(alpha), geometry, ls, knobs, head, time() - started)
 end

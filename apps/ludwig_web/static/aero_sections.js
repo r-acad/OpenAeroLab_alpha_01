@@ -4,7 +4,7 @@
    substitutes a neighbouring field for the requested physical position. */
 (() => {
   function create(context){
-    const {state,$,v3,keep,addQuad,addLines,addLabel,queueRender,currentFrame,scalarColor,scalarRange,
+    const {state,$,v3,keep,addQuad,addLines,addLabel,queueRender,currentFrame,scalarColor,scalarRange,shortNumber,rampOf,
       api,apiUrl,renderCutRows,invalidateMesh,selectResultPane,clearCameraMotion,referenceTools}=context;
     const mesh=window.LudwigMeshInspector,axes=mesh.axes;
     const defaultInspector=()=>({enabled:false,axis:'z',position:null,field:'mesh',clip:true,mesh:true,data:null,key:null,error:'',loading:false});
@@ -14,8 +14,15 @@
     let activeDrag=null;const meshHiddenByUser=new Map();
     let sectionView={zoom:1,pan:[0,0]},fieldBitmap=null,fieldBitmapData=null,fieldBitmapPalette=null;
     const options=()=>state.inspector;
-    const fieldRange=data=>{const raw=scalarRange(data.values),range=referenceTools?.range(raw,'section',data.field||options().field)||raw;referenceTools?.syncRange(range,'section',data.field||options().field);return range;};
+    const fieldRange=data=>{const raw=scalarRange(data.values,$('surface-range-mode')?.value||'contrast',{plane:true}),range=referenceTools?.range(raw,'section',data.field||options().field)||raw;referenceTools?.syncRange(range,'section',data.field||options().field);return range;};
     const displayedField=()=>mesh.visibleField(options().data,state.levelVisibility,amr());
+    // Two fields can be in the picture at once, so the plane has its own colour key under that of the surface.
+    function showPlaneLegend(data,range){
+      const legend=$('plane-colour-legend');if(!legend)return;legend.hidden=!range;if(!range)return;
+      const name=$('section-field').selectedOptions?.[0]?.textContent||data.field;
+      $('plane-legend-title').textContent=`Plane: ${name}${data.units&&data.units!=='1'?`, ${data.units}`:''}`;
+      $('plane-legend-low').textContent=shortNumber(range.lo,range);$('plane-legend-high').textContent=shortNumber(range.hi,range);rampOf(legend,range);
+    }
     const amr=()=>state.importedResults?(state.importedResults.amr||null):state.amr;
     const inspectionFrame=()=>dragging&&state.frame?state.frame:currentFrame();
     const isAmr=item=>Boolean(item?.metadata?.amrMesh||item?.name?.startsWith('AMR '));
@@ -59,7 +66,7 @@
       const levels=mesh.levelInfo(amr()),known=new Set(levels.map(info=>info.id));
       for(const id of new Set(options().data?.owner_levels||[]))if(id>0&&!known.has(id))levels.push({id,fieldOnly:true});
       levels.sort((a,b)=>a.id-b.id);
-      if(!levels.length){holder.textContent='Create a mesh to inspect its levels.';return;}
+      if(!levels.length){holder.textContent='Create a mesh to see its levels.';return;}
       for(const info of levels){
         const label=document.createElement('label');label.className='level-option';
         const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=state.levelVisibility[info.id]!==false;
@@ -113,8 +120,10 @@
       plane.metadata={amrMesh:true,voxelFaces:faces.length,depthMode:translucent?(oit?'depth-peeling':'sorted-blending'):'opaque-depth',gpuInstanced:true};return oit;
     }
     function drawAmr(){
-      if(dragging||state.meshVisible===false){$('amr-render-note').textContent=dragging?'Mesh hidden while moving the section.':'Mesh hidden. Use Show mesh to display it.';return;}
+      if(dragging||state.meshVisible===false){$('amr-render-note').textContent=dragging?'The mesh is hidden while the plane moves.':'';return;}
       const mode=$('amr-render').value,opacity=Number($('voxel-opacity').value)/100,faces=[];
+      if($('voxel-opacity-pick'))$('voxel-opacity-pick').hidden=mode!=='translucent_voxels';
+      if(mode==='none'){$('amr-render-note').textContent=options().enabled?'':'Switch on the cutting plane to see the cells.';return;}
       let displayed=0,total=0;
       let truncated=false;
       for(const info of mesh.levelInfo(amr())){
@@ -135,8 +144,8 @@
       }
       const oit=faces.length?renderFaces(faces,mode==='translucent_voxels',opacity):false;
       const octree=mesh.isOctree(amr());
-      $('amr-render').title=octree?'For D3Q19, block outlines group adjacent cubic cells. Select Cell outlines or use a mesh section to inspect individual cells.':'Choose how the domain mesh is displayed.';
-      $('amr-render-note').textContent=total?(mode==='blocks'?(octree?`${displayed.toLocaleString()} grouped outlines. Each groups adjacent cubic solver cells; the long outlines are not stretched cells. Choose Cell outlines or use a mesh section to inspect individual cells.`:`${displayed.toLocaleString()} block outlines · GPU instances.`):`${displayed.toLocaleString()} boundary cells from ${total.toLocaleString()} ${octree?'fluid':'allocated'} cells · exposed-cell envelope${truncated?' (truncated at 400,000 faces per level; hide coarse levels to see more)':', no cell decimation'} · GPU instances.${mode==='translucent_voxels'?` ${oit?'Order-independent depth peeling.':'Depth-sorted transparent faces.'}`:''} Interior cell edges appear in the section.`):'No visible AMR levels.';
+      $('amr-render').title='The cutting plane shows the real cells; the other choices draw the whole mesh in 3D.';
+      $('amr-render-note').textContent=total?(mode==='blocks'?(octree?`${displayed.toLocaleString()} outlines. Each one groups cubic cells side by side; a long outline is not a stretched cell.`:`${displayed.toLocaleString()} block outlines.`):`${displayed.toLocaleString()} cells at the outside of each level, of ${total.toLocaleString()} ${octree?'fluid':'allocated'} cells${truncated?'. Cut at 400,000 faces a level; hide coarse levels to see more':''}. The cutting plane shows the cells inside.`):'All mesh levels are hidden.';
     }
     function planePoints(frame,axis,position){
       const n=axes.indexOf(axis),a=[0,1,2].filter(i=>i!==n),lo=frame.domain.min,hi=frame.domain.max;
@@ -151,7 +160,8 @@
       if(geometryKey!==key||geometryTriangles!==triangles){const extent=Math.max(...frame.domain.max.map((v,i)=>v-frame.domain.min[i]));geometryData=mesh.geometrySection(triangles,cut.axis,cut.position,Math.max(extent*1e-10,1e-9));geometryKey=key;geometryTriangles=triangles;}return geometryData;}
     function drawFieldPlane(data){
       if(!data?.values?.length)return null;
-        const range=fieldRange(data);if(!range)return null;
+      const range=fieldRange(data);if(!range)return null;
+      showPlaneLegend(data,range);
       const normal=axes.indexOf(data.normal_axis),a=axes.indexOf(data.axis1),b=axes.indexOf(data.axis2),origin=data.origin_m,spacing=Number(data.spacing_m);
       const p=(i,j)=>{const v=origin.slice();v[normal]=Number(data.normal_coord_m);v[a]+=i*spacing;v[b]+=j*spacing;return v;};
       const plane=addQuad('section field',[p(0,0),p(data.n1,0),p(data.n1,data.n2),p(0,data.n2)],BABYLON.Color3.White(),1);
@@ -210,11 +220,11 @@
       referenceTools?.paintCurves(ctx,referenceTools.section(cut.axis,cut.position),a,px,py,canvas);
       $('section-2d-note').textContent=statusText()+` · zoom ${sectionView.zoom.toPrecision(3)}× · wheel to zoom, drag to pan, double-click to fit.`;
     }
-    function scheduleField(){clearTimeout(requestTimer);requestTimer=setTimeout(loadField,260);}
-    async function loadField(){
+    function scheduleField(){clearTimeout(requestTimer);requestTimer=setTimeout(()=>loadField(),260);}
+    async function loadField(keep=false){                    // keep: the shown field stays until the newer one has come
       const cut=options();if(!cut.enabled||cut.field==='mesh'||(!state.jobId&&!state.importedResults))return;
       const key=JSON.stringify([state.importedResults?.id||state.jobId,cut.axis,cut.position,cut.field,state.job?.progress?.step]);if(cut.key===key)return;
-      cut.key=key;cut.data=null;cut.loading=true;cut.error='';
+      cut.key=key;if(!keep)cut.data=null;cut.loading=true;cut.error='';
       $('section-note').textContent=statusText();$('section-2d-note').textContent=statusText();
       try{
         let data;
@@ -230,11 +240,12 @@
       finally{if(options().key===key){cut.loading=false;queueRender();}}
     }
     function move(position,render=true){
+      automatic=false;
       const cut=options(),frame=inspectionFrame(),a=axes.indexOf(cut.axis);cut.position=Math.max(frame.domain.min[a],Math.min(frame.domain.max[a],Number(position)));
       cut.key=null;cut.data=null;sectionKey=null;sync();if(render){queueRender();scheduleField();}
     }
     function draw(){
-      sync();const cut=options();if(!cut.enabled)return;
+      sync();const cut=options();showPlaneLegend(null,null);if(!cut.enabled)return;
       const frame=currentFrame(),points=planePoints(frame,cut.axis,cut.position),section=getSection(),n=axes.indexOf(cut.axis),a=section.axes;
       const backing=addQuad('section plane',points,new BABYLON.Color3(1,.64,.17),.075),border=addLines('section border',points.map((p,i)=>[p,points[(i+1)%4]]),new BABYLON.Color3(1,.64,.17));
       const details=[];if(cut.data)details.push(drawFieldPlane(displayedField()));
@@ -267,25 +278,60 @@
         if(segments.length){let lo=Infinity,hi=-Infinity;const bmin=[Infinity,Infinity],bmax=[-Infinity,-Infinity];for(const s of segments){lo=Math.min(lo,s.value);hi=Math.max(hi,s.value);for(const p of s.points)for(let j=0;j<2;j++){bmin[j]=Math.min(bmin[j],p[a[j]]);bmax[j]=Math.max(bmax[j],p[a[j]]);}}
           const span=hi-lo||1,height=Math.max(bmax[0]-bmin[0],bmax[1]-bmin[1])*.16;
           for(let direction=0;direction<2;direction++){const other=1-direction,pairs=segments.map(s=>s.points.map(p=>{const out=p.slice();out[a[other]]=bmax[other]+height*.25+height*(s.value-lo)/span;return out;}));details.push(addLines(`surface ${axes[a[direction]]} distribution`,pairs,new BABYLON.Color3(...(direction?[.35,.65,1]:[1,.4,.3]))));}
-          addLabel(`Surface section field: ${lo.toPrecision(4)} … ${hi.toPrecision(4)}`,segments[0].points[0],'cut');
         }
       }
-      addLabel(`${cut.axis.toUpperCase()} = ${cut.position.toPrecision(4)} m · drag edge handle or border`,points[2],'cut');
+      addLabel(`${cut.axis.toUpperCase()} = ${cut.position.toPrecision(3)} m`,points[2],'cut');
       applyClip();
       $('section-note').textContent=statusText();paint2d();scheduleField();
     }
     function applyClip(){const plane=clipPlane(),seen=new Set();const apply=material=>{if(!material||seen.has(material))return;seen.add(material);material.clipPlane=plane;for(const child of material.subMaterials||[])apply(child);};for(const item of state.scene?.meshes||state.sceneObjects)if(item?.material&&(item.name==='model'||(item.name.startsWith('AMR ')||item.name.startsWith('Octree '))||item.metadata?.modelSurface))apply(item.material);}
     function refresh(){sync();sectionKey=null;queueRender();scheduleField();}
-    $('section-enabled').addEventListener('change',()=>{options().enabled=$('section-enabled').checked;refresh();});
-    $('section-axis').addEventListener('change',()=>{options().axis=$('section-axis').value;options().position=null;options().data=null;options().key=null;refresh();});
-    for(const id of ['section-position','section-slider'])$(id).addEventListener('input',()=>{options().enabled=true;move($(id).value);});
-    $('section-field').addEventListener('change',()=>{options().field=$('section-field').value;options().key=null;options().data=null;refresh();});
+    // placed: the plane has been put somewhere, by the page, by hand or by a study, and stays there.
+    // used: what it shows has been chosen. automatic: the page put it through a new mesh and nobody has touched it.
+    let placed=false,used=false,automatic=false;
+    for(const id of ['section-enabled','section-axis','section-position','section-slider','section-field','section-mesh','section-clip'])
+      for(const kind of ['input','change'])$(id).addEventListener(kind,()=>{automatic=false;});
+    $('section-enabled').addEventListener('change',()=>{const cut=options();cut.enabled=$('section-enabled').checked;
+      // First use beside a surface field: the flow on the recorded plane, without the cell edges over it.
+      if(cut.enabled){
+        if(!placed)placeSlice();
+        if(!used&&cut.field==='mesh'&&!cut.data&&state.mode==='surface'&&recordedHere().length){cut.field='velocity';cut.mesh=false;cut.clip=false;}
+        used=true;
+      }
+      refresh();});
+    $('section-axis').addEventListener('change',()=>{placed=true;options().axis=$('section-axis').value;options().position=null;options().data=null;options().key=null;refresh();});
+    for(const id of ['section-position','section-slider'])$(id).addEventListener('input',()=>{placed=true;options().enabled=true;move($(id).value);});
+    $('section-field').addEventListener('change',()=>{used=true;options().field=$('section-field').value;options().key=null;options().data=null;refresh();});
     $('section-move-handle')?.addEventListener('change',queueRender);$('section-surface-curves')?.addEventListener('change',queueRender);
     $('section-mesh').addEventListener('change',()=>{options().mesh=$('section-mesh').checked;queueRender();});
     $('section-clip').addEventListener('change',()=>{options().clip=$('section-clip').checked;queueRender();});
     $('section-show').addEventListener('click',()=>{options().enabled=true;if($('interactive-section-panel'))$('interactive-section-panel').open=true;refresh();selectResultPane('cuts');});
     $('section-record').addEventListener('click',()=>{if(state.cuts.length>=6){$('section-note').textContent='Six recorded planes are already configured.';return;}state.cuts.push({axis:options().axis,position:options().position});renderCutRows();invalidateMesh();});
-    $('amr-render').addEventListener('change',()=>{state.mode='mesh';$('view-mode').value='mesh';queueRender();});$('voxel-opacity').addEventListener('input',queueRender);
+    // The first look at a mesh: a plane through the middle of the model, across the span, with the real cell edges.
+    function showSlice(){
+      const cut=options();if(cut.enabled||$('amr-render').value!=='none')return;
+      Object.assign(cut,{enabled:true,field:'mesh',mesh:true,clip:true,data:null,key:null});if(!placed)placeSlice();automatic=true;refresh();
+    }
+    // With every answer about a run: the plane the page put through the mesh changes to the flow on the recorded plane,
+    // and a plane that shows a field follows the newest record.
+    function followRun(){
+      const cut=options();if(!cut.enabled)return;
+      if(automatic&&state.mode==='surface'&&recorded(cut.axis).length){
+        automatic=false;used=true;if(!recordedHere().length)placeSlice();
+        Object.assign(cut,{field:'velocity',mesh:false,clip:false,data:null,key:null});refresh();return;
+      }
+      const newest=Math.max(...recordedHere().map(item=>Number(item.step)||0));
+      if(state.liveResults!==false&&cut.field!=='mesh'&&cut.data&&!cut.loading&&newest>Number(cut.data.step))loadField(true);
+    }
+    const recorded=axis=>state.importedResults?[]:(state.job?.artifacts?.cuts||[]).filter(item=>item.axis===axis);
+    const recordedHere=()=>recorded(options().axis).filter(item=>Math.abs(item.position-options().position)<1e-7*Math.max(1,Math.abs(options().position)));
+    // The plane starts across the span: where the run recorded one, else through the middle of the model.
+    function placeSlice(){
+      const cut=options(),frame=currentFrame(),body=frame.body||frame.domain,axis=frame.ground?'z':'y',a=axes.indexOf(axis);
+      const saved=recorded(axis).filter(item=>item.position>body.min[a]&&item.position<body.max[a]).at(-1);
+      placed=true;cut.axis=axis;cut.position=saved?Number(saved.position):(body.min[a]+body.max[a])/2;
+    }
+    $('amr-render').addEventListener('change',()=>{setMeshVisible(true);state.mode='mesh';$('view-mode').value='mesh';queueRender();});$('voxel-opacity').addEventListener('input',queueRender);
     const canvas=$('section-canvas');let pan=null;
     function canvasPoint(event){const rect=canvas.getBoundingClientRect();return [(event.clientX-rect.left)*canvas.width/rect.width,(event.clientY-rect.top)*canvas.height/rect.height];}
     function resetZoom(){sectionView={zoom:1,pan:[0,0]};paint2d();}
@@ -295,9 +341,9 @@
     canvas.addEventListener('pointermove',event=>{if(pan?.id!==event.pointerId)return;event.preventDefault();const p=canvasPoint(event);sectionView.pan=p.map((v,i)=>pan.offset[i]+v-pan.point[i]);paint2d();});
     const finishPan=event=>{if(pan?.id!==event.pointerId)return;pan=null;try{canvas.releasePointerCapture(event.pointerId);}catch{}};canvas.addEventListener('pointerup',finishPan);canvas.addEventListener('pointercancel',finishPan);
     canvas.addEventListener('dblclick',event=>{event.preventDefault();resetZoom();});$('section-reset-zoom')?.addEventListener('click',resetZoom);
-    return {draw,drawAmr,sync,levelControls,refresh,setMeshVisible,cancelDrag,isDragging:()=>dragging,
-      getView:()=>({surface_section_curves:$('section-surface-curves')?.checked!==false,inspector:{...options(),data:undefined,key:undefined,loading:undefined,error:undefined},section_view:{zoom:sectionView.zoom,pan:sectionView.pan.slice()},mesh_visible:state.meshVisible!==false,levelVisibility:{...state.levelVisibility},amr_render:$('amr-render').value,voxel_opacity:Number($('voxel-opacity').value)}),
-      restoreView(view){if($('section-surface-curves'))$('section-surface-curves').checked=view?.surface_section_curves!==false;cancelDrag();clearTimeout(requestTimer);setMeshVisible(view?.mesh_visible!==false);state.inspector=defaultInspector();if(view?.inspector){const c=view.inspector;Object.assign(options(),{enabled:c.enabled===true,axis:axes.includes(c.axis)?c.axis:'z',position:Number.isFinite(c.position)?c.position:null,field:['mesh','velocity','pressure','density','vorticity','u','v','w','mach','temperature'].includes(c.field)?c.field:'mesh',mesh:c.mesh!==false,clip:c.clip!==false});}const saved=view?.section_view;sectionView={zoom:Math.max(.25,Math.min(4096,Number(saved?.zoom)||1)),pan:Array.isArray(saved?.pan)&&saved.pan.length===2&&saved.pan.every(Number.isFinite)?saved.pan.slice():[0,0]};state.levelVisibility=Object.fromEntries(Object.entries(view?.levelVisibility||{}).filter(([id,value])=>/^\d+$/.test(id)&&Number(id)>0&&typeof value==='boolean'));$('amr-render').value=['blocks','wire_voxels','solid_voxels','translucent_voxels'].includes(view?.amr_render)?view.amr_render:'blocks';$('voxel-opacity').value=String(Math.max(1,Math.min(65,Number(view?.voxel_opacity)||12)));sectionKey=null;geometryKey=null;levelControls();refresh();}};
+    return {draw,drawAmr,showSlice,followRun,sync,levelControls,refresh,setMeshVisible,cancelDrag,isDragging:()=>dragging,
+      getView:()=>({surface_section_curves:$('section-surface-curves')?.checked!==false,inspector:{...options(),placed,data:undefined,key:undefined,loading:undefined,error:undefined},section_view:{zoom:sectionView.zoom,pan:sectionView.pan.slice()},mesh_visible:state.meshVisible!==false,levelVisibility:{...state.levelVisibility},amr_render:$('amr-render').value,voxel_opacity:Number($('voxel-opacity').value)}),
+      restoreView(view){if($('section-surface-curves'))$('section-surface-curves').checked=view?.surface_section_curves!==false;cancelDrag();clearTimeout(requestTimer);setMeshVisible(view?.mesh_visible!==false);state.inspector=defaultInspector();if(view?.inspector){const c=view.inspector;Object.assign(options(),{enabled:c.enabled===true,axis:axes.includes(c.axis)?c.axis:'z',position:Number.isFinite(c.position)?c.position:null,field:['mesh','velocity','pressure','density','vorticity','u','v','w','mach','temperature'].includes(c.field)?c.field:'mesh',mesh:c.mesh!==false,clip:c.clip!==false});placed=used=c.enabled===true||c.placed===true;automatic=false;}const saved=view?.section_view;sectionView={zoom:Math.max(.25,Math.min(4096,Number(saved?.zoom)||1)),pan:Array.isArray(saved?.pan)&&saved.pan.length===2&&saved.pan.every(Number.isFinite)?saved.pan.slice():[0,0]};state.levelVisibility=Object.fromEntries(Object.entries(view?.levelVisibility||{}).filter(([id,value])=>/^\d+$/.test(id)&&Number(id)>0&&typeof value==='boolean'));$('amr-render').value=['none','blocks','wire_voxels','solid_voxels','translucent_voxels'].includes(view?.amr_render)?view.amr_render:'none';$('voxel-opacity').value=String(Math.max(1,Math.min(65,Number(view?.voxel_opacity)||12)));sectionKey=null;geometryKey=null;levelControls();refresh();}};
   }
   window.LudwigAeroInspector={create};
 })();

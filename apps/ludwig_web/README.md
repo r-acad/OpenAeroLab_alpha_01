@@ -71,7 +71,7 @@ drag it in the 3D view (**Move**, **Rotate**). Model X is the flow direction,
 Y lateral, Z up; rotation is about the model centre.
 
 **Surface handling** defaults to **Closed solid**, which checks orientation.
-**Two-sided / intentionally open surface** accepts an open or ambiguously
+**Open or two-sided surface** accepts an open or ambiguously
 oriented surface and lets an existing mesh past that geometry check. The
 solvers intersect triangles from both sides; the option repairs nothing and
 does not bypass the wall-coverage and memory checks.

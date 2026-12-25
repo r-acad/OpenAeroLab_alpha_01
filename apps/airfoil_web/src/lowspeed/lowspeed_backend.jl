@@ -433,7 +433,9 @@ function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=no
     cmd = _lowspeed_cmd(snap, cfg_path)
     started = time()
     ok = _log_process(cmd, joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
-                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)", sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
+                      residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)",
+                      every_history_row=get(ls, "march", "time") == "steady",   # a few dozen steps in all: the page shows each
+                      sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
     ok && isfile(joinpath(dir, "result.toml")) ||
         throw(ErrorException("low-speed CFD worker failed: $(_solver_failure_summary(joinpath(dir,"solver.log"))); see solver.log"))
     _collect_lowspeed_output(dir, Float64(alpha), geometry, ls, time() - started)

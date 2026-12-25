@@ -1,5 +1,5 @@
 /* Runs Aero Lab's own page scripts on the real page markup, with a small dependency-free DOM and no 3D engine.
- * It checks behaviour that needs no rendering: the scripts load, steps switch panels, the solver choice shows only
+ * It checks behaviour that needs no rendering: the scripts load, sections open and close, the solver choice shows only
  * its own settings, a saved case restores, and the request equals the one the builder makes.
  * It does not check layout, styles or the 3D view.
  *   node aero_page_dom.cjs <repository root>     prints {"checks": n} and exits 0, or throws */
@@ -102,7 +102,7 @@ function parse(html) {
     if (m[1]) { assert.equal(current.tagName, tag.toUpperCase(), `unbalanced </${tag}> inside <${current.tagName.toLowerCase()} id="${current.id}">`); current = current.parentElement; continue; }
     const attrs = {}; for (const a of m[3].matchAll(/([\w:-]+)(?:="([^"]*)")?/g)) attrs[a[1]] = decode(a[2] ?? '');
     const node = current.appendChild(new Node(tag, attrs));
-    if (!VOID.has(tag)) current = node;
+    if (!VOID.has(tag) && !m[3].trimEnd().endsWith('/')) current = node;     // <path … /> in a drawing closes itself
   }
   assert.equal(current, top, 'the page leaves an element open');
   return top;
@@ -120,10 +120,11 @@ const documentNode = {
 const capabilities = {ok: true, gpu: {available: true, free_gb: 10, total_gb: 12, budget_gb: 9.3},
   solvers: ['main_d3q27', 'main_d3q39', 'pond_thermal', 'q19_octree'].map(id => ({id, label: 'Solver ' + id, note: 'Note of ' + id, available: true, unavailable_reason: ''}))};
 const messages = [];
+const frames = [], paint = () => { for (const frame of frames.splice(0)) frame(0); };     // one screen refresh, when the test asks for it
 const storage = new Map();
 const sandbox = {
   document: documentNode, console, URL, URLSearchParams, Event, Promise, JSON, Math, Number, String, Array, Object, Set, Map, Date, Error,
-  setTimeout, clearTimeout, setInterval() { return 0; }, clearInterval() {}, requestAnimationFrame() { return 0; },
+  setTimeout, clearTimeout, setInterval() { return 0; }, clearInterval() {}, requestAnimationFrame: frame => frames.push(frame), cancelAnimationFrame() {},
   location: {href: 'http://127.0.0.1:8058/aero-lab', search: '', pathname: '/aero-lab', hash: ''},
   history: {replaceState() {}}, localStorage: {getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k)},
   matchMedia: () => ({matches: false, addEventListener() {}}), addEventListener() {}, removeEventListener() {}, confirm: () => true,
@@ -136,7 +137,7 @@ const load = name => vm.runInContext(fs.readFileSync(path.join(staticDir, name),
 
 (async () => {
   // the page's script order, without the 3D engine and the scripts this change did not touch
-  for (const name of ['aero_request.js', 'aero_layout.js', 'aero_lab.js', 'aero_studies.js', 'aero_view_capture.js']) load(name);
+  for (const name of ['aero_request.js', 'aero_mesh_inspector.js', 'aero_sections.js', 'aero_layout.js', 'aero_lab.js', 'aero_studies.js', 'aero_view_capture.js']) load(name);
   await new Promise(resolve => setTimeout(resolve, 20));     // capabilities arrive
   const $ = byId, layout = sandbox.LudwigAeroLayout, studies = sandbox.LudwigAeroStudiesContext, builder = sandbox.LudwigAeroRequest;
   const realShow = layout.showMessage; layout.showMessage = (text, options) => { messages.push(String(text)); return realShow(text, options); };
@@ -144,39 +145,65 @@ const load = name => vm.runInContext(fs.readFileSync(path.join(staticDir, name),
   equal($('connection').textContent, 'Solver service online', 'the solver service is reported online');
   equal($('solver').options.map(o => o.textContent), capabilities.solvers.map(s => s.label), 'solver options take their labels from the backend');
 
-  // steps: one panel at a time, in the order of the row
-  const panels = page.querySelectorAll('[data-parameter-panel]'), visible = () => panels.filter(p => !p.hidden).map(p => p.dataset.parameterPanel);
-  equal(visible(), ['model'], 'the page opens on step 1');
-  equal([$('parameter-step').textContent, $('parameter-title').textContent], ['Step 1', 'Model'], 'the pane names the step');
-  const expected = {model: 'Step 1', domain: 'Step 2', flow: 'Step 3', mesh: 'Step 4', run: 'Step 5', results: 'Step 6', study: '', display: '', help: ''};
-  for (const button of page.querySelectorAll('.workflow-bar [data-parameter-target]')) {
-    button.click(); const name = button.dataset.parameterTarget;
-    equal(visible(), [name], `the ${name} button shows only its panel`);
-    equal($('parameter-step').hidden ? '' : $('parameter-step').textContent, expected[name], `${name} is ${expected[name] || 'not a numbered step'}`);
-    equal(button.getAttribute('aria-pressed'), 'true', `${name} is marked as the current step`);
+  // sections: all in one column, the two that every run needs open, each closed one summed up in its heading
+  const sections = page.querySelectorAll('[data-parameter-panel]'), opened = () => sections.filter(p => p.open).map(p => p.dataset.parameterPanel);
+  equal(sections.map(p => p.dataset.parameterPanel), ['model', 'flow', 'domain', 'mesh', 'run', 'outputs'], 'the sections stand in working order');
+  equal(opened(), ['model', 'flow'], 'the page opens with the model and the flow');
+  ok(sections.every(p => !p.hidden), 'no section is hidden'); paint();
+  for (const name of ['flow', 'domain', 'mesh', 'run', 'outputs']) ok($('summary-' + name).textContent.length > 3, `${name}: the heading sums up the settings (${$('summary-' + name).textContent})`);
+  const before = $('summary-flow').textContent; $('velocity').value = '33'; $('velocity').dispatchEvent(new Event('input', {bubbles: true})); paint();
+  ok($('summary-flow').textContent !== before && $('summary-flow').textContent.includes('33'), 'the summary follows the input');
+  $('velocity').value = '10'; $('velocity').dispatchEvent(new Event('input', {bubbles: true})); paint();
+  // a control inside a closed section and a closed Advanced group is revealed when something points at it
+  ok(!$('advanced-domain').open && !$('parameters-domain').open, 'Advanced groups start closed');
+  const inner = all($('advanced-domain')).find(n => n.tagName === 'INPUT' || n.tagName === 'SELECT');
+  layout.selectParameters('domain', inner.id);
+  ok($('parameters-domain').open && $('advanced-domain').open && documentNode.activeElement === inner, `pointing at ${inner.id} opens its section and its group and focuses it`);
+  // the next step is said in words
+  equal($('case-status').textContent, 'Load a model or open a study.', 'without a model the page asks for one');
+
+  // the result tabs: each shows its own pane and no other; the planes tab is there only when a run recorded planes
+  const tabs = page.querySelectorAll('[data-result-target]'), panes = () => tabs.map(t => t.dataset.resultTarget).filter(name => !$('panel-' + name).hidden);
+  equal(panes(), ['scene'], 'the page opens on the 3D view');
+  ok($('tab-cuts').hidden, 'no planes tab before a run recorded planes');
+  for (const tab of [...tabs].reverse()) {
+    tab.click();
+    equal(panes(), [tab.dataset.resultTarget], `the ${tab.textContent} tab shows its pane only`);
+    equal(tabs.filter(t => t.getAttribute('aria-selected') === 'true').map(t => t.id), [tab.id], `the ${tab.textContent} tab is marked`);
   }
-  // a control inside a closed Advanced group is revealed when something points at it
-  ok(!$('advanced-results').open, 'Advanced groups start closed');
-  page.querySelector('.result-access-bar [data-focus-control="results-path"]').click();
-  ok(visible()[0] === 'results' && $('advanced-results').open && documentNode.activeElement === $('results-path'), 'Open other results reveals and focuses the path field');
+  // the options of the 3D view open and close, and stay as they were left
+  const optionsOpen = !$('view-options').hidden;
+  $('view-options-open').click(); equal($('view-options').hidden, optionsOpen, 'View options opens and closes the pane');
+  equal([$('view-options-open').getAttribute('aria-expanded'), storage.get('aero-view-options')], [String(!optionsOpen), optionsOpen ? 'closed' : 'open'], 'the button says so and the choice is kept');
+  $('view-options-open').click(); equal($('view-options').hidden, !optionsOpen, 'a second press brings it back');
+  // the results of a run and the marks of a running job are not shown before there is one
+  for (const id of ['run-solver', 'cancel-job', 'run-progress', 'solver-progress-overlay', 'mesh-build-overlay', 'surface-colour-legend', 'plane-colour-legend']) ok($(id).hidden, `${id} is hidden without a run`);
 
   // the solver choice shows only its own settings
   const choose = id => { $('solver').value = id; $('solver').dispatchEvent(new Event('change')); };
   const shown = id => { for (let n = $(id); n; n = n.parentElement) if (n.hidden && !n.hasAttribute('data-parameter-panel')) return false; return true; };
-  const state = () => ({gpu: shown('target-vram'), subdivision: shown('surface-triangle-max-edge-mm'), octree: shown('octree-band-fine'), octreeAdvanced: shown('octree-hrr-sigma'),
+  const state = () => ({handling: shown('geometry-handling'), gpu: shown('target-vram'), subdivision: shown('surface-triangle-max-edge-mm'), octree: shown('octree-band-fine'), octreeAdvanced: shown('octree-hrr-sigma'),
     thermal: shown('flow-mach'), cfl: shown('flow-cfl'), levels: $('levels').options.filter(o => !o.disabled).length, memory: $('metric-memory-label').textContent});
-  equal(state(), {gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: false, cfl: false, levels: 7, memory: 'VRAM'}, 'D3Q27: GPU settings only');
+  equal(state(), {handling: true, gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: false, cfl: false, levels: 7, memory: 'VRAM'}, 'D3Q27: GPU settings only');
   equal($('solver-note').textContent, 'Note of main_d3q27', 'the note under the solver follows the choice');
   choose('main_d3q39');
-  equal(state(), {gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: false, cfl: false, levels: 7, memory: 'VRAM'}, 'D3Q39: GPU settings only');
+  equal(state(), {handling: true, gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: false, cfl: false, levels: 7, memory: 'VRAM'}, 'D3Q39: GPU settings only');
   choose('pond_thermal');
-  equal(state(), {gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: true, cfl: true, levels: 7, memory: 'VRAM'}, 'thermal: Mach, temperature and CFL appear');
+  equal(state(), {handling: true, gpu: true, subdivision: true, octree: false, octreeAdvanced: false, thermal: true, cfl: true, levels: 7, memory: 'VRAM'}, 'thermal: Mach, temperature and CFL appear');
   ok($('velocity').disabled && $('sound-speed').disabled && Math.abs(Number($('velocity').value) - 0.8 * Math.sqrt(1.4 * 287.05 * 288.15)) < 1e-3, 'thermal: speed is derived from Mach and temperature');
   choose('q19_octree');
-  equal(state(), {gpu: false, subdivision: false, octree: true, octreeAdvanced: true, thermal: false, cfl: false, levels: 10, memory: 'RAM'}, 'CPU octree: its settings only, ten levels, RAM');
+  equal(state(), {handling: true, gpu: false, subdivision: false, octree: true, octreeAdvanced: true, thermal: false, cfl: false, levels: 10, memory: 'RAM'}, 'CPU octree: its settings only, ten levels, RAM');
   ok(!$('velocity').disabled && !$('octree-wall-function').checked, 'CPU octree: speed is an input again and the wall function is off');
   equal([$('velocity').value, $('sound-speed').value], ['10', '343'], 'leaving the thermal solver brings back the entered speed and sound speed');
   for (const id of ['octree-collision', 'octree-absorbing', 'octree-ramp-steps', 'lattice', 'frames']) ok(!$(id), `${id} is not on the page`);
+
+  // what the 3D view shows of the mesh survives saving and opening a study
+  for (const choice of ['none', 'wire_voxels']) {
+    $('amr-render').value = choice; const view = JSON.parse(JSON.stringify(studies.getStudyView()));
+    $('amr-render').value = 'blocks'; studies.restoreStudyView(view);
+    equal($('amr-render').value, choice, `the mesh display ${choice} is kept in a study`);
+  }
+  studies.restoreStudyView({}); equal($('amr-render').value, 'none', 'a study without that choice shows the plain model');
 
   // without a model there is nothing to mesh; with one, the request equals the builder's
   ok($('build-mesh').disabled && $('run-solver').disabled, 'Create mesh and Run are disabled without a model');
@@ -190,7 +217,7 @@ const load = name => vm.runInContext(fs.readFileSync(path.join(staticDir, name),
     equal(request, JSON.parse(JSON.stringify(builder.buildRequest(io, {modelId: studies.state.modelId, cuts: [], outputs: {}, displayEvery: 100}))), `${id}: the page sends the builder's request`);
     equal([request.solver, request.lattice], [builder.SOLVERS[id].solver, builder.SOLVERS[id].lattice], `${id}: solver and lattice keys`);
   }
-  // the run length belongs to step 5: changing it keeps the mesh, changing the cell size does not
+  // the run length belongs to the run: changing it keeps the mesh, changing the cell size does not
   studies.state.jobId = 'job'; studies.state.job = {status: 'mesh_ready'}; studies.state.draftDirty = false;
   $('steps').value = '2400'; $('steps').dispatchEvent(new Event('input'));
   ok(studies.state.jobId === 'job', 'changing the solver steps keeps the mesh');

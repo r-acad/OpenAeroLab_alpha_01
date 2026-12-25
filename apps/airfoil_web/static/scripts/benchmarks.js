@@ -29,43 +29,35 @@ window.AirfoilBenchmarks = (() => {
     const kind = el['source-kind'].value, available = items.filter(item=>item.kind===kind && (kind!=='naca4'||el['naca-code']?.value==='0012'));
     if (!available.some(item=>item.id===selectedId)) selectedId=available.find(item=>item.default)?.id||null;
     const item=current(), enabled=Boolean(item);
-    $('literature-menu').textContent=item?.id==='naca0012-stall'?'Published lift and drag polar':'Published reference distributions';
-    $('benchmark-apply').title='Restore this case, clear geometry additions and show its published measurements';
     $('benchmark-controls').classList.toggle('hidden',!enabled);
     $('literature-panel').classList.toggle('hidden',!enabled||!el['show-reference'].checked);
-    $('literature-menu').classList.toggle('hidden',!enabled);
     window.dispatchEvent(new CustomEvent('airfoil-reference-updated'));
     state.previewReference=null;
     if (!item) return;
-    for (const id of ['benchmark-select','literature-select']) {
-      const select=$(id);
-      if (select.dataset.kind!==kind) {
-        select.replaceChildren(...available.map(entry=>new Option(entry.label,entry.id)));
-        select.dataset.kind=kind;
-      }
-      select.value=selectedId;
+    const select=$('benchmark-select');
+    if (select.dataset.kind!==kind) {
+      select.replaceChildren(...available.map(entry=>new Option(entry.label,entry.id)));
+      select.dataset.kind=kind;
     }
+    select.value=selectedId;
     let request=null;
     try { request=collectCase(); } catch (_) { /* Incomplete editable draft. */ }
     const matching=isMatch(item,request);
     if (matching) state.previewReference=item.reference;
     $('benchmark-note').textContent=item.note+' '+item.numerics_note;
     $('benchmark-match').textContent=matching ? 'Published operating conditions loaded.' :
-      'Edited setup: these literature curves are shown for context. Apply the published case to restore its conditions.';
+      'The set-up differs from the published conditions, so the measured data is not drawn over it.';
+    $('benchmark-apply').hidden=matching;
     $('benchmark-match').classList.toggle('study-warning',!matching);
-    const point=item.reference.points[0], cp=point.cp||{};
-    $('literature-title').textContent=item.label+(item.id==='naca0012-stall'?' — experimental lift and drag in Polar':' — experimental mean Cp');
+    $('literature-title').textContent=item.label+(item.id==='naca0012-stall'?' · measured lift and drag, on the Polar view':' · measured mean pressure');
     $('literature-note').textContent=item.reference.note+' '+(matching?'Current draft matches these operating conditions.':'Current draft differs from these conditions.');
     $('literature-source').href=item.reference.source_url;
     $('literature-conditions').href=item.conditions_url;
-    putChart('literature-chart',polyline([
-      {name:'Measured upper',color:'#9b6bdd',points:(cp.upper||[]).map(p=>({x:p.x,y:p.cp})),dash:'6 3'},
-      {name:'Measured lower',color:'#37ad83',points:(cp.lower||[]).map(p=>({x:p.x,y:p.cp})),dash:'6 3'}
-    ],{invertY:true,title:'Published pressure coefficient · x/c'}),'Reference data unavailable.');
     renderPoint();renderPolars();
   }
   function apply(item,{show=true}={}) {
     if (!item) return;
+    if(window.AirfoilWorkflow?.selected==='engineering')window.AirfoilWorkflow.select('model');   // the case is set up in the lab
     selectedId=item.id;
     state.presetFlow={}; state.embeddedAirfoil=null;
     const f=item.case.flow;
@@ -110,10 +102,9 @@ window.AirfoilBenchmarks = (() => {
     if(['rae2822','oat15a','naca4'].includes(el['source-kind'].value))await catalog();
     selectedId=id||null;refresh();
   }
-  for(const id of ['benchmark-select','literature-select']) $(id).addEventListener('change',()=>apply(items.find(item=>item.id===$(id).value)));
+  $('benchmark-select').addEventListener('change',event=>apply(items.find(item=>item.id===event.target.value)));
   $('benchmark-apply').addEventListener('click',()=>apply(current()));
-  document.querySelectorAll('[data-validation]').forEach(button=>button.addEventListener('click',async()=>{try{await catalog();apply(items.find(item=>item.id===button.dataset.validation));}catch(error){displayError(error);}}));
-  $('literature-menu').addEventListener('click',()=>{if(current()?.id==='naca0012-stall')switchTab('polar');else{switchTab('results');$('literature-panel').scrollIntoView({block:'nearest'});}});
+  document.querySelectorAll('[data-validation]').forEach(button=>button.addEventListener('click',async()=>{$('open-dialog').close();try{await catalog();apply(items.find(item=>item.id===button.dataset.validation));}catch(error){displayError(error);}}));
   document.addEventListener('change',event=>{
     if(event.target.matches('.setup-column input,.setup-column select')) refresh();
   });

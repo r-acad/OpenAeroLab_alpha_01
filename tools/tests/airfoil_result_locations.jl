@@ -128,7 +128,7 @@ end
     @test data["result_storage"]["study_folder_default"]
     asset,_=call("GET","/static/scripts/workflow.js")
     @test asset.status==200
-    @test occursin("data-workflow-target",String(asset.body))
+    @test occursin("data-airfoil-panel",String(asset.body))
 end
 
 @testset "Nested links cannot escape a registered study result folder" begin

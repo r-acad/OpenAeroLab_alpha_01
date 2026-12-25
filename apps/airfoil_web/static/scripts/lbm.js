@@ -266,7 +266,7 @@
     const lbm = preview?.lbm;
     if (!["lbm3d", "lbmlattice"].includes(mode)) { dispose3D("geometry"); return false; }
     if (!lbm) { el["geometry-display"].value = "outline"; dispose3D("geometry"); return false; }
-    for (const id of ["curvature-scale-field", "curvature-mapping-field", "curvature-mapping-help", "curvature-chart"]) el[id]?.classList.add("hidden");
+    for (const id of ["curvature-scale-field", "curvature-mapping-field", "curvature-chart"]) el[id]?.classList.add("hidden");
     el["geometry-chart"].classList.remove("hidden");
     el["geometry-title"].textContent = `${preview.geometry?.name || "Airfoil"} · ${mode === "lbm3d" ? "LBM 3D geometry and domain" : "LBM mid-span lattice"}`;
     el["geometry-status"].textContent = statusText(lbm);

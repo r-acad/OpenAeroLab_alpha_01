@@ -53,7 +53,9 @@ class Element{
   closest(selector){for(let p=this;p;p=p.parentElement)if(list(selector).some(value=>matches(p,value,this)))return p;return null;}
   addEventListener(event,handler){(this.events[event]??=[]).push(handler);}dispatchEvent(event){for(const handler of this.events[event.type]||[])handler({...event,target:this,preventDefault(){},stopPropagation(){}});return true;}
   focus(){document.activeElement=this;}click(){if(!this.disabled)this.dispatchEvent({type:'click'});}
-  close(){this.open=false;}showModal(){this.open=true;}
+  close(){this.open=false;}showModal(){this.open=true;}matches(selector){return list(selector).some(value=>matches(this,value,this));}
+  get selectedIndex(){return Math.max(0,this.options.findIndex(node=>node.value===this.value));}get selectedOptions(){const node=this.options[this.selectedIndex];return node?[node]:[];}
+  get nextElementSibling(){const peers=this.parentElement?.children||[];return peers[peers.indexOf(this)+1]||null;}toggleAttribute(name,force){const on=force===undefined?!this.hasAttribute(name):force;on?this.setAttribute(name,''):this.removeAttribute(name);return on;}
 }
 function parse(html,container){
   const voids=new Set('area base br col embed hr img input link meta param source track wbr'.split(' ')),stack=[container];
@@ -93,25 +95,32 @@ for(const id of ['create-mesh','run-button'])document.getElementById(id).addEven
 for(const file of ['output_controls.js','workflow_help.js','workflow.js'])vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts',file),'utf8'),context,{filename:file});
 const $=id=>document.getElementById(id),workflow=window.AirfoilWorkflow;
 function refresh(){workflow.refresh();let n=0;while(frames.length){if(n++>20)throw Error('Refresh loop');frames.shift()();}}
-function tab(name){return document.querySelector(`[data-workflow-target=${name}]`);}
-function tabs(){return document.querySelectorAll('[data-workflow-target]');}
-ok(!document.querySelector('.top-menu'),'No dropdown navigation remains');
-// The solver is chosen first: its selector stands above the steps, outside every step panel.
-ok($('backend').closest('.setup-column')&&!$('backend').closest('[data-airfoil-panel]'),'Solver selector belongs to no step: it stays above all of them');
-for(const name of ['model','flow','mesh','solver','outputs','study','validation','help']){
-  tab(name).dispatchEvent({type:'click'});
-  ok(workflow.selected===name&&effectivelyVisible($('backend')),'Solver selector visible in step '+name);
+function section(name){return document.querySelector(`details[data-airfoil-panel=${name}]`);}
+function view(name){return $('tab-button-'+name);}
+const sectionNames=['model','flow','mesh','solver','outputs'];
+// One set-up column with every section in view, and one navigation in the header: no numbered steps, no second menu.
+ok(!document.querySelector('.top-menu')&&!document.querySelector('.workflow-bar')&&!document.querySelector('[data-workflow-target]')&&!document.querySelector('[data-workflow-next]'),'No second navigation remains');
+ok($('backend').closest('.setup-column')&&!$('backend').closest('[data-airfoil-panel]'),'The solver selector stands above the sections and belongs to none of them');
+ok(document.querySelectorAll('details[data-airfoil-panel]').map(node=>node.dataset.airfoilPanel).join()===sectionNames.join(),'Sections follow the working order');
+ok(sectionNames.every(name=>section(name).querySelector('summary').querySelector('.section-summary')===$('summary-'+name)),'Every section heading carries its one-line summary');
+ok(section('model').open&&section('flow').open&&!section('mesh').open&&!section('solver').open&&!section('outputs').open,'Airfoil and Flow start open, the rest closed');
+for(const name of sectionNames){
+  workflow.select(name);
+  ok(workflow.selected===name&&section(name).open&&effectivelyVisible($('backend')),'Selecting '+name+' opens its section; the solver stays in view');
 }
-tab('model').dispatchEvent({type:'click'});
-ok(tabs().filter(node=>node.classList.contains('workflow-step')).map(node=>node.dataset.workflowTarget).join()==='model,flow,mesh,solver,outputs,result-controls','Numbered steps follow the working order');
-ok(tabs().filter(node=>node.classList.contains('workflow-step')).every((node,index)=>node.textContent.trim().startsWith(String(index+1))),'Primary steps show their numbers');
-// Rarely needed settings: one Advanced group per step, closed until a loaded setup uses one.
-const advancedGroups=document.querySelectorAll('.setup-column details');
-ok(advancedGroups.length===4&&advancedGroups.every(node=>node.classList.contains('advanced-group')),'The only disclosure widgets of the setup are the Advanced groups');
-ok(advancedGroups.map(node=>node.closest('[data-airfoil-panel]').dataset.airfoilPanel).join()==='flow,mesh,solver,outputs','One Advanced group in each step that has rarely needed settings');
+ok(sectionNames.every(name=>section(name).open),'Opening one section closes no other');
+for(const name of ['mesh','solver','outputs'])section(name).open=false;workflow.select('model');
+ok(document.querySelectorAll('button').filter(node=>/^Run analysis$/.test(node.textContent)).length===1&&!$('run-step-button')&&!$('create-mesh-step'),'One Run button and one Create mesh button');
+ok(!$('run-button').closest('details')&&$('create-mesh').closest('details')===section('mesh'),'Run is always in view; Create mesh is in Mesh');
+refresh();
+ok($('summary-flow').textContent.startsWith('Re ')&&$('summary-flow').textContent.includes('α'),'The Flow heading states the Reynolds number and the angle');
+// Rarely needed settings: one Advanced group per section, closed until a loaded setup uses one.
+const advancedGroups=document.querySelectorAll('.setup-column details.advanced-group');
+ok(advancedGroups.length===4&&document.querySelectorAll('.setup-column details').length===advancedGroups.length+sectionNames.length,'The only disclosure widgets of the setup are the sections and their Advanced groups');
+ok(advancedGroups.map(node=>node.closest('[data-airfoil-panel]').dataset.airfoilPanel).join()==='flow,mesh,solver,outputs','One Advanced group in each section that has rarely needed settings');
 ok(advancedGroups.every(node=>!node.open),'Advanced groups are closed by default');
-ok($('display-every').closest('details')===$('advanced-outputs')&&$('output-report').closest('details')===$('advanced-outputs')&&!document.querySelector('.output-makie-options'),'History cadence and reports join the Advanced group of Run and outputs');
-ok($('output-profile').closest('details')===null&&$('output-folder').closest('details')===null,'Everyday output choices stay in view');
+ok($('display-every').closest('details')===$('advanced-outputs')&&$('output-report').closest('details')===$('advanced-outputs')&&!document.querySelector('.output-makie-options'),'History cadence and reports join the Advanced group of Saved files');
+ok($('output-profile').closest('details')===section('outputs')&&$('output-folder').closest('details')===section('outputs'),'Everyday output choices are outside the Advanced group');
 // Removed controls and options are absent from the page.
 for(const id of ['cfd-resolution','refine-mesh','open-saved-airfoil','transport','lbm-wall-model','lowspeed-start','lowspeed-mut-base','rans-acceleration','rans-acceleration-line','rans-acceleration-note','tab-button-campaign','tab-campaign','setup-method','cfd-mesh','cfd-te-topology','cfd-n-base','lowspeed-topology','implicit-method-options','implicit-basis','saved-flow-overrides','clear-saved-flow-overrides','research-settings-note'])ok(!$(id),'Removed element is absent: '+id);
 const values=id=>$(id).options.map(node=>node.value).join();
@@ -123,43 +132,32 @@ ok(all(document).filter(node=>node.tagName==='OPTION'||node.tagName==='LABEL').e
 for(const [id,node] of before)ok($(id)===node,'Existing control/listener node retained: '+id);
 for(const [id,node] of Object.entries(el))ok(node===$(id),'Registered control or container refers to the live node: '+id);
 ok(document.querySelectorAll('[id]').length===new Set(document.querySelectorAll('[id]').map(node=>node.id)).size,'Runtime IDs remain unique');
-ok(tabs().filter(node=>node.classList.contains('workflow-step')).every(node=>!node.hidden),'Every numbered step stays in the row');
-ok(!tab('mesh').disabled&&tab('result-controls').disabled&&tab('display').hidden,'Empty case: Mesh is ready, Results waits for data, Display has nothing to show');
-tab('result-controls').dispatchEvent({type:'click'});ok(workflow.selected==='model','A step without content cannot be opened');
-tab('flow').dispatchEvent({type:'click'});ok(!document.querySelector('[data-airfoil-panel=flow]').hidden,'Flow tab opens directly');
-ok(!$('sweep-enabled').closest('section').hidden,'Multiple angles is visible inside Flow');
+ok(sectionNames.every(name=>!section(name).hidden),'Every section is there for the low-speed solver');
+ok(!view('geometry').hidden&&['results','field','polar','diagnostics','log'].every(name=>view(name).hidden),'Empty case: only the section view is offered');
+ok($('sweep-enabled').closest('details')===section('flow'),'Several angles is in view inside Flow');
 ok($('lowspeed-tu').closest('[data-airfoil-panel]').dataset.airfoilPanel==='flow','Freestream turbulence grouped with flow');
 ok($('lowspeed-resolution').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh'&&$('preview-resolution').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh','Mesh resolution lives in Mesh only');
 ok(!$('lowspeed-resolution').closest('label').hidden&&$('preview-resolution').closest('label').hidden,'Low-speed shows its own resolution, not the compressible one');
 ok($('gurney-enabled').closest('[data-airfoil-panel]').dataset.airfoilPanel==='model'&&!$('gurney-group').hidden,'The Gurney flap is part of the Airfoil step for a solver that has it');
 ok(['trailing-edge-thickness','gurney-refine','streamline-align'].every(id=>$(id).closest('details')===$('advanced-mesh')),'The Advanced group of Mesh holds the trailing-edge thickness, the flap-tip refinement and the streamline alignment');
-// Each primary step ends with its action; the extra buttons press the existing ones.
-$('create-mesh-step').click();$('run-step-button').click();
-ok(pressed['create-mesh']===1&&pressed['run-button']===1,'Create mesh in Mesh and Run in Run and outputs use the existing handlers');
-ok($('create-mesh-step').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh'&&$('run-step-button').closest('[data-airfoil-panel]').dataset.airfoilPanel==='outputs','The step actions stand in their steps');
+$('create-mesh').click();$('run-button').click();
+ok(pressed['create-mesh']===1&&pressed['run-button']===1,'Create mesh and Run answer one press each');
 state.preview={geometry:{x:[1,0,1],y:[-.001,0,.001]},mesh:{}};refresh();
-ok(!tab('mesh').disabled&&!tab('display').hidden,'Geometry makes Display applicable');
-tab('mesh').dispatchEvent({type:'click'});ok(state.activeTab==='geometry','Mesh tab opens its geometry inspection');
 el.backend.value='jxfoil';refresh();ok($('gurney-group').hidden,'Panel-only route hides unsupported flap');
-ok(tab('mesh').disabled&&$('create-mesh').hidden&&$('create-mesh-step').hidden&&workflow.selected==='model','A panel method has no Mesh step and no Create mesh');
-tab('flow').dispatchEvent({type:'click'});document.querySelector('[data-airfoil-panel=flow]').querySelector('[data-workflow-next]').click();
-ok(workflow.selected==='solver','Next step skips the step the selected solver does not use');
-ok($('lowspeed-tu').closest('[data-airfoil-panel]').dataset.airfoilPanel==='flow'&&$('lowspeed-resolution').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh','Low-speed values stay in single locations');
+ok(section('mesh').hidden&&$('create-mesh').hidden,'A panel method has no Mesh section and no Create mesh');
+workflow.select('mesh');ok(workflow.selected==='model','A section the solver does not use cannot be selected');
 ok($('lowspeed-tu').closest('label').hidden,'Low-speed physics hidden for panel solver');
 ok($('trailing-edge-thickness').closest('label').hidden,'Compressible TE override hidden for panel solver');
 ok($('advanced-flow').hidden&&$('advanced-mesh').hidden,'An Advanced group with nothing for the selected solver is not shown');
-el.backend.value='transonic';refresh();ok(!tab('solver').hidden&&!tab('mesh').disabled&&$('gurney-group').hidden,'Compressible solver controls available, unsupported flap hidden');
+el.backend.value='transonic';refresh();ok(!section('solver').hidden&&!section('mesh').hidden&&$('gurney-group').hidden,'Compressible solver controls available, unsupported flap hidden');
 ok(!$('preview-resolution').closest('label').hidden&&$('lowspeed-resolution').closest('label').hidden,'Compressible shows the one mesh resolution control');
-tab('model').dispatchEvent({type:'click'});document.querySelector('[data-airfoil-panel=model]').querySelector('[data-workflow-next]').click();
-document.querySelector('[data-airfoil-panel=flow]').querySelector('[data-workflow-next]').click();
-ok(workflow.selected==='mesh','Next step walks the numbered steps in order');
 el.backend.value='lowspeed';$('gurney-enabled').checked=true;refresh();
 ok(!$('gurney-refine').closest('label').hidden,'Flap mesh refinement appears only for active low-speed flap');
 ok([...el.backend.options].find(node=>node.value==='transonic').hidden,'Unsupported solver choice hidden while flap is active');
 $('gurney-enabled').checked=false;refresh();ok($('gurney-refine').closest('label').hidden,'Disabled flap hides its refinement');
 state.result={results:[{backend:'lowspeed',alpha_deg:4,cl:1,fields:{full_artifact:'/api/jobs/example/fields'},diagnostics:{solver_outcome:'INCOMPLETE'}}]};refresh();
-ok(!tab('result-controls').disabled&&!$('tab-button-results').hidden&&!$('tab-button-field').hidden,'Available fields/forces shown');
-tab('result-controls').dispatchEvent({type:'click'});ok(workflow.selected==='result-controls'&&$('result-backend').closest('[data-airfoil-panel]').dataset.airfoilPanel==='result-controls','Results opens once there is a result; its selectors stand in that step');
+ok(!view('results').hidden&&!view('field').hidden,'Available fields/forces shown');
+ok($('result-alpha-field').hidden&&$('result-backend-field').hidden,'One angle of one solver needs no selector');
 ok($('tab-button-polar').hidden,'One angle does not offer an empty polar');
 ok(!$('tab-button-diagnostics').hidden,'Actual solver diagnostics available');
 state.result.results.push({backend:'lowspeed',alpha_deg:8,cl:1.5});refresh();ok(!$('tab-button-polar').hidden,'Two angles enable polar');
@@ -182,28 +180,26 @@ ok($('output-camera').closest('.output-two-fields').hidden,'Unused camera hidden
 ok(!$('snapshot-interval-field').hidden,'Supported timed snapshots retained');
 state.result=null;state.liveField=null;state.liveHistory={};state.logLineCount=0;state.job=null;
 window.LudwigOutputControls.render(null);refresh();
-ok($('output-results').closest('section').hidden,'Pre-run export placeholder stays hidden');
-ok(tab('result-controls').disabled&&workflow.selected==='model','Results is not available before any real result or export status');
+ok(view('results').hidden&&view('log').hidden&&$('output-results').closest('#tab-log')!==null,'Without a run there is no Results view, and the view with the files is not offered');
 for(const status of ['failed','partial']){
   const warning='Requested export could not be written';
   state.job={exports:{status,files:[],warnings:[warning]}};
   window.LudwigOutputControls.render(state.job);refresh();
-  ok(!$('output-results').closest('section').hidden,status+' export status stays visible with zero files');
-  ok(!tab('result-controls').disabled,status+' export status makes Results accessible without solver data');
+  ok(!view('log').hidden,status+' export status keeps the view with the files open, without solver data');
   ok($('output-results').textContent.includes(warning),status+' export warning remains readable');
-  ok($('output-results').textContent.includes(status),status+' export status remains readable');
+  // "partial" covers every remark, also "this solver writes no such file": the remark itself says what is missing.
+  ok($('output-results').textContent.includes('The files could not be written.')===(status==='failed'),status+': only a failed export is called failed');
 }
 state.job={exports:{status:'completed',folder:'C:\\studies\\run\\exports',files:[{name:'field.vtu',url:'/api/jobs/example/files/field.vtu'}]}};
 window.LudwigOutputControls.render(state.job);refresh();
-ok(!$('output-results').closest('section').hidden,'Actual export files shown');
+ok(!$('output-results').closest('section').hidden&&$('output-results').textContent.includes('field.vtu'),'Actual export files shown');
 ok(!document.querySelector('[data-tab-target=campaign]')&&!document.querySelector('.campaign-panel'),'The development dashboard that was never shown is gone');
-// The workflow help describes the same steps and the Implicit Newton method.
-document.querySelector('[data-airfoil-workflow-help]').dispatchEvent({type:'click'});
+// One help window: the same button of the header on every page asks for it.
+for(const handler of callbacks['workbench-help']||[])handler();
 const helpText=$('field-help-dialog').textContent;
-ok($('field-help-dialog').open&&$('field-help-dialog').querySelectorAll('li').length===6,'Workflow help lists the six numbered steps');
-ok(['Airfoil','Flow','Mesh','Solver settings','Run and outputs','Results'].every((name,index)=>$('field-help-dialog').querySelectorAll('li')[index].textContent.startsWith(name+':')),'Workflow help follows the step order');
-ok(helpText.includes('First choose the solver')&&helpText.includes('Implicit Newton (CPU)')&&helpText.includes('Marched regular mesh')&&helpText.includes('not validated'),'Workflow help covers the solver choice and the Implicit Newton method');
-ok(document.querySelector('[data-airfoil-panel=help]').querySelectorAll('li').length===6&&document.querySelector('[data-airfoil-panel=help]').textContent.includes('Implicit Newton (CPU)'),'Help step shows the short form of the same steps');
+ok($('field-help-dialog').open&&$('field-help-dialog').querySelectorAll('ol').length===1,'The help window opens with the working order');
+ok(helpText.includes('solver')&&helpText.includes('Run analysis')&&helpText.includes('Implicit Newton')&&helpText.includes('not validated'),'The help covers the solver choice, the run and the Implicit Newton method');
+$('field-help-dialog').close();
 // Exercise the actual study open/save implementation and request builder.
 // Drawing, native file dialogs and solver execution are intentionally stubbed;
 // no implementation of numerical setting serialization is duplicated here.
@@ -477,6 +473,6 @@ state.preview=null;
   context.marchedSingle={kind:'structured',ni:3,nj:3,quality:{near_foil:{},geometric_gate:{passed:true,criteria:'strictly positive corner Jacobians, convex cells, finite metrics and positive area'},air_reference_gates:{passed:true,failed:[],applicability:'comparative CMeshQualityV1 air thresholds, as reported for the app\'s nested-refinement profile; the marched mesh is built by another rule'}}};
   ok(vm.runInContext('meshTopologyText(marchedSingle)',context).includes('convex cells')&&vm.runInContext('meshTopologyText(marchedSingle)',context).includes('inside all comparative limits'),'Marched single block: the geometric check and the comparative limits are both reported');
   context.ordinary={kind:'structured_blocks',mesh_topology:'conformal_C_H_v1',quality_passed:false,quality_failures:['G2a theta_max=71.25 > 65.0'],blocks:[{},{}]};
-  ok(vm.runInContext('meshTopologyText(ordinary)',context).includes('air geometry checks FAILED'),'The limits of the app\'s own C+H mesh keep their verdict: nothing is relaxed');
+  ok(vm.runInContext('meshTopologyText(ordinary)',context).includes('mesh checks FAILED'),'The limits of the app\'s own C+H mesh keep their verdict: nothing is relaxed');
   console.log('PASS '+checks+' browser-component assertions (DOM fixture; actual study open/save/run, not rendered UI)');
 })().catch(error=>{console.error(error);process.exitCode=1;});

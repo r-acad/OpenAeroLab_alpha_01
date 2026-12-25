@@ -81,7 +81,7 @@
         const meta=await request('/api/aero/results/'+reference.dataset_id);
         if(JSON.stringify(meta.source_paths)!==JSON.stringify(reference.source_paths))throw new Error('Result references differ');
         datasets.set(meta.dataset_id,meta);if(!Array.from($('results-source').options).some(o=>o.value===meta.dataset_id)){const option=document.createElement('option');option.value=meta.dataset_id;option.textContent=meta.name;$('results-source').appendChild(option);}
-        status('The study has a matching imported dataset. Select it under Results source to visualize it.');
+        status('This study refers to result files that were read before. Choose them under Shown source.');
       }catch{status('The study result reference is unavailable here. Choose the native or VTK files to load them.');}
     }
   };

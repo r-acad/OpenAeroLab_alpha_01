@@ -12,18 +12,18 @@
   const context=()=>root.LudwigAeroResultsContext;
   const host=document.getElementById('results-capture-host');
   const group=document.createElement('div');
-  const title=document.createElement('h3');title.className='parameter-subtitle';title.textContent='Images of the 3D view';group.appendChild(title);
-  const save=document.createElement('button');save.type='button';save.className='secondary-button';save.id='save-aero-view-png';save.textContent='Save 3D view PNG';
-  save.title='Export the current rendered surface view with its field scale, frame and sample count.';group.appendChild(save);
+  group.className='stacked';
+  const save=document.createElement('button');save.type='button';save.id='save-aero-view-png';save.textContent='Save this view as PNG';
+  save.title='The surface field in view, with its colour scale, step and number of samples.';group.appendChild(save);
   const label=document.createElement('label');label.className='check-field';const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=allow;
-  checkbox.title='Keep this tab open. Requested report images use the exact native pressure frame, your camera and the displayed field palette.';
-  label.append(checkbox,document.createTextNode('Provide this view for Telegram reports'));group.appendChild(label);
+  checkbox.title='Keep this tab open. The pictures of a report then use this camera and these colours, and the exact step the report asks for.';
+  label.append(checkbox,document.createTextNode(' Use this view for report pictures'));group.appendChild(label);
   const status=document.createElement('p');status.className='hint';status.id='aero-view-capture-status';status.setAttribute('role','status');group.appendChild(status);
   if(host)host.appendChild(group);
-  checkbox.addEventListener('change',()=>{allow=checkbox.checked;status.textContent=allow?'This tab can provide Aero Lab report images. Keep it open.':'Automatic view capture is off.';});
+  checkbox.addEventListener('change',()=>{allow=checkbox.checked;status.textContent=allow?'Reports take their pictures from this tab. Keep it open.':'';});
   async function renderPNG(identity,width=1600,height=1000){
     const ctx=context(),state=ctx?.state;if(!state?.engine||!state?.camera)throw new Error('The 3D view is not ready.');
-    if(!identity||identity.representation!=='wall_samples')throw new Error('Choose native wall-sample surface results first.');
+    if(!identity||identity.representation!=='wall_samples')throw new Error('This needs a surface field from wall samples. Show it first.');
     const capture=root.BABYLON?.CreateScreenshotUsingRenderTargetAsync;
     if(!capture)throw new Error('The Babylon view export component is unavailable.');
     const picture=await capture(state.engine,state.camera,{width,height},'image/png');

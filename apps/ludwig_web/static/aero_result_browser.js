@@ -1,7 +1,7 @@
 /* Catalog solver files and retain image selection while a job is polled. */
 (() => {
   'use strict';
-  const groups = {surface:'Surface fields',volume:'Volume fields',cut:'Cut planes',image:'Images',history:'Histories',setup:'Mesh and setup',log:'Logs and reports',other:'Other files'};
+  const groups = {surface:'Surface fields',volume:'Volume fields',cut:'Recorded planes',image:'Pictures',history:'Histories',setup:'Mesh and setup',log:'Logs and reports',other:'Other files'};
   const safeUrl = value => {
     if (typeof value !== 'string' || !value.startsWith('/api/aero/') || /[\\\r\n]/.test(value)) return null;
     try { const path = decodeURIComponent(value.split('?')[0]); if (/[\x00-\x1f\\]/.test(path) || path.split('/').some(part => part === '.' || part === '..')) return null; } catch { return null; }
@@ -38,8 +38,6 @@
     const status = (message, error = false) => adapter.onStatus?.(message,error);
     const live = () => typeof adapter.isLive === 'function' ? !!adapter.isLive() : ($('live-results')?.checked ?? true);
     const following = () => $('result-image-follow')?.checked ?? followLatest;
-    if ($('artifact-links')) $('artifact-links').hidden = true;
-
     function chooseImage(url, force = false, explicit = true) {
       const file = files.get(url); if (!file || file.kind !== 'image') return;
       if (explicit) { followLatest = false; if ($('result-image-follow')) $('result-image-follow').checked = false; }
@@ -78,15 +76,21 @@
 
     function renderAvailability(job) {
       const reports = [];
-      for (const [key,label,kind] of [['surface','Surface fields','surface'],['volume','Volume fields','volume'],['cuts','Recorded cut planes','cut'],['images','Generated images','image']]) {
+      for (const [key,label,kind] of [['surface','Surface fields','surface'],['volume','Volume fields','volume'],['cuts','Recorded planes','cut'],['images','Pictures','image']]) {
         const metadata = job?.artifacts?.availability?.[key], known = [...files.values()].filter(file => file.kind === kind);
         const available = typeof metadata === 'boolean' ? metadata : metadata?.available == null ? known.length > 0 : !!metadata.available;
         const reason = typeof metadata === 'object' ? metadata.reason : '';
-        reports.push({label,available,text:available ? `${label}: available${known.length ? ` (${known.length})` : ''}.${reason ? ` ${reason}` : ''}` : `${label}: unavailable. ${reason || 'No matching output has been written.'}`});
+        reports.push({label,available,count:known.length,reason:reason || (available ? '' : 'Not written by this run.')});
       }
-      for (const id of ['result-availability','results-availability-summary']) if ($(id)) {
-        $(id).replaceChildren();
-        for (const report of reports) $(id).appendChild(element('p',report.text,report.available ? 'result-available' : 'result-unavailable'));
+      const list = $('result-availability');
+      if (list) {
+        list.replaceChildren();
+        for (const report of reports) {
+          const row = element('div',null,report.available ? 'result-available' : 'result-unavailable');
+          row.append(element('strong',report.label),element('span',report.available ? report.count ? String(report.count) : 'Yes' : 'None'));
+          if (report.reason) row.appendChild(element('p',report.reason,'hint'));
+          list.appendChild(row);
+        }
       }
     }
 
@@ -103,7 +107,7 @@
           const section = element('section',null,'result-phase-group'); section.appendChild(element('h4',phase));
           for (const file of records) {
             const row = element('div',null,'result-file-row'), description = element('div',null,'result-file-description'); description.append(element('strong',file.name),element('small',[file.format.toUpperCase(),file.quantity,textSize(file.bytes)].filter(Boolean).join(' · '))); row.appendChild(description);
-            if (file.geometry_frame === 'legacy_unverified') { const note = element('small','Legacy native surface · uses matching AMR geometry'); note.title = 'Legacy native surface: viewer aligns values with the matching AMR mesh. Use VTK for standalone geometry export.'; description.appendChild(note); }
+            if (file.geometry_frame === 'legacy_unverified') { const note = element('small','Placed with the mesh of this run'); note.title = 'This surface file holds no position of its own. Use the VTK file to load it in another program.'; description.appendChild(note); }
             const actions = element('div',null,'result-file-actions'), callback = {surface:adapter.onOpenSurface,cut:adapter.onOpenCut,volume:adapter.onOpenVolume}[kind];
             if (kind === 'image' || callback) { const button = element('button','View'); button.type = 'button'; button.title = `Display ${file.name} in the workbench`; button.addEventListener('click',() => view(file)); actions.appendChild(button); }
             else if (['html','pdf'].includes(file.format)) { const link = element('a','View'); link.href = file.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.title = `Open ${file.name}`; actions.appendChild(link); }
@@ -113,14 +117,14 @@
         }
         holder.appendChild(group);
       }
-      if (!holder.children.length) holder.appendChild(element('p','No result files have been written yet.','hint'));
+      if (!holder.children.length) holder.appendChild(element('p','No files yet.','hint'));
     }
 
     function renderImages() {
       imageList = [...files.values()].filter(file => file.kind === 'image').sort((a,b) => Number(b.phase === 'run') - Number(a.phase === 'run') || (b.step ?? -1) - (a.step ?? -1) || a.name.localeCompare(b.name));
       const select = $('result-image-select'); if (select) {
         select.replaceChildren();
-        if (!imageList.length) { const option = element('option','No generated images'); option.value = ''; select.appendChild(option); }
+        if (!imageList.length) { const option = element('option','No pictures'); option.value = ''; select.appendChild(option); }
         for (const file of imageList) { const option = element('option',`${file.step == null ? '' : `Iteration ${file.step} · `}${file.name}`); option.value = file.url; select.appendChild(option); }
         select.disabled = !imageList.length;
       }
@@ -130,9 +134,10 @@
       else if (imageList.length && live()) chooseImage(imageList[0].url,false,false);
       else {
         if ($('result-image')) $('result-image').hidden = true;
-        if ($('result-image-empty')) { $('result-image-empty').hidden = false; $('result-image-empty').textContent = imageList.length ? 'Automatic display is off. Choose an image to view it.' : 'No generated images are available yet.'; }
+        if ($('result-image-empty')) { $('result-image-empty').hidden = false; $('result-image-empty').textContent = imageList.length ? 'Choose a picture from the list.' : 'No pictures yet. The solver writes them when Saved files asks for them.'; }
         if (select) select.value = '';
       }
+      for (const node of $('result-image-select')?.parentElement ? [$('result-image-select').parentElement,$('result-image-follow')?.parentElement] : []) if (node) node.hidden = !imageList.length;
     }
 
     function render(job) {
@@ -144,7 +149,7 @@
     for (const [id,direction] of [['result-image-prev',-1],['result-image-next',1]]) $(id)?.addEventListener('click',() => { if (!imageList.length) return; const index = imageList.findIndex(file => file.url === selected); chooseImage(imageList[(Math.max(0,index)+direction+imageList.length)%imageList.length].url); });
     $('result-image-reload')?.addEventListener('click',() => { if (selected) chooseImage(selected,true,false); });
     $('result-image-follow')?.addEventListener('change',() => { followLatest = $('result-image-follow').checked; if (following() && live() && imageList.length) chooseImage(imageList[0].url,false,false); });
-    $('result-image')?.addEventListener('error',() => { imageLoadFailed = true; if ($('result-image-empty')) { $('result-image-empty').hidden = false; $('result-image-empty').textContent = 'This image is temporarily unavailable. Its selection is retained; use Reload to try again.'; } });
+    $('result-image')?.addEventListener('error',() => { imageLoadFailed = true; if ($('result-image-empty')) { $('result-image-empty').hidden = false; $('result-image-empty').textContent = 'This picture cannot be read at the moment. Reload tries again.'; } });
     $('result-image')?.addEventListener('load',() => { imageLoadFailed = false; if ($('result-image-empty')) $('result-image-empty').hidden = true; });
     return {render,selectImage:chooseImage,getSelection:() => selected,isFollowing:following,refresh:() => render(lastJob)};
   }

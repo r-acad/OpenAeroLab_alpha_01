@@ -23,7 +23,8 @@ end
         option=match(r"<option\b(?=[^>]*\bselected\b)[^>]*\bvalue=\"([^\"]+)\"[^>]*>",select.captures[1])
         option===nothing ? nothing : option.captures[1]
     end
-    @test selected_value("source-kind")=="dat"
+    # The page opens on a section that can be run at once; a file is one of the other sources.
+    @test selected_value("source-kind")=="naca4"
     @test selected_value("backend")=="lowspeed"
     @test selected_value("lowspeed-resolution")=="auto"
     registry=match(r"(?s)const el = Object.fromEntries\(\[(.*?)\]\.map",script)
@@ -40,23 +41,29 @@ end
     @test client_revision==service_revision
 end
 
-@testset "Visible Airfoil workflow has direct, unique panel destinations" begin
-    html=read(joinpath(ROOT,"apps/airfoil_web/static/index.html"),String)
-    nav=match(r"(?s)<nav\b[^>]*workflow-bar[^>]*>(.*?)</nav>",html)
-    @test nav!==nothing
-    @test !occursin("<details",nav.captures[1])
-    @test !occursin("menu-popover",nav.captures[1])
-    targets=[m.captures[1] for m in eachmatch(r"data-workflow-target=\"([^\"]+)\"",nav.captures[1])]
-    destinations=Set(m.captures[1] for m in eachmatch(r"data-airfoil-panel=\"([^\"]+)\"",html))
-    @test length(targets)>=10
-    @test length(targets)==length(unique(targets))
-    @test isempty(setdiff(targets,destinations))
-    @test occursin("/static/scripts/workflow.js",html)
-    @test occursin("id=\"study-result-location\"",html)
-    @test occursin("id=\"menu-results\"",html)
+const PAGES=("apps/ludwig_web/static/index.html","apps/ludwig_web/static/solver_catalog.html",
+             "apps/ludwig_web/static/aero_lab.html","apps/airfoil_web/static/index.html")
+
+@testset "Every page carries the same header, and every link in it leads somewhere" begin
+    link(m)=(m.captures[1],replace(m.captures[2],r"<[^>]*>"=>""))
+    bars=map(PAGES) do page
+        html=read(joinpath(ROOT,page),String)
+        nav=match(r"(?s)<nav\b[^>]*app-nav[^>]*>(.*?)</nav>",html)
+        @test nav!==nothing
+        @test occursin("header-tools",html)                  # where search, help and theme stand
+        @test occursin("/common-static/workbench.css",html) && occursin("/common-static/workbench.js",html)
+        [link(m) for m in eachmatch(r"(?s)<a\b[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>",nav.captures[1])]
+    end
+    @test all(==(first(bars)),bars)
+    @test [last(entry) for entry in first(bars)]==["Airfoil Lab","Design search","Aero Lab","Solver guide"]
+    @test first.(first(bars))==["/airfoil-lab","/airfoil-lab#design","/aero-lab","/solvers"]
+    # A link to a place inside a page needs that place, or a script that reads it.
+    guide=read(joinpath(ROOT,"apps/ludwig_web/static/solver_catalog.html"),String)
+    ids=Set(m.captures[1] for m in eachmatch(r"\bid\s*=\s*\"([^\"]+)\"",guide))
+    @test isempty(setdiff([m.captures[1] for m in eachmatch(r"href=\"#([^\"]+)\"",guide)],ids))
 end
 
-@testset "Airfoil workflow: solver first, numbered steps, Advanced groups, no withdrawn inputs" begin
+@testset "Airfoil workflow: solver first, sections in working order, Advanced groups, no withdrawn inputs" begin
     html=read(joinpath(ROOT,"apps/airfoil_web/static/index.html"),String)
     aside=match(r"(?s)<aside\b[^>]*setup-column[^>]*>(.*?)</aside>",html)
     @test aside!==nothing
@@ -69,21 +76,23 @@ end
     @test occursin(r"<span>Solver</span>\s*<select id=\"backend\"",setup)
     @test options("backend")==["lowspeed","transonic","cavitation","lbm","jxfoil","xfoil","both","cfd_both","xfoil_cfd_both","xfoil_lowspeed"]
     @test !occursin("disabled",match(r"(?s)<select id=\"backend\">(.*?)</select>",setup).captures[1])
-    # The tab row reads as numbered steps in working order; the other tabs follow a separator.
-    nav=match(r"(?s)<nav\b[^>]*workflow-bar[^>]*>(.*?)</nav>",html).captures[1]
-    steps=[(m.captures[1],m.captures[2]) for m in
-        eachmatch(r"workflow-step[^>]*data-workflow-target=\"([^\"]+)\"[^>]*><span class=\"step-number\">(\d)</span>",nav)]
-    @test steps==[("model","1"),("flow","2"),("mesh","3"),("solver","4"),("outputs","5"),("result-controls","6")]
-    separator=findfirst("workflow-separator",nav)
-    @test separator!==nothing
-    @test all(first(findfirst("data-workflow-target=\"$name\"",nav))>first(separator) for name in ("study","display","validation","help"))
-    # One Advanced group per step that has rarely needed settings, closed in the page source; no other disclosure widget.
+    # The set-up is one column of sections in working order. The two that every run needs are open.
     details=[m.match for m in eachmatch(r"<details\b[^>]*>",setup)]
-    @test [match(r"id=\"([^\"]+)\"",d).captures[1] for d in details]==["advanced-flow","advanced-mesh","advanced-solver","advanced-outputs"]
-    @test all(d->occursin("advanced-group",d) && !occursin(r"\bopen\b",d),details)
-    # The Mesh and Run steps end with their actions; the existing buttons keep their ids.
+    sections=filter(d->occursin("setup-section",d),details)
+    @test [match(r"data-airfoil-panel=\"([^\"]+)\"",d).captures[1] for d in sections]==["model","flow","mesh","solver","outputs"]
+    @test [occursin(r"\sopen\b",d) for d in sections]==[true,true,false,false,false]
+    # One Advanced group per section that has rarely needed settings, closed in the page source; no other disclosure widget.
+    advanced=filter(d->occursin("advanced-group",d),details)
+    @test length(sections)+length(advanced)==length(details)
+    @test [match(r"id=\"([^\"]+)\"",d).captures[1] for d in advanced]==["advanced-flow","advanced-mesh","advanced-solver","advanced-outputs"]
+    @test !any(d->occursin(r"\sopen\b",d),advanced)
+    # One button to make the mesh and one to run, each once; Run and Cancel stand below the column, always in view.
     ids=[m.captures[1] for m in eachmatch(r"\bid\s*=\s*\"([^\"]+)\"",html)]
-    @test all(in(ids),("create-mesh","create-mesh-step","run-button","run-step-button"))
+    @test all(id->count(==(id),ids)==1,("create-mesh","run-button","cancel-button","study-result-location"))
+    @test isempty(intersect(ids,["create-mesh-step","run-step-button","menu-results"]))
+    @test first(findlast("</details>",setup))<first(findfirst("id=\"run-button\"",setup))
+    # Every view tab has its pane.
+    @test [m.captures[1] for m in eachmatch(r"data-tab-target=\"([^\"]+)\"",html)]==[m.captures[1] for m in eachmatch(r"data-tab-panel=\"([^\"]+)\"",html)]
     # One mesh resolution control; removed controls are absent.
     @test count(==("preview-resolution"),ids)==1
     @test isempty(intersect(ids,["cfd-resolution","refine-mesh","open-saved-airfoil","transport","lbm-wall-model",
