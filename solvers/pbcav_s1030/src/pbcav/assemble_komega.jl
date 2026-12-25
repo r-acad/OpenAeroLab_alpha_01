@@ -27,7 +27,7 @@
 #         the default): C_P >= 0 goes to the right side, C_P < 0 to the diagonal as -C_P / x_P^m (x^m the iterate, > 0), the
 #         treatment the cross diffusion already has. The right side is then never negative and the matrix stays an M-matrix
 #         (its diagonal only grows), so the exact solution is positive; at the iterate the split system's residual NUMERATOR is
-#         the unsplit one's (b - A x^m equals it), so the converged state is the full correction's. The relative residuals
+#         the unsplit one's (b - A x^m equals it), so the converged state is the full correction's (except in a cell where a bound acts: turb_omega_bound, turb_k_bound). The relative residuals
 #         (R_turb, turb_res, the steady k and omega residuals) divide that numerator by the split system's diagonal a_P, which in
 #         a split cell is larger by -C_P/x_P^m, so they read lower there than the unsplit normalisation would (re-review of W1b,
 #         R3, corrected wording of the integration, 22 Oct 2026: diagonal ratio at most 1.01 on N60R after 20 steps; up to 1.74
@@ -116,30 +116,13 @@ mutable struct TurbWork{V,FS,LF}
     wbq::V               # W6b (the review of W6b, F1): per cell, the bound's budget Q of the last assembly (0 where the bound is off)
     w7::Any                   # W7: the Float32 copies of the four line families and their work (kw_precision = :f32), else nothing
     accel::Any                # the accelerated sweeps' corrections (turb_accel), else nothing
-    lam::Any                  # the laminar nose: per cell 0.0 inside it, else 1.0 (laminar_zone); nothing without one
+    tr::Any                   # the laminar part of the boundary layer (transition.jl); nothing without one
+    lam::Any                  # per cell its turbulent share, 0.0 in the laminar part and 1.0 outside it; nothing without one
+    kcut::V; kbq::V           # turb_k_bound: what the bound on k removed and its budget, as wcut and wbq
 end
 
-"Depth of the laminar nose from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
-laminar_depth(cfg) = max(0.02, 8*sqrt(cfg.mu/cfg.rho_l))
-"""
-    laminar_zone(mesh, cfg, wdist) -> Vector or nothing
-
-The laminar nose of cfg.sst_laminar = (upper, lower): 0.0 in the cells of the C block that stand on the airfoil's upper (lower) side less than upper (lower)
-chords behind the nose and lie within laminar_depth of the wall, 1.0 elsewhere; nothing when both are 0. In the zone k has no production and mu_t is 0:
-the boundary layer is laminar there and the model takes over behind it. The stations are the caller's (measured, or from a boundary-layer method):
-a station behind laminar separation gives a flow that does not settle.
-"""
-function laminar_zone(m::PBMesh, cfg, wdist)
-    xu, xl = cfg.sst_laminar; xu == 0 && xl == 0 && return nothing
-    m.family === :cmesh || throw(ArgumentError("PBConfig.sst_laminar needs a C-mesh"))
-    f = _host(m.foil); isempty(f) && throw(ArgumentError("PBConfig.sst_laminar needs an airfoil"))
-    x = _host(m.bxf)[f]; y = _host(m.byf)[f]; col = _host(m.ci)[_host(m.bown)[f]]; p = sortperm(col); x = x[p]; y = y[p]; col = col[p]
-    n = argmin(x); a, b = extrema(_host(m.xn)[_host(m.bna)[f]]); first_upper = sum(y[1:n])/n > sum(y[n:end])/(length(y) - n + 1)
-    lim = Dict(Int(col[k]) => ((x[k] - a)/(b - a) < ((k <= n) == first_upper ? xu : xl)) for k in eachindex(col))
-    blk = _host(m.cblk); ci = _host(m.ci); d = _host(wdist)
-    v = [blk[c] == 0x00 && d[c] < laminar_depth(cfg)*(b - a) && get(lim, Int(ci[c]), false) ? 0.0 : 1.0 for c in 1:m.nc]
-    _dev(cfg.backend, v)
-end
+"Lay the stations of T.tr on the cells: no production of k and no mu_t in the laminar part."
+set_laminar!(T, m::PBMesh, be) = (T.lam === nothing || copyto!(T.lam, _dev(be, laminar_field(T.tr, m.nc))); T)
 @kernel function _k_sst_laminar!(mut, Pk, lam)
     c = @index(Global)
     @inbounds begin mut[c] *= lam[c]; Pk[c] *= lam[c] end
@@ -192,6 +175,7 @@ function turbwork(m::PBMesh, bc, cfg)
     ownh = _host(m.own); neih = _host(m.nei)
     wm = [(wc[ownh[f]] || wc[neih[f]]) ? 0.0 : 1.0 for f in 1:nf]
     wfm = z(max(nf, 1)); nf > 0 && copyto!(wfm, wm)
+    tr = transition_work(m, cfg, wd)
     TurbWork(nu, kin, win, cfg.k_min, cfg.w_min, wd,
              z(nc), z(nc), z(max(nb, 1)), z(max(nb, 1)), wwall, d1b,
              z(nc), z(nc), z(nc), z(nc),
@@ -200,7 +184,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, laminar_zone(m, cfg, wd))
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc))
 end
 
 """
@@ -385,7 +369,7 @@ W1b's default): the cell's net deferred non-orthogonal correction C goes to the 
 -C/x^m when C < 0 (header); split = 0: each face's correction to the right side, in W1's order (bit for bit W1's kernel)."""
 @kernel function _k_kw_cell!(kdg, krhs, wdg, wrhs, kup, klo, wup, wlo, kfc, wfc, kbd, kbr, wbd, wbr, cface, nf::Int32, vol,
                              rho1, rhon, rkn, rwn, ww, Pk, Pw, bet, cross, dt::Float64, tw::Float64, r::Float64, wk,
-                             split::Int32, kshr, wshr, own, nei, wbnd::Float64, wcut, wbq)
+                             split::Int32, kshr, wshr, own, nei, wbnd::Float64, wcut, wbq, ::Val{KB}, kbnd::Float64, kcut, kbq) where {KB}
     c = @index(Global)
     @inbounds begin
         V = vol[c]; wm = ww[c]
@@ -401,14 +385,16 @@ W1b's default): the cell's net deferred non-orthogonal correction C goes to the 
         ck = 0.0; cw = 0.0                                  # the net corrections (split = 1 only)
         # W6b: the bound's budget (wbnd > 0 only): the STEADY positive right side (production, positive cross diffusion,
         # boundary inflow; not the time term, not the destruction's linearisation) and sum_N |a_N| omega_N^m
-        qs = r*Pw[c]*V + (cr >= 0 ? r*cr*V : 0.0); qn = 0.0
+        qs = r*Pw[c]*V + (cr >= 0 ? r*cr*V : 0.0); qn = 0.0; qk = 0.0
+        KB && (qk = r*Pk[c]*V)                              # k's budget; KB, the bound on k, is known when the kernel is compiled: without it the kernel is as before
         for q in 1:4
             code = cface[q, c]
             if code > nf
-                b = code - nf; dk += kbd[b]; bk += kbr[b]; dw += wbd[b]; bw += wbr[b]; qs += wbr[b]
+                b = code - nf; dk += kbd[b]; bk += kbr[b]; dw += wbd[b]; bw += wbr[b]; qs += wbr[b]; KB && (qk += kbr[b])
             elseif code > 0
                 dk -= klo[code]; dw -= wlo[code]
                 wbnd > 0 && (qn -= wup[code]*ww[nei[code]])
+                KB && (qk -= kup[code]*wk[nei[code]])
                 if split == Int32(1)
                     ck += kfc[code]; cw += wfc[code]
                 else
@@ -417,6 +403,7 @@ W1b's default): the cell's net deferred non-orthogonal correction C goes to the 
             else
                 dk -= kup[-code]; dw -= wup[-code]
                 wbnd > 0 && (qn -= wlo[-code]*ww[own[-code]])
+                KB && (qk -= klo[-code]*wk[own[-code]])
                 if split == Int32(1)
                     ck -= kfc[-code]; cw -= wfc[-code]
                 else
@@ -438,6 +425,15 @@ W1b's default): the cell's net deferred non-orthogonal correction C goes to the 
             cw < lim && (cut = lim - cw; cw = lim)
         end
         wcut[c] = cut; wbq[c] = qb
+        # turb_k_bound (24 Dec 2026): the same bound for k. Where k falls by orders of magnitude from cell to cell, a skewed cell's negative correction can
+        # exceed all that feeds the cell, which then has no positive steady k: it stayed at the floor and its residual above the steady rule for ever, with
+        # the loads converged (one cell of 175,104 at 4.8e-7, in the laminar part; one of 127,232 at 3.7e-7, turbulent, at the trailing edge)
+        kut = 0.0; kb = 0.0
+        if KB && split == Int32(1)
+            kb = qk; lim = -kbnd*qk
+            ck < lim && (kut = lim - ck; ck = lim)
+        end
+        kcut[c] = kut; kbq[c] = kb
         sk = 0.0; sw = 0.0                                  # the split shares (W6: recorded for the unsplit normaliser)
         if split == Int32(1)
             km = wk[c]
@@ -475,7 +471,7 @@ function assemble_komega!(w, m::PBMesh, st::PBState, bc, cfg; time_term::Bool=tr
              T.kbd, T.kbr, T.wbd, T.wbr, m.cface, Int32(m.nf), m.vol, lev(st.rho, 1), lev(st.rho, 2), lev(st.rk, 2),
              lev(st.rw, 2), T.w, T.Pk, T.Pw, T.bet, T.cross, st.dt, time_term ? 1.0 : 0.0, cfg.rho_l, T.k,
              Int32(cfg.turb_nonorth == 1 && cfg.turb_nonorth_split ? 1 : 0), T.kshr, T.wshr, m.own, m.nei,
-             Float64(cfg.turb_omega_bound), T.wcut, T.wbq)
+             Float64(cfg.turb_omega_bound), T.wcut, T.wbq, Val(cfg.turb_k_bound > 0), Float64(cfg.turb_k_bound), T.kcut, T.kbq)
     pb_sync(be)
     nothing
 end

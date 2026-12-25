@@ -8,7 +8,7 @@ const P = PBCav
 
 "One free-air case on the smoke mesh coarsened `drop` times: everything a march needs, from the lifting start."
 function case(; drop=1, alpha=4.0, kw=Dict{String,String}())
-    k, src = P.read_knobs(merge(Dict("PB_DOMAIN" => "freeair", "PB_STOP" => "run", "PB_FOIL" => joinpath(SOLVER, "tools", "naca0012_tmr_sharp_app1201.dat"),
+    k, src = P.read_knobs(merge(Dict("PB_DOMAIN" => "freeair", "PB_STOP" => "run", "PB_MARCH" => "steady", "PB_FOIL" => joinpath(SOLVER, "tools", "naca0012_tmr_sharp_app1201.dat"),
         "PB_MESH" => "64,40,1e-3,1.30,40,16", "PB_MESH_TE_BASE" => "0", "PB_TURBULENCE" => "sst", "PB_SST_TU_INF" => "0.01", "PB_SST_MUT_RATIO" => "10", "PB_DT" => "0.25", "PB_RE" => "6e6",
         "PB_ALPHA" => string(alpha), "PB_STEADY_TOL" => "1e-6", "PB_TURB_STEADY_TOL" => "1e-7", "PB_N_OUTER_MAX" => "40", "PB_VORTEX" => "point",
         "PB_CPL_AU" => "0.8", "PB_CPL_VISC_NONORTH" => "jacobian", "PB_TURB_OMEGA_BOUND" => "0.2", "PB_TURB_STEP_RELAX" => "0.5"), kw))
@@ -156,7 +156,7 @@ end
         @test fields(e) == fields(c) && far(e) == far(c) && l2.nsteps == c.st.nstep
         e.pv.G = c.pv.G; append!(e.pv.hist, c.pv.hist); re = steady(e; ledger=l2)
         @test re.outcome === :STEADY && re.steady.restarts == 0 && isapprox(re.loads.CL, rf.loads.CL; rtol=1e-6) && isapprox(re.loads.CD, rf.loads.CD; rtol=1e-5)
-        t = case(); y = fields(t); @test_throws Exception P.read_freeair_checkpoint!(f, t.m, t.st, t.bc, t.k; ledger=P.PBLedger())        # the time march does not take it
+        t = case(; kw=Dict("PB_MARCH" => "time")); y = fields(t); @test_throws Exception P.read_freeair_checkpoint!(f, t.m, t.st, t.bc, t.k; ledger=P.PBLedger())        # the time march does not take it
         @test fields(t) == y
     end
 end
@@ -272,9 +272,9 @@ end
 @test !occursin("PB_SST_LAMINAR", P.knob_receipt(P.read_knobs(base)..., base))
 @test P.laminar_depth((; mu=1/6e6, rho_l=1.0)) == 0.02 && P.laminar_depth((; mu=1e-4, rho_l=1.0)) ≈ 0.08
 a = case(; drop=0); @test a.w.turb.lam === nothing; ra = steady(a)                              # off unless asked for
-    c = case(; drop=0, kw=Dict("PB_SST_LAMINAR" => "0.1,0.2")); z = findall(==(0.0), c.w.turb.lam); m = c.m; other = setdiff(1:m.nc, z)
+    c = case(; drop=0, kw=Dict("PB_SST_LAMINAR" => "0.1,0.2")); z = findall(==(0.0), c.w.turb.lam); m = c.m; other = findall(==(1.0), c.w.turb.lam)
     near(up) = [m.xc[i] for i in z if (m.yc[i] > 0) == up]
-    @test !isempty(z) && 0.05 < maximum(near(true)) < 0.13 && 0.15 < maximum(near(false)) < 0.23 && maximum(abs.(m.yc[z])) < 0.09 && all(==(1.0), c.w.turb.lam[other])
+    @test !isempty(z) && 0.05 < maximum(near(true)) < 0.1 && 0.1 < maximum(near(false)) < 0.2 && maximum(abs.(m.yc[z])) < 0.09 && length(z) + length(other) < m.nc <= length(z) + length(other) + 2*40        # two columns hold a station
     r = steady(c); mut = Array(P.lev(c.st.mut, 2))          # (no drag to compare: this mesh does not resolve the wall layer)
     @test ra.outcome === :STEADY && r.outcome === :STEADY && all(iszero, mut[z]) && count(>(0), mut[other]) > length(other) ÷ 2 && !isapprox(r.loads.CD, ra.loads.CD; rtol=1e-2)
     @test occursin("laminar_nose=0.1,0.2", P.freeair_config_line(c.cfg, c.fs, c.k)) && !occursin("laminar_nose", P.freeair_config_line(a.cfg, a.fs, a.k))

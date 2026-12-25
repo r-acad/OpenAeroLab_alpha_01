@@ -717,7 +717,7 @@ function _parity_ops(cfg::PBConfig; freeair::Bool=false)
             end
             append!(out, [_po(string(n), getfield(T, n), :value, nothing) for n in (:kfc, :wfc, :kbd, :kbr, :wbd, :wbr)])
             # W6: the split shares and the omega face mask; W6b: the bound's cut and (the review of W6b, F1) its budget Q
-            append!(out, [_po(string(n), getfield(T, n), :value, nothing) for n in (:kshr, :wshr, :wcut, :wbq, :wfmask)])
+            append!(out, [_po(string(n), getfield(T, n), :value, nothing) for n in (:kshr, :wshr, :wcut, :wbq, :wfmask, :kcut, :kbq)])
             out
         end,
         "K17 the k-omega residuals and a fixed-count line solve" => function (w, st, m, bc, cfg, t, ctx)
@@ -743,13 +743,13 @@ function _parity_ops(cfg::PBConfig; freeair::Bool=false)
             end
             out
         end,
-        "K20 the omega forms and the bound (W6 turb_omega_nonorth, W6b turb_omega_bound)" => function (w, st, m, bc, cfg, t, ctx)
+        "K20 the omega forms and the bounds (W6 turb_omega_nonorth, W6b turb_omega_bound, turb_k_bound)" => function (w, st, m, bc, cfg, t, ctx)
             T = w.turb; out = Any[]
             for (fm, gb) in ((:full, 0.0), (:wall_off, 0.0), (:limited, 0.0), (:full, 0.25), (:wall_off, 0.25))
-                cv = _parity_cfg(cfg; turb_omega_nonorth=fm, turb_omega_bound=gb)
+                cv = _parity_cfg(cfg; turb_omega_nonorth=fm, turb_omega_bound=gb, turb_k_bound=gb)
                 assemble_komega!(w, m, st, bc, cv)
-                append!(out, [_po("$fm bound $gb $n", copy(getfield(T, n)), :value, nothing) for n in (:wfc, :wshr, :wcut, :wbq)])
-                append!(out, [_po("$fm bound $gb wsys.$n", copy(getfield(T.wsys, n)), :value, nothing) for n in (:diag, :rhs)])
+                append!(out, [_po("$fm bound $gb $n", copy(getfield(T, n)), :value, nothing) for n in (:wfc, :wshr, :wcut, :wbq, :kshr, :kcut, :kbq)])
+                append!(out, [_po("$fm bound $gb $s.$n", copy(getfield(getfield(T, s), n)), :value, nothing) for s in (:wsys, :ksys) for n in (:diag, :rhs)])
             end
             out
         end,

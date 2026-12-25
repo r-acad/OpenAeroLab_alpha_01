@@ -161,7 +161,8 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     turbulence::Symbol = :laminar
     sst_tu::Float64 = 0.001
     sst_mut_ratio::Float64 = 0.1
-    sst_laminar::NTuple{2,Float64} = (0.0, 0.0)   # a laminar nose: chords from the nose on the upper and lower side (laminar_zone; 0: turbulent everywhere)
+    sst_laminar::NTuple{2,Float64} = (0.0, 0.0)   # laminar up to these stations, chords behind the nose on the upper and lower side (transition.jl; 0: turbulent everywhere)
+    sst_ncrit::Float64 = 0.0                      # > 0: the steady mode predicts the stations from its own surface pressure (e^N, transition.jl)
     wall_omega::Symbol = :v1
     turb_coupling::Symbol = :step
     turb_tol::Float64 = 1e-8
@@ -179,6 +180,7 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     turb_mut_base::Symbol = :extrapolated     # 27 Oct 2026 (records air/mutbase/): the state the frozen mu_t is formed at
     turb_omega_nonorth::Symbol = :wall_off
     turb_omega_bound::Float64 = 0.2
+    turb_k_bound::Float64 = 0.0
     k_min::Float64 = 1e-20
     w_min::Float64 = 1e-8
     # W7, speed (plan Amendment 13, section 33; 22 Oct 2026; records air/w7_speed/): every default is the path before W7, bit for
@@ -431,6 +433,8 @@ end
 #   (:wall_off) or exceeds the two-point flux (:limited). :wall_off removed every omega floor event of that case (W6's arm F);
 #   :limited is W1's limiter on omega alone, kept selectable (the review of W1's F1 found the limiter inconsistent on smooth
 #   fields of distorted meshes, which :wall_off avoids away from walls);
+# `turb_k_bound` (24 Dec 2026): the same bound on k's net negative correction, 0 (none) for the time march; the steady mode and a run with a laminar part
+#   take turb_omega_bound's value (knobs.jl, turbulence_settings). `TurbWork.kcut` holds what it removed;
 # `turb_omega_bound` (W6b, 22 Oct 2026; the review of W6, R1; records air/w6b_start2/): THE DEFAULT 0.2 since W6b (0, W6's: no
 #   bound; PB_DEFAULTS_BEFORE_W6B). Whatever turb_omega_nonorth leaves, omega's NET negative deferred correction C_P of a cell
 #   is bounded below by -turb_omega_bound Q_P, Q_P the cell's steady positive budget: the omega production, the positive cross
@@ -498,8 +502,8 @@ const SST_DENSITY_NEUTRAL_FIELDS = (:rho_l, :mu, :dt, :lambda_u, :n_outer_max, :
     :predict_reject, :extrapolate, :regrow_after, :regrow_factor, :bound_tol, :mg_every_outer,
     :mg_every_steps, :mg_diag_delta, :cpl_eta, :cpl_abs, :cpl_restart, :cpl_maxit, :cpl_au,
     :cpl_sweeps, :cpl_vcycles, :cpl_newton, :cpl_reproject, :sst_tu,
-    :sst_mut_ratio, :sst_laminar, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_accel, :turb_nonorth,
-    :turb_nonorth_split, :turb_step_tol, :turb_step_maxit, :turb_step_relax, :turb_outer_ramp, :turb_outer_tol, :turb_omega_bound, :k_min, :w_min,
+    :sst_mut_ratio, :sst_laminar, :sst_ncrit, :turb_tol, :turb_lin_rtol, :turb_sweeps_max, :turb_accel, :turb_nonorth,
+    :turb_nonorth_split, :turb_step_tol, :turb_step_maxit, :turb_step_relax, :turb_outer_ramp, :turb_outer_tol, :turb_omega_bound, :turb_k_bound, :k_min, :w_min,
     :speed_dev,                   # W7 (the third review's G1): an acknowledgement flag, no arithmetic
     :pseudo_ec, :pseudo_ev, :pseudo_dtmax, :pseudo_dtmin, :mom_accept, :dt_turb, :cpl_visc_newton,   # the steady mode: time terms and a step's goal, rho = rho_l
     :domain)                      # W7 (the merge review's M2): the gate's case-class label, no arithmetic
@@ -568,6 +572,7 @@ function check_turbulence_config(cfg)
                             "k_min > 0 and w_min > 0 required"))
     (0 <= cfg.turb_omega_bound < 1) ||
         throw(ArgumentError("PBConfig.turb_omega_bound must lie in [0, 1) (0: no bound; got $(cfg.turb_omega_bound))"))
+    (0 <= cfg.turb_k_bound < 1) || throw(ArgumentError("PBConfig.turb_k_bound must lie in [0, 1) (0: no bound; got $(cfg.turb_k_bound))"))
     (cfg.turb_outer_tol >= 0 && isfinite(cfg.turb_outer_tol)) ||
         throw(ArgumentError("PBConfig.turb_outer_tol must be >= 0 and finite (0: turb_tol; got $(cfg.turb_outer_tol))"))
     (cfg.turb_step_tol > 0 && !isnan(cfg.turb_step_tol) && cfg.turb_step_maxit >= 1 && 0 < cfg.turb_step_relax <= 1 && cfg.turb_outer_ramp >= 0) ||

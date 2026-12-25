@@ -1,0 +1,163 @@
+using Test, Printf
+# The transition that the low-speed solver predicts from its own surface pressure (transition.jl; PB_SST_NCRIT). CPU, about two minutes with 8 threads.
+#   julia --startup-file=no --threads=8 --project=solvers/pbcav_s1030/src/pbcav tools/tests/pbcav_transition.jl
+const SOLVER = get(ENV, "SOLVER", normpath(joinpath(@__DIR__, "..", "..", "solvers", "pbcav_s1030")))
+include(joinpath(SOLVER, "src", "pbcav", "PBCav.jl"))
+using .PBCav
+const P = PBCav
+const BASE = Dict("PB_DOMAIN" => "freeair", "PB_STOP" => "run", "PB_FOIL" => joinpath(SOLVER, "tools", "naca0012_tmr_sharp_app1201.dat"), "PB_MESH" => "64,40,1e-3,1.30,40,16",
+    "PB_MESH_TE_BASE" => "0", "PB_MARCH" => "steady", "PB_TURBULENCE" => "sst", "PB_SST_TU_INF" => "0.01", "PB_SST_MUT_RATIO" => "10", "PB_RE" => "6e6", "PB_STEADY_TOL" => "1e-6",
+    "PB_TURB_STEADY_TOL" => "1e-7", "PB_VORTEX" => "point", "PB_CPL_VISC_NONORTH" => "jacobian", "PB_TURB_OMEGA_BOUND" => "0.2")
+function case(; alpha=4.0, kw=Dict{String,String}())
+    k, src = P.read_knobs(merge(BASE, Dict("PB_ALPHA" => string(alpha)), kw)); b = P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="test"))
+    fs = P.FreeStream(; alpha); m = P.build_faces(b); bc = P.freeair_bcset(m, fs); cfg = P.freeair_config(k); w = P.pbwork(m, bc, cfg); st = P.allocate_state(m)
+    G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
+    (; k, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
+end
+steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_cap=150.0, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
+
+@testset "the predicted transition" begin
+@testset "the knob" begin
+    base = Dict("PB_DOMAIN" => "freeair", "PB_RE" => "3e6", "PB_TURBULENCE" => "sst"); on = merge(base, Dict("PB_MARCH" => "steady", "PB_SST_NCRIT" => "5"))
+    k, s = P.read_knobs(base); @test k["PB_SST_NCRIT"] == 0 && P.freeair_config(k).sst_ncrit == 0 && !occursin("PB_SST_NCRIT", P.knob_receipt(k, s, base))
+    k, s = P.read_knobs(on); @test P.freeair_config(k).sst_ncrit == 5 && occursin("PB_SST_NCRIT=5", P.knob_receipt(k, s, on))
+    @test occursin("transition=predicted ncrit=5", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
+    for bad in (Dict("PB_MARCH" => "time"), Dict("PB_TURBULENCE" => "laminar"), Dict("PB_SST_NCRIT" => "-1"), Dict("PB_SST_NCRIT" => "x"), Dict("PB_SST_LAMINAR" => "0.1,0.1")); @test_throws ArgumentError P.read_knobs(merge(on, bad)); end
+end
+
+@testset "the laminar layer on known flows" begin
+    # each flow starts at a stagnation point, as a section's does: the speed rises linearly over the first 0.001 to 0.002
+    s = collect(range(0, 1.0; length=4001))[2:end]
+    x, how, _ = P.laminar_end(s, [q < 0.002 ? q/0.002 : 1.002 - q for q in s], 1e6, 1e9); println("Howarth's flow u = 1 - x separates at ", x); @test how === :separation && isapprox(x, 0.1199; atol=0.006)      # the exact 0.1199
+    # u = x^m, m = -0.0904: the similar layer on the verge of separation stays attached a little ahead of it and separates a little behind it
+    power(m) = P.laminar_end(s, [q < 0.002 ? q/0.002 : (q/0.002)^m for q in s], 1e6, 1e9)[2]; @test power(-0.06) === :limit && power(-0.12) === :separation
+    flat(re, n; m=300) = (g = [1e-5*1e5^(k/m) for k in 0:m]; P.laminar_end(g, min.(1.0, g ./ 1e-3), re, n)); a = flat(1e7, 9)
+    @test a[2] === :amplification && a[3] == 9 && flat(1e7, 5)[1] < a[1] && isapprox(flat(2e7, 9)[1], a[1]/2; rtol=0.02) && flat(1e4, 9)[2] === :limit      # Re_x at transition is one number
+    @test isapprox(1e7*a[1], 3.96e6; rtol=0.03)      # by hand: the closure's flat-plate layer has H = 2.569, for which N grows by 0.0092 per unit of Re_theta from 345
+    println("flat plate: Re_x at N = 9 ", 1e7*a[1], ", at N = 5 ", 1e7*flat(1e7, 5)[1])
+    @test isapprox(flat(1e7, 9; m=60)[1], a[1]; rtol=0.03)
+    @test P.laminar_end(s, zeros(length(s)), 1e6, 9)[2] === :limit                                # no flow at all
+    # the nose of a coarse mesh: the speed rises several times over from one station to the next. An accelerating layer cannot separate, whatever the step
+    for (a, r) in Iterators.product((0.0005, 0.001, 0.002, 0.004), (0.0003, 0.001, 0.003))
+        g = [a + 0.0045*(1.12^k - 1)/0.12 for k in 0:22]; @test P.laminar_end(g, [q/(q + r) for q in g], 3e6, 1e9)[2] === :limit
+    end
+end
+
+@testset "stations on a section" begin
+    c = case(; kw=Dict("PB_SST_LAMINAR" => "0.1,0.3")); t = c.w.turb.tr; v = Array(c.w.turb.lam)
+    @test t.ncrit == 0 && t.up.rest && t.lo.rest && all(isapprox.(P.transition_stations(t), (0.1, 0.3); atol=1e-9)) && issorted(t.S) && t.x[argmin(t.x)] == 0
+    @test all(isapprox.([P._interp1(t.S, t.x, P.station_of(t, x, s)) for x in (0.02, 0.3, 0.77), s in (1, -1)], [0.02, 0.3, 0.77]; atol=1e-9))
+    wall = [first(i for (i, k) in zip(t.cells, t.col) if k == q) for q in eachindex(t.faces)]
+    @test isapprox(sum((1 .- v[wall]) .* diff(t.S)), t.up.s - t.lo.s; rtol=1e-12) && count(q -> 0 < v[q] < 1, wall) == 2      # the laminar length is exact on any mesh
+    @test all(q -> (c.m.yc[q] > 0 ? 0.1 : 0.3) + 0.05 > c.m.xc[q], findall(==(0.0), v))
+end
+
+@testset "moving the stations" begin
+    c = case(; kw=Dict("PB_SST_NCRIT" => "9")); t = c.w.turb.tr; at(x) = P.station_of(t, x, 1); up() = P.transition_stations(t)[1]; J = P.TRANSITION_JUMP
+    @test up() == 0 && !t.up.rest && t.moves == 0
+    # as the march does: a reading every 10 steps, which the flow answers `late` readings after a move; at the tolerances (its own reading) after 40 steps without one
+    function march(f; late=0, form=0, start=nothing)
+        start === nothing ? P.restart_transition!(t, at(0.0), P.station_of(t, 0.5, -1); handed=false) : P.restart_transition!(t, at(start), P.station_of(t, 0.5, -1); handed=true)
+        t.lo.r = t.lo.s; used = Float64[]; age = 0; n = 0
+        while n < 3000
+            n += 10; age += 10; met = n > form && age > 40; push!(used, up()); t.up.r = at(f(n, met ? up() : used[max(1, end-late)]))
+            way = P.follow_transition!(t, met); way > 0 ? (age = 0) : met && return n
+        end
+        n
+    end
+    n = march((n, x) -> 0.3); @test isapprox(up(), 0.3; atol=1e-9) && t.moves == 1 && n <= 60
+    for late in (0, 1, 2)
+        n = march((n, x) -> n <= 80 ? (isodd(n ÷ 10) ? 0.35 : 0.40) : 0.6; late, form=80); @test isapprox(up(), 0.6; atol=P.TRANSITION_NEAR) && n < 350      # swings while the flow forms, then stays
+        for q in (0.05, 0.2, 0.4, 0.6), (hi, lo) in ((0.9, 0.02), (q + 0.05, 0.02), (0.9, q - 0.03))                                              # a reading that jumps at q
+            n = march((n, x) -> x < q ? hi : lo; late); @test abs(up() - q) < 1.2*J && n < 1500 && t.moves < P.TRANSITION_MOVES + P.TRANSITION_TRIES
+        end
+        for k in (0.8, -0.5, -3.0, -6.0); march((n, x) -> clamp(0.4 + k*(x - 0.4), 0.001, 0.9); late); @test abs(1 - k)*abs(up() - 0.4) <= 1.05*P.TRANSITION_NEAR || abs(up() - 0.4) < J; end
+    end
+    # both sides at once, each reading following both stations: limits taken before the other side moved must not end the search
+    for (k1, k2, c1, c2) in ((-2.5, -1.5, 0.3, -0.3), (-3.0, -3.0, 0.3, 0.3), (-1.0, -2.0, -0.3, 0.2))
+        P.restart_transition!(t, at(0.0), P.station_of(t, 0.0, -1); handed=false); age = 0; n = 0; f(x) = clamp(x, 0.001, 0.9); gu = gl = 1.0
+        while n < 3000
+            n += 10; age += 10; u, l = P.transition_stations(t); gu = f(0.4 + k1*(u - 0.4) + c1*(l - 0.5)); gl = f(0.5 + k2*(l - 0.5) + c2*(u - 0.4))
+            t.up.r = at(gu); t.lo.r = P.station_of(t, gl, -1); met = age > 40; P.follow_transition!(t, met) > 0 ? (age = 0) : met && break
+        end
+        u, l = P.transition_stations(t); @test n < 3000 && abs(gu - u) < (1 - k1)*J && abs(gl - l) < (1 - k2)*J
+    end
+    # a jump on the upper side while the lower one follows it a little: the search must end at the jump, not when its tries run out
+    for q in 0.2:0.05:0.6, d in (0.12, 0.16), (c1, c2) in ((0.01, 0.01), (-0.01, -0.01), (-0.1, -0.1), (-0.3, -0.3), (0.3, 0.3)), start in (0.0, 0.5)
+        P.restart_transition!(t, at(start), P.station_of(t, 0.0, -1); handed=false); age = 0; n = 0; jump(l) = q + c1*(l - 0.4)
+        while n < 3000
+            n += 10; age += 10; u, l = P.transition_stations(t); t.up.r = at(clamp(jump(l) + (u < jump(l) ? d : -d), 0.001, 0.9)); t.lo.r = P.station_of(t, 0.4 + c2*(u - q), -1)
+            met = age > 40; P.follow_transition!(t, met) > 0 ? (age = 0) : met && break
+        end
+        u, l = P.transition_stations(t); @test n < 3000 && abs(u - jump(l)) < 1.2*J && abs(l - 0.4 - c2*(u - q)) < J && t.up.tries <= P.TRANSITION_TRIES
+    end
+    # stations handed on by the coarsened mesh: a poor first reading moves them by no more than 0.1
+    P.restart_transition!(t, at(0.6), P.station_of(t, 0.5, -1); handed=true); t.lo.r = t.lo.s; t.up.r = at(0.004); P.follow_transition!(t, false); @test isapprox(up(), 0.5; atol=0.002)
+end
+
+@testset "the bound on k" begin
+    # on in the steady mode and with a laminar part, at the value of omega's; off for the time march; PB_TURB_OMEGA_BOUND = 0 switches both off
+    kb(p...) = P.freeair_config(P.read_knobs(merge(Dict("PB_DOMAIN" => "freeair", "PB_RE" => "3e6", "PB_TURBULENCE" => "sst"), Dict(p...)))[1]).turb_k_bound
+    @test kb() == 0 && kb("PB_MARCH" => "steady") == 0.2 && kb("PB_SST_LAMINAR" => "0.1,0.2") == 0.2 && kb("PB_MARCH" => "steady", "PB_TURB_OMEGA_BOUND" => "0") == 0
+    @test kb("PB_MARCH" => "steady", "PB_TURB_OMEGA_BOUND" => "0.1") == 0.1 && P.PBConfig(; mu=1e-3, dt=1e-3, nonorth=1.0).turb_k_bound == 0
+    @test_throws ArgumentError P.check_turbulence_config(P.with_config(P.PBConfig(; mu=1e-3, dt=1e-3, nonorth=1.0, turbulence=:sst); turb_k_bound=1.0))
+    # k falling by up to ten orders from cell to cell: the net negative skewness correction takes at most 0.2 of what feeds the cell, and nothing else changes
+    c = case(; kw=Dict("PB_SST_LAMINAR" => "0.3,0.4")); m = c.m; T = c.w.turb; rk = P.lev(c.st.rk, 1); c.st.dt = 1e-3
+    for i in 1:m.nc; rk[i] = c.cfg.rho_l*T.kin*10.0^(-10*mod(0.618034*i, 1.0)); end
+    function shares(cfg; time_term=false)                                                    # per cell: the correction, its budget, the part the system took when it is negative; the rest
+        @assert P.turb_update!(c.w, m, c.st, c.bc, cfg); P.assemble_komega!(c.w, m, c.st, c.bc, cfg; time_term)
+        C = zeros(m.nc); Q = cfg.rho_l .* T.Pk .* m.vol
+        for i in 1:m.nc, q in 1:4
+            f = m.cface[q, i]
+            f > m.nf ? (Q[i] += T.kbr[f-m.nf]) : f > 0 ? (C[i] += T.kfc[f]; Q[i] -= T.ksys.upper[f]*T.k[m.nei[f]]) : (C[i] -= T.kfc[-f]; Q[i] -= T.ksys.lower[-f]*T.k[m.own[-f]])
+        end
+        (; C, Q, S=-T.kshr .* T.k, cut=copy(T.kcut), kbq=copy(T.kbq), dg=copy(T.ksys.diag), sh=copy(T.kshr), rest=map(copy, (T.ksys.rhs, T.ksys.upper, T.ksys.lower, T.wsys.diag, T.wsys.rhs, T.wsys.upper, T.wsys.lower, T.wcut)))
+    end
+    x = shares(c.cfg); C = x.C; Q = x.Q; neg = findall(<(0), C); over = count(C .< -0.2 .* Q); println("the bound on k: ", over, " of ", m.nc, " cells beyond it")
+    @test over > 50 && count(C .< -Q) > 10 && all(>=(0), Q) && all(isapprox.(x.S[neg], max.(C[neg], -0.2 .* Q[neg]); rtol=1e-9)) && all(iszero, x.S[C .> 0])
+    @test all(isapprox.(x.kbq, Q; rtol=1e-12)) && all(isapprox.(x.cut, max.(0, -0.2 .* Q .- C); atol=1e-12*maximum(abs, C)))
+    v = shares(c.cfg; time_term=true); @test v.dg != x.dg && v.cut == x.cut && v.kbq == x.kbq && v.sh == x.sh                      # the budget is the steady one in a step as well
+    x = shares(c.cfg); t = P.k_bound_tail(c.w, m, c.cfg); @test occursin(" k_bound=0.2 k_bound_final_cells=$over ", t)
+    off = P.with_config(c.cfg; turb_k_bound=0.0); y = shares(off)
+    @test all(isapprox.(y.S[neg], C[neg]; rtol=1e-9)) && all(iszero, y.cut) && all(iszero, y.kbq) && P.k_bound_tail(c.w, m, off) == ""
+    @test all(isfinite, x.dg) && all(isfinite, x.rest[1]) && y.C == C && y.rest == x.rest && all(abs.((y.dg .- y.sh) .- (x.dg .- x.sh)) .<= 1e-14 .* (x.dg .+ y.dg))
+    lam = T.lam; T.lam = nothing; z = shares(c.cfg); T.lam = lam; @test count(>(0), z.cut) > 50 && all(z.S .>= -0.2*(1 + 1e-9) .* z.Q)      # turbulent everywhere as well
+end
+@testset "a run that the bound on k lets end" begin
+    # a thick rear edge and given stations on a small mesh: the full correction leaves one skewed cell beside the laminar part without a positive k, and the k residual above
+    # its rule for ever, at converged loads; with the bound the run ends, at the same loads
+    f = joinpath(mktempdir(), "thick.dat"); g = [parse.(Float64, split(l)) for l in readlines(BASE["PB_FOIL"])[2:end] if length(split(l)) == 2][1:3:end]; n = length(g)
+    open(io -> (println(io, "thick"); foreach(i -> println(io, g[i][1], " ", g[i][2] + (2i <= n ? 1 : -1)*0.005*g[i][1]), 1:n)), f, "w")
+    kw = Dict("PB_FOIL" => f, "PB_MESH" => "64,48,3e-4,1.25,30,20", "PB_MESH_LE_DS" => "0", "PB_MESH_TE_BASE" => "8", "PB_MESH_TE_DS" => "6.4e-4", "PB_MESH_TE_TOPOLOGY" => "strip", "PB_MESH_REMAP" => "common",
+              "PB_MESH_REMAP_STRIP" => "graded", "PB_RE" => "1e6", "PB_CPL_AU" => "0.95", "PB_CPL_RESTART" => "60", "PB_SST_LAMINAR" => "0.08,0.55")
+    go(b, c=case(; kw); n=200) = (d = merge(c, (; cfg=P.with_config(c.cfg; turb_k_bound=b))); r = steady(d; max_steps=n); P.omega_bound_census!(d.w, d.m, d.st, d.bc, d.cfg);
+             println("bound on k ", b, ": ", r.outcome, " after ", length(r.hist), " steps, k residual ", r.hist[end].steady_k, ", CL ", r.loads.CL, ", CD ", r.loads.CD, P.k_bound_tail(d.w, d.m, d.cfg)); r)
+    a = go(0.2); c0 = case(; kw); b = go(0.0, c0); h = b.hist[end]
+    @test a.outcome === :STEADY && a.hist[end].steady_k <= 1e-7
+    @test b.outcome === :REACHED && h.steady < 1e-7 && h.steady_w < 1e-7 && h.steady_k > 2e-7
+    @test isapprox(a.loads.CL, b.loads.CL; rtol=1e-6) && isapprox(a.loads.CD, b.loads.CD; rtol=1e-6)
+    # a steady run from that flow, whose cell is at the floor, ends as well: the start raises k there, and only there
+    k0 = copy(P.lev(c0.st.rk, 2)); @test P.free_floor_cells!(c0.st, c0.m, c0.bc, c0.w, P.with_config(c0.cfg; turb_k_bound=0.0)) == 0 && P.lev(c0.st.rk, 2) == k0
+    n = P.free_floor_cells!(c0.st, c0.m, c0.bc, c0.w, c0.cfg); q = findall(P.lev(c0.st.rk, 2) .!= k0); println("k raised in ", n, " cells"); @test n == length(q) >= 1 && all(<(1e-9*c0.w.turb.kin), k0[q])
+    for L in 1:P.NTIME; copyto!(P.lev(c0.st.rk, L), k0); end
+    e = go(0.2, c0; n=120); @test e.outcome === :STEADY && isapprox(e.loads.CD, a.loads.CD; rtol=1e-6)
+end
+
+@testset "a run" begin
+    a = case(; kw=Dict("PB_SST_NCRIT" => "5")); ra = steady(a); t = a.w.turb.tr; u, l = P.transition_stations(t); println(P.transition_line(t))
+    @test ra.outcome === :STEADY && t.exact && t.up.how in (:amplification, :separation) && u < l && maximum(abs.(P.transition_stations(t) .- P.transition_reading(t))) < 4e-3
+    r = P.transition_record(t); @test r["upper"] == u && r["ncrit"] == 5 && r["upper_ends_at"] in ("amplification", "separation")
+    # the coarsened mesh hands its stations on, and the run ends at the same ones; given to a run as fixed stations they give the same loads
+    b = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0)
+    ub, lb = P.transition_stations(b.w.turb.tr); rb = steady(b); println("start on the coarsened mesh: ", q.used, ", its stations ", (ub, lb), "; ", P.transition_line(b.w.turb.tr))
+    @test q.used && ub > 0 && rb.outcome === :STEADY && maximum(abs.(P.transition_stations(b.w.turb.tr) .- (u, l))) < 4e-3 && isapprox(rb.loads.CD, ra.loads.CD; rtol=5e-3)
+    @test b.w.turb.tr.handed && !t.handed
+# a march that diverges goes back to the stations of its start as well
+for h in (false, true)
+    g = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = g.w.turb.tr; h && P.restart_transition!(q, P.station_of(q, 0.3, 1), P.station_of(q, 0.4, -1); handed=true); seen = []
+    rg = steady(g; opt=P.SteadyOptions(; blowup=1e-12, max_restarts=2), on_step=(_...) -> (push!(seen, P.transition_stations(q)); q.up.s += 0.01; q.moves += 5))
+    @test rg.reason === :diverged && length(seen) == 3 && all(==(seen[1]), seen) && (!h || all(isapprox.(seen[1], (0.3, 0.4); atol=1e-9)))
+end
+d = case(; kw=Dict("PB_SST_LAMINAR" => @sprintf("%.12f,%.12f", u, l))); rd = steady(d); @test rd.outcome === :STEADY && isapprox(rd.loads.CL, ra.loads.CL; rtol=1e-6) && isapprox(rd.loads.CD, ra.loads.CD; rtol=1e-5)
+end
+end

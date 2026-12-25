@@ -228,6 +228,8 @@ const PB_KNOBS = [
            "SST inflow eddy-viscosity ratio mu_t/mu (version 1's TOPO_SST_MUT_RATIO and default)"),
     PBKnob("PB_SST_LAMINAR", "0,0", _parse_laminar,
            "SST with a laminar nose: no production of k and no mu_t near the wall ahead of these stations on the upper and lower side, chords from the nose (0,0: none)"),
+    PBKnob("PB_SST_NCRIT", "0", _parse_float(0.0, 100.0; name="PB_SST_NCRIT"),
+           "SST, steady mode: > 0 predicts those stations from the flow's own surface pressure while it marches (e^N method; 9: XFOIL's default, 5 to 6 match measured transition in wind tunnels)"),
     PBKnob("PB_WALL_OMEGA", "v1", _parse_choice(("v1", "auto"); name="PB_WALL_OMEGA"),
            "SST wall omega: v1 (W-a, 60 nu/(beta1 d1^2), version 1's) or auto (W-b, Menter's blend: a stub until stage P2)"),
     # the SST solve's settings (the W1+W2 integration, 22 Oct 2026; re-review of W1b, R1 d): every default is PBConfig's, so a
@@ -266,7 +268,8 @@ const PB_KNOBS = [
     PBKnob("PB_TURB_OMEGA_BOUND", "0.2", _parse_float(0.0, 0.999; name="PB_TURB_OMEGA_BOUND"),
            "SST: turb_omega_bound, omega's net negative non-orthogonal correction at most this fraction of the cell's steady " *
            "positive budget (production, positive cross diffusion, boundary inflow, sum_N |a_N| omega_N): 0.2 the default since " *
-           "W6b (the review of W6, R1); 0 none (W6's)"),
+           "W6b (the review of W6, R1); 0 none (W6's). In the steady mode and with a laminar part the same bound holds for k (turb_k_bound), and 0 " *
+           "switches both off"),
     # ---- free air (work item W2, plan section 32; 21 Oct 2026). Every default below leaves the tunnel case bitwise:
     # PB_DOMAIN=tunnel (the default) reads none of the other knobs of this block. -------------------------------------
     PBKnob("PB_DOMAIN", "tunnel", _parse_choice(("tunnel", "freeair"); name="PB_DOMAIN"),
@@ -577,13 +580,16 @@ W6 (22 Oct 2026) turb_mut, turb_omega_nonorth and turb_outer_tol; since 27 Oct 2
 :extrapolated when the dictionary has no PB_TURB_MUT_BASE).
 """
 turbulence_settings(vals::AbstractDict) = (turbulence=vals["PB_TURBULENCE"], sst_tu=vals["PB_SST_TU_INF"],
-                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), wall_omega=vals["PB_WALL_OMEGA"],
+                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), sst_ncrit=get(vals, "PB_SST_NCRIT", 0.0), wall_omega=vals["PB_WALL_OMEGA"],
                                            turb_coupling=vals["PB_TURB_COUPLING"], turb_tol=vals["PB_TURB_TOL"],
                                            turb_step_tol=vals["PB_TURB_STEP_TOL"], turb_step_maxit=vals["PB_TURB_STEP_MAXIT"], turb_step_relax=vals["PB_TURB_STEP_RELAX"], turb_nonorth=vals["PB_TURB_NONORTH"],
                                            turb_outer_ramp=vals["PB_TURB_OUTER_RAMP"], turb_mut=vals["PB_TURB_MUT"],
                                            turb_mut_base=get(vals, "PB_TURB_MUT_BASE", :extrapolated),
                                            turb_omega_nonorth=vals["PB_TURB_OMEGA_NONORTH"], turb_outer_tol=vals["PB_TURB_OUTER_TOL"],
-                                           turb_omega_bound=vals["PB_TURB_OMEGA_BOUND"])
+                                           turb_omega_bound=vals["PB_TURB_OMEGA_BOUND"],
+                                           turb_k_bound=_k_bound_on(vals) ? vals["PB_TURB_OMEGA_BOUND"] : 0.0)
+"Whether k's skewness correction is bounded as omega's: in the steady mode and with a laminar part (without the bound a single cell can keep the steady rule from being met)."
+_k_bound_on(vals) = get(vals, "PB_MARCH", :time) === :steady || any(>(0), get(vals, "PB_SST_LAMINAR", (0.0, 0.0))) || get(vals, "PB_SST_NCRIT", 0.0) > 0
 const _PB_KNOB_NAMES = Set(k.name for k in PB_KNOBS)
 const _V1_PREFIXES = ("TOPO_", "TEM_", "CAV_MOVIE_")
 
@@ -618,6 +624,8 @@ function read_knobs(env::AbstractDict=ENV)
     src["PB_START_RAMP"] === :env && vals["PB_START"] !== :ramp &&
         throw(ArgumentError("PB_START_RAMP is read only by PB_START=ramp (got PB_START=$(vals["PB_START"])): unset it, or set " *
                             "PB_START=ramp (refused rather than announced and ignored)"))
+    vals["PB_SST_NCRIT"] > 0 && !(vals["PB_TURBULENCE"] === :sst && vals["PB_MARCH"] === :steady) && throw(ArgumentError("PB_SST_NCRIT is read only by PB_TURBULENCE=sst with PB_MARCH=steady: unset it"))
+    vals["PB_SST_NCRIT"] > 0 && any(>(0), vals["PB_SST_LAMINAR"]) && throw(ArgumentError("PB_SST_NCRIT predicts the stations that PB_SST_LAMINAR gives: set one of the two"))
     any(>(0), vals["PB_SST_LAMINAR"]) && vals["PB_TURBULENCE"] !== :sst && throw(ArgumentError("PB_SST_LAMINAR is read only by PB_TURBULENCE=sst (got $(vals["PB_TURBULENCE"])): unset it"))
     # the steady mode follows no physical time (23 Dec 2026): a start in time has no meaning there
     if vals["PB_MARCH"] === :steady
@@ -637,7 +645,7 @@ const W6B_FREEAIR_ONLY_KNOBS = ("PB_TURB_OMEGA_BOUND", "PB_CPL_AU", "PB_CPL_VISC
 records air/mutbase/), and PB_BAFFLE and PB_START_RAMP (27 Oct 2026, the baffle review's F4: the plate's loads and the ramp
 start belong to the free-air run). (The merge of pbcav-baffle into pbcav, 27 Oct 2026: the union of both branches' lists.)"""
 const FREEAIR_ONLY_KNOBS = (W6B_FREEAIR_ONLY_KNOBS..., "PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE",
-                            "PB_CPL_ETA", "PB_CPL_RESTART", "PB_CPL_MAXIT", "PB_CPL_SWEEPS", "PB_CPL_VCYCLES", "PB_START_DT", "PB_MARCH", "PB_SST_LAMINAR")
+                            "PB_CPL_ETA", "PB_CPL_RESTART", "PB_CPL_MAXIT", "PB_CPL_SWEEPS", "PB_CPL_VCYCLES", "PB_START_DT", "PB_MARCH", "PB_SST_LAMINAR", "PB_SST_NCRIT")
 
 """
     mesh_call(vals, src=nothing) -> CMeshCall
@@ -680,7 +688,7 @@ end
 leaves them at the default is, byte for byte, the receipt from before they existed: PB_TURB_MUT_BASE (27 Oct 2026, records
 air/mutbase/; the A2 campaign's receipts are compared as written), and PB_BAFFLE and PB_START_RAMP (27 Oct 2026, the baffle
 review's F4; records air/baffle/). (The merge of pbcav-baffle into pbcav, 27 Oct 2026: the union of both branches' lists.)"""
-const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE", "PB_MARCH", "PB_SST_LAMINAR")
+const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE", "PB_MARCH", "PB_SST_LAMINAR", "PB_SST_NCRIT")
 
 """The knob receipt line: every registered knob, its value as read, and whether it came from the environment; a knob that
 PB_SPEED=auto set (source :auto, `apply_speed_auto!`) is printed with the value it set and "(auto)" (the W7 review's

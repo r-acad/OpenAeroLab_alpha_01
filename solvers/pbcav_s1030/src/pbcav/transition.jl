@@ -1,0 +1,242 @@
+# =====================================================================================================================
+# transition.jl -- WHERE THE SST BOUNDARY LAYER TURNS TURBULENT (24 Dec 2026; opt-in, PB_SST_LAMINAR and PB_SST_NCRIT).
+#
+# The layer is laminar from the stagnation point to a station on each side: there k has no production and mu_t is 0, and k's skewness correction is
+# bounded as omega's is (assemble_komega.jl). The stations are
+#   * given (sst_laminar = (upper, lower), chords behind the nose), or
+#   * predicted from the solution's own surface pressure while the steady mode marches (sst_ncrit > 0): the e^N method, as in XFOIL. The laminar layer
+#     is marched from the stagnation point with the edge speed sqrt(1 - Cp) by the momentum and kinetic-energy integral equations with XFOIL's laminar
+#     closure (Drela and Giles 1987; third_party/JXfoil/src/viscous_closure.jl), and N, the growth of the most amplified Tollmien-Schlichting wave, is
+#     integrated along it. The station is the first of N = sst_ncrit, laminar separation (a steady laminar layer does not exist behind it) and
+#     TRANSITION_XMAX chords. Predicting it here and not in a panel code makes it consistent with the flow it is used in and keeps Gurney flaps possible.
+# sst_ncrit stands for the disturbances of the stream: 9 is XFOIL's default; measured transition of the NLF(1)-0416 (NASA TP-1861, Re 1e6 to 4e6) and of
+# the NACA 0012 (ARC R&M 3726) is matched to about 0.01 chord by 5 to 6.
+#
+# Everything here is host arithmetic on the wall faces of one section (a few hundred), once in several steps. In 3D the same march applies along each
+# strip of the wing (no crossflow instability).
+# =====================================================================================================================
+const TRANSITION_XMAX = 0.9
+const TRANSITION_MOVES = 12        # most moves of the stations while the flow forms
+const TRANSITION_TRIES = 20        # and after converged readings
+
+"""
+One side's station: where its laminar layer ends, as an arc length. `s` in use, `r` the last reading and `how` it ended the layer (:amplification, :separation,
+:limit or :given). While the flow forms: `longest` the longest next move, `last` the last one, `same` the moves in its direction before it, `rest` true when it
+stays. From converged flows: `a` and `b` the last stations whose readings lay above and below them, `ga` and `gb` by how much, `tries` their number.
+"""
+mutable struct Station
+    s::Float64; r::Float64; how::Symbol
+    longest::Float64; last::Float64; same::Int; rest::Bool
+    a::Float64; b::Float64; ga::Float64; gb::Float64; oa::Float64; ob::Float64; tries::Int
+end
+Station(s::Real) = Station(s, s, :given, Inf, 0.0, 0, true, -Inf, Inf, 0.0, 0.0, 0.0, 0.0, 0)
+"""
+The wall faces in order from the lower trailing edge round the nose to the upper one, S the arc length at their edges and x the chord fraction there;
+the laminar part lies between S = lo.s and S = up.s. `cells`, `col`: the cells within laminar_depth of the wall and each one's face.
+"""
+mutable struct Transition
+    ncrit::Float64
+    faces::Vector{Int}
+    S::Vector{Float64}
+    x::Vector{Float64}
+    cells::Vector{Int}
+    col::Vector{Int}
+    up::Station; lo::Station
+    moves::Int
+    exact::Bool                      # the flow has met its tolerances once: from there on only converged readings count
+    handed::Bool                     # the stations come from the coarsened mesh
+end
+
+"Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
+laminar_depth(cfg) = max(0.02, 8*sqrt(cfg.mu/cfg.rho_l))
+
+_interp1(xs, ys, q) = (i = clamp(searchsortedlast(xs, q), 1, length(xs) - 1); ys[i] + (ys[i+1] - ys[i])*clamp((q - xs[i])/(xs[i+1] - xs[i]), 0.0, 1.0))
+"The arc length of the point x chords behind the nose on the upper (side = 1) or lower side."
+function station_of(t::Transition, x::Real, side::Integer)
+    n = argmin(t.x); r = side > 0 ? (n:length(t.x)) : (n:-1:1)
+    for (p, q) in zip(r, Iterators.drop(r, 1))
+        t.x[q] >= x > t.x[p] && return t.S[p] + (t.S[q] - t.S[p])*(x - t.x[p])/(t.x[q] - t.x[p])
+    end
+    x <= t.x[n] ? t.S[n] : t.S[last(r)]
+end
+"The stations in use, chords behind the nose: (upper, lower)."
+transition_stations(t::Transition) = (_interp1(t.S, t.x, t.up.s), _interp1(t.S, t.x, t.lo.s))
+transition_reading(t::Transition) = (_interp1(t.S, t.x, t.up.r), _interp1(t.S, t.x, t.lo.r))
+
+"The laminar part of cfg on this mesh; nothing without one (sst_laminar = (0, 0) and sst_ncrit = 0)."
+function transition_work(m::PBMesh, cfg, wdist)
+    xu, xl = cfg.sst_laminar; xu == 0 && xl == 0 && cfg.sst_ncrit == 0 && return nothing
+    m.family === :cmesh || throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need a C-mesh"))
+    f = Int.(_host(m.foil)); isempty(f) && throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need an airfoil"))
+    ci = _host(m.ci); own = _host(m.bown); col = Int.(ci[own[f]]); p = sortperm(col); f = f[p]; col = col[p]
+    xn = _host(m.xn); yn = _host(m.yn); a = _host(m.bna)[f]; b = _host(m.bnb)[f]
+    b[1] == a[2] || ((a, b) = (b, a))                                             # each face from the end it shares with the face before it
+    all(b[k] == a[k+1] for k in 1:length(f)-1) || throw(ArgumentError("the airfoil's wall faces do not form one line"))
+    X = vcat(xn[a], xn[b[end]]); Y = vcat(yn[a], yn[b[end]]); n = argmin(X)
+    if sum(Y[1:n])/n > sum(Y[n:end])/(length(Y) - n + 1); reverse!(X); reverse!(Y); reverse!(f); reverse!(col); n = argmin(X); end
+    S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
+    blk = _host(m.cblk); d = _host(wdist); lim = laminar_depth(cfg)*(hi - lo)
+    cells = [c for c in 1:m.nc if blk[c] == 0x00 && d[c] < lim && haskey(at, Int(ci[c]))]
+    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], Station(S[n]), Station(S[n]), 0, false, false)
+    cfg.sst_ncrit == 0 ? (t.up = Station(station_of(t, xu, 1)); t.lo = Station(station_of(t, xl, -1))) : restart_transition!(t, S[n], S[n])
+    t
+end
+"Per cell the turbulent share: 0 in the laminar part, 1 outside it, the uncovered share of the face in the two columns that hold a station."
+function laminar_field(t::Transition, nc::Integer)
+    v = ones(nc)
+    for (c, k) in zip(t.cells, t.col)
+        v[c] = 1 - clamp((min(t.S[k+1], t.up.s) - max(t.S[k], t.lo.s))/(t.S[k+1] - t.S[k]), 0.0, 1.0)
+    end
+    v
+end
+
+# ---- the laminar layer on a given edge speed (incompressible; lengths in chords, speeds in U, nu = 1/Re) ----------------------------------------------
+_lam_hs(h) = h < 4.35 ? (q = h - 4.35; 0.0111*q^2/(h + 1) - 0.0278*q^3/(h + 1) + 1.528 - 0.0002*(q*h)^2) : 0.015*(h - 4.35)^2/h + 1.528
+_lam_cf(h) = 0.5*(h < 5.5 ? 0.0727*(5.5 - h)^3/(h + 1) - 0.07 : 0.015*(1 - 1/(h - 4.5))^2 - 0.07)          # Re_theta Cf/2
+_lam_di(h) = h < 4 ? 0.00205*(4 - h)^5.5 + 0.207 : (q = h - 4; -0.0016*q^2/(1 + 0.02*q^2) + 0.207)          # Re_theta 2 C_D/H*
+"dN/ds of the envelope (XFOIL's DAMPL)."
+function _amplification(h, th, rt)
+    q = 1/(h - 1); crit = 2.492*q^0.43 + 0.7*(tanh(14q - 9.24) + 1); g = log10(rt); g < crit - 0.08 && return 0.0
+    r = clamp((g - crit + 0.08)/0.16, 0.0, 1.0)
+    max((-0.05 + 2.7q - 5.5q^2 + 3q^3)*(0.028*(h - 1) - 0.0345*exp(-(3.87q - 2.52)^2))/th, 0.0)*(3r^2 - 2r^3)
+end
+"""
+    laminar_end(s, ue, re, ncrit) -> (s_end, how, N)
+
+March the laminar layer along s (from the stagnation point, increasing) with the edge speed ue: where it ends, by :amplification (N = ncrit) or
+:separation (zero friction), or :limit at the last station; N there. Stagnation flow (theta^2 = 0.075 nu/(due/ds), H = 2.216) up to ue = 0.03.
+"""
+function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real)
+    n = length(s); k = findfirst(>=(0.03), ue); (k === nothing || k == n) && return (s[n], :limit, 0.0)
+    th = sqrt(0.075*s[k]/(re*ue[k])); h = 2.216; N = 0.0
+    "One trapezoidal step of the two equations from (th, h, ua) over ds to ub: (converged, theta, H)."
+    function step(th, h, ua, ub, ds)
+        R1 = re*ua*th; c1 = _lam_cf(h)/(R1*th); d1 = (_lam_di(h) - _lam_cf(h))/(R1*th); h1 = _lam_hs(h); L = log(ub/ua); t0 = log(th)
+        function r(t, H)
+            T = exp(t); R2 = re*ub*T; cf = _lam_cf(H)
+            (t - t0 + (0.5*(h + H) + 2)*L - 0.5*ds*(c1 + cf/(R2*T)), log(_lam_hs(H)/h1) + (1 - 0.5*(h + H))*L - 0.5*ds*(d1 + (_lam_di(H) - cf)/(R2*T)))
+        end
+        t = t0; H = h
+        for _ in 1:40
+            r1, r2 = r(t, H); max(abs(r1), abs(r2)) < 1e-10 && return (true, exp(t), H)
+            e = 1e-7; a1, a2 = r(t + e, H); b1, b2 = r(t, H + e); A = (a1 - r1)/e; B = (b1 - r1)/e; C = (a2 - r2)/e; D = (b2 - r2)/e; q = A*D - B*C
+            (abs(q) > 1e-30 && isfinite(q)) || break
+            dt = (B*r2 - D*r1)/q; dH = (C*r1 - A*r2)/q; f = min(1.0, 0.3/max(abs(dH), 1e-30), 0.5/max(abs(dt), 1e-30)); t += f*dt; H += f*dH
+            (isfinite(t) && isfinite(H) && H > 1.02) || break
+        end
+        (false, th, h)
+    end
+    for i in k+1:n
+        ue[i] > 0 || return (s[i-1], :separation, N)
+        done = false
+        # a long step in parts, the edge speed linear between the stations. The layer follows its edge speed over the length ue theta^2/nu: at the nose of a
+        # coarse mesh a face is many times that long, and one step across it gives a negative friction in an accelerating flow (review of 24 Dec 2026)
+        for parts in (1, 4, 16)
+            T, H, M, ua, sq = th, h, N, ue[i-1], s[i-1]; ok = true
+            while sq < s[i]
+                ds = min(s[i] - s[i-1], 0.2*re*ua*T^2)/parts; sb = sq + ds < s[i] - 1e-3*ds ? sq + ds : s[i]; ds = sb - sq; ds > 0 || (ok = false; break)
+                ub = sb == s[i] ? ue[i] : ue[i-1] + (ue[i] - ue[i-1])*(sb - s[i-1])/(s[i] - s[i-1]); ok, T2, H2 = step(T, H, ua, ub, ds); ok || break
+                fa = _lam_cf(H); fb = _lam_cf(H2); fb <= 0 && return (sq + ds*(fa <= 0 ? 0.0 : fa/(fa - fb)), :separation, M)
+                a = _amplification(H, T, re*ua*T); b = _amplification(H2, T2, re*ub*T2); near = min(20*(ncrit - M), 20.0)
+                M2 = M + ds*(sqrt(0.5*(a^2 + b^2)) + (near <= 0 ? 1.0 : exp(-near))*0.002/(T + T2))           # XFOIL's AXSET
+                M2 >= ncrit && return (sq + ds*(ncrit - M)/(M2 - M), :amplification, Float64(ncrit))
+                T, H, M, ua, sq = T2, H2, M2, ub, sb
+            end
+            ok && (th = T; h = H; N = M; done = true; break)
+        end
+        done || return (s[i-1], :separation, N)                                    # no solution of the attached equations: the layer has separated
+    end
+    (s[n], :limit, N)
+end
+
+"""
+    read_transition!(t, cp, re) -> t
+
+The stations that the surface pressure coefficients `cp` (one per face, in t.faces' order) ask for, into t.up and t.lo.
+"""
+function read_transition!(t::Transition, cp::AbstractVector, re::Real)
+    n = length(cp); sm = [0.5*(t.S[k] + t.S[k+1]) for k in 1:n]; ue = sqrt.(max.(1 .- cp, 0.0)); k = clamp(argmax([t.x[i] < 0.5 ? cp[i] : -Inf for i in 1:n]), 2, n - 1)
+    a, b = (cp[k] - cp[k-1])/(sm[k] - sm[k-1]), (cp[k+1] - cp[k])/(sm[k+1] - sm[k])          # the stagnation point: the parabola through the largest Cp
+    s0 = b < a ? clamp(0.5*(sm[k-1] + sm[k]) + 0.5*(sm[k+1] - sm[k-1])*a/(a - b), sm[k-1], sm[k+1]) : sm[k]
+    function side(idx, sgn, xmax)
+        q, how, _ = laminar_end([sgn*(sm[i] - s0) for i in idx], ue[idx], re, t.ncrit)
+        s = s0 + sgn*q; sgn*(s - xmax) >= 0 ? (xmax, :limit) : (s, how)
+    end
+    t.up.r, t.up.how = side([i for i in 1:n if sm[i] > s0], 1, station_of(t, TRANSITION_XMAX, 1))
+    t.lo.r, t.lo.how = side([i for i in n:-1:1 if sm[i] < s0], -1, station_of(t, TRANSITION_XMAX, -1))
+    t
+end
+const TRANSITION_HOLD = 5e-4         # while the flow forms a station rests when its next move would be no longer than this, chords
+const TRANSITION_NEAR = 2e-3         # a converged reading this near its station is accepted
+const TRANSITION_JUMP = 5e-3         # and one that jumps between two stations this near each other
+"""
+    move_station!(q) -> way
+
+While the flow forms: move a station to its last reading, but no further than its longest move, which is half the last move when it turns round and doubles
+from the third move in one direction on. It rests when the move would be short, and goes on when the reading has left it by 0.01 chord. The flow answers a
+move late, so no more than a good place to start from is sought here.
+"""
+function move_station!(q::Station)
+    gap = q.r - q.s
+    if q.rest; abs(gap) > 1e-2 || return 0.0; q.rest = false; q.longest = 0.02; q.last = 0.0; q.same = 0; end
+    gap*q.last < 0 ? (q.longest = max(abs(q.last)/2, TRANSITION_HOLD); q.same = 0) : gap*q.last > 0 && (q.same += 1; q.same >= 2 && (q.longest *= 2))
+    d = clamp(gap, -q.longest, q.longest); abs(d) <= TRANSITION_HOLD && (q.rest = true; return 0.0)
+    q.s += d; q.last = d
+    abs(d)
+end
+"""
+    settle_station!(q, other, lo, hi) -> way
+
+After a converged flow the reading is the station's own: 0 when it is near enough, or when it jumps between two stations close to each other, as it does
+where the layer nearly separates. Else the way to the next try: the reading itself first, then the crossing of the straight line through the last two tries
+and, every other time between a station that is too far forward and one too far back, the middle of the two, so that the search ends. `other`: the other
+side's station at this reading; a limit taken before it moved no longer holds when the two limits meet. The next tries then start short and double, since a
+long one would move the other side again. Tries stay between `lo` and `hi`.
+"""
+function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
+    gap = q.r - q.s; abs(gap) <= TRANSITION_NEAR && return 0.0
+    p, gp = gap > 0 ? (q.a, q.ga) : (q.b, q.gb)                                     # the last try on the same side
+    gap > 0 ? (q.a = q.s; q.ga = gap; q.oa = other) : (q.b = q.s; q.gb = gap; q.ob = other)
+    if q.b - q.a < TRANSITION_JUMP
+        abs(q.oa - q.ob) <= TRANSITION_NEAR && return 0.0
+        gap > 0 ? (q.b = Inf) : (q.a = -Inf); q.longest = TRANSITION_JUMP
+    end
+    q.tries += 1; q.tries > TRANSITION_TRIES && return 0.0
+    if isfinite(q.a) && isfinite(q.b)
+        x = iseven(q.tries) ? 0.5*(q.a + q.b) : q.a + (q.b - q.a)*q.ga/(q.ga - q.gb); e = 0.1*(q.b - q.a); x = clamp(x, q.a + e, q.b - e)
+    else
+        x = q.r; isfinite(p) && gap != gp && (z = q.s - gap*(q.s - p)/(gap - gp); (z - q.s)*gap > 0 && (x = q.s + clamp((z - q.s)/gap, 1.0, 5.0)*gap))
+    end
+    x = clamp(q.s + clamp(x - q.s, -q.longest, q.longest), lo, hi); q.longest *= 2
+    way = abs(x - q.s); q.s = x
+    way
+end
+"""
+    follow_transition!(t, met) -> way
+
+One reading's worth of moving; `met`: the flow is at its tolerances. The longer way of the two stations; 0: they stay.
+"""
+function follow_transition!(t::Transition, met::Bool)
+    met && !t.exact && (t.exact = true; t.up.longest = t.lo.longest = Inf)
+    su, sl = t.up.s, t.lo.s; su >= sl || (su = sl = 0.5*(su + sl))
+    way = met ? max(settle_station!(t.up, sl, sl, station_of(t, TRANSITION_XMAX, 1)), settle_station!(t.lo, su, station_of(t, TRANSITION_XMAX, -1), su)) : t.exact || t.moves >= TRANSITION_MOVES ? 0.0 : max(move_station!(t.up), move_station!(t.lo))
+    way > 0 && (t.moves += 1)
+    way
+end
+"The stations of a start, with nothing learnt from earlier readings; `handed`: they come from the coarsened mesh and are near the answer."
+function restart_transition!(t::Transition, su::Real, sl::Real; handed::Bool=t.handed)
+    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.exact = false; t.handed = handed
+    for q in (t.up, t.lo); q.rest = false; handed && (q.longest = 0.1); end
+    t
+end
+"The same as transition_line, for a result file."
+function transition_record(t::Transition)
+    u, l = transition_stations(t); a, b = transition_reading(t)
+    Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b)
+end
+"The run's stations and the reading at its end, in one line."
+function transition_line(t::Transition)
+    u, l = transition_stations(t); a, b = transition_reading(t)
+    t.ncrit == 0 ? @sprintf("PB TRANSITION: given, upper=%.6f lower=%.6f", u, l) :
+        @sprintf("PB TRANSITION: predicted, ncrit=%.4g upper=%.6f (%s) lower=%.6f (%s) moves=%d reading_upper=%.6f reading_lower=%.6f", t.ncrit, u, t.up.how, l, t.lo.how, t.moves, a, b)
+end

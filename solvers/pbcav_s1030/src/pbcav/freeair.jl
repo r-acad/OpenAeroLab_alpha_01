@@ -594,6 +594,7 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
     s *= " cpl_visc_nonorth=" * string(cfg.cpl_visc_nonorth) * (cfg.cpl_au > 0 ? @sprintf(" cpl_au=%.4g", cfg.cpl_au) : " cpl_au=mesh")       # W6b
     s *= @sprintf(" cpl_restart=%d cpl_maxit=%d", cfg.cpl_restart, cfg.cpl_maxit)
     sst && any(>(0), cfg.sst_laminar) && (s *= @sprintf(" laminar_nose=%.6g,%.6g", cfg.sst_laminar...))
+    sst && cfg.sst_ncrit > 0 && (s *= @sprintf(" transition=predicted ncrit=%.4g", cfg.sst_ncrit))
     (cfg.cpl_eta != 0.1 || cfg.cpl_sweeps != 1 || cfg.cpl_vcycles != 1) &&
         (s *= @sprintf(" cpl_eta=%.4g cpl_sweeps=%d cpl_vcycles=%d", cfg.cpl_eta, cfg.cpl_sweeps, cfg.cpl_vcycles))
     # W7's speed settings, printed only when one differs from its default (so the receipt of a default run is the one before W7);
@@ -610,6 +611,7 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
                  cfg.turb_nonorth, cfg.turb_nonorth_split, cfg.turb_tol, cfg.turb_step_tol, _kw_goal_floor(cfg),
                  k["PB_TURB_STEADY_TOL"], cfg.k_min, cfg.w_min, cfg.turb_lin_rtol, cfg.turb_sweeps_max, cfg.turb_step_maxit)
     cfg.turb_step_relax != 1 && (s *= @sprintf(" turb_step_relax=%.4g",cfg.turb_step_relax))
+    cfg.turb_k_bound > 0 && (s *= @sprintf(" turb_k_bound=%.3g", cfg.turb_k_bound))
     # turb_mut_base (27 Oct 2026, records air/mutbase/): appended only when not the default, so a default receipt is the one
     # before it, byte for byte
     cfg.turb_mut_base === :extrapolated ? s : s * " turb_mut_base=" * string(cfg.turb_mut_base)
@@ -646,6 +648,9 @@ end
 "Whether `turb_omega_bound` can act under `cfg` (SST, a bound > 0, the k-omega correction split: the kernel's gate)."
 omega_bound_on(cfg) = cfg.turbulence === :sst && cfg.turb_omega_bound > 0 && cfg.turb_nonorth == 1 && cfg.turb_nonorth_split
 
+"Whether `turb_k_bound`, the same bound on k, can act under `cfg`."
+k_bound_on(cfg) = cfg.turbulence === :sst && cfg.turb_k_bound > 0 && cfg.turb_nonorth == 1 && cfg.turb_nonorth_split
+
 """
     omega_bound_census(w, mesh, cfg; ncells=12) -> NamedTuple
 
@@ -661,7 +666,10 @@ steady assembly; `omega_bound_census!` for the committed state explicitly).
 function omega_bound_census(w, m::PBMesh, cfg; ncells::Integer=12)
     none = (active=omega_bound_on(cfg), n=0, ratio=0.0, at_b=0, at_i=0, at_j=0, at="none", cells="none")
     omega_bound_on(cfg) || return none
-    cut = _host(w.turb.wcut); Q = _host(w.turb.wbq)
+    _bound_census(w.turb.wcut, w.turb.wbq, m, none, ncells)
+end
+function _bound_census(cutd, Qd, m::PBMesh, none, ncells)
+    cut = _host(cutd); Q = _host(Qd)
     a = findall(>(0.0), cut)
     isempty(a) && return none
     ci = _host(m.ci); cj = _host(m.cj); cb = _host(m.cblk)
@@ -681,12 +689,26 @@ level 2) and the work's turbulence arrays, nothing of level 2 or 3; the driver c
 floor census are read. Returns `omega_bound_census`'s fields, or its inactive form where the bound cannot act.
 """
 function omega_bound_census!(w, m::PBMesh, st::PBState, bc, cfg; ncells::Integer=12)
-    omega_bound_on(cfg) || return omega_bound_census(w, m, cfg; ncells)
+    omega_bound_on(cfg) || k_bound_on(cfg) || return omega_bound_census(w, m, cfg; ncells)
     restore_level!(st)
-    turb_update!(w, m, st, bc, cfg) ||
-        return (active=true, n=-1, ratio=NaN, at_b=0, at_i=0, at_j=0, at="terms_not_finite", cells="none")
+    turb_update!(w, m, st, bc, cfg) || (fill!(w.turb.kcut, NaN);
+        return (active=true, n=-1, ratio=NaN, at_b=0, at_i=0, at_j=0, at="terms_not_finite", cells="none"))
     assemble_komega!(w, m, st, bc, cfg; time_term=false)
     omega_bound_census(w, m, cfg; ncells)
+end
+
+"""
+    k_bound_tail(w, mesh, cfg) -> String
+
+Where `turb_k_bound` acted in the last assembly of `w` (after `omega_bound_census!`: at the committed state), for the result line: the cells it cut, the
+largest cut/Q with its cell, and the largest k in a cut cell over the inflow's. "" where it is off.
+"""
+function k_bound_tail(w, m::PBMesh, cfg)
+    k_bound_on(cfg) || return ""
+    T = w.turb; isfinite(pb_maxabs(T.kcut; backend=cfg.backend)) || return @sprintf(" k_bound=%.3g k_bound_final_cells=-1 k_bound_final_at=terms_not_finite", cfg.turb_k_bound)
+    b = _bound_census(T.kcut, T.kbq, m, (n=0, ratio=0.0, at="none"), 0)
+    @sprintf(" k_bound=%.3g k_bound_final_cells=%d k_bound_final_max_cut_over_Q=%.3e k_bound_final_at=%s k_bound_final_max_k_over_k_in=%.3e",
+             cfg.turb_k_bound, b.n, b.ratio, b.at, b.n == 0 ? 0.0 : maximum(_host(T.k)[_host(T.kcut) .> 0])/T.kin)
 end
 
 "The columns of the bound's per-step history (`omega_bound_history.csv`, freeair_drive! under SST with the bound on)."
@@ -825,6 +847,7 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU(), blocks=nothin
         tail *= bon ? @sprintf(" omega_bound=%.3g omega_bound_steps=%d omega_bound_last_step=%d omega_bound_final_cells=%d omega_bound_final_max_cut_over_Q=%.3e omega_bound_final_at=%s",
                                cfg.turb_omega_bound, bsteps[], blast[], bcs.n, bcs.ratio, bcs.at) :
                       (cfg.turb_omega_bound > 0 ? @sprintf(" omega_bound=unsplit(%.3g)", cfg.turb_omega_bound) : " omega_bound=0")
+        tail *= k_bound_tail(w, m, cfg)
     end
     get(k, "PB_MARCH", :time) === :steady && (tail *= " march=steady")      # t and dt then count continuity pseudo-steps, no physical time
     @printf("PB FREEAIR RESULT: outcome=%s t=%.6g steps=%d wall=%.1f CL=%.6f CD=%.6f CDp=%.6f CDf=%.6f CM=%.6f Gamma=%.6f Gamma_defect=%.3e flux_net=%.3e mass_step_err_max=%.3e rejections=%s%s\n",
@@ -832,6 +855,7 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU(), blocks=nothin
             isempty(h) ? NaN : h[end].Gamma_defect, r.fluxes.net, r.ledger.step_err_max, string(r.tally), tail)
     (sst && bon) && @printf("PB FREEAIR OMEGA BOUND: at the committed state (steady assembly, bound %.3g): %d cells cut, max cut/Q %.3e at %s; cells %s; acted in %d of %d committed steps (last %d)\n",
                             cfg.turb_omega_bound, bcs.n, bcs.ratio, bcs.at, bcs.cells, bsteps[], r.nstep, blast[])
+    sst && w.turb.tr !== nothing && println(transition_line(w.turb.tr))
     isempty(r.refusal) || println("PB FREEAIR REFUSAL: ", r.refusal)
     if !isempty(dir)
         stem="step"*lpad(string(st.nstep),9,'0')
