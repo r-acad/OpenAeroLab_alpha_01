@@ -39,7 +39,7 @@ function benchmark_catalog()
         "trip_upper"=>.05,"trip_lower"=>.05,"cfd_viscosity_model"=>"constant_kinematic",
         "cfd_freestream_temperature_k"=>288.15,"cfd_time_mode"=>"steady",
         "lowspeed_resolution"=>"fine","lowspeed_gpu"=>true,"lowspeed_max_steps"=>12000,
-        "lowspeed_wall_cap_s"=>7200.0,"lowspeed_tu"=>0.001,"lowspeed_mut_ratio"=>0.1)
+        "lowspeed_wall_cap_s"=>7200.0,"lowspeed_transition"=>"turbulent","lowspeed_tu"=>0.001,"lowspeed_mut_ratio"=>0.1)
     case=Dict{String,Any}("airfoil"=>Dict("kind"=>"naca4","id"=>"0012"),"flow"=>flow,
         "backends"=>["lowspeed"],"sweep"=>Dict("enabled"=>true,"start"=>10.0,"stop"=>18.0,"step"=>2.0),
         "alphas"=>collect(10.0:2.0:18.0))

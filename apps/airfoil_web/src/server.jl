@@ -185,7 +185,9 @@ function _retire_saved_options!(flow::AbstractDict, backends)
         push!(notes, "This study names no low-speed solution method: it now uses the steady mode, the default, which reaches the same steady flow faster. The time march can be chosen under Solution method.")
         get(flow, "lowspeed_resolution", "") == "fine" && push!(notes, "The Fine mesh of a sharp trailing edge now has 127,232 cells.")
     end
-    if "lowspeed" in backends && get(flow, "lowspeed_transition", "") == "predicted" && flow["lowspeed_march"] == "time"
+    # results name their boundary layer since 25 Dec 2026: one without it was turbulent from the nose
+    "lowspeed" in backends && get!(flow, "lowspeed_transition", "turbulent")
+    if "lowspeed" in backends && flow["lowspeed_transition"] == "predicted" && flow["lowspeed_march"] == "time"
         foreach(key->delete!(flow, key), CFDBackend.LOWSPEED_TIME_MARCH_KEYS); flow["lowspeed_march"] = "steady"
         push!(notes, "This study combines the time march with a predicted transition, which only the steady mode finds now: it uses the steady mode, which reaches the same steady flow. For the time march, set Boundary layer to Turbulent from the nose.")
     end
@@ -284,7 +286,10 @@ function _validated_case(data; geometry_only::Bool=false)
     flow_out["cav_chord_m"]=_num(get(flow_out,"cav_chord_m",1.0),"cav_chord_m";positive=true)
     "cavitation" in backend_names && CFDBackend.cavitation_configuration(flow_out)
     # Low-speed CFD (PBCav, version 2): incompressible, so Mach is not one of its inputs; its own settings are checked here.
-    "lowspeed" in backend_names && CFDBackend.lowspeed_configuration(flow_out)
+    if "lowspeed" in backend_names
+        CFDBackend.lowspeed_configuration(flow_out)
+        flow_out["lowspeed_transition"]=CFDBackend.lowspeed_transition_choice(flow_out)      # by name, so that a saved study states it
+    end
     initial_id=_lowspeed_initial_id(flow_out,backend_names)
     initial_id===nothing || (flow_out["lowspeed_initial_job_id"]=initial_id)
     "lbm" in backend_names && CFDBackend.lbm_configuration(flow_out)

@@ -139,6 +139,7 @@ function compare!(q,p,case,d,pack)
             return
         end
         if matches(re,6e6)
+            haskey(d,"laminar_nose") && return      # measured with grit strips: no reference for a laminar layer
             lift=P.sample([(x,l) for (x,l,_) in LADSON],angle;gap=Inf)
             drag=P.sample([(x,v) for (x,_,v) in LADSON],angle;gap=Inf)
             isnothing(lift) && return

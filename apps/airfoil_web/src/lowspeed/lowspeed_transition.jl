@@ -2,19 +2,21 @@
 const LOWSPEED_TRANSITIONS = ("turbulent", "predicted")
 
 """
-"turbulent", the default: SST from the leading edge. "predicted" (steady mode only): the boundary layer stays laminar up to a station on each side that the
+"turbulent": SST from the leading edge. "predicted", the default since 25 Dec 2026 (steady mode only; a time march is turbulent): the boundary layer stays laminar up to a station on each side that the
 solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl): the first of N = ncrit in the e^N method, laminar separation
-and 0.9 chord. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; the default leaves
+and 0.9 chord. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; "turbulent" leaves
 them as they are.
 """
 function lowspeed_transition!(settings::AbstractDict, flow::AbstractDict)
-    choice = get(flow, "lowspeed_transition", "turbulent")
+    choice = lowspeed_transition_choice(flow)
     choice in LOWSPEED_TRANSITIONS || throw(ArgumentError("lowspeed_transition must be turbulent or predicted"))
     choice == "turbulent" && return settings
     get(settings, "march", "time") == "steady" || throw(ArgumentError("lowspeed_transition = predicted needs the fast steady mode, which finds the transition points while it converges: use lowspeed_march = steady."))
     settings["transition"] = String(choice); settings["ncrit"] = _number(flow, "ncrit", 9.0; lo=0.01, hi=100.0)
     settings
 end
+"The boundary layer of a request; without one the time march, which cannot predict its transition, is turbulent from the nose."
+lowspeed_transition_choice(flow::AbstractDict) = get(flow, "lowspeed_transition", lowspeed_march(flow) == "steady" ? "predicted" : "turbulent")
 lowspeed_predicts_transition(ls) = get(ls, "transition", "turbulent") == "predicted"
 "The solver's knob of the choice; none without it."
 lowspeed_transition_knob!(knobs::AbstractDict, ls) = (lowspeed_predicts_transition(ls) && (knobs["PB_SST_NCRIT"] = @sprintf("%.6g", ls["ncrit"])); knobs)

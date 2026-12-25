@@ -108,7 +108,7 @@ end
     open(io -> (println(io, "opened NACA 0012"); foreach(x -> println(io, x, " ", y(x)), reverse(xs)); foreach(x -> println(io, x, " ", -y(x)), xs[2:end])), blunt, "w")
     alphas = [0.0, 2.0, 4.0]
     case(foil, topology) = Dict("airfoil" => Dict("path" => foil), "sweep" => Dict("enabled" => true, "start" => 0.0, "stop" => 4.0, "step" => 2.0),
-        "flow" => Dict{String,Any}("reynolds" => 3e6, "lowspeed_resolution" => "smoke", "lowspeed_topology" => topology))
+        "flow" => Dict{String,Any}("reynolds" => 3e6, "lowspeed_resolution" => "smoke", "lowspeed_topology" => topology, "lowspeed_transition" => "turbulent"))      # a predicted transition starts every angle fresh
     pids = Dict{String,Vector{Int}}(); seen(name) = (e -> (get(e, "event", "") == "started" && push!(get!(pids, name, Int[]), e["pid"]); nothing))
     angles(name, c, sweep) = [B._lowspeed_point(c, c["airfoil"]["path"], c["flow"], a, mkpath(joinpath(SCRATCH, name, string(a))), seen(name), identity; sweep) for a in alphas]
     function whole(name, c)                                                              # as the app runs it

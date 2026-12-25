@@ -99,7 +99,7 @@ end
     @test !occursin("data-open-tab",html) && !occursin("data-command",html) && !occursin("research_settings",html)
     @test !occursin(r"(?i)a-plus|aplus",html)
     @test options("lowspeed-march")==["steady","time"]
-    @test options("lowspeed-transition")==["turbulent","predicted"]
+    @test options("lowspeed-transition")==["predicted","turbulent"]
     @test isempty(intersect(ids,["lowspeed-start","lowspeed-mut-base","rans-acceleration","rans-acceleration-line","rans-acceleration-note"]))
     @test options("gurney-refine")==["auto","standard","fine"]
     @test !occursin(r"(?i)>[^<>]*legacy[^<>]*<",html)

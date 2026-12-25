@@ -68,6 +68,9 @@ end
         "steady_residual"=>1.e-6,"steady_tol"=>1.e-6,"steady_k"=>1.e-7,"steady_w"=>1.e-7,"turb_steady_tol"=>1.e-7))
     @test assess!(p;pack=(geometry="y",))["decision"]=="screen"
     @test assess!(p;pack=(geometry="x",))["lift_delta"]>.9
+    d["laminar_nose"]=Dict("upper"=>.2,"lower"=>.4)                     # the tunnel's grit strips are no reference for a laminar layer
+    @test isnothing(assess!(p;pack=(geometry="x",))["reference"]) && p["operating_check"]["decision"]=="screen"
+    delete!(d,"laminar_nose")
     p["alpha_deg"]=10.
     p["cl"]=(1-.01sind(10))/cosd(10)
     d["reynolds"]=2.88e6

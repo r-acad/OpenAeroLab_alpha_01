@@ -737,6 +737,21 @@ function updateGurneySetup(backends=selectedBackends(el.backend.value),underwate
 }
 // Low-speed CFD with a laminar layer up to the transition that it predicts itself (lowspeed_transition), which reads Ncrit.
 function lowspeedPredictsTransition(backends=selectedBackends(el.backend.value)){return backends.includes("lowspeed")&&el["lowspeed-transition"].value==="predicted";}
+// The time march cannot predict its transition: it shows Turbulent from the nose, and the steady mode gets its choice back when the user returns to it.
+function matchLowspeedTransition(marchChanged=false) {
+  const layer=el["lowspeed-transition"],time=el["lowspeed-march"].value==="time";
+  if(time&&layer.value==="predicted"){layer.value="turbulent";state.lowspeedLayerHeld=true;}
+  else if(!time){if(marchChanged&&state.lowspeedLayerHeld)layer.value="predicted";state.lowspeedLayerHeld=false;}
+  layer.disabled=time;
+}
+// XFOIL beside the low-speed CFD: free transition at the same Ncrit, or fixed near the leading edge for a turbulent layer.
+function matchXfoilTransition() {
+  if(el.backend.value!=="xfoil_lowspeed")return;
+  const free=lowspeedPredictsTransition();
+  el["transition-mode"].value=free?"default":"forced";
+  if(!free)for(const id of ["trip-upper","trip-lower"])if(!el[id].value)el[id].value="0.05";
+}
+function lowspeedChoiceChanged(id) {matchLowspeedTransition(id==="lowspeed-march");matchXfoilTransition();updateSetup();}
 // Low-speed CFD: incompressible SST, on the GPU when there is one or on the CPU.
 function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   const lowspeed=backends.includes("lowspeed"),alone=lowspeed&&backends.length===1;
@@ -744,10 +759,12 @@ function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   el["lowspeed-note"].textContent="Keep the defaults for an ordinary run. The Advanced group holds the solution method and the steady limits. Inspect convergence before interpreting forces.";
   el["lowspeed-gpu-note"].classList.toggle("hidden",!(lowspeed&&el["lowspeed-gpu"].checked));
   if(!lowspeed)return;
+  matchLowspeedTransition();
   if(alone)el.mach.disabled=true;
   const hardware=el["lowspeed-gpu"].checked?"GPU":"CPU",predicted=lowspeedPredictsTransition(backends);
   el["backend-note"].textContent="Low-speed 2D CFD with "+(predicted?"SST and a laminar layer up to the predicted transition":"fully turbulent SST")+", running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
   el["flow-hint"].textContent=alone?"Set Reynolds number and angle of attack. The defaults of Mesh and Solver settings suit an ordinary run.":"Reynolds number and angle set the CFD case. "+(predicted?"Mach and trips apply":"Mach, Ncrit and trips apply")+" to the XFOIL comparison only.";
+  if(predicted&&Number(el.reynolds.value)<5e5)el["flow-hint"].textContent+=" Below a Reynolds number of 500,000 the predicted transition may not settle; the result then says so.";
 }
 function inputNumber(id, label, min = -Infinity, max = Infinity) {
   const value = Number(el[id].value);
@@ -887,11 +904,7 @@ function collectCase() {
     lowSpeedOverride(flow,"lowspeed_steady_tol","lowspeed-steady-tol",1e-6,1e-9,1e-3,"momentum steady limit");
     lowSpeedOverride(flow,"lowspeed_turb_steady_tol","lowspeed-turb-steady-tol",1e-7,1e-9,1e-3,"SST steady limit");
     flow.lowspeed_march=el["lowspeed-march"].value;   // always by name, so that a saved study states its method
-    delete flow.lowspeed_transition;
-    if(lowspeedPredictsTransition(backends)){
-      if(el["lowspeed-march"].value==="time")throw new Error("The predicted transition needs the fast steady mode, which finds the transition points while it converges. Set Solution method to it, or Boundary layer to Turbulent from the nose.");
-      flow.lowspeed_transition="predicted";
-    }
+    flow.lowspeed_transition=lowspeedPredictsTransition(backends)?"predicted":"turbulent";
     if (el["lowspeed-gpu"].checked) flow.lowspeed_gpu = true;
     if (backends.length === 1) flow.mach = 0;
   }
@@ -2942,7 +2955,7 @@ function applySavedRequestToForm(saved) {
   el["lowspeed-turb-steady-tol"].value=String(flow.lowspeed_turb_steady_tol??1e-7);
   el["lowspeed-gpu"].checked=flow.lowspeed_gpu===true;
   offer("lowspeed-march",flow.lowspeed_march,"steady");
-  offer("lowspeed-transition",flow.lowspeed_transition,"turbulent");
+  offer("lowspeed-transition",flow.lowspeed_transition,backends.includes("lowspeed")?"turbulent":"predicted");   // unnamed in a low-speed study: from before the prediction
   offer("rans-method",flow.rans_method,"standard");
   const sweep=saved?.sweep||{};el["sweep-enabled"].checked=sweep.enabled===true;
   if(sweep.enabled===true)for(const key of ["start","stop","step"])if(finite(Number(sweep[key])))el[`alpha-${key}`].value=String(sweep[key]);
@@ -3021,10 +3034,7 @@ el.backend.addEventListener("change", () => {
   // The low-speed demonstration case is Re 3 million; the untouched page default (300,000) is replaced, an edited value kept.
   if(["lowspeed","xfoil_lowspeed"].includes(el.backend.value)&&!state.reynoldsEdited&&el.reynolds.value==="300000")el.reynolds.value="3000000";
   if(el.backend.value==="xfoil_lowspeed") {
-    // XFOIL with fixed transition near the leading edge is the like-for-like reference of a fully turbulent CFD.
-    el["transition-mode"].value="forced";
-    if(!el["trip-upper"].value)el["trip-upper"].value="0.05";
-    if(!el["trip-lower"].value)el["trip-lower"].value="0.05";
+    matchLowspeedTransition();matchXfoilTransition();
   }
   if(el.backend.value==="xfoil_cfd_both") {
     el["cav-fluid"].value="air";el["cav-domain"].value="free_fluid";
@@ -3040,7 +3050,8 @@ el["sweep-enabled"].addEventListener("change", updateSetup);
 el["cfd-gpu"].addEventListener("change", updateSetup);
 el["cfd-viscosity-model"].addEventListener("change", ()=>{el["cfd-viscosity-model"].dataset.chosen="1";updateSetup();});
 ["cav-fluid","cav-domain"].forEach(id=>el[id].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();}));
-["cav-air-mode","cfd-time-mode","lowspeed-march","lowspeed-transition"].forEach(id=>el[id].addEventListener("change",updateSetup));
+["cav-air-mode","cfd-time-mode"].forEach(id=>el[id].addEventListener("change",updateSetup));
+["lowspeed-march","lowspeed-transition"].forEach(id=>el[id].addEventListener("change",()=>lowspeedChoiceChanged(id)));
 ["cav-channel","cav-depth","cav-chord","cav-speed","cav-water-depth","cav-air-height","cav-fs-vapor"].forEach(id=>el[id].addEventListener("input",invalidatePreviewMesh));
 el["cav-fs-resolution"].addEventListener("change",invalidatePreviewMesh);
 state.fsDurationEdited=false;

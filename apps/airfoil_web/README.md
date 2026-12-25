@@ -289,21 +289,24 @@ cells still differ by less than the mesh check's 20 %.
 **Boundary layer** in the Advanced flow group (request key
 `lowspeed_transition`):
 
-- **Turbulent from the nose** (`turbulent`, the default): the turbulence model
-  acts on the whole section.
-- **Laminar up to predicted transition** (`predicted`): on each side the layer
-  is laminar up to a point that the solver finds from its own surface pressure
-  while it converges, with XFOIL's laminar boundary layer and e^N method. It is
-  the first of transition at the given Ncrit (`ncrit`, 9 by default), laminar
-  separation and 0.9 of the chord. The points are in the result's notes and
-  diagnostics. Gurney flaps are allowed. The option needs the steady mode.
+- **Laminar up to predicted transition** (`predicted`, the default): on each side
+  the layer is laminar up to a point that the solver finds from its own surface
+  pressure while it converges, with XFOIL's laminar boundary layer and e^N
+  method. It is the first of transition at the given Ncrit (`ncrit`, 9 by
+  default), laminar separation and 0.9 of the chord. The points are in the
+  result's notes and diagnostics. Gurney flaps are allowed.
+- **Turbulent from the nose** (`turbulent`): the turbulence model acts on the
+  whole section. A time march always runs this way.
 
-Choose the first for a rough, dirty or tripped surface and the second for a
-smooth one. Ncrit stands for the disturbances of the stream: 9 for a very quiet
-one, less for a noisier one. Measured transition is matched to about 0.01 of the
-chord on average by 5 in Langley's low-turbulence tunnel (NLF(1)-0416, NASA
-TP-1861, Re 2 to 4 million) and by 6 in the NPL tunnel (NACA 0012, ARC R&M 3726,
-Re 2.9 million); 9 puts it 0.04 to 0.06 of the chord too far back in both.
+The first is for a smooth surface; choose the second for a rough, dirty or
+tripped one. A result names its choice. Studies saved before this default ran
+turbulent from the nose, and they reopen that way.
+
+Ncrit stands for the disturbances of the stream: 9 for a very quiet one, less
+for a noisier one. Measured transition is matched to about 0.01 of the chord on
+average by 5 in Langley's low-turbulence tunnel (NLF(1)-0416, NASA TP-1861, Re 2
+to 4 million) and by 6 in the NPL tunnel (NACA 0012, ARC R&M 3726, Re 2.9
+million); 9 puts it 0.04 to 0.06 of the chord too far back in both.
 
 Against wind tunnels with smooth sections, Standard mesh, mean drag error:
 
@@ -315,7 +318,7 @@ Against wind tunnels with smooth sections, Standard mesh, mean drag error:
 Limits of the predicted transition:
 
 - Lift reads 0.02 to 0.04 too high on the NLF(1)-0416, and up to 0.07 too high on
-  the NACA 0012 near stall, where the first choice is closer in lift (0.04).
+  the NACA 0012 near stall, where a turbulent layer is closer in lift (0.04).
 - In the NPL tunnel (NACA 0012) the computed drag is 10 to 18 % below the measured
   one at the same lift. The two tunnels differ from each other as well.
 - Where the layer is about to separate at the nose, two pairs of points can both
@@ -353,10 +356,10 @@ starts from the straight line through the solutions of the two angles before
 it, for steps of up to 4 degrees. If it does not reach a steady solution that
 way, it is computed again from a fresh start and the first attempt's files go
 to `trend_start` in the angle's folder. After an angle without a steady
-solution the next two start fresh. With **Laminar up to predicted transition**
-every angle starts fresh, because the laminar part ends at another point at
-each angle. The loads are those of single runs as long
-as the steady flow is unique; close to the stall there can be more than one,
+solution the next two start fresh. This holds for **Turbulent from the nose**.
+With **Laminar up to predicted transition**, the default, every angle starts
+fresh, because the laminar part ends at another point at each angle. The loads
+are those of single runs as long as the steady flow is unique; close to the stall there can be more than one,
 and a sweep then follows the angles before. After 20 minutes on the GPU a
 sweep pauses for 90 seconds, so that other GPU jobs get a turn.
 

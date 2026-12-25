@@ -18,7 +18,7 @@ window.AirfoilBenchmarks = (() => {
     const f = request.flow, expected = item.case.flow;
     if ('gurney_height' in f || Number(f.cfd_te_thickness)>0 || f.cfd_fully_turbulent || f.cfd_transition_model==='fully_turbulent') return false;
     if (request.sweep?.enabled && item.id!=='naca0012-stall') return false;
-    if(item.id==='naca0012-stall')return request.airfoil.id==='0012' && f.reynolds===6e6 && f.mach===.15 && request.backends.includes('lowspeed');
+    if(item.id==='naca0012-stall')return request.airfoil.id==='0012' && f.reynolds===6e6 && f.mach===.15 && f.lowspeed_transition!=='predicted' && request.backends.includes('lowspeed');
     return ['mach','reynolds','alpha_deg','trip_upper','trip_lower'].every(key =>
       Number.isFinite(f[key]) && Math.abs(f[key]-expected[key]) <= Math.max(1e-8,Math.abs(expected[key])*1e-8)) &&
       f.cfd_viscosity_model===expected.cfd_viscosity_model &&
@@ -83,7 +83,7 @@ window.AirfoilBenchmarks = (() => {
     $('cfd-gpu').checked=true; $('cfd-rk').checked=!item.unsteady; $('cfd-auto-stop').checked=!item.unsteady;
     if(item.id==='naca0012-stall'){
       $('naca-code').value='0012';$('lowspeed-gpu').checked=true;
-      for(const [id,value] of Object.entries({'lowspeed-resolution':'fine','lowspeed-transition':'turbulent','lowspeed-tu':.1,'lowspeed-mut-ratio':.1,'alpha-start':10,'alpha-stop':18,'alpha-step':2}))if($(id))$(id).value=String(value);
+      for(const [id,value] of Object.entries({'lowspeed-resolution':'fine','lowspeed-march':'steady','lowspeed-transition':'turbulent','lowspeed-tu':.1,'lowspeed-mut-ratio':.1,'alpha-start':10,'alpha-stop':18,'alpha-step':2}))if($(id))$(id).value=String(value);
       $('sweep-enabled').checked=true;
       // the step and wall-clock limits of this case have no control: they travel with the applied case
       state.presetFlow={lowspeed_max_steps:f.lowspeed_max_steps,lowspeed_wall_cap_s:f.lowspeed_wall_cap_s};

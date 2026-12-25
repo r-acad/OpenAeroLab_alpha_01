@@ -145,7 +145,7 @@ function reference_for_case(case::AbstractDict)
         return Dict{String,Any}("name"=>"NACA 0012 · Ladson 80-grit trip",
             "source_url"=>"https://tmbwg.github.io/turbmodels/naca0012_val.html",
             "data_url"=>"https://tmbwg.github.io/turbmodels/NACA0012_validation/CLCD_Ladson_expdata.dat",
-            "note"=>"NASA TM 4074: M=0.15, Re=6 million, 80-grit transition trip. Experimental CL/CD polar; no Cp or CM is supplied by this dataset. The pressure solver is incompressible and, unless a laminar part is chosen, fully turbulent: Mach and trip matching are approximations, not an exact model of the tunnel experiment. Steady RANS near stall can be branch dependent.",
+            "note"=>"NASA TM 4074: M=0.15, Re=6 million, 80-grit transition trip. Experimental CL/CD polar; no Cp or CM is supplied by this dataset. The strips make the layer turbulent near the nose, so compare the low-speed CFD with Boundary layer set to Turbulent from the nose. It is incompressible: Mach and trip matching are approximations, not an exact model of the tunnel experiment. Steady RANS near stall can be branch dependent.",
             "conditions"=>Dict("mach"=>.15,"reynolds"=>6e6,"alpha_tolerance_deg"=>ALPHA_TOL),
             "points"=>points)
     end

@@ -61,6 +61,7 @@ end
     q=reopened(["lowspeed"],Dict("lowspeed_march"=>"time","lowspeed_transition"=>"predicted","lowspeed_turb_step_relax"=>.7));f=q["study"]["request"]["flow"]
     @test f["lowspeed_march"]=="steady" && f["lowspeed_transition"]=="predicted" && !haskey(f,"lowspeed_turb_step_relax") && length(q["notes"])==1
     @test isempty(reopened(["lowspeed"],Dict("lowspeed_march"=>"steady","lowspeed_transition"=>"predicted"))["notes"])
+    @test reopened(["lowspeed"],Dict("lowspeed_march"=>"steady"))["study"]["request"]["flow"]["lowspeed_transition"]=="turbulent"     # saved before the default changed
     for flow in (low,compressible)
         @test_throws ArgumentError A._validated_case(merge(case(),Dict("backends"=>[haskey(flow,"rans_method") ? "transonic" : "lowspeed"],"flow"=>merge(case()["flow"],flow))))
     end

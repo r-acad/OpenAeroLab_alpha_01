@@ -218,7 +218,7 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{refineLevels:['auto','standard','fine']}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','matchXfoilTransition','lowspeedChoiceChanged','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
 
@@ -399,15 +399,24 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   ok(rebuilt.run.flow.lowspeed_march==='time','The same method is sent for a blunt section, which runs on C+H');
   $('lowspeed-march').value='steady';rebuilt=build();
   ok(rebuilt.run.flow.lowspeed_march==='steady'&&rebuilt.preview.flow.lowspeed_march==='steady'&&/four times/.test($('lowspeed-resolution').options.find(option=>option.value==='fine').textContent),'The steady mode is the default and is named; a blunt section offers the nested Fine mesh');
-  ok(rebuilt.run.flow.ncrit===undefined&&rebuilt.run.flow.display_every===undefined&&rebuilt.run.display_every===100,'Low-speed sends no Ncrit; the history cadence travels once, at the top level');
-  // The laminar layer up to the predicted transition: off by default; it brings Ncrit back, goes with a flap and needs the steady mode.
-  ok(rebuilt.run.flow.lowspeed_transition===undefined&&$('ncrit').closest('.field').classList.contains('hidden'),'The boundary layer is turbulent from the nose by default');
-  $('lowspeed-transition').value='predicted';rebuilt=build();
+  ok(rebuilt.run.flow.display_every===undefined&&rebuilt.run.display_every===100,'The history cadence travels once, at the top level');
+  // The laminar layer up to the predicted transition is the steady mode's default: it shows Ncrit and goes with a flap; the time march is turbulent.
+  const change=(id,value)=>{$(id).value=value;vm.runInContext(`lowspeedChoiceChanged("${id}")`,context);};
+  change('lowspeed-transition','turbulent');rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_transition==='turbulent'&&rebuilt.run.flow.ncrit===undefined&&$('ncrit').closest('.field').classList.contains('hidden'),'Turbulent from the nose is sent by name, without Ncrit');
+  change('lowspeed-march','time');change('lowspeed-march','steady');ok($('lowspeed-transition').value==='turbulent','A chosen turbulent layer stays');
+  change('lowspeed-transition','predicted');rebuilt=build();
   ok(rebuilt.run.flow.lowspeed_transition==='predicted'&&rebuilt.run.flow.ncrit===9&&!$('ncrit').closest('.field').classList.contains('hidden'),'The predicted transition is sent with its Ncrit');
   $('gurney-enabled').checked=true;rebuilt=build();ok(rebuilt.run.flow.lowspeed_transition==='predicted'&&rebuilt.run.flow.gurney_height>0,'The predicted transition goes with a Gurney flap');
-  $('gurney-enabled').checked=false;$('lowspeed-march').value='time';let refused='';try{build();}catch(error){refused=error.message;}
-  ok(/needs the fast steady mode/.test(refused),'The predicted transition is refused with the time march');
-  $('lowspeed-march').value='steady';$('lowspeed-transition').value='turbulent';
+  $('gurney-enabled').checked=false;change('lowspeed-march','time');rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_transition==='turbulent'&&$('lowspeed-transition').disabled,'The time march is turbulent from the nose');
+  change('lowspeed-march','steady');rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_transition==='predicted'&&!$('lowspeed-transition').disabled,'The steady mode gets its predicted transition back');
+  change('lowspeed-march','time');$('lowspeed-march').value='steady';rebuilt=build();
+  ok(rebuilt.run.flow.lowspeed_transition==='turbulent','A study or preset that sets the steady mode and a turbulent layer keeps the layer');
+  const lowspeedAlone=$('backend').value;$('backend').value='xfoil_lowspeed';change('lowspeed-transition','predicted');const free=$('transition-mode').value;change('lowspeed-transition','turbulent');
+  ok(free==='default'&&$('transition-mode').value==='forced'&&Number($('trip-upper').value)>0,'XFOIL beside it has free transition for a laminar layer and fixed transition for a turbulent one');
+  $('transition-mode').value='default';$('trip-upper').value='';$('trip-lower').value='';$('backend').value=lowspeedAlone;change('lowspeed-transition','predicted');
   state.preview=null;
   // One mesh resolution control, used by Create mesh and by Run.
   $('backend').value='transonic';$('mach').value='0.5';$('rans-method').value='standard';$('preview-resolution').value='very_fine';rebuilt=build();
