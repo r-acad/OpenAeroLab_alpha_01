@@ -551,10 +551,10 @@ const U = host(PBCav.lev(st.ux, 1)); const V = host(PBCav.lev(st.uy, 1)); const 
 const MUT = host(PBCav.lev(st.mut, 2)); const XC = host(MESH.xc); const YC = host(MESH.yc)
 const VORT = host(R.lw.gvx) .- host(R.lw.guy)
 const BCS = SST ? PBCav.omega_bound_census!(w, MESH, st, bc, cfg) : nothing
-const OMEGA_TAIL = !SST ? "" : BON ?
+const OMEGA_TAIL = !SST ? "" : (BON ?
     @sprintf(" omega_bound=%.3g omega_bound_steps=%d omega_bound_last_step=%d omega_bound_final_cells=%d omega_bound_final_max_cut_over_Q=%.3e omega_bound_final_at=%s",
              cfg.turb_omega_bound, BSTEPS[], BLAST[], BCS.n, BCS.ratio, BCS.at) :
-    (cfg.turb_omega_bound > 0 ? @sprintf(" omega_bound=unsplit(%.3g)", cfg.turb_omega_bound) : " omega_bound=0")
+    (cfg.turb_omega_bound > 0 ? @sprintf(" omega_bound=unsplit(%.3g)", cfg.turb_omega_bound) : " omega_bound=0")) * PBCav.k_bound_tail(w, MESH, cfg)
 @printf("PB FREEAIR RESULT: outcome=%s t=%.6g steps=%d wall=%.1f CL=%.6f CD=%.6f CDp=%.6f CDf=%.6f CM=%.6f Gamma=%.6f Gamma_defect=%.3e flux_net=%.3e mass_step_err_max=%.3e rejections=%s turbulence=sst steady_k=%.3e steady_w=%.3e mut_ratio_max=%.4g yplus_median=%.4g yplus_max=%.4g floor_k=%d floor_w=%d turb_retries=%d floor_cells_final_k=%d floor_cells_final_w=%d floor_w_at=%s%s\n",
         R.outcome, R.t, R.nstep, R.wall, L.CL, L.CD, L.CDp, L.CDf, L.CM, pv === nothing ? 0.0 : pv.G, isempty(H) ? NaN : H[end].Gamma_defect,
         R.fluxes.net, R.ledger.step_err_max, string(R.tally), isempty(H) ? NaN : H[end].steady_k, isempty(H) ? NaN : H[end].steady_w,
@@ -650,6 +650,8 @@ if PLAN !== nothing      # each plate's share of the loads (PB BAFFLE LOADS) and
     result["baffle_loads"] = [Dict{String,Any}("plate"=>r.plate, "side"=>String(r.side), "faces"=>r.faces, "dCL"=>r.dCL, "dCD"=>r.dCD,
         "dCLp"=>r.dCLp, "dCDp"=>r.dCDp, "dCLf"=>r.dCLf, "dCDf"=>r.dCDf, "Cp_front_mean"=>r.Cp_front, "Cp_back_mean"=>r.Cp_back) for r in BLOADS]
 end
+TRANSITION = w.turb === nothing ? nothing : w.turb.tr      # a predicted transition: where the laminar part ends
+TRANSITION === nothing || TRANSITION.ncrit == 0 || (result["transition"] = PBCav.transition_record(TRANSITION); println(PBCav.transition_line(TRANSITION)))
 for (key, v) in collect(result)
     v isa AbstractFloat && !isfinite(v) && (result[key] = string(v))
     v isa Symbol && (result[key] = String(v))

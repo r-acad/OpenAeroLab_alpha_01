@@ -279,7 +279,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"), refine=haskey(get(ls, "baffle", Dict()), "refine"))
     foil, geometry, gap = _lowspeed_ch_geometry(case, path, dir, flow)
     knobs = _lowspeed_ch_knobs(ls, gap)
-    nose = lowspeed_laminar_nose!(ls, foil, alpha, log); nose === nothing || (knobs["PB_SST_LAMINAR"] = nose)
+    lowspeed_transition_knob!(knobs, ls)
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
     streamline = streamline_worker_cfg(_get(case, "airfoil", Dict()), flow, alpha, dir; gurney=get(geometry, "gurney", nothing))
     streamline === nothing || _deliver_log(log, "$(STREAMLINE_DEV_LABEL): $(streamline["path_label"]), admission $(streamline["admission"]); the worker morphs its own mesh with the hashed path file.")
@@ -297,6 +297,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
                                haskey(ls, "baffle") ? @sprintf(", Gurney baffle %s h/c %.4g%s, PB_TURB_MUT_BASE=%s", ls["baffle"]["side"], ls["baffle"]["h"],
                                                               haskey(ls["baffle"], "refine") ? ", tip refinement " * ls["baffle"]["refine"] : "", ls["mut_base"]) : "",
                                lowspeed_hardware(ls), ls["mesh_label"], knobs["PB_MESH_TE_BASE"], ls["wall_cap"]))
+    isempty(lowspeed_transition_caution(ls)) || _deliver_log(log, "Caution:" * lowspeed_transition_caution(ls))
     started = time()
     ok = _log_process(_lowspeed_ch_cmd(snap, cfg_path), joinpath(dir, "solver.log"), progress, log, "lowspeed", Float64(alpha);
                       residual_kind="PBCav steady residual (momentum, rho U^2/c per unit volume)", sweep=sweep === nothing ? nothing : (sweep, snap, get(ls, "gpu", false)))
@@ -326,7 +327,7 @@ function _gurney_start_record(raw, meta, knobs)
 end
 
 function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elapsed)
-    meta = TOML.parsefile(joinpath(dir, "result.toml"))
+    meta = TOML.parsefile(joinpath(dir, "result.toml")); laminar = lowspeed_laminar_part(meta)
     fnum(x) = x isa Real ? Float64(x) : something(tryparse(Float64, string(x)), NaN)
     mesh = AirfoilWire.decode(read(joinpath(dir, "mesh_preview.msgpack")), :msgpack)
     mesh["artifact"] = joinpath(dir, "mesh_full.msgpack"); mesh["preview_artifact"] = joinpath(dir, "mesh_preview.msgpack")
@@ -377,7 +378,7 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
     notes = String[
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"]), snapshot $(meta["snapshot"])), IN DEVELOPMENT and NOT YET VALIDATED.",
         "Finite trailing edge on PBCav's conforming C+H free-air mesh (C block around the foil, H block behind the straight base; the base is a no-slip wall and its pressure and friction are in the loads). The sharp-trailing-edge and the C+H cases run the same PBCav commit ($(head[1:min(8, end)]), the baffle snapshot on Julia 1.13.2).",
-        lowspeed_turbulence_note(ls) * " " *
+        lowspeed_turbulence_note(ls, laminar) * " " *
             (meta["start_mode"] == "warm" ? "Checked previous-angle state; the start is skipped for this point. " :
              meta["start_mode"] == "trend" ? @sprintf("Started from the trend of the angles %.4g and %.4g degrees. ", meta["trend_from"]...) :
              meta["start_mode"] == "lifting" ? "Lifting potential-flow start, first on the mesh's coarsening. " :
@@ -432,7 +433,7 @@ function _collect_lowspeed_ch_output(dir, alpha, geometry, ls, knobs, head, elap
             "yplus_median"=>fnum(meta["yplus_median"]), "yplus_max"=>fnum(meta["yplus_max"]),
             "omega_bound"=>fnum(meta["omega_bound"]), "omega_bound_tail"=>meta["omega_bound_tail"],
             "reynolds"=>fnum(meta["reynolds"]), "mach"=>0.0, "freestream_tu"=>fnum(meta["tu"]), "freestream_mut_ratio"=>fnum(meta["mut_ratio"]),
-            "turbulence"=>lowspeed_turbulence(ls), (haskey(ls, "laminar_nose") ? ("laminar_nose"=>ls["laminar_nose"],) : ())..., "mesh"=>knobs["PB_MESH"], "mesh_resolution"=>ls["resolution"],
+            "turbulence"=>lowspeed_turbulence(ls), (laminar === nothing ? () : ("laminar_nose"=>laminar,))..., "mesh"=>knobs["PB_MESH"], "mesh_resolution"=>ls["resolution"],
             "mesh_cells"=>meta["mesh_cells"], "mesh_gates"=>meta["mesh_gates"], "mesh_gate_failures"=>meta["mesh_gate_failures"],
             "mesh_audit"=>meta["mesh_audit_line"], "mesh_topology"=>"conformal_C_H_v1", "app_mesh_audit"=>app_audit,
             "mesh_x_sha256"=>meta["mesh_x_sha256"], "mesh_y_sha256"=>meta["mesh_y_sha256"],

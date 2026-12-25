@@ -154,7 +154,7 @@ lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-bas
         "lock"=>AirfoilGPULock.LOCK_DIR, "note"=>"the page selects it when the machine has a GPU; the worker waits for the shared GPU lock and never breaks it"),
     "march_option"=>Dict{String,Any}("request_key"=>"lowspeed_march", "choices"=>["steady","time"], "default"=>"steady",
         "knobs"=>Dict(LOWSPEED_STEADY_KNOBS), "note"=>"steady: the same equations, mesh and steady stop as the time march, reached by pseudo-steps"),
-    "transition_option"=>Dict{String,Any}("request_key"=>"lowspeed_transition", "choices"=>collect(LOWSPEED_TRANSITIONS), "default"=>"turbulent", "needs"=>"JXfoil in the app server; no Gurney flap"),
+    "transition_option"=>Dict{String,Any}("request_key"=>"lowspeed_transition", "choices"=>collect(LOWSPEED_TRANSITIONS), "default"=>"turbulent", "needs"=>"lowspeed_march = steady"),
     "mach"=>"ignored (incompressible)", "resolutions"=>Dict(k=>v.label for (k, v) in LOWSPEED_MESHES),
     "krylov"=>Dict{String,Any}("request_keys"=>["lowspeed_cpl_restart","lowspeed_cpl_maxit"],
         "restart_bounds"=>[1,120], "maxit_bounds"=>[1,10000], "true_residual_required"=>true,
@@ -352,7 +352,7 @@ function _lowspeed_start(ls, warmdir, warm_required, sweep)
     warm === nothing || isfile(warm) || (warm = nothing)
     warm_required && warm === nothing && throw(ArgumentError("The required saved initial-flow checkpoint is missing"))
     (warm_required || get(ls, "march", "time") != "steady") && return warm, String[]
-    nothing, sweep === nothing || length(sweep.trend) < 2 || get(ls, "transition", "turbulent") == "predicted" ? String[] : [replace(joinpath(d, "state_checkpoint.jls"), '\\'=>'/') for d in sweep.trend]
+    nothing, sweep === nothing || length(sweep.trend) < 2 || lowspeed_predicts_transition(ls) ? String[] : [replace(joinpath(d, "state_checkpoint.jls"), '\\'=>'/') for d in sweep.trend]
 end
 
 """
@@ -418,12 +418,13 @@ function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=no
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
     warm_start, trend_start = _lowspeed_start(ls, warmdir, warm_required, sweep)
     cfg = _lowspeed_input(snap, head, foil, ls, alpha, dir; warm_start, trend_start)
-    nose = lowspeed_laminar_nose!(ls, foil, alpha, log); nose === nothing || (cfg["knobs"]["PB_SST_LAMINAR"] = nose)
+    lowspeed_transition_knob!(cfg["knobs"], ls)
     warm_required && (cfg["require_warm_start"]=true)
     cfg_path = joinpath(dir, "input.toml")
     open(io -> TOML.print(io, cfg), cfg_path, "w")
     _deliver_log(log, @sprintf("Starting low-speed CFD (PBCav %s, pressure-based incompressible, %s, Tu %.3g%%, mu_t/mu %.3g) %s; %s; wall cap %.0f s.",
                                head[1:min(8, end)], lowspeed_turbulence(ls), 100ls["tu"], ls["mut_ratio"], lowspeed_hardware(ls), ls["mesh_label"], ls["wall_cap"]))
+    isempty(lowspeed_transition_caution(ls)) || _deliver_log(log, "Caution:" * lowspeed_transition_caution(ls))
     get(ls, "march", "time") == "steady" && _deliver_log(log, "Fast steady mode: the same equations and steady stop as the time march, reached by pseudo-steps.")
     cmd = _lowspeed_cmd(snap, cfg_path)
     started = time()
@@ -498,7 +499,7 @@ function _lowspeed_convergence_message(meta, assessment)
 end
 
 function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
-    meta = TOML.parsefile(joinpath(dir, "result.toml"))
+    meta = TOML.parsefile(joinpath(dir, "result.toml")); laminar = lowspeed_laminar_part(meta)
     fnum(x) = x isa Real ? Float64(x) : something(tryparse(Float64, string(x)), NaN)
     mesh = AirfoilWire.decode(read(joinpath(dir, "mesh_preview.msgpack")), :msgpack)
     mesh["artifact"] = joinpath(dir, "mesh_full.msgpack"); mesh["preview_artifact"] = joinpath(dir, "mesh_preview.msgpack")
@@ -526,7 +527,7 @@ function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
     convergence = _lowspeed_convergence_message(meta,assessment)
     notes = String[
         "Low-speed CFD: version 2's incompressible pressure-based solver (PBCav, commit $(meta["commit"])), IN DEVELOPMENT and NOT YET VALIDATED.",
-        lowspeed_turbulence_note(ls) * " " * lowspeed_comparison_note(ls),
+        lowspeed_turbulence_note(ls, laminar) * " " * lowspeed_comparison_note(ls),
         "Free air: far-field velocity with a point-vortex correction, pressure outlet; Mach is ignored (incompressible). " * lowspeed_march_note(ls),
         !isempty(get(meta,"trend_from",[])) ? @sprintf("Started from the trend of the angles %.4g and %.4g degrees.", meta["trend_from"]...) :
         isempty(String(get(meta,"warm_start_source",""))) ? "Kutta potential-flow start." :
@@ -578,7 +579,7 @@ function _collect_lowspeed_output(dir, alpha, geometry, ls, elapsed)
             "yplus_median"=>fnum(meta["yplus_median"]), "yplus_max"=>fnum(meta["yplus_max"]),
             "omega_bound"=>fnum(get(meta, "omega_bound", NaN)), "omega_bound_tail"=>get(meta, "omega_bound_tail", ""),
             "reynolds"=>fnum(meta["reynolds"]), "mach"=>0.0, "freestream_tu"=>fnum(meta["tu"]), "freestream_mut_ratio"=>fnum(meta["mut_ratio"]),
-            "turbulence"=>lowspeed_turbulence(ls), (haskey(ls, "laminar_nose") ? ("laminar_nose"=>ls["laminar_nose"],) : ())..., "mesh"=>meta["mesh"], "mesh_resolution"=>ls["resolution"],
+            "turbulence"=>lowspeed_turbulence(ls), (laminar === nothing ? () : ("laminar_nose"=>laminar,))..., "mesh"=>meta["mesh"], "mesh_resolution"=>ls["resolution"],
             "mesh_cells"=>meta["mesh_cells"], "mesh_gates"=>meta["mesh_gates"], "mesh_gate_failures"=>meta["mesh_gate_failures"],
             "mesh_audit"=>meta["mesh_audit_line"], "mesh_topology"=>"sharp_C", "foil_file"=>meta["foil"], "foil_sha256"=>meta["foil_sha256"],
             "geometry_transform"=>geometry["transform"], "configuration"=>meta["config_line"]))

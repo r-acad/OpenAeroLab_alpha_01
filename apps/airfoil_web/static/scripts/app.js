@@ -735,7 +735,7 @@ function updateGurneySetup(backends=selectedBackends(el.backend.value),underwate
   else text="The flap height is checked against the section and mesh. Create mesh reports the admitted range before running.";
   el["gurney-range"].textContent=text;el["gurney-range"].classList.toggle("warning-text",warn);
 }
-// Low-speed CFD with a laminar nose (lowspeed_transition): its stations come from JXfoil, which reads Ncrit.
+// Low-speed CFD with a laminar layer up to the transition that it predicts itself (lowspeed_transition), which reads Ncrit.
 function lowspeedPredictsTransition(backends=selectedBackends(el.backend.value)){return backends.includes("lowspeed")&&el["lowspeed-transition"].value==="predicted";}
 // Low-speed CFD: incompressible SST, on the GPU when there is one or on the CPU.
 function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
@@ -746,7 +746,7 @@ function updateLowspeedSetup(backends=selectedBackends(el.backend.value)) {
   if(!lowspeed)return;
   if(alone)el.mach.disabled=true;
   const hardware=el["lowspeed-gpu"].checked?"GPU":"CPU",predicted=lowspeedPredictsTransition(backends);
-  el["backend-note"].textContent="Low-speed 2D CFD with "+(predicted?"SST and a laminar layer up to the transition that JXfoil predicts":"fully turbulent SST")+", running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
+  el["backend-note"].textContent="Low-speed 2D CFD with "+(predicted?"SST and a laminar layer up to the predicted transition":"fully turbulent SST")+", running on the "+hardware+". Automatic retains the section's trailing edge and selects matching settings for clean and Gurney cases. Development solver: inspect convergence and mesh quality before using coefficients.";
   el["flow-hint"].textContent=alone?"Set Reynolds number and angle of attack. The defaults of Mesh and Solver settings suit an ordinary run.":"Reynolds number and angle set the CFD case. "+(predicted?"Mach and trips apply":"Mach, Ncrit and trips apply")+" to the XFOIL comparison only.";
 }
 function inputNumber(id, label, min = -Infinity, max = Infinity) {
@@ -791,8 +791,8 @@ function collectCase() {
     reynolds: inputNumber("reynolds", "Reynolds number", 1),
     alpha_deg: inputNumber("alpha", "angle of attack", -90, 90),
   };
-  // Ncrit is read by XFOIL and JXfoil, by the JXfoil solution that a streamline-aligned mesh follows, and by the one that
-  // predicts the low-speed CFD's transition. No CFD model reads it; without it the server takes its default, 9.
+  // Ncrit is read by XFOIL and JXfoil, by the JXfoil solution that a streamline-aligned mesh follows, and by the low-speed
+  // CFD when it predicts its transition. Without it the server takes its default, 9.
   if(lowspeedPredictsTransition(backends)||!underwater&&!lowOnly&&(backends.some(name=>name==="jxfoil"||name==="xfoil")||streamlineEnabled()))flow.ncrit=inputNumber("ncrit", "Ncrit", 0.01, 100);
   else delete flow.ncrit;
   if(backends.includes("transonic")&&el["cfd-time-mode"].value==="steady")flow.rans_method=el["rans-method"].value;
@@ -889,7 +889,7 @@ function collectCase() {
     flow.lowspeed_march=el["lowspeed-march"].value;   // always by name, so that a saved study states its method
     delete flow.lowspeed_transition;
     if(lowspeedPredictsTransition(backends)){
-      if(el["gurney-enabled"].checked)throw new Error("The predicted transition comes from JXfoil, which cannot model a Gurney flap. Set Boundary layer to Turbulent from the nose, or remove the flap.");
+      if(el["lowspeed-march"].value==="time")throw new Error("The predicted transition needs the fast steady mode, which finds the transition points while it converges. Set Solution method to it, or Boundary layer to Turbulent from the nose.");
       flow.lowspeed_transition="predicted";
     }
     if (el["lowspeed-gpu"].checked) flow.lowspeed_gpu = true;

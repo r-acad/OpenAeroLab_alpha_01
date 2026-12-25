@@ -53,20 +53,6 @@ function streamline_paths_for(source, flow, alpha::Float64, dir::AbstractString;
     Dict{String,Any}("path"=>f, "sha256"=>d["sha256"], "source"=>d["source"], "source_label"=>d["source_label"])
 end
 CFDBackend.STREAMLINE_PROVIDER[] = streamline_paths_for
-"""JXfoil's transition and laminar separation on the low-speed CFD's own section file, in chords (lowspeed_transition.jl). The separation is where the
-friction reaches zero ahead of the transition, behind the stagnation point; Inf when the layer stays attached."""
-function transition_points_for(path::AbstractString, alpha::Float64, reynolds::Real, ncrit::Real)
-    s = CFDBackend._panel_points(path)
-    p = AirfoilJXBackend.solve_point(AirfoilJXBackend.JXfoil.Airfoil(s.name, s.x, s.y), alpha; reynolds, ncrit)
-    side(q) = (xt = something(q["transition_x"], 1.0); a = nothing; xs = Inf;       # a: the last station with friction, (x, cf)
-        for (x, cf) in zip(q["x"], q["cf"])
-            (x === nothing || cf === nothing) && continue
-            cf > 0 ? (a = (x, cf)) : a !== nothing && x <= xt && (xs = a[1] + (x - a[1])*a[2]/(a[2] - cf); break)
-        end; (transition=Float64(xt), separation=Float64(xs)))
-    p["converged"] || return (converged=false, message=String(p["message"]), upper=nothing, lower=nothing)
-    (converged=true, message="", upper=side(p["boundary_layer"]["upper"]), lower=side(p["boundary_layer"]["lower"]))
-end
-CFDBackend.TRANSITION_PROVIDER[] = transition_points_for
 
 export serve, app_handler
 
@@ -198,6 +184,10 @@ function _retire_saved_options!(flow::AbstractDict, backends)
         foreach(key->delete!(flow, key), CFDBackend.LOWSPEED_TIME_MARCH_KEYS); flow["lowspeed_march"] = "steady"
         push!(notes, "This study names no low-speed solution method: it now uses the steady mode, the default, which reaches the same steady flow faster. The time march can be chosen under Solution method.")
         get(flow, "lowspeed_resolution", "") == "fine" && push!(notes, "The Fine mesh of a sharp trailing edge now has 127,232 cells.")
+    end
+    if "lowspeed" in backends && get(flow, "lowspeed_transition", "") == "predicted" && flow["lowspeed_march"] == "time"
+        foreach(key->delete!(flow, key), CFDBackend.LOWSPEED_TIME_MARCH_KEYS); flow["lowspeed_march"] = "steady"
+        push!(notes, "This study combines the time march with a predicted transition, which only the steady mode finds now: it uses the steady mode, which reaches the same steady flow. For the time march, set Boundary layer to Turbulent from the nose.")
     end
     isempty(gone) || pushfirst!(notes, "Left out, because Airfoil Lab no longer has them: $(join(gone, ", ")). Check the setup before running it.")
     notes

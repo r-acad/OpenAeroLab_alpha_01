@@ -1,50 +1,49 @@
 # Where the low-speed CFD's boundary layer turns turbulent (request key lowspeed_transition; 24 Dec 2026).
-"""
-"turbulent", the default: SST from the leading edge. "predicted": the boundary layer stays laminar up to a station on each side (the solver's
-PB_SST_LAMINAR), the first of
-  - JXfoil's transition (e^N method, request key ncrit, 9 by default) on the section that the CFD runs, at the same incidence and Reynolds number;
-  - the point where JXfoil's laminar layer separates: a steady laminar layer does not exist behind it;
-  - LOWSPEED_LAMINAR_MAX chords.
-The two usually bound the measured drag. NACA 0012 in Ladson's tunnel (NASA TM 4074), free transition, twelve points at 0, 10 and 15 degrees and Re 2e6 to 9e6:
-mean drag error 21 % without a laminar part and 14 % with it; the measurement lies between the two in ten of the twelve.
-"""
 const LOWSPEED_TRANSITIONS = ("turbulent", "predicted")
-const LOWSPEED_LAMINAR_MAX = 0.9
-"The server's panel-solver step: (section file, alpha, reynolds, ncrit) -> (converged, message, upper=(transition, separation), lower=(...)) in chords."
-const TRANSITION_PROVIDER = Ref{Any}(nothing)
 
-"Add the request's choice to the settings of a point; the default leaves them as they are."
+"""
+"turbulent", the default: SST from the leading edge. "predicted" (steady mode only): the boundary layer stays laminar up to a station on each side that the
+solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl): the first of N = ncrit in the e^N method, laminar separation
+and 0.9 chord. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; the default leaves
+them as they are.
+"""
 function lowspeed_transition!(settings::AbstractDict, flow::AbstractDict)
     choice = get(flow, "lowspeed_transition", "turbulent")
     choice in LOWSPEED_TRANSITIONS || throw(ArgumentError("lowspeed_transition must be turbulent or predicted"))
     choice == "turbulent" && return settings
-    gurney_enabled(flow) && throw(ArgumentError("lowspeed_transition = predicted takes its points from JXfoil, which cannot model a Gurney flap: use turbulent with a flap."))
+    get(settings, "march", "time") == "steady" || throw(ArgumentError("lowspeed_transition = predicted needs the fast steady mode, which finds the transition points while it converges: use lowspeed_march = steady."))
     settings["transition"] = String(choice); settings["ncrit"] = _number(flow, "ncrit", 9.0; lo=0.01, hi=100.0)
     settings
 end
+lowspeed_predicts_transition(ls) = get(ls, "transition", "turbulent") == "predicted"
+"The solver's knob of the choice; none without it."
+lowspeed_transition_knob!(knobs::AbstractDict, ls) = (lowspeed_predicts_transition(ls) && (knobs["PB_SST_NCRIT"] = @sprintf("%.6g", ls["ncrit"])); knobs)
 
-"The laminar part of one point: its record, kept in the settings for the result, and the solver's knob; nothing without one."
-function lowspeed_laminar_nose!(ls::AbstractDict, foil::AbstractString, alpha::Real, log)
-    get(ls, "transition", "turbulent") == "predicted" || return nothing
-    TRANSITION_PROVIDER[] === nothing && throw(ArgumentError("lowspeed_transition = predicted needs JXfoil in the app server; this process has none. Restart run.cmd."))
-    q = TRANSITION_PROVIDER[](foil, Float64(alpha), ls["reynolds"], ls["ncrit"])
-    q.converged || throw(ErrorException(@sprintf("JXfoil gave no transition points at alpha %.4g degrees (%s); run this angle with lowspeed_transition = turbulent.", alpha, q.message)))
-    side(s) = (x = [s.transition, s.separation, LOWSPEED_LAMINAR_MAX]; k = argmin(x); (max(0.0, x[k]), ("transition", "laminar separation", "the limit of $(LOWSPEED_LAMINAR_MAX) chords")[k]))
-    (xu, wu), (xl, wl) = side(q.upper), side(q.lower)
-    ls["laminar_nose"] = Dict{String,Any}("upper"=>xu, "lower"=>xl, "upper_ends_at"=>wu, "lower_ends_at"=>wl, "ncrit"=>ls["ncrit"], "source"=>"JXfoil, e^N method, on the CFD's section")
-    _deliver_log(log, @sprintf("Laminar up to %.4f (upper side, %s) and %.4f chords (lower side, %s), from JXfoil at Ncrit %.3g.", xu, wu, xl, wl, ls["ncrit"]))
-    @sprintf("%.6g,%.6g", xu, xl)
+const _LAMINAR_ENDS = Dict("amplification"=>"transition", "separation"=>"laminar separation", "limit"=>"the limit of 0.9 chord")
+"The laminar part that the solver found (result.toml, transition), for the result; nothing without one."
+function lowspeed_laminar_part(meta)
+    q = get(meta, "transition", nothing); q === nothing && return nothing
+    Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_LAMINAR_ENDS[q["upper_ends_at"]], "lower_ends_at"=>_LAMINAR_ENDS[q["lower_ends_at"]],
+        "ncrit"=>q["ncrit"], "moves"=>q["moves"], "upper_reading"=>q["upper_reading"], "lower_reading"=>q["lower_reading"], "source"=>"the CFD's own surface pressure, e^N method")
 end
-lowspeed_turbulence(ls) = haskey(ls, "laminar_nose") ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m"
-"The result note on the model, and what a panel code's result can be compared with."
-function lowspeed_turbulence_note(ls)
+lowspeed_turbulence(ls) = lowspeed_predicts_transition(ls) ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m"
+"""The result note on the model, and what a panel code's result can be compared with. The solver's reading of its final pressure differs from the stations in
+use when the two do not settle on each other, which happens near laminar separation."""
+function lowspeed_turbulence_note(ls, laminar=nothing)
     far = "freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"])."
-    q = get(ls, "laminar_nose", nothing)
-    q === nothing && return "Fully turbulent k-omega SST (SST-2003m; no transition model): $far"
-    @sprintf("k-omega SST (SST-2003m), laminar up to x/c %.4f on the upper side (%s) and %.4f on the lower side (%s), predicted by JXfoil at Ncrit %.3g: %s ", q["upper"], q["upper_ends_at"], q["lower"], q["lower_ends_at"], q["ncrit"], far) *
-        "Measured drag usually lies between this result and the fully turbulent one."
+    laminar === nothing && return "Fully turbulent k-omega SST (SST-2003m; no transition model): $far"
+    off = max(abs(laminar["upper"] - laminar["upper_reading"]), abs(laminar["lower"] - laminar["lower_reading"]))
+    @sprintf("k-omega SST (SST-2003m), laminar up to x/c %.4f on the upper side (%s) and %.4f on the lower side (%s), predicted from the CFD's own surface pressure at Ncrit %.3g: %s",
+        laminar["upper"], laminar["upper_ends_at"], laminar["lower"], laminar["lower_ends_at"], laminar["ncrit"], far) *
+        (off > 0.01 ? @sprintf(" The final pressure asks for %.4f and %.4f instead: no settled pair was found, so the drag depends on the points by that much.", laminar["upper_reading"], laminar["lower_reading"]) : "") *
+        lowspeed_transition_caution(ls)
 end
-lowspeed_comparison_note(ls) = haskey(ls, "laminar_nose") ? "XFOIL comparisons should use free transition with the same Ncrit." : "XFOIL comparisons should use fixed transition near the leading edge."
+"The laminar layer of slower flows leaves the wall over a large part of the chord. At Re 2e5 the NACA 0012 did not settle in 900 steps, at 5e5 it did."
+const LOWSPEED_PREDICTED_RE = 5e5
+"A caution for a run with a predicted transition below that Reynolds number, else nothing."
+lowspeed_transition_caution(ls) = lowspeed_predicts_transition(ls) && ls["reynolds"] < LOWSPEED_PREDICTED_RE ?
+    " Below a Reynolds number of 500,000 the laminar flow leaves the wall in long bubbles, which this steady method does not describe well: the run can take long or not settle, and its loads are uncertain." : ""
+lowspeed_comparison_note(ls) = lowspeed_predicts_transition(ls) ? "XFOIL comparisons should use free transition with the same Ncrit." : "XFOIL comparisons should use fixed transition near the leading edge."
 
 "The points of a section file (Selig order) for a panel code, and its name: every s-th point, at most 401, with both trailing-edge points and the nose."
 function _panel_points(f::AbstractString)

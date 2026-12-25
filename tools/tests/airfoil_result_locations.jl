@@ -57,6 +57,10 @@ end
     result=reopened(["transonic"],compressible);flow=result["study"]["request"]["flow"]
     @test !any(haskey(flow,key) for key in keys(compressible)) && all(occursin(key,result["message"]) for key in keys(compressible))
     @test isempty(reopened(["lowspeed"],Dict("lowspeed_march"=>"time","lowspeed_cpl_au"=>.95))["notes"])
+    # the time march with a predicted transition (24 Dec 2026, only the steady mode finds it): opens with the steady mode and says so
+    q=reopened(["lowspeed"],Dict("lowspeed_march"=>"time","lowspeed_transition"=>"predicted","lowspeed_turb_step_relax"=>.7));f=q["study"]["request"]["flow"]
+    @test f["lowspeed_march"]=="steady" && f["lowspeed_transition"]=="predicted" && !haskey(f,"lowspeed_turb_step_relax") && length(q["notes"])==1
+    @test isempty(reopened(["lowspeed"],Dict("lowspeed_march"=>"steady","lowspeed_transition"=>"predicted"))["notes"])
     for flow in (low,compressible)
         @test_throws ArgumentError A._validated_case(merge(case(),Dict("backends"=>[haskey(flow,"rans_method") ? "transonic" : "lowspeed"],"flow"=>merge(case()["flow"],flow))))
     end

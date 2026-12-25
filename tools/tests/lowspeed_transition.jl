@@ -1,5 +1,6 @@
-# Airfoil Lab's low-speed CFD with a laminar layer up to the transition that JXfoil predicts (request key lowspeed_transition; off by default): the request,
-# JXfoil's points, and one CPU run on the smoke mesh. About two minutes.   julia --startup-file=no --project=third_party/JXfoil tools/tests/lowspeed_transition.jl
+# Airfoil Lab's low-speed CFD with a laminar layer up to the transition that the solver predicts from its own surface pressure (request key
+# lowspeed_transition; off by default): the request, the result's record and note, and two CPU runs on the smoke mesh. About two minutes.
+#   julia --startup-file=no --project=third_party/JXfoil tools/tests/lowspeed_transition.jl
 using Test, TOML
 get!(ENV, "AIRFOIL_LOWSPEED_THREADS", "4")
 const ROOT = normpath(joinpath(@__DIR__, "..", ".."))
@@ -17,35 +18,27 @@ quiet(_) = nothing
         @test base == B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition="turbulent")) && !haskey(base, "transition") && !haskey(base, "ncrit")
         q = B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition="predicted", ncrit=5))
         @test q["transition"] == "predicted" && q["ncrit"] == 5.0 && all(k -> q[k] == base[k], keys(base))
+        @test B.lowspeed_transition_knob!(Dict{String,Any}(), q) == Dict("PB_SST_NCRIT" => "5") && isempty(B.lowspeed_transition_knob!(Dict{String,Any}(), base))
         @test B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition="predicted"))["ncrit"] == 9.0
+        @test_throws "steady mode" B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition="predicted", lowspeed_march="time"))
         for bad in ("laminar", true, nothing); @test_throws ArgumentError B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition=bad)); end
     end
-    @test_throws "cannot model a Gurney flap" B.lowspeed_configuration(flow(lowspeed_topology="ch_native", lowspeed_resolution="standard", gurney_height=0.01, gurney_mode="lower", lowspeed_transition="predicted"))
+    flap = B.lowspeed_configuration(flow(lowspeed_topology="ch_native", lowspeed_resolution="standard", gurney_height=0.01, gurney_mode="lower", lowspeed_transition="predicted"))
+    @test flap["transition"] == "predicted" && haskey(flap, "baffle")                                                     # the solver sees the flap: no panel code in between
     @test B.lowspeed_capabilities()["transition_option"]["default"] == "turbulent"
-    ls = B.lowspeed_configuration(flow()); @test B.lowspeed_laminar_nose!(ls, FOIL, 4.0, quiet) === nothing && B.lowspeed_turbulence(ls) == "fully turbulent k-omega SST-2003m"
+end
+
+@testset "the result" begin
+    ls = B.lowspeed_configuration(flow()); @test B.lowspeed_laminar_part(Dict{String,Any}()) === nothing && B.lowspeed_turbulence(ls) == "fully turbulent k-omega SST-2003m"
     @test occursin("no transition model", B.lowspeed_turbulence_note(ls)) && occursin("fixed transition", B.lowspeed_comparison_note(ls))
-end
-
-@testset "JXfoil's points" begin
-    a = AirfoilWeb.transition_points_for(FOIL, 0.0, 6e6, 9.0); b = AirfoilWeb.transition_points_for(FOIL, 10.0, 6e6, 9.0); e = AirfoilWeb.transition_points_for(FOIL, 0.0, 6e6, 4.0)
-    println("alpha 0: ", a.upper, " ", a.lower, "; alpha 10: ", b.upper, " ", b.lower)
-    @test a.converged && 0.3 < a.upper.transition < 0.5 && isapprox(a.upper.transition, a.lower.transition; atol=0.02) && a.upper.separation == Inf
-    @test b.converged && 0.01 < b.upper.transition < 0.03 && b.upper.separation < b.upper.transition && b.lower.transition > 0.9
-    @test e.upper.transition < a.upper.transition                                      # a noisier stream: earlier
-    @test B.TRANSITION_PROVIDER[] === AirfoilWeb.transition_points_for
-end
-
-@testset "the stations" begin
-    set(p) = (B.TRANSITION_PROVIDER[] = p); ls() = B.lowspeed_configuration(flow(lowspeed_transition="predicted")); seen = String[]
-    point(u, l) = (f, a, re, n) -> (converged=true, message="", upper=(transition=u[1], separation=u[2]), lower=(transition=l[1], separation=l[2]))
-    try
-        set(point((0.2, Inf), (1.0, 0.98))); s = ls(); @test B.lowspeed_laminar_nose!(s, FOIL, 4.0, l -> push!(seen, l)) == "0.2,0.9"
-        @test s["laminar_nose"]["upper_ends_at"] == "transition" && occursin("limit", s["laminar_nose"]["lower_ends_at"]) && occursin("Laminar up to 0.2000", only(seen))
-        @test occursin("laminar", B.lowspeed_turbulence(s)) && occursin("0.2000 on the upper side", B.lowspeed_turbulence_note(s)) && occursin("free transition", B.lowspeed_comparison_note(s))
-        set(point((0.02, 0.011), (0.5, 0.6))); s = ls(); @test B.lowspeed_laminar_nose!(s, FOIL, 4.0, quiet) == "0.011,0.5" && s["laminar_nose"]["upper_ends_at"] == "laminar separation"
-        set((x...) -> (converged=false, message="stalled", upper=nothing, lower=nothing)); @test_throws "stalled" B.lowspeed_laminar_nose!(ls(), FOIL, 20.0, quiet)
-        set(nothing); @test_throws "Restart run.cmd" B.lowspeed_laminar_nose!(ls(), FOIL, 4.0, quiet)
-    finally; set(AirfoilWeb.transition_points_for); end
+    ls = B.lowspeed_configuration(flow(lowspeed_transition="predicted", ncrit=5))
+    record(ru) = Dict("transition" => Dict{String,Any}("upper" => 0.2, "lower" => 0.9, "upper_ends_at" => "separation", "lower_ends_at" => "limit", "ncrit" => 5.0, "moves" => 3, "upper_reading" => ru, "lower_reading" => 0.9))
+    q = B.lowspeed_laminar_part(record(0.2004)); @test q["upper_ends_at"] == "laminar separation" && q["upper"] == 0.2 && q["moves"] == 3
+    @test occursin("0.2000 on the upper side (laminar separation)", B.lowspeed_turbulence_note(ls, q)) && !occursin("asks for", B.lowspeed_turbulence_note(ls, q))
+slow = B.lowspeed_configuration(flow(lowspeed_transition="predicted", reynolds=2e5))                                # long laminar bubbles: told in the note
+@test occursin("Below a Reynolds number of 500,000", B.lowspeed_turbulence_note(slow, q)) && !occursin("Below a Reynolds", B.lowspeed_turbulence_note(ls, q))
+@test isempty(B.lowspeed_transition_caution(ls)) && isempty(B.lowspeed_transition_caution(B.lowspeed_configuration(flow(reynolds=2e5))))
+@test occursin("asks for 0.2600", B.lowspeed_turbulence_note(ls, B.lowspeed_laminar_part(record(0.26)))) && occursin("free transition", B.lowspeed_comparison_note(ls)) && occursin("laminar", B.lowspeed_turbulence(ls))
 end
 
 @testset "a sweep" begin                                                               # no trend: k jumps where the transition point passes
@@ -53,12 +46,12 @@ end
     @test start() == (nothing, ["one/state_checkpoint.jls", "two/state_checkpoint.jls"]) && start(lowspeed_transition="predicted") == (nothing, String[])
 end
 
-@testset "one point" begin
+@testset "two points" begin
     case = Dict{String,Any}("airfoil" => Dict{String,Any}("kind" => "naca4", "id" => "0012")); run(f) = (d = mktempdir(SCRATCH); (d, B._lowspeed_point(case, FOIL, f, 2.0, d, quiet, quiet)))
-    (da, a), (db, b) = run(flow()), run(flow(lowspeed_transition="predicted"))
-    ia, ib = (TOML.parsefile(joinpath(d, "input.toml")) for d in (da, db)); nose = b["diagnostics"]["laminar_nose"]
-    @test !haskey(ia["knobs"], "PB_SST_LAMINAR") && !haskey(a["diagnostics"], "laminar_nose") && occursin("fully turbulent", a["diagnostics"]["turbulence"])
-    @test tryparse.(Float64, split(ib["knobs"]["PB_SST_LAMINAR"], ',')) ≈ [nose["upper"], nose["lower"]] rtol = 1e-5
-    @test all(k -> k in ("knobs", "outdir") || ib[k] == ia[k], keys(ia)) && delete!(ib["knobs"], "PB_SST_LAMINAR") == ia["knobs"]
-    @test a["status"] == "completed" && b["status"] == "completed" && occursin("laminar_nose=", b["diagnostics"]["configuration"]) && a["cd"] != b["cd"] && any(n -> occursin("predicted by JXfoil", n), b["notes"])
+    (da, a), (db, b) = run(flow()), run(flow(lowspeed_transition="predicted", ncrit=5))
+    ia, ib = (TOML.parsefile(joinpath(d, "input.toml")) for d in (da, db)); nose = b["diagnostics"]["laminar_nose"]; println(nose)
+    @test !haskey(ia["knobs"], "PB_SST_NCRIT") && !haskey(a["diagnostics"], "laminar_nose") && occursin("fully turbulent", a["diagnostics"]["turbulence"])
+    @test ib["knobs"]["PB_SST_NCRIT"] == "5" && 0 < nose["upper"] <= 0.9 && 0 < nose["lower"] <= 0.9 && nose["ncrit"] == 5 && nose["moves"] >= 1
+    @test all(k -> k in ("knobs", "outdir") || ib[k] == ia[k], keys(ia)) && delete!(ib["knobs"], "PB_SST_NCRIT") == ia["knobs"]
+    @test a["status"] == "completed" && b["status"] == "completed" && occursin("transition=predicted", b["diagnostics"]["configuration"]) && a["cd"] != b["cd"] && any(n -> occursin("own surface pressure", n), b["notes"])
 end

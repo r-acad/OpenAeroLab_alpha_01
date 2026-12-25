@@ -292,19 +292,38 @@ cells still differ by less than the mesh check's 20 %.
 - **Turbulent from the nose** (`turbulent`, the default): the turbulence model
   acts on the whole section.
 - **Laminar up to predicted transition** (`predicted`): on each side the layer
-  is laminar up to the point where JXfoil predicts transition or laminar
-  separation, whichever is first, at the same angle, Reynolds number and Ncrit
-  (`ncrit`, 9 by default), and at most up to 0.9 of the chord. The points are
-  in the result's notes and diagnostics. JXfoil cannot model a Gurney flap, so
-  the option is refused with one, and an angle at which JXfoil finds no
-  solution ends with an error.
+  is laminar up to a point that the solver finds from its own surface pressure
+  while it converges, with XFOIL's laminar boundary layer and e^N method. It is
+  the first of transition at the given Ncrit (`ncrit`, 9 by default), laminar
+  separation and 0.9 of the chord. The points are in the result's notes and
+  diagnostics. Gurney flaps are allowed. The option needs the steady mode.
 
-The measured drag usually lies between the two. On NACA 0012 in a wind tunnel
-without roughness strips (Ladson, NASA TM 4074; 0, 10 and 15 degrees, Re 2 to 9
-million) the mean drag error is 21 % turbulent from the nose and 14 % with the
-laminar part, and ten of the twelve measurements lie between the results. Near
-stall the first gives too much drag, as the reference codes with the same
-turbulence model do, and the second somewhat too much lift.
+Choose the first for a rough, dirty or tripped surface and the second for a
+smooth one. Ncrit stands for the disturbances of the stream: 9 for a very quiet
+one, less for a noisier one. Measured transition is matched to about 0.01 of the
+chord on average by 5 in Langley's low-turbulence tunnel (NLF(1)-0416, NASA
+TP-1861, Re 2 to 4 million) and by 6 in the NPL tunnel (NACA 0012, ARC R&M 3726,
+Re 2.9 million); 9 puts it 0.04 to 0.06 of the chord too far back in both.
+
+Against wind tunnels with smooth sections, Standard mesh, mean drag error:
+
+| Measurements | Turbulent from the nose | Laminar up to predicted transition |
+|---|---|---|
+| NACA 0012, Ladson, NASA TM 4074: 0, 10 and 15 degrees, Re 2 to 9 million, `ncrit` 5 | 21 % | 8.4 % (13.3 % at 9) |
+| NLF(1)-0416, Somers, NASA TP-1861: ten angles from -4 to 13 degrees, Re 4 million, `ncrit` 5 | 38 % | 2.8 % |
+
+Limits of the predicted transition:
+
+- Lift reads 0.02 to 0.04 too high on the NLF(1)-0416, and up to 0.07 too high on
+  the NACA 0012 near stall, where the first choice is closer in lift (0.04).
+- In the NPL tunnel (NACA 0012) the computed drag is 10 to 18 % below the measured
+  one at the same lift. The two tunnels differ from each other as well.
+- Where the layer is about to separate at the nose, two pairs of points can both
+  agree with the flow. The drag of the two differed by 1 % at Re 1 million and by
+  6 % at Re 300,000.
+- Below a Reynolds number of about 500,000 the laminar flow leaves the wall in
+  long bubbles, and the run may not settle; the result then says so. Between
+  500,000 and one million it can take several times longer.
 
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard
