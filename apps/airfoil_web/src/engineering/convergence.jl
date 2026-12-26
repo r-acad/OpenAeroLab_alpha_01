@@ -54,7 +54,7 @@ at_angle(f,p,angle,start)=JX.solve_coupled_case_viscal(f,angle;reynolds=p.re,xtr
     ncrit=9.,mach=0.,continuation_seed=start)
 # The same angle with half as many panels again, closer together at the trailing edge. Where the wall closes steeply the
 # layer separates locally, and the lift then follows the panels: 2.5 to 40 % on hydrofoil sections with a cambered tail,
-# rarely 1 % on NACA sections. A strong suction peak at the nose comes out lower too (26 December 2026).
+# rarely 1 % on NACA sections. A strong suction peak at the nose moves too, by up to 0.14 in Cp (26 December 2026).
 const PANELS=(npan=240,cterat=.6)
 finer(f,p,angle)=JX.solve_coupled_case_viscal(JX.repanel_airfoil(f;PANELS...),angle;reynolds=p.re,
     xtr_top=p.trip,xtr_bot=p.trip,ncrit=9.,mach=0.,repanel=false)
@@ -229,25 +229,33 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,panels=finer,initial=noth
     if reason=="Clear" && !isempty(faults)
         reason=join((e.reason*" at "*signed(e.change) for e in faults),", ")
     end
-    # With finer panels: the lift at the required angle, and the pressure there and at the angle with the lowest margin.
-    tick()
-    fine=Any[panel_check(f,p,r.alpha,panels)]
-    panel=isnothing(fine[1]) ? nothing : (fine[1].cl-r.cl)/max(abs(r.cl),.1)
-    known=[e for e in angles if !isnothing(e.margin)]
-    if !isempty(known) && minimum(e.margin for e in known)<margin
-        tick()
-        push!(fine,panel_check(f,p,argmin(e->e.margin,known).alpha,panels))
+    # With finer panels: the required angle, and on each side the angle with the lowest margin if that is lower still.
+    checked=Any[r]
+    for s in sides
+        known=[e for e in s if !isnothing(e.margin)]
+        isempty(known) && continue
+        e=argmin(e->e.margin,known)
+        e.margin<margin && push!(checked,e)
     end
-    panelmargin=p.water && all(!isnothing,fine) ? p.shallow+minimum(v.cp for v in fine) : nothing
-    doubt=any(isnothing,fine) ? "No solution with finer panels" :
-        p.water && panelmargin < -p.band ? "Below band with finer panels" :
-        abs(panel)>PANEL_LIMIT ? "Lift depends on the panels" :
-        p.water && panelmargin<=p.band ? "Sensitive with finer panels" : ""
+    fine=Any[(tick();panel_check(f,p,v.alpha,panels)) for v in checked]
+    moved=[(w.cl-v.cl)/max(abs(v.cl),.1) for (v,w) in zip(checked,fine) if !isnothing(w)]
+    panel=isnothing(fine[1]) ? nothing : moved[1]
+    lost=any(isnothing,fine)
+    loose=any(m->abs(m)>PANEL_LIMIT,moved)
+    panelmargin=nothing
+    if p.water && !all(isnothing,fine)
+        panelmargin=p.shallow+minimum(v.cp for v in fine if !isnothing(v))
+        lost && panelmargin>=-p.band && (panelmargin=nothing)      # unknown, unless it already fails
+    end
+    doubt=!isnothing(panelmargin) && panelmargin < -p.band ? "Below band with finer panels" :
+        lost ? "No solution with finer panels" : loose ? "Lift depends on the panels" :
+        !isnothing(panelmargin) && panelmargin<=p.band ? "Sensitive with finer panels" : ""
     if reason=="Clear" && !isempty(doubt)
         reason=doubt
     end
     eligible=reason=="Clear"
-    unsure=!isempty(doubt) || any(e->e.reason!="Below band",faults)
+    differs=any(!isnothing(w) && decision(v,p)!=decision(w,p) for (v,w) in zip(checked,fine))
+    unsure=lost || loose || differs || any(e->e.reason!="Below band",faults)
     # An angle without a margin leaves the lowest one unknown, unless a known margin already fails.
     lowest=isempty(angles) ? margin : minimum(e.margin for e in angles if !isnothing(e.margin);init=margin)
     if !isempty(angles) && lowest>p.band && any(e->isnothing(e.margin),angles)

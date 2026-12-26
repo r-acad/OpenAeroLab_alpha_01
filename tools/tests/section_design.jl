@@ -41,7 +41,8 @@ end
     line(a)=water.target+.1*(a-1)
     held(low;fail=a->false,lift=line,plateau=a->false)=(f,p,a,start)->(fail(a) && isnothing(start) || fail(a)===:always) ?
         merge(trial(ok=false),(;alpha_deg=a)) : merge(trial(cp=low(a),cl=lift(a),plateau=plateau(a)),(;alpha_deg=a))
-    run(fixed;cp=-.2,mode="Design",change=.5)=S.analyse(nothing,merge(water,(;change)),mode;initial=.5,solver=(f,p,a)->trial(;cp),fixed,panels=same)
+    run(fixed;cp=-.2,mode="Design",change=.5)=S.analyse(nothing,merge(water,(;change)),mode;initial=.5,solver=(f,p,a)->trial(;cp),fixed,
+        panels=(f,p,a)->a==1 ? merge(trial(;cp),(;alpha_deg=a)) : fixed(f,p,a,true))     # finer panels change nothing here
     limit=-water.shallow
     calm=run(held(a->-.2-.05*abs(a-1)))
     @test calm.eligible && calm.reason=="Clear" && calm.room==[(angle=.5,least=true),(angle=.5,least=true)]
@@ -140,12 +141,27 @@ end
     asked=Float64[]; limit=-water.shallow
     deep(low)=S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
         fixed=(f,p,a,s)->merge(trial(cp=a>1 ? -.25 : -.2,cl=water.target+.1*(a-1)),(;alpha_deg=a)),
-        panels=(f,p,a)->(push!(asked,a);merge(trial(cp=low(a)),(;alpha_deg=a))))
+        panels=(f,p,a)->(push!(asked,a);merge(trial(cp=low(a),cl=water.target+.1*(a-1)),(;alpha_deg=a))))
     @test deep(a->-.25).eligible && asked==[1.,1.5]
     @test deep(a->a>1 ? limit-.05 : -.2).reason=="Below band with finer panels" && deep(a->a>1 ? limit-.05 : -.2).panelmargin≈-.05
     @test deep(a->a>1 ? -.2 : limit-.05).reason=="Below band with finer panels"
     @test deep(a->a>1 ? limit+.005 : -.2).reason=="Sensitive with finer panels"
-    n=Ref(0); solves=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
+# Both sides are looked at: the pressure is lowest at +0.5 degrees, but fails with finer panels at -0.5.
+asked2=Float64[]
+two(low;cl=a->water.target+.1*(a-1),bad=a->false)=S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
+    fixed=(f,p,a,s)->merge(trial(cp=a>1 ? -.25 : -.24,cl=water.target+.1*(a-1)),(;alpha_deg=a)),
+    panels=(f,p,a)->(push!(asked2,a);merge(trial(ok=!bad(a),cp=low(a),cl=cl(a)),(;alpha_deg=a))))
+@test two(a->-.2).eligible && sort(asked2)==[.5,1.,1.5]
+@test two(a->a<1 ? limit-.05 : -.2).reason=="Below band with finer panels"
+@test two(a->-.2;cl=a->(water.target+.1*(a-1))*(a>1 ? .8 : 1.)).reason=="Lift depends on the panels"            # the lift at the other angles counts too
+hidden=two(a->a==1 ? limit-.1 : -.2;bad=a->a>1)                                       # a known failure is not hidden by a missing solution
+@test hidden.reason=="Below band with finer panels" && hidden.panelmargin≈-.1
+@test two(a->-.2;bad=a->a>1).reason=="No solution with finer panels" && isnothing(two(a->-.2;bad=a->a>1).panelmargin)
+# A failure that the finer panels confirm is well established; one they contradict is not.
+    both(coarse,finer)=screen(a->trial(cp=limit+coarse);panels=(f,p,a)->merge(trial(cp=limit+finer),(;alpha_deg=a)))
+@test both(-.05,-.06).reason=="Below band" && both(-.05,-.06).quality=="Indicative"
+@test both(-.05,.05).reason=="Below band" && both(-.05,.05).quality=="Uncertain"
+n=Ref(0); solves=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
     @test_throws ArgumentError S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
         fixed=(f,p,a,s)->merge(trial(cl=water.target+.1*(a-1)),(;alpha_deg=a)),panels=(f,p,a)->(solves[]+=1;same(f,p,a)),tick=stop)
     @test solves[]==0                                                                    # Stop is looked at before them too

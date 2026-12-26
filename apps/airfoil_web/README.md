@@ -38,14 +38,15 @@ Drag stays the drag at the required lift. Zero turns this check off. A water
 study saved before this input existed opens with zero.
 
 Each point is solved again with finer panels, at the angle that gives the lift
-and at the angle with the lowest pressure margin. A shape is not shortlisted if
-the lift changes by more than 2% (**Lift depends on the panels**), if the finer
-pressure misses the limit (**Below band** or **Sensitive with finer panels**),
-or if JXfoil finds no solution there. The lift depends on the panels where the
-tail closes steeply and the layer separates, as on the library's hydrofoil
-outlines, which are rarely shortlisted for this reason. It also happens on some
-flapped sections and where the flow stagnates close to a trip. Check such a
-section with the low-speed CFD solver.
+and, on each side, at the angle with the lowest pressure margin. A shape is not
+shortlisted if the lift changes by more than 2% (**Lift depends on the
+panels**), if the finer pressure misses the limit (**Below band** or
+**Sensitive with finer panels**), or if JXfoil finds no solution there. In air
+only the lift is checked. The lift depends on the panels where the tail closes
+steeply and the layer separates, as on the library's hydrofoil outlines, which
+are rarely shortlisted for this reason. It also happens on some flapped sections
+and where the flow stagnates close to a trip. Check such a section with the
+low-speed CFD solver.
 
 The shortlist groups eligible designs within 2% of the lowest worst drag per
 metre. Treat them as tied at screening precision. JXfoil uses incompressible

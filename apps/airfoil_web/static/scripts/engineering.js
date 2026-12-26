@@ -150,7 +150,7 @@ function options(){
  $("sum-fluid").textContent=free?"Free transition":"Trip at "+v("trip")+" c";
  const n=["sizechange","camber","flaprange"].reduce((v,k)=>v*(+$(k).value?3:1),1);
  const cases=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1);
- const solves=cases*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?1+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
+ const solves=cases*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?2+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
  $("sum-shapes").textContent=n===1?"This shape only":n+" shapes";
  $("submit").textContent=n>1?"Search designs":"Evaluate section";
 }
