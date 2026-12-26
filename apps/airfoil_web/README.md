@@ -37,6 +37,12 @@ the limit is then empty, and **reason** says whether a stall ended the range.
 Drag stays the drag at the required lift. Zero turns this check off. A water
 study saved before this input existed opens with zero.
 
+Each point is solved once more with finer panels at the same angle. If the lift
+changes by more than 2%, the result says **Lift depends on the panels** and the
+shape is not shortlisted. This happens on hydrofoil sections whose tail closes
+steeply: the layer separates there and JXfoil cannot settle the lift. Check such
+a section with the low-speed CFD solver.
+
 The shortlist groups eligible designs within 2% of the lowest worst drag per
 metre. Treat them as tied at screening precision. JXfoil uses incompressible
 flow and matched lift here. A pressure margin screens the risk of cavitation.

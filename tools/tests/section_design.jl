@@ -8,7 +8,8 @@ function trial(;ok=true,plateau=false,cd=.006,cp=-.2,cl=water.target,re=water.re
         selection=plateau ? :accepted_plateau_state : :exact,iterations=10,selected_residual=.00002,failure_message=""),
         cl,alpha_deg=1.,reynolds=re,cd,cm_c4=-.06,top_xtr=.01,bot_xtr=.01,upper=s,lower=s,ncrit=9.)
 end
-screen(fn,mode="Design")=S.analyse(nothing,water,mode;initial=.5,solver=(f,p,a)->fn(a))
+same(f,p,a)=merge(trial(),(;alpha_deg=a))                     # finer panels change nothing
+screen(fn,mode="Design";panels=same)=S.analyse(nothing,water,mode;initial=.5,solver=(f,p,a)->fn(a),panels)
 @testset "Recovery, original failures, stability, evidence" begin
     good=screen(a->trial(),"Verify")
     @test good.eligible && length(good.attempts)==3 && good.quality=="Indicative"
@@ -40,7 +41,7 @@ end
     line(a)=water.target+.1*(a-1)
     held(low;fail=a->false,lift=line,plateau=a->false)=(f,p,a,start)->(fail(a) && isnothing(start) || fail(a)===:always) ?
         merge(trial(ok=false),(;alpha_deg=a)) : merge(trial(cp=low(a),cl=lift(a),plateau=plateau(a)),(;alpha_deg=a))
-    run(fixed;cp=-.2,mode="Design",change=.5)=S.analyse(nothing,merge(water,(;change)),mode;initial=.5,solver=(f,p,a)->trial(;cp),fixed)
+    run(fixed;cp=-.2,mode="Design",change=.5)=S.analyse(nothing,merge(water,(;change)),mode;initial=.5,solver=(f,p,a)->trial(;cp),fixed,panels=same)
     limit=-water.shallow
     calm=run(held(a->-.2-.05*abs(a-1)))
     @test calm.eligible && calm.reason=="Clear" && calm.room==[(angle=.5,least=true),(angle=.5,least=true)]
@@ -87,7 +88,7 @@ end
     worse=run(held(a->-.2;fail=a->a>1 ? :always : false);cp=limit-.05)
     @test worse.reason=="Below band" && worse.margin≈-.05     # a margin known to fail is not hidden by a missing one
     from=Any[]                                                # the second try starts from the first accepted solution
-    S.analyse(nothing,merge(water,(;change=.5)),"Verify";initial=.5,solver=(f,p,a)->merge(trial(),(;tag=a)),
+    S.analyse(nothing,merge(water,(;change=.5)),"Verify";initial=.5,solver=(f,p,a)->merge(trial(),(;tag=a)),panels=same,
         fixed=(f,p,a,start)->(push!(from,start); trial(ok=false)))
     @test isnothing(from[1]) && from[2].tag==.5 && isnothing(from[3]) && from[4].tag==.5
     # Stop is looked at before every solve, repeated starts and second tries included, and ends the search.
@@ -121,6 +122,19 @@ end
     @test up.cd!=free.cd
     held=S.at_angle(f,p,r.alpha+.5,up)                                 # continuation from a solution is used
     @test held.provenance.converged && isapprox(held.cl,up.cl;rtol=1e-4) && held.provenance.iterations<up.provenance.iterations
+end
+@testset "Panels" begin
+    moved(by)=screen(a->trial();panels=(f,p,a)->merge(trial(cl=(1+by)*water.target),(;alpha_deg=a)))
+    @test moved(.01).eligible && moved(.01).panel≈.01
+    for by in (.03,-.03)
+        r=moved(by)
+        @test !r.eligible && r.reason=="Lift depends on the panels" && r.quality=="Uncertain" && r.panel≈by
+    end
+    none=screen(a->trial();panels=(f,p,a)->trial(ok=false))
+    @test !none.eligible && none.reason=="No solution with finer panels" && isnothing(none.panel)
+    @test screen(a->trial(cp=-water.shallow-.05);panels=(f,p,a)->trial(ok=false)).reason=="Below band"
+    f=S.source(merge(S.PRESET,(;naca="2412"))).f                 # an ordinary section, real solver
+    @test abs(S.analyse(f,water,"Explore").panel)<.003
 end
 @testset "Final 40 diagnostics" begin
     rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]
