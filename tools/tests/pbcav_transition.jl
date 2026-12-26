@@ -28,7 +28,8 @@ end
 @testset "the laminar layer on known flows" begin
     # each flow starts at a stagnation point, as a section's does: the speed rises linearly over the first 0.001 to 0.002
     s = collect(range(0, 1.0; length=4001))[2:end]
-    x, how, _ = P.laminar_end(s, [q < 0.002 ? q/0.002 : 1.002 - q for q in s], 1e6, 1e9); println("Howarth's flow u = 1 - x separates at ", x); @test how === :separation && isapprox(x, 0.1199; atol=0.006)      # the exact 0.1199
+    howarth(g, nc=1e9) = P.laminar_end(g, [q < 0.002 ? q/0.002 : 1.002 - q for q in g], 1e6, nc)
+    _, how, Nx, x = howarth(s); println("Howarth's flow u = 1 - x separates at ", x); @test how === :separation && isapprox(x, 0.1199; atol=0.006)      # the exact 0.1199
     # u = x^m, m = -0.0904: the similar layer on the verge of separation stays attached a little ahead of it and separates a little behind it
     power(m) = P.laminar_end(s, [q < 0.002 ? q/0.002 : (q/0.002)^m for q in s], 1e6, 1e9)[2]; @test power(-0.06) === :limit && power(-0.12) === :separation
     flat(re, n; m=300) = (g = [1e-5*1e5^(k/m) for k in 0:m]; P.laminar_end(g, min.(1.0, g ./ 1e-3), re, n)); a = flat(1e7, 9)
@@ -37,6 +38,47 @@ end
     println("flat plate: Re_x at N = 9 ", 1e7*a[1], ", at N = 5 ", 1e7*flat(1e7, 5)[1])
     @test isapprox(flat(1e7, 9; m=60)[1], a[1]; rtol=0.03)
     @test P.laminar_end(s, zeros(length(s)), 1e6, 9)[2] === :limit                                # no flow at all
+    # separation inside a long face: Howarth's flow on faces of 0.012, the faces shifted along the wall in 60 steps. The point stays where it is, whatever face it is in
+    shifted = map(range(0, 1; length=61)) do f
+        g = vcat(collect(range(0.0002, 0.004; length=20)), [0.004 + 0.012*(k + f) for k in 0:40]); howarth(g)[4]
+    end
+    behind = map(range(0, 1; length=61)) do f          # and the turbulent point, one unit of N behind it, no more than it: N and the thickness belong to the finest march
+        g = vcat(collect(range(0.0002, 0.004; length=20)), [0.004 + 0.012*(k + f) for k in 0:40]); howarth(g, Nx + 1)[1]
+    end
+    println("Howarth's flow on faces of 0.012: separates between ", extrema(shifted), ", turbulent between ", extrema(behind))
+    @test maximum(abs, diff(behind)) < 1e-4 && all(q -> isapprox(q, howarth(s, Nx + 1)[1]; atol=0.003), behind)
+    @test all(q -> isapprox(q, x; atol=0.003), shifted) && maximum(abs, diff(shifted)) < 1e-4
+    # behind separation the waves grow on until N = ncrit: the turbulent point leaves the separation point steadily as ncrit passes the N reached there
+    @test isapprox(P.LAM_HS, 3.8307; atol=1e-4) && P._lam_cf(P.LAM_HS - 1e-6) > 0 > P._lam_cf(P.LAM_HS + 1e-6)
+    near = [howarth(s, Nx + d) for d in -0.5:0.05:1.0]; before = filter(q -> q[2] === :amplification, near); after = filter(q -> q[2] === :separation, near)
+    println("N at separation ", Nx, "; the point against ncrit - N: ", [(d, round(howarth(s, Nx + d)[1]; digits=5)) for d in (-0.5, -0.05, 0.05, 0.5, 1.0)])
+    @test length(before) + length(after) == length(near) && length(before) >= 8 && length(after) >= 18 && all(q -> q[1] == q[4], before) && all(q -> isapprox(q[4], x; atol=1e-9), after)
+    @test issorted(first.(near)) && maximum(diff(first.(near))) < 0.002
+    # by hand: the layer leaves the wall at van Ingen's angle, tan = 17.5/Re_theta, theta stays, so H = 3.8307 + 17.5 s/(Re_theta theta), no further than the fastest growth;
+    # the envelope of XFOIL written out again, and small even steps
+    function grown(n, th, rt)
+        way = 0.0; waves = 0.0; ds = th/50
+        while waves < n && way < 10
+            q = 1/(min(3.8307 + 17.5*(way + ds/2)/(rt*th), 10.96) - 1); lc = 2.492*q^0.43 + 0.7 + 0.7*tanh(14q - 9.24); r = clamp((log10(rt) - lc + 0.08)/0.16, 0, 1)
+            waves += ds/th*r^2*(3 - 2r)*(0.028/q - 0.0345*exp(-(3.87q - 2.52)^2))*(3q^3 - 5.5q^2 + 2.7q - 0.05); way += ds
+        end
+        way
+    end
+    @test isapprox(howarth(s, Nx + 1)[1] - x, grown(1, 2.94e-4, 259.0); rtol=0.1)                                       # Thwaites' theta at the exact point, the speed 0.88 there
+    @test 1.05 < (howarth(s, Nx + 1)[1] - x)/(howarth(s, Nx + 0.5)[1] - x) < 1.95                                        # the waves grow ever faster
+    bs = P.behind_separation; @test all(q -> isapprox(bs(0.3, 9 - q[1], 2e-4, q[2], 9.0, 9.0) - 0.3, grown(q[1], 2e-4, q[2]); rtol=3e-3), Iterators.product((0.3, 1, 5, 9), (10.0, 20.0, 60.0, 200.0, 800.0, 3000.0)))
+    @test isapprox(bs(0.3, 4.0, 2e-4, 1e9, 9.0, 1.0) - 0.3, 5*2e-4/0.024522; rtol=1e-3) && 10.5 < P.LAM_HM < 11.5        # very thin layers stay as they separated: dN/ds = 0.024522/theta
+    @test bs(0.3, 4.0, 4e-4, 800.0, 9.0, 1.0) - 0.3 ≈ 2*(bs(0.3, 4.0, 2e-4, 800.0, 9.0, 1.0) - 0.3) && bs(0.3, 9.5, 2e-4, 800.0, 9.0, 1.0) == 0.3 && bs(0.3, 4.0, 2e-4, 800.0, 9.0, 0.31) == 0.31 && (w = bs(0.3, 4.0, 2e-4, 800.0, 9.0, 1.0) - 1e-6; bs(0.3, 4.0, 2e-4, 800.0, 9.0, w) == w)
+    @test bs(0.3, 4.0, 2e-4, 5.0, 9.0, 1.0) == 1.0        # no wave grows below Re_theta = 7, whatever the shape
+    # an edge speed that falls to zero separates as one that falls to nearly zero
+    stop(u) = P.laminar_end([0.001k for k in 1:300], [k <= 5 ? k/5 : k <= 100 ? 1.0 : k == 101 ? u : 0.9 for k in 1:300], 1e6, 9.0); @test stop(0.0)[2] === :separation && stop(0.0) == stop(1e-6) && isapprox(stop(0.0)[1], stop(1e-3)[1]; atol=1e-4) && 0.1 < stop(0.0)[4] < 0.1001
+    # its way behind separation, by hand: Blasius' thickness 0.664 sqrt(0.0975/1e6) = 2.07e-4 grows by (H + 2) times the fall of the speed, 8 %, before the layer separates
+    @test isapprox(stop(0.0)[1] - stop(0.0)[4], grown(9, 2.24e-4, 221.0); rtol=0.03)
+    # near the critical Re_theta the local speed counts: Howarth's flow at Re 2.7e4, with Thwaites' thickness 0.294/sqrt(Re) and speed 0.88 at separation
+    slow(nc) = P.laminar_end(s, [q < 0.002 ? q/0.002 : 1.002 - q for q in s], 2.7e4, nc); n0 = slow(1e9)[3]; th = 0.294/sqrt(2.7e4); println("Re 2.7e4: one unit of N behind separation takes ", slow(n0 + 1)[1] - slow(n0 + 1)[4])
+    @test isapprox(slow(n0 + 1)[1] - slow(n0 + 1)[4], grown(1, th, 2.7e4*0.88*th); rtol=0.1)
+    # half the speed at twice the Reynolds number is the same flow
+    for nc in (5.0, 9.0); a = howarth(s, nc); b = P.laminar_end(s, [q < 0.002 ? q/0.004 : 0.501 - q/2 for q in s], 2e6, nc); @test a[2] === b[2] === :separation && all(isapprox.(a[[1, 3, 4]], b[[1, 3, 4]]; rtol=1e-9)); end
     # the nose of a coarse mesh: the speed rises several times over from one station to the next. An accelerating layer cannot separate, whatever the step
     for (a, r) in Iterators.product((0.0005, 0.001, 0.002, 0.004), (0.0003, 0.001, 0.003))
         g = [a + 0.0045*(1.12^k - 1)/0.12 for k in 0:22]; @test P.laminar_end(g, [q/(q + r) for q in g], 3e6, 1e9)[2] === :limit

@@ -38,7 +38,10 @@ end
     @test occursin("no transition model", B.lowspeed_turbulence_note(ls)) && occursin("fixed transition", B.lowspeed_comparison_note(ls))
     ls = B.lowspeed_configuration(flow(lowspeed_transition="predicted", ncrit=5))
     record(ru) = Dict("transition" => Dict{String,Any}("upper" => 0.2, "lower" => 0.9, "upper_ends_at" => "separation", "lower_ends_at" => "limit", "ncrit" => 5.0, "moves" => 3, "upper_reading" => ru, "lower_reading" => 0.9))
-    q = B.lowspeed_laminar_part(record(0.2004)); @test q["upper_ends_at"] == "laminar separation" && q["upper"] == 0.2 && q["moves"] == 3
+    q = B.lowspeed_laminar_part(record(0.2004)); @test q["upper_ends_at"] == "laminar separation" && q["upper"] == 0.2 && q["moves"] == 3        # a result saved before the way behind separation
+    d = record(0.2); merge!(d["transition"], Dict("upper_attached_to" => 0.183, "lower_attached_to" => 0.9)); d = B.lowspeed_laminar_part(d)
+    @test d["upper_ends_at"] == "transition behind laminar separation at 0.1830" && d["lower_ends_at"] == "the limit of 0.9 chord"
+    @test occursin("0.2000 on the upper side (transition behind laminar separation at 0.1830)", B.lowspeed_turbulence_note(ls, d))
     @test occursin("0.2000 on the upper side (laminar separation)", B.lowspeed_turbulence_note(ls, q)) && !occursin("asks for", B.lowspeed_turbulence_note(ls, q))
 slow = B.lowspeed_configuration(flow(lowspeed_transition="predicted", reynolds=2e5))                                # long laminar bubbles: told in the note
 @test occursin("Below a Reynolds number of 500,000", B.lowspeed_turbulence_note(slow, q)) && !occursin("Below a Reynolds", B.lowspeed_turbulence_note(ls, q))

@@ -3,8 +3,8 @@ const LOWSPEED_TRANSITIONS = ("turbulent", "predicted")
 
 """
 "turbulent": SST from the leading edge. "predicted", the default since 25 Dec 2026 (steady mode only; a time march is turbulent): the boundary layer stays laminar up to a station on each side that the
-solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl): the first of N = ncrit in the e^N method, laminar separation
-and 0.9 chord. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; "turbulent" leaves
+solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl): where N = ncrit in the e^N method, 0.9
+chord at most. A layer that separates before that stays laminar for a short way behind it, in which N grows on. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; "turbulent" leaves
 them as they are.
 """
 function lowspeed_transition!(settings::AbstractDict, flow::AbstractDict)
@@ -22,10 +22,15 @@ lowspeed_predicts_transition(ls) = get(ls, "transition", "turbulent") == "predic
 lowspeed_transition_knob!(knobs::AbstractDict, ls) = (lowspeed_predicts_transition(ls) && (knobs["PB_SST_NCRIT"] = @sprintf("%.6g", ls["ncrit"])); knobs)
 
 const _LAMINAR_ENDS = Dict("amplification"=>"transition", "separation"=>"laminar separation", "limit"=>"the limit of 0.9 chord")
+"What ended the laminar part of one side. A record with the place where the attached layer ended comes from a solver that follows the waves on behind it; older ones ended there."
+function _laminar_end(q, side)
+    how = q["$(side)_ends_at"]; at = get(q, "$(side)_attached_to", nothing)
+    how == "separation" && at !== nothing ? @sprintf("transition behind laminar separation at %.4f", at) : _LAMINAR_ENDS[how]
+end
 "The laminar part that the solver found (result.toml, transition), for the result; nothing without one."
 function lowspeed_laminar_part(meta)
     q = get(meta, "transition", nothing); q === nothing && return nothing
-    Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_LAMINAR_ENDS[q["upper_ends_at"]], "lower_ends_at"=>_LAMINAR_ENDS[q["lower_ends_at"]],
+    Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_laminar_end(q, "upper"), "lower_ends_at"=>_laminar_end(q, "lower"),
         "ncrit"=>q["ncrit"], "moves"=>q["moves"], "upper_reading"=>q["upper_reading"], "lower_reading"=>q["lower_reading"], "source"=>"the CFD's own surface pressure, e^N method")
 end
 lowspeed_turbulence(ls) = lowspeed_predicts_transition(ls) ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m"
