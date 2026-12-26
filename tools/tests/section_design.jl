@@ -96,9 +96,9 @@ end
     counted(g)=(a...)->(solves[]+=1; g(a...))
     stop()=(n[]+=1)==at[] && throw(ArgumentError("Search stopped."))
     lame(f,p,a,start)=start===nothing ? merge(trial(),(;provenance=merge(trial().provenance,(;converged=false)))) : held(a->-.2)(f,p,a,start)
-    whole(fixed)=(n[]=0; solves[]=0; S.analyse(nothing,merge(water,(;change=1.)),"Verify";initial=.5,solver=counted((f,p,a)->trial()),fixed=counted(fixed),tick=stop))
-    whole(lame); @test n[]==solves[]==11                                                # 3 starts, 4 angles with two tries each
-    for k in 1:11
+    whole(fixed)=(n[]=0; solves[]=0; S.analyse(nothing,merge(water,(;change=1.)),"Verify";initial=.5,solver=counted((f,p,a)->trial()),fixed=counted(fixed),panels=counted(same),tick=stop))
+    whole(lame); @test n[]==solves[]==12                                                # 3 starts, 4 angles with two tries each, 1 with finer panels
+    for k in 1:12
         at[]=k; @test_throws ArgumentError whole(lame)
         @test solves[]==k-1
     end
@@ -125,16 +125,36 @@ end
 end
 @testset "Panels" begin
     moved(by)=screen(a->trial();panels=(f,p,a)->merge(trial(cl=(1+by)*water.target),(;alpha_deg=a)))
-    @test moved(.01).eligible && moved(.01).panel≈.01
+    @test moved(.01).eligible && moved(.01).panel≈.01 && moved(.01).panelmargin≈water.shallow-.2
     for by in (.03,-.03)
         r=moved(by)
         @test !r.eligible && r.reason=="Lift depends on the panels" && r.quality=="Uncertain" && r.panel≈by
     end
-    none=screen(a->trial();panels=(f,p,a)->trial(ok=false))
-    @test !none.eligible && none.reason=="No solution with finer panels" && isnothing(none.panel)
-    @test screen(a->trial(cp=-water.shallow-.05);panels=(f,p,a)->trial(ok=false)).reason=="Below band"
-    f=S.source(merge(S.PRESET,(;naca="2412"))).f                 # an ordinary section, real solver
+    for bad in (trial(ok=false),trial(plateau=true))                                    # neither confirms anything
+        none=screen(a->trial();panels=(f,p,a)->merge(bad,(;alpha_deg=a)))
+        @test !none.eligible && none.reason=="No solution with finer panels" && isnothing(none.panel) && none.quality=="Uncertain"
+    end
+    failing=screen(a->trial(cp=-water.shallow-.05);panels=(f,p,a)->trial(ok=false))      # the more important reason stays
+    @test failing.reason=="Below band" && failing.margin≈-.05
+    # The pressure with finer panels, at the angle of the lift (1 degree) and at the one with the lowest margin (1.5 degrees).
+    asked=Float64[]; limit=-water.shallow
+    deep(low)=S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
+        fixed=(f,p,a,s)->merge(trial(cp=a>1 ? -.25 : -.2,cl=water.target+.1*(a-1)),(;alpha_deg=a)),
+        panels=(f,p,a)->(push!(asked,a);merge(trial(cp=low(a)),(;alpha_deg=a))))
+    @test deep(a->-.25).eligible && asked==[1.,1.5]
+    @test deep(a->a>1 ? limit-.05 : -.2).reason=="Below band with finer panels" && deep(a->a>1 ? limit-.05 : -.2).panelmargin≈-.05
+    @test deep(a->a>1 ? -.2 : limit-.05).reason=="Below band with finer panels"
+    @test deep(a->a>1 ? limit+.005 : -.2).reason=="Sensitive with finer panels"
+    n=Ref(0); solves=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
+    @test_throws ArgumentError S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
+        fixed=(f,p,a,s)->merge(trial(cl=water.target+.1*(a-1)),(;alpha_deg=a)),panels=(f,p,a)->(solves[]+=1;same(f,p,a)),tick=stop)
+    @test solves[]==0                                                                    # Stop is looked at before them too
+    free=S.analyse(nothing,merge(water,(;water=false)),"Explore";initial=.5,solver=(f,p,a)->trial(),panels=same)
+    @test isnothing(free.panelmargin) && free.panel==0
+    f=S.source(merge(S.PRESET,(;naca="2412"))).f                                         # an ordinary section, real solver
     @test abs(S.analyse(f,water,"Explore").panel)<.003
+    count_nodes(r)=length(r.upper.xc)+length(r.lower.xc)
+    @test count_nodes(S.finer(f,water,2.))>1.4*count_nodes(S.at_angle(f,water,2.,nothing))
 end
 @testset "Final 40 diagnostics" begin
     rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]

@@ -150,7 +150,7 @@ function options(){
  $("sum-fluid").textContent=free?"Free transition":"Trip at "+v("trip")+" c";
  const n=["sizechange","camber","flaprange"].reduce((v,k)=>v*(+$(k).value?3:1),1);
  const cases=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1);
- const solves=cases*($("mode").selectedIndex+2+(w?2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
+ const solves=cases*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?1+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
  $("sum-shapes").textContent=n===1?"This shape only":n+" shapes";
  $("submit").textContent=n>1?"Search designs":"Evaluate section";
 }
@@ -189,7 +189,7 @@ function reset(){
  study=null;$("downloads").hidden=true;$("progress").textContent="";$("heading").textContent="Section comparison";
  const p=DATA.library.find(s=>"p"+s.id===$("section").value);
  $("result").innerHTML=`<article><h2>${p?esc(DATA.title)+" · point "+p.id:$("section").value==="naca"?"NACA "+esc($("naca").value):dat?"Loaded outline":"Load a file or use the Airfoil Lab section"}</h2>
- <p>${p?"Reference outline with its flap already built in. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
+ <p>${p?"Reference outline with its flap already built in. JXfoil's lift for these outlines depends on its panels, so this search will rarely shortlist one. Check them with the low-speed CFD solver. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
  ${p?foil(p.profile):'<div id="outline-preview" role="status"></div>'}</article>
  <div class="side"><article><h2>Which section works?</h2><p>Each candidate must meet every sampled condition. The shortlist holds the designs within 2% of the lowest worst-case drag per metre.</p></article><article><h2>How sure is it?</h2><p>JXfoil at zero Mach number solves every case. Two or three starts repeat the calculation from different angles. A repeatable result can still miss a pressure limit, and it says nothing about physical accuracy.</p></article></div>${airReference()}`;
  updateOutline();
@@ -272,7 +272,7 @@ function render(){
  ${table([w?"kn":"CL target","Build","Angle","CL","Drag, N/m",...(w?["Margin","Room, below / above"]:["Transition, upper / lower"]),"Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),...(w?[fmt(v.margin,4),room(v)]:[fmt(v.top,2)+" / "+fmt(v.bottom,2)]),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
  ${r?`<article><div class="bar"><h2>Selected condition</h2>${tag(r.evidence||r.quality)}</div>
  ${r.ok?`<div class="tiles">${tile("Drag CD",fmt(r.cd,5))}${tile("Moment Cm",fmt(r.cm,4))}${tile("Minimum Cp",fmt(r.cp,4))}${tile("Location",r.side+" "+pct(r.x))}</div>
- ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.steadymargin,4)+", at the angle that gives the lift.":""} ${r.panel==null?"No solution with finer panels.":"With finer panels the lift changes by "+fmt(100*r.panel,1)+"%."}</p>${angleTable(r)}`:esc(r.reason)}
+ ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.steadymargin,4)+", at the angle that gives the lift.":""} ${r.panel==null?"No solution with finer panels.":"With finer panels the lift changes by "+fmt(100*r.panel,1)+"%"+(r.panelmargin==null?".":" and the lowest margin is "+fmt(r.panelmargin,4)+".")}</p>${angleTable(r)}`:esc(r.reason)}
  <details><summary>Convergence record · ${r.attempts.length} ${r.attempts.length===1?"attempt":"attempts"}</summary><pre>${esc(JSON.stringify({attempts:r.attempts,stability:r.tests,...(r.angles?.length?{angles:r.angles.map(e=>({change:e.change,tries:e.tries}))}:{})},null,2))}</pre></details>
  </article>`:""}<p>${esc(d.method)}. Indicative results support comparisons only. Verify checks starting angles. ${w?"Pressure clearance does not establish cavitation-free operation.":"Transition locations are estimates."}</p>${airReference()}`;
 }
@@ -300,8 +300,8 @@ function sideMargin(r,side){
  return known.length&&(known.length===m.length||low<=study.settings.band)?low:"";
 }
 $("csv").onclick=()=>{
- const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","panel_lift_change_pct","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
- study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,(r.reason||c.reason||"").replaceAll("°"," deg"),r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.steadymargin,r.angles?.length?study.settings.anglechange:"",sideMargin(r,-1),sideMargin(r,1),...[0,1].map(i=>r.room&&!r.room[i].least?r.room[i].angle:""),r.panel==null?"":100*r.panel,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
+ const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","panel_lift_change_pct","panel_min_margin","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
+ study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,(r.reason||c.reason||"").replaceAll("°"," deg"),r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.steadymargin,r.angles?.length?study.settings.anglechange:"",sideMargin(r,-1),sideMargin(r,1),...[0,1].map(i=>r.room&&!r.room[i].least?r.room[i].angle:""),r.panel==null?"":100*r.panel,r.panelmargin,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
  save("airfoil-results.csv",rows.map(a=>a.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n"),"text/csv");
 };
 function operatingRange(i=0){

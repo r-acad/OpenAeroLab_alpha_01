@@ -53,15 +53,16 @@ end
 at_angle(f,p,angle,start)=JX.solve_coupled_case_viscal(f,angle;reynolds=p.re,xtr_top=p.trip,xtr_bot=p.trip,
     ncrit=9.,mach=0.,continuation_seed=start)
 # The same angle with half as many panels again, closer together at the trailing edge. Where the wall closes steeply the
-# layer separates locally, and the lift then follows the panels: 2.5 to 20 % on hydrofoil sections with a cambered tail,
-# at most 1.3 % on NACA sections in air and water below the stall (26 December 2026).
-finer(f,p,angle)=JX.solve_coupled_case_viscal(JX.repanel_airfoil(f;npan=240,cterat=.6),angle;reynolds=p.re,
+# layer separates locally, and the lift then follows the panels: 2.5 to 40 % on hydrofoil sections with a cambered tail,
+# rarely 1 % on NACA sections. A strong suction peak at the nose comes out lower too (26 December 2026).
+const PANELS=(npan=240,cterat=.6)
+finer(f,p,angle)=JX.solve_coupled_case_viscal(JX.repanel_airfoil(f;PANELS...),angle;reynolds=p.re,
     xtr_top=p.trip,xtr_bot=p.trip,ncrit=9.,mach=0.,repanel=false)
 const PANEL_LIMIT=.02
-function panel_change(f,p,v,finer)
+function panel_check(f,p,angle,finer)
     try
-        w=solution(Base.invokelatest(finer,f,p,v.alpha),p;angle=v.alpha)
-        (w.cl-v.cl)/max(abs(v.cl),.1)
+        r=Base.invokelatest(finer,f,p,angle)
+        plateaued(trace(r)) ? nothing : solution(r,p;angle)
     catch e
         e isa InterruptException && rethrow()
         nothing
@@ -228,14 +229,25 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,panels=finer,initial=noth
     if reason=="Clear" && !isempty(faults)
         reason=join((e.reason*" at "*signed(e.change) for e in faults),", ")
     end
+    # With finer panels: the lift at the required angle, and the pressure there and at the angle with the lowest margin.
     tick()
-    panel=panel_change(f,p,r,panels)
-    loose=isnothing(panel) || abs(panel)>PANEL_LIMIT
-    if reason=="Clear" && loose
-        reason=isnothing(panel) ? "No solution with finer panels" : "Lift depends on the panels"
+    fine=Any[panel_check(f,p,r.alpha,panels)]
+    panel=isnothing(fine[1]) ? nothing : (fine[1].cl-r.cl)/max(abs(r.cl),.1)
+    known=[e for e in angles if !isnothing(e.margin)]
+    if !isempty(known) && minimum(e.margin for e in known)<margin
+        tick()
+        push!(fine,panel_check(f,p,argmin(e->e.margin,known).alpha,panels))
+    end
+    panelmargin=p.water && all(!isnothing,fine) ? p.shallow+minimum(v.cp for v in fine) : nothing
+    doubt=any(isnothing,fine) ? "No solution with finer panels" :
+        p.water && panelmargin < -p.band ? "Below band with finer panels" :
+        abs(panel)>PANEL_LIMIT ? "Lift depends on the panels" :
+        p.water && panelmargin<=p.band ? "Sensitive with finer panels" : ""
+    if reason=="Clear" && !isempty(doubt)
+        reason=doubt
     end
     eligible=reason=="Clear"
-    unsure=loose || any(e->e.reason!="Below band",faults)
+    unsure=!isempty(doubt) || any(e->e.reason!="Below band",faults)
     # An angle without a margin leaves the lowest one unknown, unless a known margin already fails.
     lowest=isempty(angles) ? margin : minimum(e.margin for e in angles if !isnothing(e.margin);init=margin)
     if !isempty(angles) && lowest>p.band && any(e->isnothing(e.margin),angles)
@@ -244,6 +256,6 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,panels=finer,initial=noth
     quality=plateau || !stable || length(flags)>1 || first(flags)=="Sensitive" || unsure ? "Uncertain" : "Indicative"
     (;p...,r...,ok=true,reason,quality,eligible,attempts,tests,recovered,
         evidence=!stable ? "Drift" : recovered ? "Recovered" : length(accepted)==1 ? "Single start" : "Repeatable",
-        worstcd,drag=worstcd*p.q*p.c,steadymargin=margin,margin=lowest,angles,room,panel,
+        worstcd,drag=worstcd*p.q*p.c,steadymargin=margin,margin=lowest,angles,room,panel,panelmargin,
         nominal=p.water ? p.sigma+minimumcp : nothing)
 end
