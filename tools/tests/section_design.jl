@@ -90,10 +90,22 @@ end
     S.analyse(nothing,merge(water,(;change=.5)),"Verify";initial=.5,solver=(f,p,a)->merge(trial(),(;tag=a)),
         fixed=(f,p,a,start)->(push!(from,start); trial(ok=false)))
     @test isnothing(from[1]) && from[2].tag==.5 && isnothing(from[3]) && from[4].tag==.5
-    # Stop is looked at before every angle.
-    n=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
-    @test_throws ArgumentError S.analyse(nothing,merge(water,(;change=5.)),"Explore";initial=.5,solver=(f,p,a)->trial(),fixed=held(a->-.2),tick=stop)
-    @test n[]==4
+    # Stop is looked at before every solve, repeated starts and second tries included, and ends the search.
+    n=Ref(0); solves=Ref(0); at=Ref(0)
+    counted(g)=(a...)->(solves[]+=1; g(a...))
+    stop()=(n[]+=1)==at[] && throw(ArgumentError("Search stopped."))
+    lame(f,p,a,start)=start===nothing ? merge(trial(),(;provenance=merge(trial().provenance,(;converged=false)))) : held(a->-.2)(f,p,a,start)
+    whole(fixed)=(n[]=0; solves[]=0; S.analyse(nothing,merge(water,(;change=1.)),"Verify";initial=.5,solver=counted((f,p,a)->trial()),fixed=counted(fixed),tick=stop))
+    whole(lame); @test n[]==solves[]==11                                                # 3 starts, 4 angles with two tries each
+    for k in 1:11
+        at[]=k; @test_throws ArgumentError whole(lame)
+        @test solves[]==k-1
+    end
+    at[]=0
+    # The lift steps back where the stagnation point passes a trip, and rises again: no stall. The same step and no rise after it: a stall.
+    step(back)=a->a<1. ? line(a) : line(a)-(a<1.4 || back ? .02 : .005)-(back ? line(a)-line(1.) : 0.)
+    small(back)=run(held(a->-.2;lift=step(back));change=.1)
+    @test small(false).eligible && small(true).reason=="Stalled at +0.1°"
     @test isempty(screen(a->trial()).angles) && screen(a->trial()).margin≈water.shallow-.2
     air=merge(water,(;water=false,change=.5))
     @test isempty(S.analyse(nothing,air,"Explore";initial=.5,solver=(f,p,a)->trial()).angles)

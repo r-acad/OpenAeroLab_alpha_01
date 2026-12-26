@@ -123,7 +123,6 @@ function candidate(f,x,v,tick,solve)
         for g in shapes
             s=shape(f,v,g.err)
             for p in conditions(x)
-                tick()
                 # Specialize the expensive solver once, independently of form and callback types.
                 r=Base.invokelatest(solve,s.foil,p,x.mode;tick)
                 push!(rows,merge(r,(;err=g.err,id=g.id)))

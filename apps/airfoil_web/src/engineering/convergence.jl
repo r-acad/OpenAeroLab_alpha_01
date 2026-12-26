@@ -94,9 +94,10 @@ end
 signed(d)=(d<0 ? "-" : "+")*string(round(abs(d);digits=3))*"°"
 plateaued(t)=occursin("plateau",lowercase(t.selection*" "*t.status))
 # One angle beside the required one. The solver starts by itself, and once more from the required point if that fails.
-function angle_point(f,p,angle,change,start,fixed)
+function angle_point(f,p,angle,change,start,fixed,tick)
     tries=NamedTuple[]
     for (from,name) in ((nothing,"Own"),(start,"Required point"))
+        tick()
         push!(tries,(;start=name))
         v=try
             r=Base.invokelatest(fixed,f,p,angle+change,from)
@@ -116,7 +117,8 @@ end
 # The change of angle that a hydrofoil must stand (waves, steering), at the same speed: from the required angle out to
 # p.change on one side, in steps of at most half a degree, so that a limit passed on the way is not missed. Past the
 # maximum lift the suction peak collapses and the pressure alone looks safe: the lift must follow the angle, with a
-# fifth of the slope of a thin section at least (the least slope that JXfoil's search for the angle accepts).
+# fifth of the slope of a thin section at least (the least slope that JXfoil's search for the angle accepts). Where the
+# stagnation point passes a trip the lift steps back a little and rises again: a smaller step is judged over half a degree.
 const ANGLE_STEP=.5
 const LEAST_SLOPE=.2*2pi*deg2rad(1.)
 function angle_side(f,p,r,start,fixed,side,tick)
@@ -124,10 +126,13 @@ function angle_side(f,p,r,start,fixed,side,tick)
     points=NamedTuple[]
     lift=r.cl
     for i in 1:n
-        tick()
-        e=angle_point(f,p,r.alpha,side*p.change*i/n,start,fixed)
+        e=angle_point(f,p,r.alpha,side*p.change*i/n,start,fixed,tick)
         if !isnothing(e.margin) && side*(e.cl-lift)<LEAST_SLOPE*p.change/n
-            e=merge(e,(;margin=nothing,reason="Stalled"))
+            far=p.change/n>=ANGLE_STEP-1e-9 ? e :
+                angle_point(f,p,r.alpha,side*(p.change*(i-1)/n+ANGLE_STEP),start,fixed,tick)
+            if isnothing(far.margin) || side*(far.cl-lift)<LEAST_SLOPE*abs(far.change-side*p.change*(i-1)/n)
+                e=merge(e,(;margin=nothing,reason="Stalled"))
+            end
         end
         push!(points,e)
         isnothing(e.margin) && break
@@ -156,6 +161,7 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing,tick=()->
     offsets=mode=="Explore" ? [0.] : mode=="Design" ? [0.,.5] : [0.,.5,-.5]
     accepted=NamedTuple[]
     start=nothing
+    stopping=false                     # a stop is not a failed point
     try
         check(all(finite,(p.target,p.re,p.trip,p.shallow,p.band,p.minx)) && p.target>0 && p.re>0 &&
             0<p.trip<=1 && p.band>=0 && 0<=p.minx<=1,"Invalid operating inputs")
@@ -165,6 +171,7 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing,tick=()->
             seed=a+d
             push!(attempts,(;seed,retry=d==1.))
             check(count(t->t.seed==seed,attempts)==1,"Repeated start")
+            stopping=true; tick(); stopping=false
             # One compiled native call is shared by the water and air forms.
             r=Base.invokelatest(solver,f,p,seed)
             attempts[end]=merge(last(attempts),trace(r))
@@ -182,7 +189,7 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing,tick=()->
                 top=v.top,bottom=v.bottom,decision=decision(v,p)))
         end
     catch e
-        e isa InterruptException && rethrow()
+        (stopping || e isa InterruptException) && rethrow()
         return failed(error_text(e))
     end
     recovered=1. in offsets
