@@ -38,7 +38,7 @@ triplet(a,d)=d==0 ? [a] : [a,a-d,a+d]
 speeds(x)=sort(triplet(x.speed,x.variation))
 function conditions(x)
     if x.kind=="Water"
-        return [merge(loads_at(x,s),(;water=true,trip=x.trip,band=x.band,minx=0.)) for s in speeds(x)]
+        return [merge(loads_at(x,s),(;water=true,trip=x.trip,band=x.band,minx=0.,change=x.anglechange)) for s in speeds(x)]
     end
     c=x.chord/1000
     v=x.speed
@@ -136,7 +136,7 @@ function candidate(f,x,v,tick,solve)
     reasons=unique(vcat(blocked,[r.reason for r in rows if !r.eligible]))
     reason=isempty(reasons) ? "Clears samples" : join(reasons,", ")
     worst=complete ? maximum(r.drag for r in rows) : nothing
-    clearance=complete && x.kind=="Water" ? minimum(r.margin for r in rows) : nothing
+    clearance=complete && x.kind=="Water" && all(r->!isnothing(r.margin),rows) ? minimum(r.margin for r in rows) : nothing
     (;v...,shapes,profile,rows,complete,eligible,quality,reason,worst,clearance,smooth=original(x,v))
 end
 function rank(candidates)

@@ -49,6 +49,9 @@ function native(f,p,seed)
     JX.solve_coupled_case_viscal_cl(f,p.target;reynolds=p.re,xtr_top=p.trip,xtr_bot=p.trip,
         ncrit=9.,mach=0.,cl_tol=cltol(p.target),alpha_guess=seed)
 end
+# The section held at an angle. With `start` the solver continues from that solution.
+at_angle(f,p,angle,start)=JX.solve_coupled_case_viscal(f,angle;reynolds=p.re,xtr_top=p.trip,xtr_bot=p.trip,
+    ncrit=9.,mach=0.,continuation_seed=start)
 function trace(r)
     v=r.provenance
     (;status=string(v.status),selection=string(v.selection),iterations=v.iterations,
@@ -88,13 +91,40 @@ function decision(r,p)
     end
     min(r.top,r.bottom)>=p.minx ? "Clear" : "Early transition"
 end
+signed(d)=(d<0 ? "-" : "+")*string(round(abs(d);digits=3))*"°"
+# The change of angle that a hydrofoil must stand (waves, steering): the pressure at the required angle less and plus
+# p.change, at the same speed. Each end starts by itself, and once more from the required point if it fails.
+function angle_ends(f,p,angle,start,fixed)
+    map((-p.change,p.change)) do d
+        why=""
+        for from in (nothing,start)
+            v=try
+                solution(Base.invokelatest(fixed,f,p,angle+d,from),p;angle=angle+d)
+            catch e
+                e isa InterruptException && rethrow()
+                why=error_text(e)
+                continue
+            end
+            return (;change=d,ok=true,v.alpha,v.cl,v.cd,v.cp,v.side,v.x,margin=p.shallow+v.cp,reason=decision(v,p))
+        end
+        (;change=d,ok=false,margin=nothing,reason="No solution",detail=why)
+    end
+end
+# How far the angle can move before the margin falls to the allowance: a straight line between the required point and
+# the end. The lowest pressure falls faster and faster with the angle, so the line errs on the short side.
+function angle_room(margin,e,band)
+    margin<=band && return 0.
+    e.ok || return nothing
+    e.margin>band ? abs(e.change) : abs(e.change)*(margin-band)/(margin-e.margin)
+end
 error_text(e)=e isa ArgumentError ? e.msg : "Calculation failed ($(nameof(typeof(e))))"
-function analyse(f,p,mode;solver=native,initial=nothing)
+function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing)
     attempts=NamedTuple[]
     failed(reason)=(;p...,ok=false,quality="Invalid",reason,attempts,eligible=false)
     check(mode in ("Explore","Design","Verify"),"Invalid analysis mode")
     offsets=mode=="Explore" ? [0.] : mode=="Design" ? [0.,.5] : [0.,.5,-.5]
     accepted=NamedTuple[]
+    start=nothing
     try
         check(all(finite,(p.target,p.re,p.trip,p.shallow,p.band,p.minx)) && p.target>0 && p.re>0 &&
             0<p.trip<=1 && p.band>=0 && 0<=p.minx<=1,"Invalid operating inputs")
@@ -116,6 +146,7 @@ function analyse(f,p,mode;solver=native,initial=nothing)
             end
             v=solution(r,p)
             push!(accepted,v)
+            length(accepted)==1 && (start=r)
             attempts[end]=merge(last(attempts),(;cl=v.cl,cd=v.cd,cm=v.cm,cp=v.cp,alpha=v.alpha,
                 top=v.top,bottom=v.bottom,decision=decision(v,p)))
         end
@@ -132,12 +163,21 @@ function analyse(f,p,mode;solver=native,initial=nothing)
     plateau=any(t->occursin("plateau",lowercase(t.selection*" "*t.status)),filter(t->t.converged,attempts))
     reason=plateau ? "Native plateau" : !stable ? "Starting angles disagree" : length(flags)>1 ?
         "Decision changes with start" : first(flags)
-    eligible=reason=="Clear"
-    quality=plateau || !stable || length(flags)>1 || reason=="Sensitive" ? "Uncertain" : "Indicative"
     worstcd=maximum(v.cd for v in accepted)
     minimumcp=minimum(v.cp for v in accepted)
+    margin=p.water ? p.shallow+minimumcp : nothing
+    ends=p.water && get(p,:change,0.)>0 ? angle_ends(f,p,r.alpha,start,fixed) : ()
+    room=isempty(ends) ? nothing : map(e->angle_room(margin,e,p.band),ends)
+    beyond=filter(e->e.reason!="Clear",collect(ends))
+    if reason=="Clear" && !isempty(beyond)
+        reason=join((e.reason*" at "*signed(e.change) for e in beyond),", ")
+    end
+    eligible=reason=="Clear"
+    unsure=any(e->e.reason in ("Sensitive","No solution"),beyond)
+    quality=plateau || !stable || length(flags)>1 || first(flags)=="Sensitive" || unsure ? "Uncertain" : "Indicative"
     (;p...,r...,ok=true,reason,quality,eligible,attempts,tests,recovered,
         evidence=!stable ? "Drift" : recovered ? "Recovered" : length(accepted)==1 ? "Single start" : "Repeatable",
-        worstcd,drag=worstcd*p.q*p.c,margin=p.water ? p.shallow+minimumcp : nothing,
+        worstcd,drag=worstcd*p.q*p.c,steadymargin=margin,ends,room,
+        margin=isempty(ends) ? margin : all(e->e.ok,ends) ? min(margin,minimum(e.margin for e in ends)) : nothing,
         nominal=p.water ? p.sigma+minimumcp : nothing)
 end

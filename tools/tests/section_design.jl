@@ -35,6 +35,34 @@ screen(fn,mode="Design")=S.analyse(nothing,water,mode;initial=.5,solver=(f,p,a)-
     @test S.decision((cp=0.,),merge(water,(shallow=.01,)))=="Sensitive"
     @test S.decision((cp=0.,),merge(water,(shallow=-.01,)))=="Sensitive"
 end
+@testset "Change of angle" begin
+    swing=merge(water,(;change=.5))
+    # The angle that gives the lift is 1 degree; `low(angle)` is the lowest pressure there.
+    held(low;fail=a->false)=(f,p,a,start)->(fail(a) && isnothing(start) || fail(a)===:always) ?
+        merge(trial(ok=false),(;alpha_deg=a)) : merge(trial(cp=low(a),cl=water.target+.1*(a-1)),(;alpha_deg=a))
+    run(fixed;cp=-.2,mode="Design")=S.analyse(nothing,swing,mode;initial=.5,solver=(f,p,a)->trial(;cp),fixed)
+    limit=-water.shallow
+    calm=run(held(a->-.2-.05*abs(a-1)))
+    @test calm.eligible && calm.reason=="Clear" && collect(calm.room)==[.5,.5]
+    @test [e.change for e in calm.ends]==[-.5,.5] && [e.alpha for e in calm.ends]==[.5,1.5]
+    @test calm.margin≈water.shallow-.225 && calm.steadymargin≈water.shallow-.2 && calm.cd==.006
+    steep=run(held(a->a>1 ? limit-.09 : -.2))
+    @test !steep.eligible && steep.reason=="Below band at +0.5°" && steep.margin≈-.09
+    @test steep.quality=="Indicative" && steep.room[1]==.5
+    @test steep.room[2]≈.5*(steep.steadymargin-water.band)/(steep.steadymargin+.09)
+    both=run(held(a->limit-.09))
+    @test both.reason=="Below band at -0.5°, Below band at +0.5°"
+    near=run(held(a->a>1 ? limit : -.2))
+    @test near.reason=="Sensitive at +0.5°" && near.quality=="Uncertain"
+    missed=run(held(a->-.2);cp=limit-.05)                    # the required angle itself fails: it is named first, with no room
+    @test missed.reason=="Below band" && collect(missed.room)==[0.,0.]
+    again=run(held(a->-.2;fail=a->a>1))                      # the second try, from the required point, succeeds
+    @test again.eligible
+    lost=run(held(a->-.2;fail=a->a>1 ? :always : false))
+    @test lost.ok && !lost.eligible && lost.reason=="No solution at +0.5°" && isnothing(lost.margin) && isnothing(lost.room[2])
+    @test JSON3.read(JSON3.write(lost)).ends[2].ok==false
+    @test isempty(screen(a->trial()).ends) && screen(a->trial()).margin≈water.shallow-.2
+end
 @testset "Final 40 diagnostics" begin
     rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]
     test(r=rows,final=last(rows);native=true)=S.history(r,final;steps=81,native)
@@ -55,6 +83,10 @@ end
     @test_throws ArgumentError S.inputs(merge(x,(;section="unknown")))
     @test_throws ArgumentError S.inputs(merge(x,(;depth=.2,heave=.4)))
     @test S.conditions(x)[2].v≈18.52
+    @test x.anglechange==.5 && all(p->p.change==.5,S.conditions(x))
+    @test S.inputs(Base.structdiff(x,NamedTuple{(:anglechange,)})).anglechange==0      # a study saved before the input existed
+    @test_throws ArgumentError S.inputs(merge(x,(;anglechange=-.1)))
+    @test_throws ArgumentError S.inputs(merge(x,(;anglechange=6.)))
     a=merge(x,(;kind="Air",rho=1.225,speed=30.,nu=15.,trip=.05,cl=.45))
     @test S.conditions(S.inputs(a))[2].re≈900000
     @test_throws ArgumentError S.inputs(merge(a,(;kind="Laminar")))
@@ -63,7 +95,9 @@ end
     study=S.design(merge(x,(;sizechange=4.,camber=10.,flaprange=2.,manufacture=1.));solve=dummy)
     @test length(study.candidates)==27 && all(c->length(c.rows)==9,study.candidates)
     @test study.candidates[1].thick==100 && study.candidates[1].flap==0
-    lost(f,p,m)=p.kn==36. ? (;ok=false,eligible=false,reason="Missing",quality="Invalid") : dummy(f,p,m)
+open_end(f,p,m)=merge(dummy(f,p,m),(;eligible=false,margin=nothing,reason="No solution at +0.5°"))
+@test isnothing(only(S.design(x;solve=open_end).candidates).clearance)
+lost(f,p,m)=p.kn==36. ? (;ok=false,eligible=false,reason="Missing",quality="Invalid") : dummy(f,p,m)
     @test only(S.design(x;solve=lost).candidates).group=="Excluded"
     @test [r.group for r in S.rank([(;worst=w,eligible=w>=1.) for w in (.8,1.,1.02,1.021)])]==
         ["Excluded","Shortlist","Shortlist","Eligible"]

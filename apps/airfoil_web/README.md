@@ -25,6 +25,15 @@ the recorded attempts, load error and pressure or transition margin for the
 limiting point. A failed, incomplete or uncertain point can exclude a shape.
 Stopping a search discards its unfinished ranking.
 
+In water, **Angle ±** is the change of angle that the section must stand, from
+waves or steering. It starts at 0.5°. The search finds the angle that gives the
+lift, then solves again that much below and above it at the same speed and
+depth. The margin is the lowest of the three, and a shape fails if any of the
+three fails. **Room** gives the change of angle at which the margin is used up.
+It is a straight-line estimate when the limit lies inside the range. Drag stays
+the drag at the required lift. Zero turns this check off. A study saved before
+this input existed opens with zero.
+
 The shortlist groups eligible designs within 2% of the lowest worst drag per
 metre. Treat them as tied at screening precision. JXfoil uses incompressible
 flow and matched lift here. A pressure margin screens the risk of cavitation.
