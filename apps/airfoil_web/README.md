@@ -314,18 +314,20 @@ Against wind tunnels with smooth sections, Standard mesh, mean drag error:
 
 | Measurements | Turbulent from the nose | Laminar up to predicted transition |
 |---|---|---|
-| NACA 0012, Ladson, NASA TM 4074: 0, 10 and 15 degrees, Re 2 to 9 million, `ncrit` 5 | 21 % | 8.4 % (13.3 % at 9) |
-| NLF(1)-0416, Somers, NASA TP-1861: ten angles from -4 to 13 degrees, Re 4 million, `ncrit` 5 | 38 % | 2.8 % |
+| NACA 0012, Ladson, NASA TM 4074: 0, 10 and 15 degrees, Re 2 to 9 million, `ncrit` 5 | 21 % | 9.2 % (14.6 % at 9) |
+| NLF(1)-0416, Somers, NASA TP-1861: ten angles from -4 to 13 degrees, Re 4 million, `ncrit` 5 | 38 % | 3.0 % |
 
 Limits of the predicted transition:
 
-- Lift reads 0.02 to 0.04 too high on the NLF(1)-0416, and up to 0.07 too high on
+- Lift reads 0.02 to 0.04 too high on the NLF(1)-0416, and up to 0.08 too high on
   the NACA 0012 near stall, where a turbulent layer is closer in lift (0.04).
-- In the NPL tunnel (NACA 0012) the computed drag is 10 to 18 % below the measured
+- In the NPL tunnel (NACA 0012) the computed drag is 11 to 20 % below the measured
   one at the same lift. The two tunnels differ from each other as well.
-- Where the layer is about to separate at the nose, two pairs of points can both
-  agree with the flow. The drag of the two differed by 1 % at Re 1 million and by
-  6 % at Re 300,000.
+- Where the layer is about to separate at the nose, the transition point can move a
+  long way within a small change of angle. On the NACA 0006 at Re 1 million it
+  jumps from 0.10 to 0.03 of the chord near 2.78 degrees, and the drag by 1.3 %. On
+  the NACA 0009 at Re 300,000 it moves from 0.21 to 0.08 between 4.20 and 4.32
+  degrees, and the drag rises by 16 %; a run in between may not settle.
 - Below a Reynolds number of about 500,000 the laminar flow leaves the wall in
   long bubbles, and the run may not settle; the result then says so. Between
   500,000 and one million it can take several times longer.
