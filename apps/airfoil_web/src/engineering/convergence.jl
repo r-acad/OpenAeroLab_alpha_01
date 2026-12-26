@@ -107,22 +107,26 @@ function angle_point(f,p,angle,change,start,fixed)
             tries[end]=merge(last(tries),(;error=error_text(e)))
             continue
         end
-        reason=plateaued(last(tries)) ? "Native plateau" : decision(v,p)
-        return (;change,solved=true,v.alpha,v.cl,v.cd,v.cp,v.side,v.x,margin=p.shallow+v.cp,reason,tries)
+        refused=plateaued(last(tries))
+        return (;change,solved=true,v.alpha,v.cl,v.cd,v.cp,v.side,v.x,margin=refused ? nothing : p.shallow+v.cp,
+            reason=refused ? "Native plateau" : decision(v,p),tries)
     end
     (;change,solved=false,margin=nothing,reason="No solution",tries)
 end
 # The change of angle that a hydrofoil must stand (waves, steering), at the same speed: from the required angle out to
 # p.change on one side, in steps of at most half a degree, so that a limit passed on the way is not missed. Past the
-# maximum lift the suction peak collapses and the pressure alone looks safe: the lift must follow the angle.
+# maximum lift the suction peak collapses and the pressure alone looks safe: the lift must follow the angle, with a
+# fifth of the slope of a thin section at least (the least slope that JXfoil's search for the angle accepts).
 const ANGLE_STEP=.5
-function angle_side(f,p,r,start,fixed,side)
+const LEAST_SLOPE=.2*2pi*deg2rad(1.)
+function angle_side(f,p,r,start,fixed,side,tick)
     n=ceil(Int,p.change/ANGLE_STEP-1e-9)
     points=NamedTuple[]
     lift=r.cl
     for i in 1:n
+        tick()
         e=angle_point(f,p,r.alpha,side*p.change*i/n,start,fixed)
-        if e.solved && side*(e.cl-lift)<=0
+        if !isnothing(e.margin) && side*(e.cl-lift)<LEAST_SLOPE*p.change/n
             e=merge(e,(;margin=nothing,reason="Stalled"))
         end
         push!(points,e)
@@ -145,7 +149,7 @@ function angle_room(margin,points,band)
     (;angle=at,least=true)
 end
 error_text(e)=e isa ArgumentError ? e.msg : "Calculation failed ($(nameof(typeof(e))))"
-function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing)
+function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing,tick=()->nothing)
     attempts=NamedTuple[]
     failed(reason)=(;p...,ok=false,quality="Invalid",reason,attempts,eligible=false)
     check(mode in ("Explore","Design","Verify"),"Invalid analysis mode")
@@ -193,10 +197,12 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing)
     worstcd=maximum(v.cd for v in accepted)
     minimumcp=minimum(v.cp for v in accepted)
     margin=p.water ? p.shallow+minimumcp : nothing
-    sides=p.water && get(p,:change,0.)>0 ? [angle_side(f,p,r,start,fixed,s) for s in (-1,1)] : Vector{NamedTuple}[]
+    sides=p.water && get(p,:change,0.)>0 ? [angle_side(f,p,r,start,fixed,s,tick) for s in (-1,1)] : Vector{NamedTuple}[]
     room=isempty(sides) ? nothing : [angle_room(margin,s,p.band) for s in sides]
     angles=isempty(sides) ? NamedTuple[] : [reverse(sides[1]);sides[2]]
-    faults=[first(e for e in s if e.reason!="Clear") for s in sides if any(e->e.reason!="Clear",s)]
+    # On each side the first angle below the limit is named, else the first one that is not clear.
+    fault(s)=(i=findfirst(e->e.reason=="Below band",s); isnothing(i) && (i=findfirst(e->e.reason!="Clear",s)); i)
+    faults=[s[fault(s)] for s in sides if !isnothing(fault(s))]
     if reason=="Clear" && !isempty(faults)
         reason=join((e.reason*" at "*signed(e.change) for e in faults),", ")
     end

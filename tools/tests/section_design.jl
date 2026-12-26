@@ -67,8 +67,16 @@ end
     @test stalled.room==[(angle=1.,least=true),(angle=.5,least=true)]
     post=run(held(a->-.2;lift=a->2water.target-line(a)))      # the required point itself is past the maximum lift
     @test post.reason=="Stalled at -0.5°, Stalled at +0.5°"
+    creep=run(held(a->a>1 ? -.1 : -.2;lift=a->a>1 ? water.target+.005 : line(a)))     # the lift hardly rises any more
+    @test creep.reason=="Stalled at +0.5°" && isnothing(creep.margin)
+    @test run(held(a->-.2;lift=a->water.target+.012*(a-1)/.5)).eligible                 # a fifth of the thin-section slope is 0.011 for 0.5 degree
+    hump=run(held(a->-.2;lift=a->a>1.6 ? line(1.4) : line(a));change=1.)               # still above the required lift, but falling
+    @test hump.reason=="Stalled at +1.0°"
     flat=run(held(a->-.2;plateau=a->a>1))
     @test !flat.eligible && flat.reason=="Native plateau at +0.5°" && flat.quality=="Uncertain"
+    @test isnothing(flat.margin) && flat.room[2]==(angle=0.,least=true)
+    worst=run(held(a->a>1.6 ? limit-.3 : a>1 ? limit : -.2);change=1.)
+    @test worst.reason=="Below band at +1.0°" && worst.margin≈-.3 && worst.quality=="Indicative"
     again=run(held(a->-.2;fail=a->a>1))                      # the second try, from the required point, succeeds
     @test again.eligible && [t.start for t in again.angles[2].tries]==["Own","Required point"]
     @test !again.angles[2].tries[1].converged && again.angles[2].tries[2].converged && length(again.angles[1].tries)==1
@@ -82,6 +90,10 @@ end
     S.analyse(nothing,merge(water,(;change=.5)),"Verify";initial=.5,solver=(f,p,a)->merge(trial(),(;tag=a)),
         fixed=(f,p,a,start)->(push!(from,start); trial(ok=false)))
     @test isnothing(from[1]) && from[2].tag==.5 && isnothing(from[3]) && from[4].tag==.5
+    # Stop is looked at before every angle.
+    n=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
+    @test_throws ArgumentError S.analyse(nothing,merge(water,(;change=5.)),"Explore";initial=.5,solver=(f,p,a)->trial(),fixed=held(a->-.2),tick=stop)
+    @test n[]==4
     @test isempty(screen(a->trial()).angles) && screen(a->trial()).margin≈water.shallow-.2
     air=merge(water,(;water=false,change=.5))
     @test isempty(S.analyse(nothing,air,"Explore";initial=.5,solver=(f,p,a)->trial()).angles)
@@ -96,7 +108,7 @@ end
     @test r.angles[2].cl==up.cl && r.angles[2].cd==up.cd && r.angles[1].cl<r.cl<r.angles[2].cl
     @test up.cd!=free.cd
     held=S.at_angle(f,p,r.alpha+.5,up)                                 # continuation from a solution is used
-    @test held.provenance.converged && isapprox(held.cl,up.cl;rtol=1e-4) && held.provenance.iterations<=up.provenance.iterations
+    @test held.provenance.converged && isapprox(held.cl,up.cl;rtol=1e-4) && held.provenance.iterations<up.provenance.iterations
 end
 @testset "Final 40 diagnostics" begin
     rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]
@@ -113,7 +125,7 @@ end
 
 @testset "Public design choices and strict eligibility" begin
     x=S.PRESET
-    dummy(f,p,m)=(;ok=true,eligible=true,drag=p.v,reason="Clear",quality="Indicative",margin=.02)
+    dummy(f,p,m;tick)=(;ok=true,eligible=true,drag=p.v,reason="Clear",quality="Indicative",margin=.02)
     @test S.inputs(JSON3.read(JSON3.write(x)))==x
     @test_throws ArgumentError S.inputs(merge(x,(;section="unknown")))
     @test_throws ArgumentError S.inputs(merge(x,(;depth=.2,heave=.4)))
@@ -130,9 +142,11 @@ end
     study=S.design(merge(x,(;sizechange=4.,camber=10.,flaprange=2.,manufacture=1.));solve=dummy)
     @test length(study.candidates)==27 && all(c->length(c.rows)==9,study.candidates)
     @test study.candidates[1].thick==100 && study.candidates[1].flap==0
-    open_end(f,p,m)=merge(dummy(f,p,m),(;eligible=false,margin=nothing,reason="No solution at +0.5°"))
+    open_end(f,p,m;tick)=merge(dummy(f,p,m;tick),(;eligible=false,margin=nothing,reason="No solution at +0.5°"))
     @test isnothing(only(S.design(x;solve=open_end).candidates).clearance)
-    lost(f,p,m)=p.kn==36. ? (;ok=false,eligible=false,reason="Missing",quality="Invalid") : dummy(f,p,m)
+    partly(low)=(f,p,m;tick)->p.kn==34. ? open_end(f,p,m;tick) : merge(dummy(f,p,m;tick),(;margin=p.kn==38. ? low : .02))
+    @test only(S.design(x;solve=partly(-.1)).candidates).clearance==-.1 && isnothing(only(S.design(x;solve=partly(.015)).candidates).clearance)
+    lost(f,p,m;tick)=p.kn==36. ? (;ok=false,eligible=false,reason="Missing",quality="Invalid") : dummy(f,p,m;tick)
     @test only(S.design(x;solve=lost).candidates).group=="Excluded"
     @test [r.group for r in S.rank([(;worst=w,eligible=w>=1.) for w in (.8,1.,1.02,1.021)])]==
         ["Excluded","Shortlist","Shortlist","Eligible"]

@@ -125,7 +125,7 @@ function candidate(f,x,v,tick,solve)
             for p in conditions(x)
                 tick()
                 # Specialize the expensive solver once, independently of form and callback types.
-                r=Base.invokelatest(solve,s.foil,p,x.mode)
+                r=Base.invokelatest(solve,s.foil,p,x.mode;tick)
                 push!(rows,merge(r,(;err=g.err,id=g.id)))
             end
         end
@@ -136,7 +136,9 @@ function candidate(f,x,v,tick,solve)
     reasons=unique(vcat(blocked,[r.reason for r in rows if !r.eligible]))
     reason=isempty(reasons) ? "Clears samples" : join(reasons,", ")
     worst=complete ? maximum(r.drag for r in rows) : nothing
-    clearance=complete && x.kind=="Water" && all(r->!isnothing(r.margin),rows) ? minimum(r.margin for r in rows) : nothing
+    # A point without a margin leaves the lowest one unknown, unless a known margin already fails.
+    known=x.kind=="Water" ? [r.margin for r in rows if r.ok && !isnothing(r.margin)] : Float64[]
+    clearance=isempty(known) || (length(known)<length(rows) || !complete) && minimum(known)>x.band ? nothing : minimum(known)
     (;v...,shapes,profile,rows,complete,eligible,quality,reason,worst,clearance,smooth=original(x,v))
 end
 function rank(candidates)

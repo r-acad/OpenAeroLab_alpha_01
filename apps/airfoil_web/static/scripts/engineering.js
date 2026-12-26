@@ -250,7 +250,7 @@ function room(r){
 }
 function angleTable(r){
  if(!r.angles?.length)return "";
- return `<h3>When the angle changes</h3><p>Same speed and depth. The lift follows the angle.</p>${table(["Change","Angle","CL","Minimum Cp","Location","Margin","Check"],r.angles.map(e=>tr(
+ return `<h3>When the angle changes</h3><p>Same speed and depth. The lift changes with the angle.</p>${table(["Change","Angle","CL","Minimum Cp","Location","Margin","Check"],r.angles.map(e=>tr(
   e.solved?[signed(e.change),fmt(e.alpha,2)+"°",fmt(e.cl,4),fmt(e.cp,4),esc(e.side)+" "+pct(e.x),fmt(e.margin,4),tag(e.reason,e.reason==="Clear"?"ok":"hold")+(e.tries.length>1?" second start":"")]
       :[signed(e.change),"—","—","—","—","—",tag(e.reason,"hold")])))}`;
 }
@@ -294,10 +294,10 @@ $("result").onclick=async e=>{
 };
 $("print").onclick=()=>window.print();
 $("save").onclick=()=>save("airfoil-study.json",JSON.stringify(study));
-// Lowest margin on one side of the required angle; empty when an angle has none.
+// Lowest margin on one side of the required angle; empty when an angle has none and no known margin fails.
 function sideMargin(r,side){
- const m=(r.angles||[]).filter(e=>e.change*side>0).map(e=>e.margin);
- return m.length&&m.every(Number.isFinite)?Math.min(...m):"";
+ const m=(r.angles||[]).filter(e=>e.change*side>0).map(e=>e.margin),known=m.filter(Number.isFinite),low=Math.min(...known);
+ return known.length&&(known.length===m.length||low<=study.settings.band)?low:"";
 }
 $("csv").onclick=()=>{
  const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","xtr_top","xtr_bottom","attempts","recovered","geometry"]];

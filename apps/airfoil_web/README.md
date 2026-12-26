@@ -29,12 +29,13 @@ In water, **Angle ±** is the change of angle that the section must stand, from
 waves or steering. It starts at 0.5°. The search finds the angle that gives the
 lift, then solves out to that much below and above it, in steps of at most
 0.5°, at the same speed and depth. The margin is the lowest of them all, and a
-shape fails if any of them fails, has no solution, or stalls (the lift no
-longer follows the angle). **Room** gives how far the angle can move each way
+shape fails if any of them fails, has no solution, or stalls (the lift hardly
+follows the angle any more). **Room** gives how far the angle can move each way
 before the margin falls to **Cp allowance**, on straight lines between the
-angles solved. The sign ≥ means that no limit was met that far. Drag stays the
-drag at the required lift. Zero turns this check off. A water study saved
-before this input existed opens with zero.
+angles solved. The sign ≥ means that no limit was met that far; in the CSV file
+the limit is then empty, and **reason** says whether a stall ended the range.
+Drag stays the drag at the required lift. Zero turns this check off. A water
+study saved before this input existed opens with zero.
 
 The shortlist groups eligible designs within 2% of the lowest worst drag per
 metre. Treat them as tied at screening precision. JXfoil uses incompressible
