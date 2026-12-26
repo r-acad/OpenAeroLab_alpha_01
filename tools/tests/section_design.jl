@@ -146,27 +146,31 @@ end
     @test deep(a->a>1 ? limit-.05 : -.2).reason=="Below band with finer panels" && deep(a->a>1 ? limit-.05 : -.2).panelmargin≈-.05
     @test deep(a->a>1 ? -.2 : limit-.05).reason=="Below band with finer panels"
     @test deep(a->a>1 ? limit+.005 : -.2).reason=="Sensitive with finer panels"
-# Both sides are looked at: the pressure is lowest at +0.5 degrees, but fails with finer panels at -0.5.
-asked2=Float64[]
-two(low;cl=a->water.target+.1*(a-1),bad=a->false)=S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
-    fixed=(f,p,a,s)->merge(trial(cp=a>1 ? -.25 : -.24,cl=water.target+.1*(a-1)),(;alpha_deg=a)),
-    panels=(f,p,a)->(push!(asked2,a);merge(trial(ok=!bad(a),cp=low(a),cl=cl(a)),(;alpha_deg=a))))
-@test two(a->-.2).eligible && sort(asked2)==[.5,1.,1.5]
-@test two(a->a<1 ? limit-.05 : -.2).reason=="Below band with finer panels"
-@test two(a->-.2;cl=a->(water.target+.1*(a-1))*(a>1 ? .8 : 1.)).reason=="Lift depends on the panels"            # the lift at the other angles counts too
-hidden=two(a->a==1 ? limit-.1 : -.2;bad=a->a>1)                                       # a known failure is not hidden by a missing solution
-@test hidden.reason=="Below band with finer panels" && hidden.panelmargin≈-.1
-@test two(a->-.2;bad=a->a>1).reason=="No solution with finer panels" && isnothing(two(a->-.2;bad=a->a>1).panelmargin)
-# A failure that the finer panels confirm is well established; one they contradict is not.
+    # Both sides are looked at: the pressure is lowest at +0.5 degrees, but fails with finer panels at -0.5.
+    asked2=Float64[]
+    two(low;cl=a->water.target+.1*(a-1),bad=a->false)=S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
+        fixed=(f,p,a,s)->merge(trial(cp=a>1 ? -.25 : -.24,cl=water.target+.1*(a-1)),(;alpha_deg=a)),
+        panels=(f,p,a)->(push!(asked2,a);merge(trial(ok=!bad(a),cp=low(a),cl=cl(a)),(;alpha_deg=a))))
+    @test two(a->-.2).eligible && sort(asked2)==[.5,1.,1.5]
+    @test two(a->a<1 ? limit-.05 : -.2).reason=="Below band with finer panels"
+    @test two(a->-.2;cl=a->(water.target+.1*(a-1))*(a>1 ? .8 : 1.)).reason=="Lift depends on the panels"            # the lift at the other angles counts too
+    @test two(a->-.2;cl=a->(water.target+.1*(a-1))*(a>1 ? .8 : 1.)).panel≈-.2
+    hidden=two(a->a==1 ? limit-.1 : -.2;bad=a->a>1)                                       # a known failure is not hidden by a missing solution
+    @test hidden.reason=="Below band with finer panels" && hidden.panelmargin≈-.1
+    @test two(a->-.2;bad=a->a>1).reason=="No solution with finer panels" && isnothing(two(a->-.2;bad=a->a>1).panelmargin)
+    # A failure that the finer panels confirm is well established; one they contradict is not.
     both(coarse,finer)=screen(a->trial(cp=limit+coarse);panels=(f,p,a)->merge(trial(cp=limit+finer),(;alpha_deg=a)))
-@test both(-.05,-.06).reason=="Below band" && both(-.05,-.06).quality=="Indicative"
-@test both(-.05,.05).reason=="Below band" && both(-.05,.05).quality=="Uncertain"
-n=Ref(0); solves=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
+    @test both(-.05,-.06).reason=="Below band" && both(-.05,-.06).quality=="Indicative"
+    @test both(-.05,.05).reason=="Below band" && both(-.05,.05).quality=="Uncertain"
+    n=Ref(0); solves=Ref(0); stop()=(n[]+=1)==4 && throw(ArgumentError("Search stopped."))
     @test_throws ArgumentError S.analyse(nothing,merge(water,(;change=.5)),"Explore";initial=.5,solver=(f,p,a)->trial(),
         fixed=(f,p,a,s)->merge(trial(cl=water.target+.1*(a-1)),(;alpha_deg=a)),panels=(f,p,a)->(solves[]+=1;same(f,p,a)),tick=stop)
     @test solves[]==0                                                                    # Stop is looked at before them too
     free=S.analyse(nothing,merge(water,(;water=false)),"Explore";initial=.5,solver=(f,p,a)->trial(),panels=same)
     @test isnothing(free.panelmargin) && free.panel==0
+    late=S.analyse(nothing,merge(water,(;water=false,minx=.45)),"Explore";initial=.5,solver=(f,p,a)->merge(trial(),(;top_xtr=.5,bot_xtr=.5)),
+        panels=(f,p,a)->merge(trial(),(;alpha_deg=a,top_xtr=.44,bot_xtr=.44)))                # in air only the lift is compared
+    @test late.eligible && late.quality=="Indicative"
     f=S.source(merge(S.PRESET,(;naca="2412"))).f                                         # an ordinary section, real solver
     @test abs(S.analyse(f,water,"Explore").panel)<.003
     count_nodes(r)=length(r.upper.xc)+length(r.lower.xc)

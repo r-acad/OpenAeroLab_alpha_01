@@ -239,8 +239,8 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,panels=finer,initial=noth
     end
     fine=Any[(tick();panel_check(f,p,v.alpha,panels)) for v in checked]
     moved=[(w.cl-v.cl)/max(abs(v.cl),.1) for (v,w) in zip(checked,fine) if !isnothing(w)]
-    panel=isnothing(fine[1]) ? nothing : moved[1]
     lost=any(isnothing,fine)
+    panel=lost ? nothing : argmax(abs,moved)
     loose=any(m->abs(m)>PANEL_LIMIT,moved)
     panelmargin=nothing
     if p.water && !all(isnothing,fine)
@@ -254,7 +254,7 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,panels=finer,initial=noth
         reason=doubt
     end
     eligible=reason=="Clear"
-    differs=any(!isnothing(w) && decision(v,p)!=decision(w,p) for (v,w) in zip(checked,fine))
+    differs=p.water && any(!isnothing(w) && decision(v,p)!=decision(w,p) for (v,w) in zip(checked,fine))
     unsure=lost || loose || differs || any(e->e.reason!="Below band",faults)
     # An angle without a margin leaves the lowest one unknown, unless a known margin already fails.
     lowest=isempty(angles) ? margin : minimum(e.margin for e in angles if !isnothing(e.margin);init=margin)
