@@ -112,9 +112,6 @@ end
 "The /api/health description of the Gurney flap option."
 gurney_capabilities() = Dict{String,Any}("available"=>true, "version"=>AirfoilGurney.GURNEY_VERSION, "model"=>"baffle",
     "modes"=>collect(AirfoilGurney.GURNEY_MODES), "height_range"=>collect(AirfoilGurney.GURNEY_HEIGHT_RANGE),
-    "refine"=>Dict{String,Any}("request_key"=>"gurney_refine", "levels"=>collect(AirfoilGurney.GURNEY_REFINE_LEVELS), "default_api"=>"off",
-        "knobs"=>Dict{String,Any}(k=>v for (k, v) in AirfoilGurney.GURNEY_REFINE_KNOBS), "api_revision"=>17,
-        "model"=>"rows added around the plate tip and wake, with density transferred from the plate root into the flap-height recirculation region; the finite-TE H block is coarsened across its gap while its interfaces and edge cells stay fixed (PBCav PB_BAFFLE_REFINE): tip cells are about 1/q of the section's own; admitted by convexity, corner and face angles, cell-ratio and aspect-ratio checks, else the section's own mesh with the reason in the baffle record"),
     "geometry"=>"a zero-thickness plate perpendicular to the chord at the trailing edge, exact sharp root and tip corners; symmetric = h/2 above and h/2 below; modelled as a baffle (an interior wall) on the section's own C+H mesh",
     "gate"=>"the solver refuses a plate outside the mesh's admitted range of h (on the demo mesh of NACA 0012: 5.75e-4 to 0.0726 c one side, 1.15e-3 to 0.145 c symmetric); the range for the current mesh is returned by Create mesh",
     "backends"=>Dict("xfoil"=>GURNEY_PANEL_LABEL, "jxfoil"=>GURNEY_PANEL_LABEL,

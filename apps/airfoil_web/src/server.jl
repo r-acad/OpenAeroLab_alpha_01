@@ -151,12 +151,12 @@ function _num(x, label; positive=false, nonnegative=false)
     nonnegative && y < 0 && throw(ArgumentError("$label must be nonnegative"))
     y
 end
-# Options withdrawn on 14 Nov 2026 (with every cfd_implicit_* key), each with the one value that means what the app now
+# Options withdrawn on 14 Nov 2026 (with every cfd_implicit_* key) and later, each with the one value that means what the app now
 # always does. A request or saved study that names that value loads and the key is dropped; any other value is refused,
 # so that nothing runs as something else than it says.
 const REMOVED_FLOW_KEYS = Dict{String,Any}("cfd_te_topology"=>"auto", "cfd_mesh"=>"aplus_nested_refined",
     "lowspeed_topology"=>"auto", "cfd_irsj"=>false, "cfd_sfd_enabled"=>false, "lbm_wall_model"=>false, "lowspeed_turb_mut_base"=>"committed",
-    "rans_acceleration"=>false, "cfd_n_base"=>nothing)
+    "rans_acceleration"=>false, "cfd_n_base"=>nothing, "gurney_refine"=>"off")
 function _drop_removed_options!(flow::AbstractDict; refused::Function=(key,value)->throw(ArgumentError(
         "$key = $value is no longer an option of Airfoil Lab. Set the case up again from the page.")))
     for key in sort!(collect(keys(flow)))

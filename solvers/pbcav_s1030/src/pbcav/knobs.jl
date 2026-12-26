@@ -35,6 +35,8 @@ function _parse_wake_near(s::AbstractString)
 end
 _parse_float(lo, hi; name) = s -> (x = parse(Float64, s); isfinite(x) && lo <= x <= hi ||
                                     throw(ArgumentError("$name must lie in [$lo, $hi] (got \"$s\")")); x)
+"PB_MESH_LE_DS: an interval, or nose:<share> of the nose radius (kept as the negative share)."
+_parse_le_ds(s) = startswith(s, "nose:") ? -_parse_float(0.01, 0.5; name="PB_MESH_LE_DS=nose:<share>")(s[6:end]) : _parse_float(0.0, 0.0999; name="PB_MESH_LE_DS")(s)
 "SIMPLEC's factor: a number, or `mesh` (0: simplec_factor)."
 _parse_factor(s) = s == "mesh" ? 0.0 : _parse_float(0.05, 1.0; name="PB_CPL_AU")(s)
 "The laminar nose: upper,lower in chords."
@@ -197,8 +199,8 @@ const PB_KNOBS = [
            "the section file, absolute or relative to the repository root (version 1's TOPO_FOIL)"),
     PBKnob("PB_MESH", "256,108,5e-5,1.20,80,136", _parse_mesh,
            "n_foil,n_normal,dn1,growth,smooth,n_wake (version 1's TOPO_MESH, all six fields required)"),
-    PBKnob("PB_MESH_LE_DS", "3e-4", _parse_float(0.0, 0.0999; name="PB_MESH_LE_DS"),
-           "leading-edge surface interval, chord units; 0 the default distribution (TOPO_MESH_LE_DS)"),
+    PBKnob("PB_MESH_LE_DS", "3e-4", _parse_le_ds,
+           "leading-edge surface interval, chord units; 0 the default distribution (TOPO_MESH_LE_DS); nose:<share> that share of the nose radius (nose_interval)"),
     PBKnob("PB_MESH_TE_BASE", "8", _parse_int(0, 10_000; name="PB_MESH_TE_BASE"),
            "cells per half of the trailing-edge base; 0 a sharp edge (TOPO_MESH_TE_BASE)"),
     PBKnob("PB_MESH_TE_DS", "5.62e-4", _parse_float(0.0, 0.0999; name="PB_MESH_TE_DS"),
@@ -209,6 +211,8 @@ const PB_KNOBS = [
            "trailing-edge topology of a blunt base (TOPO_MESH_TE_TOPOLOGY)"),
     PBKnob("PB_MESH_LEVEL", "0", _parse_int(0, 4; name="PB_MESH_LEVEL"),
            "bilinear subdivisions of the generated mesh (the nested levels of plan 10.1)"),
+    PBKnob("PB_MESH_REFINE", "midpoint", _parse_choice(("midpoint", "curve"); name="PB_MESH_REFINE"),
+           "how those levels are made: midpoint, straight between the nodes; curve, smooth, the wall on the section's curve (mesh_refine_curve.jl)"),
     PBKnob("PB_CHANNEL_H", "5.0", _parse_float(1e-3, 1e3; name="PB_CHANNEL_H"),
            "channel height, chords (TOPO_CHANNEL_H; version 2 builds channel meshes only)"),
     PBKnob("PB_CHANNEL_XMIN", "-5.0", _parse_float(-1e3, 0.0; name="PB_CHANNEL_XMIN"),
@@ -680,15 +684,18 @@ function mesh_call(vals::AbstractDict, src=nothing)
     te = nb == 0 && length(te) == 1 ? nothing : te
     H, xin, xout, al = fa ? (vals["PB_FARFIELD_H"], vals["PB_FARFIELD_XMIN"], vals["PB_FARFIELD_XMAX"], vals["PB_FARFIELD_ANGLE"]) :
                             (vals["PB_CHANNEL_H"], vals["PB_CHANNEL_XMIN"], vals["PB_CHANNEL_XMAX"], vals["PB_ALPHA"])
-    CMeshCall(; foil=vals["PB_FOIL"], n_foil=m.n_foil, n_normal=m.n_normal, dn1=m.dn1, growth=m.growth, smooth=m.smooth,
-              n_wake=m.n_wake, le_ds=vals["PB_MESH_LE_DS"], te=te, H=H, xin=xin, xout=xout, alpha=al)
+    call(ds) = CMeshCall(; foil=vals["PB_FOIL"], n_foil=m.n_foil, n_normal=m.n_normal, dn1=m.dn1, growth=m.growth, smooth=m.smooth,
+                         n_wake=m.n_wake, le_ds=ds, te=te, H=H, xin=xin, xout=xout, alpha=al)
+    ds = vals["PB_MESH_LE_DS"]
+    ds < 0 ? call(nose_interval(section_curve(foil_path(call(0.0))), -ds)) : call(ds)
 end
 
 """The knobs the receipt line (PB KNOBS) prints ONLY WHEN THEIR VALUE IS NOT THE DEFAULT, so the receipt of every run that
 leaves them at the default is, byte for byte, the receipt from before they existed: PB_TURB_MUT_BASE (27 Oct 2026, records
 air/mutbase/; the A2 campaign's receipts are compared as written), and PB_BAFFLE and PB_START_RAMP (27 Oct 2026, the baffle
 review's F4; records air/baffle/). (The merge of pbcav-baffle into pbcav, 27 Oct 2026: the union of both branches' lists.)"""
-const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE", "PB_MARCH", "PB_SST_LAMINAR", "PB_SST_NCRIT")
+const RECEIPT_QUIET_AT_DEFAULT = ("PB_TURB_MUT_BASE", "PB_BAFFLE", "PB_START_RAMP", "PB_BAFFLE_REFINE", "PB_MARCH", "PB_SST_LAMINAR", "PB_SST_NCRIT",
+    "PB_MESH_REFINE")
 
 """The knob receipt line: every registered knob, its value as read, and whether it came from the environment; a knob that
 PB_SPEED=auto set (source :auto, `apply_speed_auto!`) is printed with the value it set and "(auto)" (the W7 review's

@@ -91,7 +91,7 @@ println(PBCav.mesh_receipt_line(GENMESH, PBCav.foil_path(CALL)))
 const BLOCKSG = PBCav.cblocks(GENMESH; label="pbcav")
 const BLOCKSR = REMAP === nothing ? BLOCKSG :
     let r = PBCav.remap_columns(BLOCKSG, REMAP); println(PBCav.remap_receipt_line(r)); r.blocks; end
-const BLOCKS0 = PBCav.subdivide(BLOCKSR, KNOBS["PB_MESH_LEVEL"])
+const BLOCKS0 = isdefined(PBCav, :refine_blocks) ? PBCav.refine_blocks(BLOCKSR, KNOBS, CALL) : PBCav.subdivide(BLOCKSR, KNOBS["PB_MESH_LEVEL"])
 const BLOCKS = PBCav.freeair_blocks(BLOCKS0)
 const MESHC = PBCav.build_faces(BLOCKS; backend=CPU())     # the CPU's faces; moved to the backend before the march
 println(PBCav.face_census_line(MESHC))

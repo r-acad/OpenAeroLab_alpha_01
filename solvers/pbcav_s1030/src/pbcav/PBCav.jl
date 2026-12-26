@@ -122,6 +122,7 @@ _nyi(name::Symbol, stage::AbstractString="stage P0b, second half") = throw(PBNot
 include("knobs.jl")
 include("mesh_faces.jl")
 include("mesh_remap.jl")
+include("mesh_refine_curve.jl")
 include("state.jl")
 include("phase_laws.jl")
 include("source.jl")

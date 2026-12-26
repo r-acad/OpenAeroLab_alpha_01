@@ -109,8 +109,7 @@ end
     @test !occursin(r"(?i)a-plus|aplus",html)
     @test options("lowspeed-march")==["steady","time"]
     @test options("lowspeed-transition")==["predicted","turbulent"]
-    @test isempty(intersect(ids,["lowspeed-start","lowspeed-mut-base","rans-acceleration","rans-acceleration-line","rans-acceleration-note"]))
-    @test options("gurney-refine")==["auto","standard","fine"]
+    @test isempty(intersect(ids,["lowspeed-start","lowspeed-mut-base","rans-acceleration","rans-acceleration-line","rans-acceleration-note","gurney-refine"]))
     @test !occursin(r"(?i)>[^<>]*legacy[^<>]*<",html)
     @test !occursin("campaign",html)
     # The server serves exactly the page files that exist, each under its own path only.

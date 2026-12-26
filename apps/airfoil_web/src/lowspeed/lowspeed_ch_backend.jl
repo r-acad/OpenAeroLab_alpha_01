@@ -88,21 +88,16 @@ function lowspeed_ch_configuration(flow::AbstractDict)
     march == "steady" && (cfgd["march"] = march)
     lowspeed_transition!(cfgd, flow)
     g === nothing || (cfgd["baffle"] = Dict{String,Any}("side"=>g.mode, "h"=>g.height))
-    # 30 Oct 2026: the refinement of the plate's free edge and its shear layer (PBCav's PB_BAFFLE_REFINE); named in the
-    # configuration only when asked for, so that every request without it is configured exactly as before
-    g === nothing || (lv = gurney_refine_level(flow); lv == "off" || (cfgd["baffle"]["refine"] = lv))
     cfgd
 end
 
 """The C+H snapshot's commit, after the same checks as the sharp snapshot (HEAD at the pin, every solver file unmodified).
 With `baffle=true` (a Gurney flap) the snapshot must also have the interior-wall support (src/pbcav/baffle.jl): the previous
 version of a test's own (AIRFOIL_LOWSPEED_CH_SNAPSHOT) may be unable to run the flap and says so rather than failing in its worker."""
-function _lowspeed_ch_snapshot_check(; baffle::Bool=false, refine::Bool=false)
+function _lowspeed_ch_snapshot_check(; baffle::Bool=false)
     snap, head = _lowspeed_snapshot_verify(lowspeed_ch_snapshot(), haskey(ENV, "AIRFOIL_LOWSPEED_CH_SNAPSHOT"), "low-speed C+H solver")
     baffle && !isfile(joinpath(snap, "src", "pbcav", "baffle.jl")) && throw(ArgumentError(
         "The Gurney flap is a baffle (an interior wall of PBCav's C+H mesh), and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) has no interior-wall support (src/pbcav/baffle.jl). Use the pinned snapshot $(lowspeed_pin().snapshot) (commit $(lowspeed_pin().commit))."))
-    refine && !occursin("PB_BAFFLE_REFINE", read(joinpath(snap, "src", "pbcav", "knobs.jl"), String)) && throw(ArgumentError(
-        "The Gurney flap's mesh refinement (gurney_refine standard or fine) is PBCav's PB_BAFFLE_REFINE, and the low-speed solver snapshot $snap (commit $(head[1:min(8, end)])) does not have it. Use the pinned snapshot $(lowspeed_pin().snapshot) (commit $(lowspeed_pin().commit)), or send gurney_refine off."))
     snap, head
 end
 
@@ -138,9 +133,15 @@ function _lowspeed_ch_geometry(case, path::AbstractString, dir::AbstractString, 
     f, geometry, gap
 end
 
+"""The surface interval at the nose for Standard and Fine, as a share of the section's nose radius (the solver measures it on its own curve, between
+0.0002 and 0.002 chord). With the smooth refinement (PB_MESH_REFINE=curve) the surface of a NACA four-digit section of usual thickness then turns by
+less than 4.8 degrees at a point on Standard and less than 2.4 on Fine. Thin ones turn more (NACA 0003: 6.3 and 3.2), and so can a coordinate file
+with few points or a corner at the nose."""
+const LOWSPEED_CH_NOSE = "nose:0.08"
+
 """Resolve C+H knobs from the native trailing-edge gap. Standard/Fine use the audited common clean/flap profile;
 Demo retains its logarithmic base grading. Both enforce the original base-spacing gates. Clean and flap cases share
-the same ramp, committed viscosity and nonlinear SST damping; a flap adds only its baffle/refinement geometry controls."""
+the same ramp, committed viscosity and nonlinear SST damping; a flap adds only its baffle."""
 function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
     q = LOWSPEED_CH_BASE_RATIO; dn1 = ls["dn1"]
     qualified=ls["resolution"] in ("standard","fine")
@@ -163,7 +164,8 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
         "PB_CPU_LAUNCH"=>"balanced", "PB_TURB_STEP_RELAX"=>"0.5")
     if qualified
         merge!(kn,Dict("PB_MESH_REMAP_KEEP"=>"2,24","PB_MESH_REMAP_LAW"=>"128,1.10,5",
-            "PB_MESH_REMAP_WAKE"=>"300,500","PB_MESH_LEVEL"=>ls["resolution"]=="fine" ? "2" : "1"))
+            "PB_MESH_REMAP_WAKE"=>"300,500","PB_MESH_LEVEL"=>ls["resolution"]=="fine" ? "2" : "1","PB_MESH_REFINE"=>"curve",
+            "PB_MESH_LE_DS"=>LOWSPEED_CH_NOSE))
     end
     # the steady mode (the default) with its lifting start; or the time march with its ramp start (projection when asked)
     get(ls, "march", "time") == "steady" && merge!(kn, Dict{String,String}(LOWSPEED_STEADY_KNOBS), Dict{String,String}("PB_START"=>"kutta"))
@@ -172,7 +174,6 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
     # the Gurney flap: a baffle on the native mesh (snap=exact, straighten=0.5 deg, shear=0.1: the solver's defaults, which give
     # the user's plate exactly: perpendicular to the chord, tip at h)
     haskey(ls, "baffle") && (kn["PB_BAFFLE"] = "gurney:side=" * String(ls["baffle"]["side"]) * ",h=" * string(Float64(ls["baffle"]["h"])))
-    haskey(ls, "baffle") && haskey(ls["baffle"], "refine") && (kn["PB_BAFFLE_REFINE"] = GURNEY_REFINE_KNOBS[String(ls["baffle"]["refine"])])
     get(ls, "gpu", false) && merge!(kn, Dict{String,String}(LOWSPEED_GPU_KNOBS))   # the GPU (opt-in; lowspeed_backend.jl)
     merge!(kn,get(ls,"iteration_controls",Dict{String,String}()))
     kn
@@ -231,8 +232,6 @@ function _lowspeed_ch_mesh_metadata(geometry, head, ls, knobs, meta, app_audit)
     if baffle !== nothing
         md["gurney_baffle"] = baffle
         md["mesh_family"] *= " + Gurney baffle (an interior wall on the C block's grid line from the trailing-edge corner)"
-        rf = get(baffle, "refine", nothing)
-        rf !== nothing && get(rf, "admitted", false) === true && (md["mesh_family"] *= @sprintf(" + free-edge refinement (%d rows added around the plate's tip, cells 1/%.3g of the section's own at the tip)", rf["rows_added"], rf["q_used"]))
         # the receipt hashes name the nodes the faces are built on (PB BAFFLE x_sha256 / y_sha256), not the generator's
         md["mesh_hash_note"] = "mesh_x_sha256 / mesh_y_sha256 are the PB BAFFLE receipt's x_sha256 / y_sha256: the hashes of the C-block nodes the faces are built on (after the plate's node movement)"
     end
@@ -256,7 +255,7 @@ end
 "Create mesh on the C+H path: the C+H worker builds the run's own mesh and stops before marching."
 function preview_lowspeed_ch_mesh(path::AbstractString, flow::AbstractDict, outdir::AbstractString; source::AbstractDict=Dict())
     ls = lowspeed_ch_configuration(flow)
-    snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"), refine=haskey(get(ls, "baffle", Dict()), "refine"))
+    snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"))
     foil, geometry, gap = _lowspeed_ch_geometry(Dict("airfoil"=>source, "flow"=>flow), path, outdir, flow)
     knobs = _lowspeed_ch_knobs(ls, gap)
     cfg_path = joinpath(outdir, "lowspeed_mesh_input.toml")
@@ -276,7 +275,7 @@ end
 
 function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir=nothing; warm_required::Bool=false, sweep=nothing)
     ls = lowspeed_ch_configuration(flow)
-    snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"), refine=haskey(get(ls, "baffle", Dict()), "refine"))
+    snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"))
     foil, geometry, gap = _lowspeed_ch_geometry(case, path, dir, flow)
     knobs = _lowspeed_ch_knobs(ls, gap)
     lowspeed_transition_knob!(knobs, ls)
@@ -294,8 +293,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
         ls["start"] == "lifting" ? "steady mode from a lifting start" : ls["start"] == "ramp" ? "ramp start (far field accelerated over t = $(LOWSPEED_CH_RAMP_T) c/U)" : "projection start"
     _deliver_log(log, @sprintf("Starting low-speed CFD on C+H (PBCav %s from %s, pressure-based incompressible, %s, Tu %.3g%%, mu_t/mu %.3g, %s%s) %s; %s; %s base cells per half; wall cap %.0f s.",
                                head[1:min(8, end)], snap, lowspeed_turbulence(ls), 100ls["tu"], ls["mut_ratio"], startword,
-                               haskey(ls, "baffle") ? @sprintf(", Gurney baffle %s h/c %.4g%s, PB_TURB_MUT_BASE=%s", ls["baffle"]["side"], ls["baffle"]["h"],
-                                                              haskey(ls["baffle"], "refine") ? ", tip refinement " * ls["baffle"]["refine"] : "", ls["mut_base"]) : "",
+                               haskey(ls, "baffle") ? @sprintf(", Gurney baffle %s h/c %.4g, PB_TURB_MUT_BASE=%s", ls["baffle"]["side"], ls["baffle"]["h"], ls["mut_base"]) : "",
                                lowspeed_hardware(ls), ls["mesh_label"], knobs["PB_MESH_TE_BASE"], ls["wall_cap"]))
     isempty(lowspeed_transition_caution(ls)) || _deliver_log(log, "Caution:" * lowspeed_transition_caution(ls))
     started = time()
@@ -466,18 +464,7 @@ function _gurney_baffle_notes(meta, baffle, ls)
         haskey(rg, "lo") ? @sprintf("On this mesh the gate admits h/c from %.4g to %.4g%s (%d of %d heights of the corner line%s).", f(rg["lo"]), f(rg["hi"]),
             String(baffle["side"]) == "symmetric" ? " (total, h/2 on each corner)" : "", rg["admitted"], rg["scanned"], get(rg, "contiguous", true) ? "" : ", not contiguous") :
             "No height of this mesh's corner line passes the gate."))
-    rf = get(baffle, "refine", nothing)
-    if rf !== nothing
-        if get(rf, "admitted", false) === true
-            s0 = rf["stats_before"]; s1 = rf["stats_after"]; tf0 = f(first(rf["tip_face_before"])); tf1 = f(first(rf["tip_face_after"]))
-            push!(notes, @sprintf("Flap and wake refinement (PBCav PB_BAFFLE_REFINE %s): %d rows added (%d below, %d above the tip; C-block normal rows %d -> %d), H-block gap rows %d -> %d. Tip factor 1/%.3g, with cells growing back at a controlled ratio. Row density moves from the plate root and finite-TE wake-leg extension into the middle and upper flap height, following the recirculation region downstream. The H block has fewer cross rows behind the finite trailing edge. Plate tip face %.3g -> %.3g c. The first three C-block wall rows, wall and wake-leg nodes, outer boundary, H-block interfaces and H-block first edge cells retain their unrefined nodes; the plate keeps its exact height. Checks (unrefined -> refined): smallest C-cell corner angle %.2f -> %.2f deg, largest ratio of consecutive C cells along a column %.3f -> %.3f, largest C-cell aspect ratio %.0f -> %.0f. A refined and an unrefined run are two meshes: grid independence is not established.",
-                String(rf["spec"]), Int(rf["rows_added"]), Int(rf["rows_below"]), Int(rf["rows_above"]), Int(rf["nj_before"]), Int(rf["nj_after"]), Int(rf["strip_ns_before"]), Int(rf["strip_ns_after"]), f(rf["q_used"]), tf0, tf1,
-                f(s0["angle_min"]), f(s1["angle_min"]), f(s0["rn_max"]), f(s1["rn_max"]), f(s0["ar_max"]), f(s1["ar_max"])))
-        else
-            push!(notes, "Free-edge refinement (PBCav PB_BAFFLE_REFINE " * String(rf["spec"]) * ") was requested and NOT APPLIED: " * String(get(rf, "reason", "no reason recorded")) * " The run uses the section's own C+H mesh.")
-        end
-    end
-    push!(notes, "Mesh receipt (the PB BAFFLE line's x_sha256 / y_sha256, the C-block nodes the faces are built on, after the plate's node movement and optional refinement): x $(baffle["x_sha256"]), y $(baffle["y_sha256"]). The mesh uses the section's native C+H host, the baffle's cut and, when requested, redistributed C-block rows; Create mesh and Run build the same nodes.")
+    push!(notes, "Mesh receipt (the PB BAFFLE line's x_sha256 / y_sha256, the C-block nodes the faces are built on, after the plate's node movement): x $(baffle["x_sha256"]), y $(baffle["y_sha256"]). The mesh uses the section's native C+H host and the baffle's cut; Create mesh and Run build the same nodes.")
     loads = get(meta, "baffle_loads", Any[])
     isempty(loads) || push!(notes, "The plate's share of the loads (pressure on both of its sides, wind axes): " *
         join([@sprintf("plate %d (%s) dC_L %.5f, dC_D %.5f (pressure %.5f, friction %.1e); mean C_p on its front (upstream) face %.3f, back (downstream) face %.3f",

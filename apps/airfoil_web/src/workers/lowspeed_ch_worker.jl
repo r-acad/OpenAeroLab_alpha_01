@@ -122,7 +122,7 @@ const ALIGN = STREAM === nothing ? nothing : let b = BLOCKSR
      report=rep, paths=paths, wake=wake)
 end
 const BLOCKSA = ALIGN === nothing ? BLOCKSR : ALIGN.blocks
-const BLOCKS0 = PBCav.subdivide(BLOCKSA, KNOBS["PB_MESH_LEVEL"])
+const BLOCKS0 = isdefined(PBCav, :refine_blocks) ? PBCav.refine_blocks(BLOCKSA, KNOBS, CALL) : PBCav.subdivide(BLOCKSA, KNOBS["PB_MESH_LEVEL"])   # an older solver (the tests' override) has straight levels only; it refuses the input of Standard and Fine, which ask for the curve
 const BLOCKS1 = PBCav.freeair_blocks(BLOCKS0)
 
 # ---- the Gurney baffle (opt-in: PB_BAFFLE empty, the default, changes nothing and prints nothing) --------------------------
@@ -154,9 +154,6 @@ catch e
 end
 const BLOCKS = BAFFLE[1]; const PLAN = BAFFLE[2]
 PLAN === nothing || println(PBCav.baffle_receipt_line(PLAN))
-# the refinement of the plate's free edge (PB_BAFFLE_REFINE, 30 Oct 2026; absent from the previous pins and empty by default): its receipt
-const HAS_REFINE = isdefined(PBCav, :baffle_refine_receipt_line)
-PLAN === nothing || !HAS_REFINE || (let l = PBCav.baffle_refine_receipt_line(PLAN); isempty(l) || println(l); end)
 const H_RANGE = BSPEC === nothing ? nothing : PBCav.baffle_h_range(BLOCKS1, BSPEC)
 const MESHC = PLAN === nothing ? PBCav.build_faces(BLOCKS; backend=CPU()) : PBCav.build_faces(BLOCKS; backend=CPU(), baffle=PLAN)   # the CPU's faces; moved to the backend before the march
 println(PBCav.face_census_line(MESHC))
@@ -169,26 +166,6 @@ const NI = BLOCKS.NI; const NJ = BLOCKS.NJ; const NIS = BLOCKS.NIs; const NS = B
 MESHC.nc == NI*NJ + NIS*NS || error("unexpected cell count $(MESHC.nc) for C $(NI) x $(NJ) + H $(NIS) x $(NS)")
 
 # ---- the plate's record: the receipt, the realised plates and the mesh hashes (the nodes the faces are built on) ---------
-"The refinement's record (the mesh metadata's gurney_baffle.refine): nothing without PB_BAFFLE_REFINE; with it the request, whether it
-was admitted (and the reason when not), the rows added, the plate's tip face before and after, the quality statistics before and
-after and every attempt."
-function refine_record()
-    (PLAN === nothing || !HAS_REFINE || PLAN.refine === nothing) && return nothing
-    r = PLAN.refine
-    st(x) = Dict{String,Any}(string(k)=>v for (k, v) in pairs(x) if k != :cross_at)
-    att = [Dict{String,Any}("q"=>a.q, "ok"=>a.ok, "reason"=>a.reason) for a in r.attempts]
-    d = Dict{String,Any}("version"=>"PBBaffleRefineV2", "spec"=>PBCav.refine_spec_string(r.spec), "admitted"=>r.admitted,
-        "receipt"=>PBCav.baffle_refine_receipt_line(PLAN), "attempts"=>att)
-    r.admitted ? merge!(d, Dict{String,Any}("q_used"=>r.q_used, "rows_added"=>r.rows_added, "rows_below"=>r.rows_below,
-        "rows_above"=>r.rows_above, "nj_before"=>r.NJ_before, "nj_after"=>r.NJ_after, "columns_refined"=>r.columns_refined,
-        "columns_full"=>r.columns_full, "tip_face_before"=>collect(Float64, r.tip_face_before), "tip_face_after"=>collect(Float64, r.tip_face_after),
-        "stats_before"=>st(r.stats_before), "stats_after"=>st(r.stats_after),
-        "strip_ns_before"=>r.strip_ns_before, "strip_ns_after"=>r.strip_ns_after,
-        "strip_stats_before"=>r.strip_stats_before === nothing ? nothing : st(r.strip_stats_before),
-        "strip_stats_after"=>r.strip_stats_after === nothing ? nothing : st(r.strip_stats_after))) : (d["reason"] = r.reason)
-    d
-end
-
 "The baffle's record for the mesh metadata and result.toml: the receipt line (its x_sha256 / y_sha256 are the mesh's
 provenance: PBCav.node_hashes of the MOVED C nodes, not BLOCKS.hashes), the plates' realised values, the gate and its range."
 function baffle_record()
@@ -211,8 +188,6 @@ function baffle_record()
         "angle_min_before"=>PLAN.angle_min_before, "angle_min_after"=>PLAN.angle_min_after,
         "chord_le"=>[PLAN.chord[1], PLAN.chord[2]], "chord_dir"=>[PLAN.chord[3], PLAN.chord[4]],
         "range"=>range_record(H_RANGE), "plates"=>plates)
-    rr = refine_record()
-    rr === nothing || (rec["refine"] = rr)
     rec
 end
 const BAFFLE_RECORD = baffle_record()
@@ -275,10 +250,7 @@ function mesh_payload(full::Bool)
         "quality_passed"=>isempty(GATE_FAILURES), "quality_status"=>isempty(GATE_FAILURES) ? "passed_pbcav_audit" : "pbcav_audit_gate_failures_recorded",
         "quality_failures"=>GATE_FAILURES, "solver_supported"=>true,
         "solver_support_message"=>"Low-speed CFD (PBCav $(CFG["commit"][1:min(8, end)])) on its free-air C+H mesh: conforming C block around the foil, H block behind the finite base" *
-            (PLAN === nothing ? "" : "; the Gurney flap is a baffle (an interior wall) on the C block's grid line from the trailing-edge corner" *
-                (BAFFLE_RECORD !== nothing && haskey(BAFFLE_RECORD, "refine") ? (BAFFLE_RECORD["refine"]["admitted"] ?
-                    @sprintf("; the plate's free edge and its shear layer are refined (%d rows added, cells 1/%.3g of the section's own at the tip)", BAFFLE_RECORD["refine"]["rows_added"], BAFFLE_RECORD["refine"]["q_used"]) :
-                    "; the requested refinement of the plate's free edge was NOT applied (see the baffle record's refine.reason)") : "")),
+            (PLAN === nothing ? "" : "; the Gurney flap is a baffle (an interior wall) on the C block's grid line from the trailing-edge corner"),
         "geometry_metadata"=>merge(Dict{String,Any}("qualification"=>"PBCav mesh audit against version 1's G2 reference limits (not registered for this family)"),
             PLAN === nothing ? Dict{String,Any}() : Dict{String,Any}("gurney_baffle"=>safe(BAFFLE_RECORD)),
             ALIGN === nothing ? Dict{String,Any}() : Dict{String,Any}("streamline_alignment"=>safe(streamline_record()))),
@@ -320,12 +292,13 @@ if get(CFG, "mesh_only", false) === true          # Create mesh in the app: the 
     flush(stdout)
     leave(0)
 end
+isdefined(Main,:MeshCheckWords) || Base.include(Main,joinpath(@__DIR__,"mesh_check_words.jl"))
 if String(CFG["resolution"]) in ("standard","fine")
     isdefined(Main,:CMeshQualityMetrics) || Base.include(Main,joinpath(@__DIR__,"..","..","..","..","src","cmesh","cmesh_quality_metrics.jl"))
     q=Main.CMeshQualityMetrics
     summary=q.quality_summary(BLOCKS.X,BLOCKS.Y,BLOCKS.NIW,BLOCKS.NIF;strip=(X=BLOCKS.Xs,Y=BLOCKS.Ys))
     failures=q.gate_failures(q.quality_gates(summary;cavitating=false,strip_grade=true))
-    isempty(GATE_FAILURES)&&isempty(failures) || error("Automatic C+H mesh quality checks failed; inspect Create mesh before running this section: "*join(vcat(GATE_FAILURES,failures),"; "))
+    isempty(GATE_FAILURES)&&isempty(failures) || (println("MESH CHECKS FAILED: ",join(vcat(GATE_FAILURES,failures),"; "));error(Main.MeshCheckWords.sentence(vcat(GATE_FAILURES,failures))))
 end
 @printf("Low-speed CFD C+H mesh: C %d x %d + H %d x %d cells (%d), %d foil faces, %d base faces, first wall spacing %.3g c; PBCav audit gates: %s\n",
         NI, NJ, NIS, NS, MESHC.nc, BLOCKS.NIF, NS, CALL.dn1, isempty(GATE_FAILURES) ? "all pass" : "FAIL " * join(GATE_FAILURES, "; "))

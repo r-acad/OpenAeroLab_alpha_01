@@ -17,7 +17,7 @@ module AirfoilGurney
 
 using Printf
 
-export GURNEY_MODES, GURNEY_REFINE_LEVELS, GURNEY_REFINE_KNOBS, gurney_settings, gurney_refine_level, gurney_plate, gurney_note
+export GURNEY_MODES, gurney_settings, gurney_plate, gurney_note
 
 const GURNEY_MODES = ("symmetric", "lower", "upper")
 const GURNEY_MODE_LABELS = Dict("symmetric"=>"symmetric T (h/2 above and h/2 below the trailing edge)",
@@ -26,12 +26,6 @@ const GURNEY_HEIGHT_RANGE = (0.001, 0.05)      # h/c
 const GURNEY_TE_X_TOL = 1e-6                   # both trailing-edge points on one x station (chords)
 const GURNEY_CHORD_ANGLE_TOL_DEG = 0.5         # the chord (leading edge -> trailing-edge midpoint) along x
 const GURNEY_VERSION = "gurney_plate_v1"
-# 30 Oct 2026: the mesh refinement of the plate's free edge (PBCav's PB_BAFFLE_REFINE, branch pbcav-flapref). `gurney_refine` is
-# off (the default of the API: an absent key leaves every request as before), standard (tip refinement factor 4) or fine (6);
-# the page sends standard unless the user changes it. The factors are the knob's `q`: the cells at the plate's tip are 1/q of
-# the section's own C+H mesh cells there, growing back at a constant ratio; the extra rows are shared by every column.
-const GURNEY_REFINE_LEVELS = ("off", "standard", "fine")
-const GURNEY_REFINE_KNOBS = Dict("standard"=>"tip:q=4", "fine"=>"tip:q=6")
 
 _key(d, k) = haskey(d, k) ? d[k] : (haskey(d, Symbol(k)) ? d[Symbol(k)] : nothing)
 
@@ -44,10 +38,8 @@ function gurney_settings(flow::AbstractDict)
         "gurney_ramp_length is no longer accepted: the Gurney flap is a zero-thickness plate perpendicular to the chord at the trailing edge, with no ramp"))
     if h === nothing
         mode === nothing || throw(ArgumentError("gurney_mode requires gurney_height (the plate height h/c)"))
-        _key(flow, "gurney_refine") === nothing || throw(ArgumentError("gurney_refine requires gurney_height (the plate height h/c)"))
         return nothing
     end
-    gurney_refine_level(flow)
     (h isa Real && !(h isa Bool) && isfinite(h)) || throw(ArgumentError("gurney_height must be a finite number (the plate height h/c)"))
     lo, hi = GURNEY_HEIGHT_RANGE
     lo <= h <= hi || throw(ArgumentError(@sprintf("gurney_height must lie between %.3f and %.2f chords (got %g)", lo, hi, h)))
@@ -55,17 +47,6 @@ function gurney_settings(flow::AbstractDict)
     m = lowercase(strip(String(mode)))
     m in GURNEY_MODES || throw(ArgumentError("gurney_mode must be symmetric, lower or upper (got $(mode))"))
     (height=Float64(h), mode=m)
-end
-
-"""The mesh refinement of the plate's free edge the request asks for: "off" (the default; an absent key), "standard" or "fine".
-Refused when it is anything else, or not a string."""
-function gurney_refine_level(flow::AbstractDict)
-    v = _key(flow, "gurney_refine")
-    v === nothing && return "off"
-    v isa AbstractString || throw(ArgumentError("gurney_refine must be a string: off, standard or fine"))
-    lv = lowercase(strip(String(v)))
-    lv in GURNEY_REFINE_LEVELS || throw(ArgumentError("gurney_refine must be off, standard or fine (got $(v))"))
-    lv
 end
 
 "Plate extents below the lower and above the upper trailing-edge point."

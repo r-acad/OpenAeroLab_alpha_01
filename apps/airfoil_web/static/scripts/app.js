@@ -203,7 +203,7 @@ const el = Object.fromEntries([
   "mach", "reynolds", "alpha", "ncrit", "transition-mode", "jx-trip-pair", "jx-trip-line", "guarded-start", "guarded-start-line", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
   "cav-reference-picker", "cav-reference-select", "cav-reference-meta", "cav-reference-status", "cav-reference-note", "cav-reference-link", "run-status", "job-progress", "sweep-enabled", "sweep-controls", "alpha-start", "alpha-stop", "alpha-step", "sweep-count", "run-button", "cancel-button", "form-error", "job-title", "job-message", "job-percent", "progress-bar", "job-id", "log-state", "log-count", "log-follow", "log-download", "log-view", "log-empty", "log-warning",
   "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-march", "lowspeed-transition", "lowspeed-gpu", "recent-list", "recent-status",
-  "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-refine", "gurney-note", "gurney-range",
+  "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-note", "gurney-range",
   "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "show-streamlines", "show-section-name",
   "result-bar", "result-name", "result-conditions", "selected-coefficients", "result-state", "alpha-previous", "alpha-next",
   "result-backend", "result-alpha", "download-result", "geometry-chart", "geometry-title", "geometry-status", "geometry-display", "native-result-geometry", "curvature-chart", "preview-resolution", "create-mesh", "trailing-edge-thickness", "cp-chart", "reference-note", "field-kind", "field-renderer", "field-grid", "field-mesh-overlay", "field-view", "babylon-view", "field-legend", "polar-cl", "polar-drag", "polar-cd", "polar-cm", "polar-note", "points-body", "result-notes", "convergence-panel", "convergence-state", "history-residual", "history-cl", "history-cd"
@@ -218,7 +218,7 @@ function selectedBackends(value) {
 }
 // ---- Gurney flap (23 Oct 2026): a zero-thickness plate perpendicular to the chord at the trailing edge, exact sharp
 // root and tip corners (gurney.jl). One side: the plate extends h from that trailing-edge point; symmetric: a T, h/2 each way.
-const gurneyRules={heightMin:.001,heightMax:.05,refineLevels:["auto","standard","fine"]};
+const gurneyRules={heightMin:.001,heightMax:.05};
 // The Gurney flap is a baffle (an interior wall) of the low-speed CFD's native C+H mesh; the solver's quality gate admits only a
 // range of h that depends on the section and the mesh. Create mesh returns it; the page keeps the last one it saw (and the
 // last refusal) and shows them beside the height. Nothing here decides: the solver's gate is the authority.
@@ -239,9 +239,7 @@ function gurneyFlow(strict=true){
   if(el["gurney-height"].value.trim()===""||!Number.isFinite(h)||h<gurneyRules.heightMin||h>gurneyRules.heightMax)
     return fail(`Enter a Gurney plate height h/c between ${gurneyRules.heightMin} and ${gurneyRules.heightMax}.`);
   if(!["symmetric","lower","upper"].includes(mode))return fail("Select the Gurney flap side.");
-  const refine=el["gurney-refine"]?.value||"auto";
-  if(!gurneyRules.refineLevels.includes(refine))return fail("Select off, standard or fine flap-tip refinement.");
-  return {gurney_height:h,gurney_mode:mode,...(refine==="auto"?{}:{gurney_refine:refine})};
+  return {gurney_height:h,gurney_mode:mode};
 }
 // ---- Streamline-aligned meshes (24 Oct 2026, DEVELOPMENT, NOT VALIDATED): the CFD mesh lines are moved onto JXfoil's wake
 // path and stagnation streamline at the analysis angle (streamline_backend.jl). Off: no key is sent and nothing changes.
@@ -317,8 +315,7 @@ function geometrySourceKey(airfoil,flow={}){
 function gurneyModeText(mode){return mode==="symmetric"?"symmetric T (h/2 above, h/2 below)":mode==="upper"?"upper side":"lower (pressure) side";}
 function gurneyLabel(flow){
   if(flow?.gurney_height==null)return "";
-  const rf=flow.gurney_refine&&flow.gurney_refine!=="off"?`, tip refinement ${flow.gurney_refine}`:"";
-  return `Gurney plate (baffle) h/c ${flow.gurney_height}, ${gurneyModeText(flow.gurney_mode)}${rf}`;
+  return `Gurney plate (baffle) h/c ${flow.gurney_height}, ${gurneyModeText(flow.gurney_mode)}`;
 }
 // Refuse the Gurney flap where the selected backend cannot mesh it (the server refuses the same cases).
 function gurneyBackendRefusal(flow,backends){
@@ -3098,7 +3095,6 @@ function applySavedRequestToForm(saved) {
   el["gurney-enabled"].checked=finite(Number(flow.gurney_height));
   if(el["gurney-enabled"].checked){
     el["gurney-height"].value=String(flow.gurney_height);el["gurney-mode"].value=["symmetric","lower","upper"].includes(flow.gurney_mode)?flow.gurney_mode:"lower";
-    offer("gurney-refine",flow.gurney_refine,"auto");   // no key, or "off": the first option
   }
   el["streamline-align"].checked=flow.cfd_streamline_align===true;
   if(el["streamline-align"].checked){el["streamline-mode"].value=flow.cfd_streamline_mode==="inviscid"?"inviscid":"viscous";el["streamline-admission"].value=flow.cfd_streamline_admission==="strict"?"strict":"demo";el["streamline-fallback"].checked=flow.cfd_streamline_fallback===true;}
@@ -3199,7 +3195,6 @@ el["trailing-edge-thickness"].addEventListener("input", () => {updateSetup();sch
 el["gurney-enabled"].addEventListener("change", () => {updateSetup();scheduleGeometryPreview();});
 ["gurney-height"].forEach(id=>el[id].addEventListener("input", () => {updateSetup();scheduleGeometryPreview();}));
 el["gurney-mode"].addEventListener("change", () => {updateSetup();scheduleGeometryPreview();});
-el["gurney-refine"].addEventListener("change", () => {updateSetup();});
 ["streamline-align","streamline-mode","streamline-admission","streamline-fallback"].forEach(id=>el[id].addEventListener("change", () => {updateSetup();invalidatePreviewMesh();}));
 el["lowspeed-gpu"].addEventListener("change",()=>updateSetup());
 el["lowspeed-resolution"].addEventListener("change",()=>{updateSetup();invalidatePreviewMesh();});

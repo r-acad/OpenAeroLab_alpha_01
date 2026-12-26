@@ -138,7 +138,6 @@
       option.textContent=lowCh?"Fine (four times the cells, slower)":"Fine (1.7 times the cells, thinner wall cells)";
     }
     field("trailing-edge-thickness").hidden=!(gas||cav);
-    field("gurney-refine").hidden=!low||!$("gurney-enabled").checked;
     const streamline=field("streamline-align");
     streamline.hidden=!(low||gas)||cav||newtonMethodSelected(active);   // the marched mesh of the Newton method is not aligned
     $("streamline-controls").hidden=streamline.hidden||!$("streamline-align").checked;

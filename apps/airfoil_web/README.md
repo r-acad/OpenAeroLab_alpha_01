@@ -122,7 +122,7 @@ separator. There are no top-menu flyouts.
 
 Each control has one location. Flow, Mesh, Solver settings and Run and outputs
 each have one **Advanced** group for rarely needed settings: freestream
-turbulence and air viscosity; trailing-edge thickness, flap-tip refinement and
+turbulence and air viscosity; trailing-edge thickness and
 streamline alignment; steady limits, statistics block, RK weights, mass ceiling
 and SFD precision; history cadence, snapshot interval, reports and renders. A group
 is closed by default and opens when a loaded study, saved job or preset uses a
@@ -444,8 +444,7 @@ detected trailing edge. The low-speed native C+H Standard profile has about
 175,000 cells for NACA 0012/4412; Fine subdivides it once more, with four times
 as many cells. On a sharp trailing edge Fine uses the same generator settings as
 Standard, so the page offers Fine on C+H only. The native C+H route retains the
-same host mesh with and without a flap; flap-tip refinement is off unless
-Standard or Fine is chosen in the Advanced group of Mesh. The C+H starting flow
+same host mesh with and without a flap. The C+H starting flow
 and base turbulence treatment (Advanced group of Solver settings) are sent only
 when the section runs on C+H. The app reports the
 audit for every generated section. A quality pass does not establish grid

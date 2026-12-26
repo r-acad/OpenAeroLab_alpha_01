@@ -51,7 +51,7 @@ end
     plain=A._validated_case(request())["flow"]
     @test isempty(intersect(keys(plain),keys(A.REMOVED_FLOW_KEYS)))        # the server adds none of them
     for (key,value) in (("cfd_te_topology","auto"),("cfd_mesh","aplus_nested_refined"),("lowspeed_topology","auto"),
-                        ("cfd_irsj",false),("cfd_sfd_enabled",false),("lbm_wall_model",false),("lowspeed_turb_mut_base","committed"))
+                        ("cfd_irsj",false),("cfd_sfd_enabled",false),("lbm_wall_model",false),("lowspeed_turb_mut_base","committed"),("gurney_refine","off"))
         accepted=A._validated_case(request(Dict{String,Any}(key=>value)))
         @test !haskey(accepted["flow"],key)
         @test accepted["flow"]==plain
@@ -60,7 +60,7 @@ end
     for (key,value) in (("cfd_te_topology","aplus"),("cfd_mesh","aplus_uniform_quality"),("cfd_mesh","aplus_uniform_fixed"),
                         ("cfd_mesh","cavitation_aplus_farfield"),("cfd_mesh","legacy_sharp_cmesh"),("cfd_mesh","marched"),
                         ("cfd_n_base",4),("cfd_irsj",true),("cfd_sfd_enabled",true),("lbm_wall_model",true),
-                        ("lowspeed_topology","sharp"),("lowspeed_topology","ch_native"),("lowspeed_turb_mut_base","extrapolated"),
+                        ("lowspeed_topology","sharp"),("lowspeed_topology","ch_native"),("lowspeed_turb_mut_base","extrapolated"),("gurney_refine","fine"),
                         ("cfd_implicit_cfl",10.),("cfd_implicit_globalization","pseudo_transient"))
         text=message(()->A._validated_case(request(Dict{String,Any}(key=>value))))
         @test occursin("$key = $value is no longer an option of Airfoil Lab",text)

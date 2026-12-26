@@ -1053,7 +1053,7 @@ function _te_post_checks_strip(X, Y, Xs, Ys, NI::Int, NJ::Int, NIW::Int, NIF::In
         ax, ay = Xs[k,1], Ys[k,1]; bx, by = Xs[k,NS+1], Ys[k,NS+1]; L = hypot(bx-ax, by-ay)
         off = abs((bx-ax)*(Ys[k,j]-ay) - (by-ay)*(Xs[k,j]-ax))/L
         tt = ((Xs[k,j]-ax)*(bx-ax) + (Ys[k,j]-ay)*(by-ay))/(L*L)
-        (off <= 1e-12*L && -1e-12 <= tt <= 1 + 1e-12) ||
+        (off <= 1e-12*L + 8eps(max(abs(ax), abs(ay), abs(bx), abs(by))) && -1e-12 <= tt <= 1 + 1e-12) ||     # the second part is the rounding of the coordinates themselves
             error("cmesh (strip topology): strip node ($k,$j) is not between its two leg nodes (P5): off the segment by $off c, parameter $tt")
     end
     nothing

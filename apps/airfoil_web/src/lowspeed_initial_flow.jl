@@ -87,7 +87,7 @@ function _lowspeed_initial_target(case,path,outdir)
     ch=CFDBackend._lowspeed_ch_selected(flow)
     if ch
         ls=CFDBackend.lowspeed_ch_configuration(flow)
-        snap,head=CFDBackend._lowspeed_ch_snapshot_check(baffle=haskey(ls,"baffle"),refine=haskey(get(ls,"baffle",Dict()),"refine"))
+        snap,head=CFDBackend._lowspeed_ch_snapshot_check(baffle=haskey(ls,"baffle"))
         foil,_,gap=CFDBackend._lowspeed_ch_geometry(case,path,dir,flow)
         knobs=CFDBackend._lowspeed_ch_knobs(ls,gap)
         input=CFDBackend._lowspeed_ch_input(snap,head,foil,ls,knobs,alpha,dir)

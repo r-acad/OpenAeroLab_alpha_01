@@ -122,12 +122,11 @@ ok(advancedGroups.every(node=>!node.open),'Advanced groups are closed by default
 ok($('display-every').closest('details')===$('advanced-outputs')&&$('output-report').closest('details')===$('advanced-outputs')&&!document.querySelector('.output-makie-options'),'History cadence and reports join the Advanced group of Saved files');
 ok($('output-profile').closest('details')===section('outputs')&&$('output-folder').closest('details')===section('outputs'),'Everyday output choices are outside the Advanced group');
 // Removed controls and options are absent from the page.
-for(const id of ['cfd-resolution','refine-mesh','open-saved-airfoil','transport','lbm-wall-model','lowspeed-start','lowspeed-mut-base','rans-acceleration','rans-acceleration-line','rans-acceleration-note','tab-button-campaign','tab-campaign','setup-method','cfd-mesh','cfd-te-topology','cfd-n-base','lowspeed-topology','implicit-method-options','implicit-basis','saved-flow-overrides','clear-saved-flow-overrides','research-settings-note'])ok(!$(id),'Removed element is absent: '+id);
+for(const id of ['cfd-resolution','refine-mesh','gurney-refine','open-saved-airfoil','transport','lbm-wall-model','lowspeed-start','lowspeed-mut-base','rans-acceleration','rans-acceleration-line','rans-acceleration-note','tab-button-campaign','tab-campaign','setup-method','cfd-mesh','cfd-te-topology','cfd-n-base','lowspeed-topology','implicit-method-options','implicit-basis','saved-flow-overrides','clear-saved-flow-overrides','research-settings-note'])ok(!$(id),'Removed element is absent: '+id);
 const values=id=>$(id).options.map(node=>node.value).join();
 ok(values('backend')==='lowspeed,transonic,cavitation,lbm,jxfoil,xfoil,both,cfd_both,xfoil_cfd_both,xfoil_lowspeed'&&$('backend').options.every(node=>!node.disabled),'Solver selector offers the runnable solvers only');
 ok(values('rans-method')==='standard,newton','The iteration methods are the standard one and Implicit Newton');
 ok(values('lowspeed-resolution')==='auto,fine'&&values('lowspeed-march')==='steady,time'&&$('lowspeed-march').value==='steady','Low-speed: the steady mode is selected, and the time march is the one alternative');
-ok(values('gurney-refine')==='auto,standard,fine','One flap-tip default');
 ok(all(document).filter(node=>node.tagName==='OPTION'||node.tagName==='LABEL').every(node=>!/legacy/i.test(node.textContent)),'No control label or option says legacy');
 for(const [id,node] of before)ok($(id)===node,'Existing control/listener node retained: '+id);
 for(const [id,node] of Object.entries(el))ok(node===$(id),'Registered control or container refers to the live node: '+id);
@@ -139,7 +138,7 @@ ok($('lowspeed-tu').closest('[data-airfoil-panel]').dataset.airfoilPanel==='flow
 ok($('lowspeed-resolution').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh'&&$('preview-resolution').closest('[data-airfoil-panel]').dataset.airfoilPanel==='mesh','Mesh resolution lives in Mesh only');
 ok(!$('lowspeed-resolution').closest('label').hidden&&$('preview-resolution').closest('label').hidden,'Low-speed shows its own resolution, not the compressible one');
 ok($('gurney-enabled').closest('[data-airfoil-panel]').dataset.airfoilPanel==='model'&&!$('gurney-group').hidden,'The Gurney flap is part of the Airfoil step for a solver that has it');
-ok(['trailing-edge-thickness','gurney-refine','streamline-align'].every(id=>$(id).closest('details')===$('advanced-mesh')),'The Advanced group of Mesh holds the trailing-edge thickness, the flap-tip refinement and the streamline alignment');
+ok(['trailing-edge-thickness','streamline-align'].every(id=>$(id).closest('details')===$('advanced-mesh')),'The Advanced group of Mesh holds the trailing-edge thickness and the streamline alignment');
 $('create-mesh').click();$('run-button').click();
 ok(pressed['create-mesh']===1&&pressed['run-button']===1,'Create mesh and Run answer one press each');
 state.preview={geometry:{x:[1,0,1],y:[-.001,0,.001]},mesh:{}};refresh();
@@ -152,9 +151,8 @@ ok($('advanced-flow').hidden&&$('advanced-mesh').hidden,'An Advanced group with 
 el.backend.value='transonic';refresh();ok(!section('solver').hidden&&!section('mesh').hidden&&$('gurney-group').hidden,'Compressible solver controls available, unsupported flap hidden');
 ok(!$('preview-resolution').closest('label').hidden&&$('lowspeed-resolution').closest('label').hidden,'Compressible shows the one mesh resolution control');
 el.backend.value='lowspeed';$('gurney-enabled').checked=true;refresh();
-ok(!$('gurney-refine').closest('label').hidden,'Flap mesh refinement appears only for active low-speed flap');
 ok([...el.backend.options].find(node=>node.value==='transonic').hidden,'Unsupported solver choice hidden while flap is active');
-$('gurney-enabled').checked=false;refresh();ok($('gurney-refine').closest('label').hidden,'Disabled flap hides its refinement');
+$('gurney-enabled').checked=false;refresh();
 state.result={results:[{backend:'lowspeed',alpha_deg:4,cl:1,fields:{full_artifact:'/api/jobs/example/fields'},diagnostics:{solver_outcome:'INCOMPLETE'}}]};refresh();
 ok(!view('results').hidden&&!view('field').hidden,'Available fields/forces shown');
 ok($('result-alpha-field').hidden&&$('result-backend-field').hidden,'One angle of one solver needs no selector');
@@ -211,7 +209,7 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   lowSpeedOverride(){},
   chartMemory:new Map(),spatialMemory:{geometry:null,field:null},resetLog(){},clearError(){},renderSelection(){},renderPolars(){},renderTable(){},
   displayError:error=>{throw error;},scheduleGeometryPreview(){},loadAirfoils:()=>{throw Error('Unexpected catalog fetch');},
-  gurneyRules:{refineLevels:['auto','standard','fine']}});
+  gurneyRules:{}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
 for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
@@ -377,11 +375,11 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   while(frames.length)frames.shift()();
   ok(workflow.selected==='model','A study saved on the former Flap tab opens on Airfoil, where the flap now is');
   ok($('lowspeed-resolution').value==='auto'&&values('lowspeed-resolution')==='auto,fine','The removed coarse mesh leaves the resolution at its default and adds no option');
-  ok($('lowspeed-march').value==='time'&&$('gurney-refine').value==='fine'&&$('gurney-enabled').checked,'Saved values that are still offered are restored');
-  ok($('advanced-mesh').open&&$('advanced-solver').open,'The restored non-default settings open their Advanced groups');
+  ok($('lowspeed-march').value==='time'&&$('gurney-enabled').checked,'Saved values that are still offered are restored');
+  ok(!$('advanced-mesh').open&&$('advanced-solver').open,'The restored non-default method opens its Advanced group, and no other group opens');
   let rebuilt=build();
   ok(rebuilt.run.flow.lowspeed_resolution===undefined&&rebuilt.run.flow.lowspeed_topology===undefined&&rebuilt.preview.flow.lowspeed_topology===undefined,'The rebuilt low-speed request names neither the removed mesh nor a topology');
-  ok(rebuilt.run.flow.gurney_height===.02&&rebuilt.run.flow.gurney_refine==='fine'&&removedKeys(rebuilt.run.flow).length===0&&rebuilt.run.flow.lowspeed_march==='time','The flap settings and the method of the reopened study are sent again; its removed start and base settings are not');
+  ok(rebuilt.run.flow.gurney_height===.02&&rebuilt.run.flow.gurney_refine===undefined&&removedKeys(rebuilt.run.flow).length===0&&rebuilt.run.flow.lowspeed_march==='time','The flap settings and the method of the reopened study are sent again; its removed start and base settings are not');
   ok(await studies.newStudy()===undefined&&$('lowspeed-resolution').value==='auto'&&$('lowspeed-march').value==='steady'&&$('rans-method').value==='standard'&&advancedGroups.every(node=>!node.open),'A new study returns to the defaults with every Advanced group closed');
   // A law chosen by one setup (here by the reopened study or a published case) does not reach the next new study.
   $('cfd-viscosity-model').dataset.chosen='1';await studies.newStudy();

@@ -117,7 +117,7 @@ println(PBCav.mesh_receipt_line(GENMESH, PBCav.foil_path(CALL)))
 const BLOCKSG = PBCav.cblocks(GENMESH; label="pbcav")
 const BLOCKSR = REMAP === nothing ? BLOCKSG :
     let r = PBCav.remap_columns(BLOCKSG, REMAP); println(PBCav.remap_receipt_line(r)); r.blocks; end
-const BLOCKS0 = PBCav.subdivide(BLOCKSR, KNOBS["PB_MESH_LEVEL"])
+const BLOCKS0 = PBCav.refine_blocks(BLOCKSR, KNOBS, CALL)
 BLOCKS0.level > 0 && println(PBCav.mesh_level_line(BLOCKS0))
 # free air (W2, plan section 32; PB_DOMAIN=freeair, opt-in): the outer faces re-tagged far field (src/pbcav/freeair.jl)
 const FREEAIR = KNOBS["PB_DOMAIN"] === :freeair
