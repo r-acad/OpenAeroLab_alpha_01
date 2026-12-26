@@ -92,30 +92,57 @@ function decision(r,p)
     min(r.top,r.bottom)>=p.minx ? "Clear" : "Early transition"
 end
 signed(d)=(d<0 ? "-" : "+")*string(round(abs(d);digits=3))*"°"
-# The change of angle that a hydrofoil must stand (waves, steering): the pressure at the required angle less and plus
-# p.change, at the same speed. Each end starts by itself, and once more from the required point if it fails.
-function angle_ends(f,p,angle,start,fixed)
-    map((-p.change,p.change)) do d
-        why=""
-        for from in (nothing,start)
-            v=try
-                solution(Base.invokelatest(fixed,f,p,angle+d,from),p;angle=angle+d)
-            catch e
-                e isa InterruptException && rethrow()
-                why=error_text(e)
-                continue
-            end
-            return (;change=d,ok=true,v.alpha,v.cl,v.cd,v.cp,v.side,v.x,margin=p.shallow+v.cp,reason=decision(v,p))
+plateaued(t)=occursin("plateau",lowercase(t.selection*" "*t.status))
+# One angle beside the required one. The solver starts by itself, and once more from the required point if that fails.
+function angle_point(f,p,angle,change,start,fixed)
+    tries=NamedTuple[]
+    for (from,name) in ((nothing,"Own"),(start,"Required point"))
+        push!(tries,(;start=name))
+        v=try
+            r=Base.invokelatest(fixed,f,p,angle+change,from)
+            tries[end]=merge(last(tries),trace(r))
+            solution(r,p;angle=angle+change)
+        catch e
+            e isa InterruptException && rethrow()
+            tries[end]=merge(last(tries),(;error=error_text(e)))
+            continue
         end
-        (;change=d,ok=false,margin=nothing,reason="No solution",detail=why)
+        reason=plateaued(last(tries)) ? "Native plateau" : decision(v,p)
+        return (;change,solved=true,v.alpha,v.cl,v.cd,v.cp,v.side,v.x,margin=p.shallow+v.cp,reason,tries)
     end
+    (;change,solved=false,margin=nothing,reason="No solution",tries)
 end
-# How far the angle can move before the margin falls to the allowance: a straight line between the required point and
-# the end. The lowest pressure falls faster and faster with the angle, so the line errs on the short side.
-function angle_room(margin,e,band)
-    margin<=band && return 0.
-    e.ok || return nothing
-    e.margin>band ? abs(e.change) : abs(e.change)*(margin-band)/(margin-e.margin)
+# The change of angle that a hydrofoil must stand (waves, steering), at the same speed: from the required angle out to
+# p.change on one side, in steps of at most half a degree, so that a limit passed on the way is not missed. Past the
+# maximum lift the suction peak collapses and the pressure alone looks safe: the lift must follow the angle.
+const ANGLE_STEP=.5
+function angle_side(f,p,r,start,fixed,side)
+    n=ceil(Int,p.change/ANGLE_STEP-1e-9)
+    points=NamedTuple[]
+    lift=r.cl
+    for i in 1:n
+        e=angle_point(f,p,r.alpha,side*p.change*i/n,start,fixed)
+        if e.solved && side*(e.cl-lift)<=0
+            e=merge(e,(;margin=nothing,reason="Stalled"))
+        end
+        push!(points,e)
+        isnothing(e.margin) && break
+        lift=e.cl
+    end
+    points
+end
+# How far the angle can move on one side before the margin falls to the allowance, on straight lines between the angles
+# solved. `least` says that no limit was met: the room is at least this.
+function angle_room(margin,points,band)
+    at=0.
+    margin<=band && return (;angle=at,least=false)
+    for e in points
+        isnothing(e.margin) && break
+        to=abs(e.change)
+        e.margin<=band && return (;angle=at+(to-at)*(margin-band)/(margin-e.margin),least=false)
+        at,margin=to,e.margin
+    end
+    (;angle=at,least=true)
 end
 error_text(e)=e isa ArgumentError ? e.msg : "Calculation failed ($(nameof(typeof(e))))"
 function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing)
@@ -160,24 +187,29 @@ function analyse(f,p,mode;solver=native,fixed=at_angle,initial=nothing)
     tests=Dict(k=>spread([getproperty(v,k) for v in accepted],k) for k in CHANNELS)
     stable=all(t.stable for t in values(tests))
     flags=unique([decision(v,p) for v in accepted])
-    plateau=any(t->occursin("plateau",lowercase(t.selection*" "*t.status)),filter(t->t.converged,attempts))
+    plateau=any(plateaued,filter(t->t.converged,attempts))
     reason=plateau ? "Native plateau" : !stable ? "Starting angles disagree" : length(flags)>1 ?
         "Decision changes with start" : first(flags)
     worstcd=maximum(v.cd for v in accepted)
     minimumcp=minimum(v.cp for v in accepted)
     margin=p.water ? p.shallow+minimumcp : nothing
-    ends=p.water && get(p,:change,0.)>0 ? angle_ends(f,p,r.alpha,start,fixed) : ()
-    room=isempty(ends) ? nothing : map(e->angle_room(margin,e,p.band),ends)
-    beyond=filter(e->e.reason!="Clear",collect(ends))
-    if reason=="Clear" && !isempty(beyond)
-        reason=join((e.reason*" at "*signed(e.change) for e in beyond),", ")
+    sides=p.water && get(p,:change,0.)>0 ? [angle_side(f,p,r,start,fixed,s) for s in (-1,1)] : Vector{NamedTuple}[]
+    room=isempty(sides) ? nothing : [angle_room(margin,s,p.band) for s in sides]
+    angles=isempty(sides) ? NamedTuple[] : [reverse(sides[1]);sides[2]]
+    faults=[first(e for e in s if e.reason!="Clear") for s in sides if any(e->e.reason!="Clear",s)]
+    if reason=="Clear" && !isempty(faults)
+        reason=join((e.reason*" at "*signed(e.change) for e in faults),", ")
     end
     eligible=reason=="Clear"
-    unsure=any(e->e.reason in ("Sensitive","No solution"),beyond)
+    unsure=any(e->e.reason!="Below band",faults)
+    # An angle without a margin leaves the lowest one unknown, unless a known margin already fails.
+    lowest=isempty(angles) ? margin : minimum(e.margin for e in angles if !isnothing(e.margin);init=margin)
+    if !isempty(angles) && lowest>p.band && any(e->isnothing(e.margin),angles)
+        lowest=nothing
+    end
     quality=plateau || !stable || length(flags)>1 || first(flags)=="Sensitive" || unsure ? "Uncertain" : "Indicative"
     (;p...,r...,ok=true,reason,quality,eligible,attempts,tests,recovered,
         evidence=!stable ? "Drift" : recovered ? "Recovered" : length(accepted)==1 ? "Single start" : "Repeatable",
-        worstcd,drag=worstcd*p.q*p.c,steadymargin=margin,ends,room,
-        margin=isempty(ends) ? margin : all(e->e.ok,ends) ? min(margin,minimum(e.margin for e in ends)) : nothing,
+        worstcd,drag=worstcd*p.q*p.c,steadymargin=margin,margin=lowest,angles,room,
         nominal=p.water ? p.sigma+minimumcp : nothing)
 end
