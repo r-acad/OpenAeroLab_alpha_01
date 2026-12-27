@@ -7,8 +7,9 @@
 #   * predicted from the solution's own surface pressure while the steady mode marches (sst_ncrit > 0): the e^N method, as in XFOIL. The laminar layer
 #     is marched from the stagnation point with the edge speed sqrt(1 - Cp) by the momentum and kinetic-energy integral equations with XFOIL's laminar
 #     closure (Drela and Giles 1987; third_party/JXfoil/src/viscous_closure.jl), and N, the growth of the most amplified Tollmien-Schlichting wave, is
-#     integrated along it. The station is the first of N = sst_ncrit, laminar separation (a steady laminar layer does not exist behind it) and
-#     TRANSITION_XMAX chords. Predicting it here and not in a panel code makes it consistent with the flow it is used in and keeps Gurney flaps possible.
+#     integrated along it. The station is where N = sst_ncrit, TRANSITION_XMAX chords at most. A layer that separates before stays laminar for a short
+#     way, in which it lifts off the wall and N grows on (behind_separation); the station then has the cause `separation`, and the record keeps the
+#     separation point. Predicting it here and not in a panel code makes it consistent with the flow it is used in and keeps Gurney flaps possible.
 # sst_ncrit stands for the disturbances of the stream: 9 is XFOIL's default; measured transition of the NLF(1)-0416 (NASA TP-1861, Re 1e6 to 4e6) and of
 # the NACA 0012 (ARC R&M 3726) is matched to about 0.01 chord by 5 to 6.
 #
@@ -21,15 +22,16 @@ const TRANSITION_TRIES = 20        # and after converged readings
 
 """
 One side's station: where its laminar layer ends, as an arc length. `s` in use, `r` the last reading and `how` it ended the layer (:amplification, :separation,
-:limit or :given). While the flow forms: `longest` the longest next move, `last` the last one, `same` the moves in its direction before it, `rest` true when it
+:limit or :given), `sep` where the attached layer ended at that reading. While the flow forms: `longest` the longest next move, `last` the last one, `same` the moves in its direction before it, `rest` true when it
 stays. From converged flows: `a` and `b` the last stations whose readings lay above and below them, `ga` and `gb` by how much, `tries` their number.
 """
 mutable struct Station
     s::Float64; r::Float64; how::Symbol
     longest::Float64; last::Float64; same::Int; rest::Bool
     a::Float64; b::Float64; ga::Float64; gb::Float64; oa::Float64; ob::Float64; tries::Int
+    sep::Float64
 end
-Station(s::Real) = Station(s, s, :given, Inf, 0.0, 0, true, -Inf, Inf, 0.0, 0.0, 0.0, 0.0, 0)
+Station(s::Real) = Station(s, s, :given, Inf, 0.0, 0, true, -Inf, Inf, 0.0, 0.0, 0.0, 0.0, 0, s)
 """
 The wall faces in order from the lower trailing edge round the nose to the upper one, S the arc length at their edges and x the chord fraction there;
 the laminar part lies between S = lo.s and S = up.s. `cells`, `col`: the cells within laminar_depth of the wall and each one's face.
@@ -94,6 +96,10 @@ end
 _lam_hs(h) = h < 4.35 ? (q = h - 4.35; 0.0111*q^2/(h + 1) - 0.0278*q^3/(h + 1) + 1.528 - 0.0002*(q*h)^2) : 0.015*(h - 4.35)^2/h + 1.528
 _lam_cf(h) = 0.5*(h < 5.5 ? 0.0727*(5.5 - h)^3/(h + 1) - 0.07 : 0.015*(1 - 1/(h - 4.5))^2 - 0.07)          # Re_theta Cf/2
 _lam_di(h) = h < 4 ? 0.00205*(4 - h)^5.5 + 0.207 : (q = h - 4; -0.0016*q^2/(1 + 0.02*q^2) + 0.207)          # Re_theta 2 C_D/H*
+"The shape factor at zero wall friction in this closure (3.831): the profile of a layer that has just separated."
+const LAM_HS = let a = 3.0, b = 5.0; for _ in 1:60; c = (a + b)/2; _lam_cf(c) > 0 ? (a = c) : (b = c); end; a; end
+"The parts a step of the march is cut into, one after the other until it can be done."
+const LAM_PARTS = (16, 64, 256)
 "dN/ds of the envelope (XFOIL's DAMPL)."
 function _amplification(h, th, rt)
     q = 1/(h - 1); crit = 2.492*q^0.43 + 0.7*(tanh(14q - 9.24) + 1); g = log10(rt); g < crit - 0.08 && return 0.0
@@ -101,13 +107,41 @@ function _amplification(h, th, rt)
     max((-0.05 + 2.7q - 5.5q^2 + 3q^3)*(0.028*(h - 1) - 0.0345*exp(-(3.87q - 2.52)^2))/th, 0.0)*(3r^2 - 2r^3)
 end
 """
-    laminar_end(s, ue, re, ncrit) -> (s_end, how, N)
+The angle at which a separated layer leaves the wall, as its tangent times Re_theta at separation: van Ingen's mean of measurements (1980), quoted by Dini and Maughmer (NASA
+grant NAG-1-778, 1990, eq. 3.19). They preferred a value that follows the pressure gradient, 2 to 30 for their bubbles; the reading changes little over that range (NACA 0012,
+Re 1e6, 11 degrees: 0.021 to 0.019).
+"""
+const SEPARATION_ANGLE = 17.5
+"The shape factor of the fastest growth: beyond it the rate is kept."
+const LAM_HM = let h = LAM_HS:0.01:30.0; h[argmax([_amplification(x, 1.0, 1e4) for x in h])]; end
+"""
+    behind_separation(x, N, th, rt, ncrit, last) -> place
 
-March the laminar layer along s (from the stagnation point, increasing) with the edge speed ue: where it ends, by :amplification (N = ncrit) or
-:separation (zero friction), or :limit at the last station; N there. Stagnation flow (theta^2 = 0.075 nu/(due/ds), H = 2.216) up to ue = 0.03.
+Where the waves of a layer that separates at x with N, the thickness th and Re_theta rt reach ncrit, `last` at most. The layer leaves the wall at a constant
+angle and is taken to keep its momentum thickness; the still air below it adds to the displacement thickness, so H grows evenly from its value at zero friction, and the
+waves grow at the envelope's rate for that H.
+"""
+function behind_separation(x, N, th, rt, ncrit, last)
+    N >= ncrit && return min(x, last)
+    slope = SEPARATION_ANGLE/(rt*th); h = LAM_HS; g = _amplification(h, th, rt)
+    while h < LAM_HM && x < last
+        h2 = min(h + 0.05, LAM_HM); ds = (h2 - h)/slope; g2 = _amplification(h2, th, rt); M = N + 0.5*(g + g2)*ds
+        M >= ncrit && (n = ncrit - N; return min(x + 2n/(g + sqrt(g^2 + 2n*(g2 - g)/ds)), last))      # the rate changes evenly over the step
+        x += ds; N = M; h = h2; g = g2
+    end
+    g > 0 ? min(x + (ncrit - N)/g, last) : last
+end
+"""
+    laminar_end(s, ue, re, ncrit) -> (s_end, how, N, s_attached)
+
+March the laminar layer along s (from the stagnation point, increasing) with the edge speed ue: where it turns turbulent, by :amplification (N = ncrit) or
+:separation (zero friction), or :limit at the last station; N where the attached layer ends, and that place. A separated layer is laminar for a short way, in which the waves
+grow on until N = ncrit (behind_separation). Without that way the point would jump by some hundredths of the chord where the cause changes, and lie in front of the
+measured one. Stagnation flow (theta^2 = 0.075 nu/(due/ds), H = 2.216) up to ue = 0.03.
 """
 function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real)
-    n = length(s); k = findfirst(>=(0.03), ue); (k === nothing || k == n) && return (s[n], :limit, 0.0)
+    n = length(s); k = findfirst(>=(0.03), ue); (k === nothing || k == n) && return (s[n], :limit, 0.0, s[n])
+    ue = max.(ue, 1e-6)                                                            # a speed that falls to zero separates as one that falls to nearly zero
     th = sqrt(0.075*s[k]/(re*ue[k])); h = 2.216; N = 0.0
     "One trapezoidal step of the two equations from (th, h, ua) over ds to ub: (converged, theta, H)."
     function step(th, h, ua, ub, ds)
@@ -126,27 +160,30 @@ function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Rea
         end
         (false, th, h)
     end
+    behind(x, M, T, u) = (behind_separation(x, M, T, re*u*T, ncrit, s[n]), :separation, M, x)
     for i in k+1:n
-        ue[i] > 0 || return (s[i-1], :separation, N)
-        done = false
+        done = false; far = s[i-1]; Nf = N; Tf = th
         # a long step in parts, the edge speed linear between the stations. The layer follows its edge speed over the length ue theta^2/nu: at the nose of a
-        # coarse mesh a face is many times that long, and one step across it gives a negative friction in an accelerating flow (review of 24 Dec 2026)
-        for parts in (1, 4, 16)
+        # coarse mesh a face is many times that long, and one step across it gives a negative friction in an accelerating flow (review of 24 Dec 2026).
+        # At separation the equations end inside a face: only the finest march tells where, and how far N has grown there. Taken from a coarser one, or as the centre of
+        # the face before it, the prediction would stand still while the pressure changes and then move by up to a whole face (two reviews of 26 Dec 2026)
+        for parts in LAM_PARTS
             T, H, M, ua, sq = th, h, N, ue[i-1], s[i-1]; ok = true
             while sq < s[i]
                 ds = min(s[i] - s[i-1], 0.2*re*ua*T^2)/parts; sb = sq + ds < s[i] - 1e-3*ds ? sq + ds : s[i]; ds = sb - sq; ds > 0 || (ok = false; break)
                 ub = sb == s[i] ? ue[i] : ue[i-1] + (ue[i] - ue[i-1])*(sb - s[i-1])/(s[i] - s[i-1]); ok, T2, H2 = step(T, H, ua, ub, ds); ok || break
-                fa = _lam_cf(H); fb = _lam_cf(H2); fb <= 0 && return (sq + ds*(fa <= 0 ? 0.0 : fa/(fa - fb)), :separation, M)
+                fa = _lam_cf(H); fb = _lam_cf(H2); fb <= 0 && (parts < LAM_PARTS[end] ? (ok = false; break) : return behind(sq + ds*(fa <= 0 ? 0.0 : fa/(fa - fb)), M, T, ua))
                 a = _amplification(H, T, re*ua*T); b = _amplification(H2, T2, re*ub*T2); near = min(20*(ncrit - M), 20.0)
                 M2 = M + ds*(sqrt(0.5*(a^2 + b^2)) + (near <= 0 ? 1.0 : exp(-near))*0.002/(T + T2))           # XFOIL's AXSET
-                M2 >= ncrit && return (sq + ds*(ncrit - M)/(M2 - M), :amplification, Float64(ncrit))
+                M2 >= ncrit && (x = sq + ds*(ncrit - M)/(M2 - M); return (x, :amplification, Float64(ncrit), x))
                 T, H, M, ua, sq = T2, H2, M2, ub, sb
             end
             ok && (th = T; h = H; N = M; done = true; break)
+            far = sq; Nf = M; Tf = T
         end
-        done || return (s[i-1], :separation, N)                                    # no solution of the attached equations: the layer has separated
+        done || return behind(far, Nf, Tf, ue[i-1])                                 # no solution of the attached equations beyond this point: the layer has separated
     end
-    (s[n], :limit, N)
+    (s[n], :limit, N, s[n])
 end
 
 """
@@ -159,11 +196,11 @@ function read_transition!(t::Transition, cp::AbstractVector, re::Real)
     a, b = (cp[k] - cp[k-1])/(sm[k] - sm[k-1]), (cp[k+1] - cp[k])/(sm[k+1] - sm[k])          # the stagnation point: the parabola through the largest Cp
     s0 = b < a ? clamp(0.5*(sm[k-1] + sm[k]) + 0.5*(sm[k+1] - sm[k-1])*a/(a - b), sm[k-1], sm[k+1]) : sm[k]
     function side(idx, sgn, xmax)
-        q, how, _ = laminar_end([sgn*(sm[i] - s0) for i in idx], ue[idx], re, t.ncrit)
-        s = s0 + sgn*q; sgn*(s - xmax) >= 0 ? (xmax, :limit) : (s, how)
+        q, how, _, e = laminar_end([sgn*(sm[i] - s0) for i in idx], ue[idx], re, t.ncrit)
+        s = s0 + sgn*q; e = s0 + sgn*e; sgn*(s - xmax) >= 0 ? (xmax, :limit, sgn*(e - xmax) >= 0 ? xmax : e) : (s, how, e)
     end
-    t.up.r, t.up.how = side([i for i in 1:n if sm[i] > s0], 1, station_of(t, TRANSITION_XMAX, 1))
-    t.lo.r, t.lo.how = side([i for i in n:-1:1 if sm[i] < s0], -1, station_of(t, TRANSITION_XMAX, -1))
+    t.up.r, t.up.how, t.up.sep = side([i for i in 1:n if sm[i] > s0], 1, station_of(t, TRANSITION_XMAX, 1))
+    t.lo.r, t.lo.how, t.lo.sep = side([i for i in n:-1:1 if sm[i] < s0], -1, station_of(t, TRANSITION_XMAX, -1))
     t
 end
 const TRANSITION_HOLD = 5e-4         # while the flow forms a station rests when its next move would be no longer than this, chords
@@ -232,7 +269,8 @@ end
 "The same as transition_line, for a result file."
 function transition_record(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
-    Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b)
+    Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b,
+        "upper_attached_to"=>_interp1(t.S, t.x, t.up.sep), "lower_attached_to"=>_interp1(t.S, t.x, t.lo.sep))
 end
 "The run's stations and the reading at its end, in one line."
 function transition_line(t::Transition)
