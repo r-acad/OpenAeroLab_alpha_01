@@ -33,7 +33,7 @@ const KEYS=("naca","dat",("p$(s.id)" for s in SECTIONS)...)
 const KNOT=1852/3600
 const G=9.80665
 const EXAMPLE=(section="naca",speed=36.,variation=2.,chord=450.,lift=11.,depth=1.2,heave=.3,
-               rho=1025.,nu=1.05,air=101.325,vapour=2.34,trip=.01,band=.01,flap=0.,naca="2412",dat="")
+               rho=1025.,nu=1.05,air=101.325,vapour=2.34,trip=.01,band=.01,anglechange=.5,flap=0.,naca="2412",dat="")
 require(x,s)=x || throw(ArgumentError(s))
 number(x)=x isa Real && !(x isa Bool) && isfinite(x)
 function settings(obj)
@@ -48,7 +48,8 @@ function settings(obj)
         chord=value(:chord,1,20000),lift=value(:lift,.001,5000),depth=value(:depth,0,100),
         heave=value(:heave,0,100),rho=value(:rho,900,1200),nu=value(:nu,.2,5),
         air=value(:air,50,150),vapour=value(:vapour,.1,49),trip=value(:trip,.001,1),
-        band=value(:band,0,2),flap=value(:flap,-12,12))
+        band=value(:band,0,2),flap=value(:flap,-12,12),
+        anglechange=haskey(obj,:anglechange) ? value(:anglechange,0,5) : 0.)            # a study saved before 26 Dec 2026 has none
     require(x.speed>x.variation,"Speed must exceed speed variation.")
     require(x.depth>=x.heave,"Minimum immersion cannot be negative.")
     require(section in ("dat","naca") || x.flap==0,"The archive outlines already include flap deflection.")

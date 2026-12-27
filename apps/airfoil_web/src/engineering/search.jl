@@ -38,7 +38,7 @@ triplet(a,d)=d==0 ? [a] : [a,a-d,a+d]
 speeds(x)=sort(triplet(x.speed,x.variation))
 function conditions(x)
     if x.kind=="Water"
-        return [merge(loads_at(x,s),(;water=true,trip=x.trip,band=x.band,minx=0.)) for s in speeds(x)]
+        return [merge(loads_at(x,s),(;water=true,trip=x.trip,band=x.band,minx=0.,change=x.anglechange)) for s in speeds(x)]
     end
     c=x.chord/1000
     v=x.speed
@@ -123,9 +123,8 @@ function candidate(f,x,v,tick,solve)
         for g in shapes
             s=shape(f,v,g.err)
             for p in conditions(x)
-                tick()
                 # Specialize the expensive solver once, independently of form and callback types.
-                r=Base.invokelatest(solve,s.foil,p,x.mode)
+                r=Base.invokelatest(solve,s.foil,p,x.mode;tick)
                 push!(rows,merge(r,(;err=g.err,id=g.id)))
             end
         end
@@ -136,7 +135,9 @@ function candidate(f,x,v,tick,solve)
     reasons=unique(vcat(blocked,[r.reason for r in rows if !r.eligible]))
     reason=isempty(reasons) ? "Clears samples" : join(reasons,", ")
     worst=complete ? maximum(r.drag for r in rows) : nothing
-    clearance=complete && x.kind=="Water" ? minimum(r.margin for r in rows) : nothing
+    # A point without a margin leaves the lowest one unknown, unless a known margin already fails.
+    known=x.kind=="Water" ? [r.margin for r in rows if r.ok && !isnothing(r.margin)] : Float64[]
+    clearance=isempty(known) || (length(known)<length(rows) || !complete) && minimum(known)>x.band ? nothing : minimum(known)
     (;v...,shapes,profile,rows,complete,eligible,quality,reason,worst,clearance,smooth=original(x,v))
 end
 function rank(candidates)

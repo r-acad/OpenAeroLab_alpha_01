@@ -25,6 +25,29 @@ the recorded attempts, load error and pressure or transition margin for the
 limiting point. A failed, incomplete or uncertain point can exclude a shape.
 Stopping a search discards its unfinished ranking.
 
+In water, **Angle ±** is the change of angle that the section must stand, from
+waves or steering. It starts at 0.5°. The search finds the angle that gives the
+lift, then solves out to that much below and above it, in steps of at most
+0.5°, at the same speed and depth. The margin is the lowest of them all, and a
+shape fails if any of them fails, has no solution, or stalls (the lift hardly
+follows the angle any more). **Room** gives how far the angle can move each way
+before the margin falls to **Cp allowance**, on straight lines between the
+angles solved. The sign ≥ means that no limit was met that far; in the CSV file
+the limit is then empty, and **reason** says whether a stall ended the range.
+Drag stays the drag at the required lift. Zero turns this check off. A water
+study saved before this input existed opens with zero.
+
+Each point is solved again with finer panels, at the angle that gives the lift
+and, on each side, at the angle with the lowest pressure margin. A shape is not
+shortlisted if the lift changes by more than 2% (**Lift depends on the
+panels**), if the finer pressure misses the limit (**Below band** or
+**Sensitive with finer panels**), or if JXfoil finds no solution there. In air
+only the lift is checked. The lift depends on the panels where the tail closes
+steeply and the layer separates, as on the library's hydrofoil outlines, which
+are rarely shortlisted for this reason. It also happens on some flapped sections
+and where the flow stagnates close to a trip. Check such a section with the
+low-speed CFD solver.
+
 The shortlist groups eligible designs within 2% of the lowest worst drag per
 metre. Treat them as tied at screening precision. JXfoil uses incompressible
 flow and matched lift here. A pressure margin screens the risk of cavitation.

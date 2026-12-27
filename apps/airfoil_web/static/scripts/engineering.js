@@ -130,7 +130,7 @@ function fields(target,list){
   $(target).insertAdjacentHTML("beforeend",`<label class="field ${scope||""}" id="field_${id}"><span>${title}</span><input type="number" step="any" id="${id}" required></label>`);nums.push(id);
  }
 }
-fields("conditions",[["speed","Speed, kn"],["variation","Speed ±, kn","water"],["lift","Lift, kN/m","water"],["depth","Depth, m","water"],["heave","Depth ±, m","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Earliest transition, x/c","air"]]);
+fields("conditions",[["speed","Speed, kn"],["variation","Speed ±, kn","water"],["lift","Lift, kN/m","water"],["depth","Depth, m","water"],["heave","Depth ±, m","water"],["anglechange","Angle ±, °","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Earliest transition, x/c","air"]]);
 fields("fluid",[["rho","Density, kg/m³"],["nu","Viscosity, mm²/s"],["air","Ambient pressure, kPa","water"],["vapour","Vapour pressure, kPa","water"],["trip","Transition trip, x/c"]]);
 fields("shape",[["sizechange","Thickness ±, %"],["camber","Camber ±, %"],["flap","Flap angle, °","flaps"],["flaprange","Flap angle ±, °","flaps"],["manufacture","Build error ±, %"],["minth","Least thickness, % chord"],["minrad","Least nose radius, % c"]]);
 function options(){
@@ -150,7 +150,7 @@ function options(){
  $("sum-fluid").textContent=free?"Free transition":"Trip at "+v("trip")+" c";
  const n=["sizechange","camber","flaprange"].reduce((v,k)=>v*(+$(k).value?3:1),1);
  const cases=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1);
- const solves=cases*($("mode").selectedIndex+1); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
+ const solves=cases*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?2+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
  $("sum-shapes").textContent=n===1?"This shape only":n+" shapes";
  $("submit").textContent=n>1?"Search designs":"Evaluate section";
 }
@@ -189,7 +189,7 @@ function reset(){
  study=null;$("downloads").hidden=true;$("progress").textContent="";$("heading").textContent="Section comparison";
  const p=DATA.library.find(s=>"p"+s.id===$("section").value);
  $("result").innerHTML=`<article><h2>${p?esc(DATA.title)+" · point "+p.id:$("section").value==="naca"?"NACA "+esc($("naca").value):dat?"Loaded outline":"Load a file or use the Airfoil Lab section"}</h2>
- <p>${p?"Reference outline with its flap already built in. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
+ <p>${p?"Reference outline with its flap already built in. JXfoil's lift for these outlines depends on its panels, so this search will rarely shortlist one. Check them with the low-speed CFD solver. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
  ${p?foil(p.profile):'<div id="outline-preview" role="status"></div>'}</article>
  <div class="side"><article><h2>Which section works?</h2><p>Each candidate must meet every sampled condition. The shortlist holds the designs within 2% of the lowest worst-case drag per metre.</p></article><article><h2>How sure is it?</h2><p>JXfoil at zero Mach number solves every case. Two or three starts repeat the calculation from different angles. A repeatable result can still miss a pressure limit, and it says nothing about physical accuracy.</p></article></div>${airReference()}`;
  updateOutline();
@@ -217,15 +217,15 @@ $("json").onchange=async e=>{
   const f=e.target.files[0]; if(!f)return;
   if(f.size>80000000)throw Error("Design files must be smaller than 80 MB.");
   const d=JSON.parse(await f.text());
-  if(d.schema!==1||!d.settings||typeof d.settings.dat!=="string"||!nums.every(k=>Number.isFinite(d.settings[k])))throw Error("Select a design JSON file.");
+  if(d.schema!==1||!d.settings||typeof d.settings.dat!=="string"||!nums.every(k=>Number.isFinite(completed(d.settings)[k])))throw Error("Select a design JSON file.");
   if(running)throw Error("Finish the current calculation before opening a file.");
-  const x={...d.settings};
+  const x=completed(d.settings);
   if(String(x.section).startsWith("p")){
     if(d.library!==undefined&&d.library!==DATA.librarySHA)throw Error("This study used a different section library.");
     x.librarySHA=x.librarySHA??d.library;
   }
   if(!compatible(x))throw Error("Settings or section library unavailable. Current brief kept.");
-  load(x);dirty();$("progress").textContent="Settings restored. Run to regenerate the results.";
+  load(x);dirty();$("progress").textContent="Settings restored. Run to regenerate the results."+earlier(d.settings);
  }catch(err){$("progress").textContent=err.message;}e.target.value="";
 };
 $("settings").onsubmit=async e=>{
@@ -243,11 +243,22 @@ $("settings").onsubmit=async e=>{
  }
 };
 $("stop").onclick=async()=>{try{await request("cancel",{id:job});$("progress").textContent="Stopping after the current solve…";}catch(e){$("progress").textContent=e.message;}};
+// How far the angle can move each way before the pressure margin falls to the allowance.
+const signed=v=>(v>0?"+":"")+fmt(v,2)+"°";
+function room(r){
+ return r.room?.length?r.room.map(e=>(e.least?"≥ ":"")+fmt(e.angle,2)+"°").join(" / "):"—";
+}
+function angleTable(r){
+ if(!r.angles?.length)return "";
+ return `<h3>When the angle changes</h3><p>Same speed and depth. The lift changes with the angle.</p>${table(["Change","Angle","CL","Minimum Cp","Location","Margin","Check"],r.angles.map(e=>tr(
+  e.solved?[signed(e.change),fmt(e.alpha,2)+"°",fmt(e.cl,4),fmt(e.cp,4),esc(e.side)+" "+pct(e.x),fmt(e.margin,4),tag(e.reason,e.reason==="Clear"?"ok":"hold")+(e.tries.length>1?" second start":"")]
+      :[signed(e.change),"—","—","—","—","—",tag(e.reason,"hold")])))}`;
+}
 function render(){
  const d=study,c=d.candidates[idx],x=d.settings,w=x.kind==="Water",r=c.rows[row],g=c.shapes.find(s=>s.err===0);
  $("heading").textContent=d.name;$("downloads").hidden=false;
  const pick=d.candidates.filter(s=>s.group==="Shortlist").length;
- const summary=w?`${x.speed} ± ${x.variation} kn · ${x.lift} kN/m · depth ${x.depth} ± ${x.heave} m · allowance ${x.band}`:`${x.speed} m/s · CL ${x.cl} ± ${x.dc} · transition ≥ ${x.minx}`;
+ const summary=w?`${x.speed} ± ${x.variation} kn · ${x.lift} kN/m · depth ${x.depth} ± ${x.heave} m · angle ± ${x.anglechange}° · allowance ${x.band}`:`${x.speed} m/s · CL ${x.cl} ± ${x.dc} · transition ≥ ${x.minx}`;
  $("result").innerHTML=`<p>${esc(summary)} · ${x.chord} mm · trip ${x.trip} · ${esc(x.mode)}</p><p>Density ${x.rho} kg/m³ · Viscosity ${x.nu} mm²/s ${w?`· Ambient ${x.air} kPa · Vapour ${x.vapour} kPa`:""} · Minimum thickness ${x.minth}% and nose radius ${x.minrad}% of chord</p>
  <div class="banner ${pick?"":"warn"}"><b>${pick?pick+" shortlisted of "+d.candidates.length:"No candidate clears this study"}</b> · Worst case per metre across all samples. Treat differences up to 2% from the best eligible result as a tie.</div>
  <article><h2>Design choices</h2><p>Thickness and camber are factors relative to the source. The first row uses the requested baseline.</p>
@@ -257,12 +268,12 @@ function render(){
  ${foil(c.profile)}
  ${g?`<div class="actions">${button("apply","shape","Use in Airfoil Lab")}${r?.ok&&r.err===0?button("apply","flow","Copy shape + Reynolds + angle")+button("apply","match","Recheck in JXfoil"):""}</div><p>Transfers the nominal outline as unit-chord coordinates. Copying a point replaces the angle sweep. Recheck selects JXfoil with Mach zero, Ncrit 9 and both trips. Other transfers keep the existing solver. Check flow settings before running.</p>`:""}
  <p>Thickness ${fmt(g?.tc,2)}% · Nose radius ${fmt(g?.rad,3)}% chord · Build error ±${x.manufacture}% of thickness. ${c.smooth?(x.section.startsWith("p")?"STEP exports the original curve. The fitted curve is an approximation for editing. Analyse it again before use.":"STEP exports the smooth curve. Save curve exports its editable definition."):"STEP exports a segmented wire outline."}</p></article>
- ${c.rows.length?`<article><h2>Operating points</h2><p>Drag and margin use the least favourable successful start. Other numbers and curves show the first accepted solution.</p>
- ${table([w?"kn":"CL target","Build","Angle","CL","Drag, N/m",w?"Margin":"Transition, upper / lower","Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),w?fmt(v.margin,4):fmt(v.top,2)+" / "+fmt(v.bottom,2),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
+ ${c.rows.length?`<article><h2>Operating points</h2><p>Drag and margin use the least favourable successful start. Other numbers and curves show the first accepted solution.${w&&x.anglechange?` The margin is the lowest from ${x.anglechange}° below to ${x.anglechange}° above the angle that gives the lift. Room is how far the angle can move, below and above, before the margin falls to the allowance. The sign ≥ means that no limit was met that far.`:""}</p>
+ ${table([w?"kn":"CL target","Build","Angle","CL","Drag, N/m",...(w?["Margin","Room, below / above"]:["Transition, upper / lower"]),"Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),...(w?[fmt(v.margin,4),room(v)]:[fmt(v.top,2)+" / "+fmt(v.bottom,2)]),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
  ${r?`<article><div class="bar"><h2>Selected condition</h2>${tag(r.evidence||r.quality)}</div>
  ${r.ok?`<div class="tiles">${tile("Drag CD",fmt(r.cd,5))}${tile("Moment Cm",fmt(r.cm,4))}${tile("Minimum Cp",fmt(r.cp,4))}${tile("Location",r.side+" "+pct(r.x))}</div>
- ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.margin,4):""}</p>`:esc(r.reason)}
- <details><summary>Convergence record · ${r.attempts.length} ${r.attempts.length===1?"attempt":"attempts"}</summary><pre>${esc(JSON.stringify({attempts:r.attempts,stability:r.tests},null,2))}</pre></details>
+ ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.steadymargin,4)+", at the angle that gives the lift.":""} ${(r.panel==null?"No solution with finer panels at one of the angles":"With finer panels the lift changes by up to "+fmt(100*Math.abs(r.panel),1)+"%")+(r.panelmargin==null?".":" and the lowest margin is "+fmt(r.panelmargin,4)+".")}</p>${angleTable(r)}`:esc(r.reason)}
+ <details><summary>Convergence record · ${r.attempts.length} ${r.attempts.length===1?"attempt":"attempts"}</summary><pre>${esc(JSON.stringify({attempts:r.attempts,stability:r.tests,...(r.angles?.length?{angles:r.angles.map(e=>({change:e.change,tries:e.tries}))}:{})},null,2))}</pre></details>
  </article>`:""}<p>${esc(d.method)}. Indicative results support comparisons only. Verify checks starting angles. ${w?"Pressure clearance does not establish cavitation-free operation.":"Transition locations are estimates."}</p>${airReference()}`;
 }
 $("result").onclick=async e=>{
@@ -283,9 +294,14 @@ $("result").onclick=async e=>{
 };
 $("print").onclick=()=>window.print();
 $("save").onclick=()=>save("airfoil-study.json",JSON.stringify(study));
+// Lowest margin on one side of the required angle; empty when an angle has none and no known margin fails.
+function sideMargin(r,side){
+ const m=(r.angles||[]).filter(e=>e.change*side>0).map(e=>e.margin),known=m.filter(Number.isFinite),low=Math.min(...known);
+ return known.length&&(known.length===m.length||low<=study.settings.band)?low:"";
+}
 $("csv").onclick=()=>{
- const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
- study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,r.reason||c.reason,r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
+ const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","panel_lift_change_pct","panel_min_margin","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
+ study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,(r.reason||c.reason||"").replaceAll("°"," deg"),r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.steadymargin,r.angles?.length?study.settings.anglechange:"",sideMargin(r,-1),sideMargin(r,1),...[0,1].map(i=>r.room&&!r.room[i].least?r.room[i].angle:""),r.panel==null?"":100*r.panel,r.panelmargin,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
  save("airfoil-results.csv",rows.map(a=>a.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n"),"text/csv");
 };
 function operatingRange(i=0){
@@ -476,6 +492,9 @@ function take(){
   $("progress").textContent="Lab airfoil loaded. Check the operating range and constraints.";
  }catch(e){tab("design");$("progress").textContent=e.message;}
 }
+// A study saved before the angle change was an input was computed without one.
+const completed=x=>({anglechange:x.kind==="Water"?0:DATA.preset.anglechange,...x});
+const earlier=x=>x.kind==="Water"&&x.anglechange===undefined?" This study was saved without a change of angle, so Angle ± is 0.":"";
 function compatible(x){
  return nums.every(k=>Number.isFinite(x[k]))&&typeof x.dat==="string"&&typeof x.naca==="string"&&
     ["Air","Water","Laminar"].includes(x.kind)&&["Explore","Design","Verify"].includes(x.mode)&&
@@ -483,10 +502,11 @@ function compatible(x){
 }
 function restore(config){
  if(running){const old=job;job="";request("cancel",{id:old}).catch(()=>{});}
- const x=config||DATA.preset;
+ const x=completed(config||DATA.preset);
  const valid=compatible(x);
  if(!valid){load(DATA.preset);$("progress").textContent="Saved settings or section library unavailable. Defaults restored.";return false;}
- load(x);return true;
+ load(x);if(config&&earlier(config))$("progress").textContent=earlier(config).trim();
+ return true;
 }
 $("take").onclick=take;
 if(DATA.points.length){
