@@ -86,6 +86,7 @@ function lowspeed_ch_configuration(flow::AbstractDict)
         "live_every"=>0, "gpu"=>lowspeed_gpu(flow), "start"=>start, "mut_base"=>"committed",
         "iteration_controls"=>lowspeed_iteration_controls(flow))
     march == "steady" && (cfgd["march"] = march)
+    lowspeed_separation!(cfgd, flow)
     lowspeed_transition!(cfgd, flow)
     g === nothing || (cfgd["baffle"] = Dict{String,Any}("side"=>g.mode, "h"=>g.height))
     cfgd
@@ -278,7 +279,7 @@ function _lowspeed_ch_point(case, path, flow, alpha, dir, progress, log, warmdir
     snap, head = _lowspeed_ch_snapshot_check(baffle=haskey(ls, "baffle"))
     foil, geometry, gap = _lowspeed_ch_geometry(case, path, dir, flow)
     knobs = _lowspeed_ch_knobs(ls, gap)
-    lowspeed_transition_knob!(knobs, ls)
+    lowspeed_separation_knob!(lowspeed_transition_knob!(knobs, ls), ls)
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
     streamline = streamline_worker_cfg(_get(case, "airfoil", Dict()), flow, alpha, dir; gurney=get(geometry, "gurney", nothing))
     streamline === nothing || _deliver_log(log, "$(STREAMLINE_DEV_LABEL): $(streamline["path_label"]), admission $(streamline["admission"]); the worker morphs its own mesh with the hashed path file.")

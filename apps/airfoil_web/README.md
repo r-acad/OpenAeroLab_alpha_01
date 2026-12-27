@@ -355,6 +355,27 @@ Limits of the predicted transition:
   long bubbles, and the run may not settle; the result then says so. Between
   500,000 and one million it can take several times longer.
 
+**Largest lift.** The turbulence model lets the flow leave the wall too late, so near
+the stall the lift is too high: at the largest lift by 9 % on the NLF(1)-0416 (Re 4
+million, turbulent from the nose) and by 10 to 20 % on the NACA 4412, whose own
+measurements differ by a tenth. The request key `lowspeed_separation` =
+`corrected` (API only; `standard` is the default) switches on the change that
+Griffin et al. (2026, arXiv 2610.33268) make to the model. Largest lift, Standard
+mesh ("rough": turbulent from 1 % of the chord; "smooth": predicted transition):
+
+| | Measured | `standard` | `corrected` |
+|---|---|---|---|
+| NLF(1)-0416, Re 4 million, rough (NASA TP-1861) | 1.77 at 14.3° | 1.93 at 16° | 1.60 at 13° |
+| NLF(1)-0416, Re 4 million, smooth (NASA TP-1861) | 1.77 at 14.2° | 1.92 at 16°, the last angle run | 1.68 at 13° |
+| NACA 4412, Re 3 million, smooth (NACA TR 824) | 1.52 at 13.1° | 1.83 at 16°, the last angle run | 1.53 at 14° |
+| NACA 4412, Re 1.52 million, rough, 13.87° (Coles and Wadcock 1979) | 1.67 | 1.65 | 1.37 |
+
+It is not the default because it corrects too much in three of these four cases
+(by 5 to 18 %), lowers the lift by 1 to 6 % at 4 and 8 degrees as well, and near
+the stall can settle on either of two answers up to 1 % apart, or not settle. Use
+the two settings as an upper and a lower estimate of the largest lift, not as a
+prediction of it.
+
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard
 C+H mesh once more, to 700,416 cells. On an RTX 3080 the sharp one took about

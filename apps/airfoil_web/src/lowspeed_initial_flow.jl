@@ -48,6 +48,7 @@ function _lowspeed_initial_source(case)
     for key in ("reynolds","tu","mut_ratio","resolution")
         current[key]==previous[key] || throw(ArgumentError("Initial-flow job has incompatible $key"))
     end
+    CFDBackend.lowspeed_corrects_separation(current)==CFDBackend.lowspeed_corrects_separation(previous) || throw(ArgumentError("Initial-flow job has the other separation setting"))
     root=_safe_job_dir(id)
     isdir(root) || throw(ArgumentError("Initial-flow job directory is missing"))
     registered=AirfoilResultLocations.registered_directory(RUN_DIR,id)
@@ -111,6 +112,7 @@ function _check_lowspeed_initial_point(dir,target,alpha)
     for key in union(filter(meshkey,collect(keys(oldknobs))),filter(meshkey,collect(keys(newknobs))))
         get(oldknobs,key,nothing)==get(newknobs,key,nothing) || throw(ArgumentError("mesh or baffle setting $key differs"))
     end
+    haskey(oldknobs,"PB_SST_SEPARATION")==CFDBackend.lowspeed_corrects_separation(target.ls) || throw(ArgumentError("separation correction differs"))
     if !target.ch
         for key in ("mesh","le_ds");get(input,key,nothing)==get(target.input,key,nothing)||throw(ArgumentError("mesh $key differs"));end
     end

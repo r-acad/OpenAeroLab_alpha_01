@@ -29,28 +29,57 @@ const SST_A1 = 0.31
 const SST_BETA1 = 0.075
 
 """
-    sst_terms(k, w, d, nu, rho, dudx, dudy, dvdx, dvdy, gkw, fp=1) -> NamedTuple
+    sst_terms(k, w, d, nu, rho, dudx, dudy, dvdx, dvdy, gkw, fp=1, a1=0.31) -> NamedTuple
 
 The SST-2003m terms of one cell (kinematic: per unit density) at k, omega (w), the wall distance d, the laminar kinematic
 viscosity nu, the density rho (it enters the CD floor only), the velocity gradient and gkw = grad k . grad omega:
-`nut` (a1 k / max(a1 w, S F2)), `sigk`, `sigw` (blended), `P` (min(fp nut S^2, 10 beta* k w)), `Pw` (gamma min(S^2,
+`nut` (k/w where 0.31 w > S F2, else a1 k/(S F2)), `sigk`, `sigw` (blended), `P` (min(fp nut S^2, 10 beta* k w)), `Pw` (gamma min(S^2,
 (10 beta*/a1) w D)), `beta` (blended), `cross` (2 (1 - F1) sigma_w2 gkw / w), `F1`, `F2`, `S2` (2 S_ij S_ij). Version 1's
-operation order (src/cmesh/cmesh_species_sst.jl, `_sst_coefficients`), so the shared terms are its bits.
+operation order (src/cmesh/cmesh_species_sst.jl, `_sst_coefficients`), so the shared terms are its bits. a1 is the limiter's constant; the separation
+correction (`sst_separation_a1`) lowers it in places, but only where the limiter acts: whether it acts is decided with 0.31 (equation 15 of the paper).
 """
 @inline function sst_terms(k::T, w::T, d::T, nu::T, rho::T, dudx::T, dudy::T, dvdx::T, dvdy::T, gkw::T,
-                           fp::T=one(T)) where {T<:AbstractFloat}
+                           fp::T=one(T), a1::T=T(0.31)) where {T<:AbstractFloat}
     Sxy = T(0.5)*(dudy + dvdx)
     S2 = T(2)*(dudx*dudx + dvdy*dvdy + T(2)*Sxy*Sxy); S = sqrt(S2)
     CD = max(T(2)*T(0.856)/w*gkw, T(1e-10)/rho); sqk = sqrt(k)
     arg1 = min(min(max(sqk/(T(0.09)*w*d), T(500)*nu/(d*d*w)), T(4)*T(0.856)*k/(CD*d*d)), T(4))
     arg2 = min(max(T(2)*sqk/(T(0.09)*w*d), T(500)*nu/(d*d*w)), T(4))
     F1 = tanh(arg1^4); F2 = tanh(arg2^2)
-    D = max(T(0.31)*w, S*F2); nut = T(0.31)*k/D
+    a1 = T(0.31)*w > S*F2 ? T(0.31) : a1
+    D = max(a1*w, S*F2); nut = a1*k/D
     P = min(fp*(nut*S2), T(10)*T(0.09)*k*w)
     sigk = F1*T(0.85) + (one(T) - F1); sigw = F1*T(0.5) + (one(T) - F1)*T(0.856)
     beta = F1*T(0.075) + (one(T) - F1)*T(0.0828); gam = F1*(T(5)/T(9)) + (one(T) - F1)*T(0.44)
-    Pw = gam*min(S2, (T(10)*T(0.09)/T(0.31))*w*D); cross = T(2)*(one(T) - F1)*T(0.856)/w*gkw
+    Pw = gam*min(S2, (T(10)*T(0.09)/a1)*w*D); cross = T(2)*(one(T) - F1)*T(0.856)/w*gkw
     (nut=nut, sigk=sigk, sigw=sigw, P=P, Pw=Pw, beta=beta, cross=cross, F1=F1, F2=F2, S2=S2)
+end
+
+# ---- the separation correction (27 Dec 2026; opt-in, PB_SST_SEPARATION) ------------------------------------------------------------------
+# Plain SST leaves the wall too late near the stall, so the largest lift comes out too high. Griffin, Lee, Vijayakumar, Savino, Bornhoft, Shende and
+# Whitmore (2026, arXiv 2610.33268) lower the limiter's constant a1 from 0.31 to 0.275 where the pressure rises strongly for the local layer: where
+#     lambda = clamp(-7.57e-3 (du_n/dn) d^2/nu + 0.0128, -1, 1)   (Menter et al. 2015, the local estimate of (theta^2/nu) du_s/ds)
+# lies below G Re_d^(3/4), Re_d = d u_s/nu, G = -5e-4 (Buri's criterion for turbulent layers). n points away from the nearest wall point, u_n and u_s are
+# the velocity along n and across it, d the wall distance. Their criterion turns into the laminar one where their intermittency is small; here a
+# layer is laminar (mu_t = 0) or turbulent, so only the turbulent criterion is needed. As in the paper, 0.31 still decides whether the limiter acts (0.31 w < S F2),
+# so mu_t drops by 11 % at that place; a layer in balance (S/w = 0.30) keeps its mu_t. The cut at -1 is theirs: beyond
+# Re_d = 2000^(4/3) = 25,200 the correction cannot act. Their change of a1 is abrupt (width 0). A width > 0 spreads it in proportion over lambda/(G Re_d^(3/4)) =
+# 1 - width/2 to 1 + width/2. It does not make mu_t smooth: the drop where the limiter starts to act stays.
+"The correction's numbers as published: a1 where it acts, G, and the width of the change-over."
+const SST_SEPARATION_2026 = (0.275, -5e-4, 0.0)
+"The pressure-gradient number lambda of the separation correction, and the criterion G Re_d^(3/4) that it is compared with."
+@inline function sst_separation_sensor(d::T, nu::T, u::T, v::T, dudx::T, dudy::T, dvdx::T, dvdy::T, nx::T, ny::T, G::T) where {T<:AbstractFloat}
+    un = u*nx + v*ny; us = sqrt((u - un*nx)^2 + (v - un*ny)^2)
+    dun = nx*(dudx*nx + dudy*ny) + ny*(dvdx*nx + dvdy*ny)              # d(u.n)/dn: n does not turn along its own direction
+    q = sqrt(d*us/nu)
+    (clamp(T(-7.57e-3)*dun*(d*d/nu) + T(0.0128), -one(T), one(T)), G*(q*sqrt(q)))
+end
+"The limiter's constant with the correction (low, G, width) at lambda and its criterion: 0.31, or low where lambda lies below."
+@inline function sst_separation_a1(lambda::T, crit::T, low::T, width::T) where {T<:AbstractFloat}
+    isfinite(lambda) && isfinite(crit) || return T(0.31)               # no wall in the domain
+    s = width*abs(crit); x = crit - lambda
+    share = s > 0 ? clamp(x/s + T(0.5), zero(T), one(T)) : (x > 0 ? one(T) : zero(T))
+    share == one(T) ? low : T(0.31) + share*(low - T(0.31))
 end
 
 """

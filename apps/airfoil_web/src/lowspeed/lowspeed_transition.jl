@@ -21,6 +21,22 @@ lowspeed_predicts_transition(ls) = get(ls, "transition", "turbulent") == "predic
 "The solver's knob of the choice; none without it."
 lowspeed_transition_knob!(knobs::AbstractDict, ls) = (lowspeed_predicts_transition(ls) && (knobs["PB_SST_NCRIT"] = @sprintf("%.6g", ls["ncrit"])); knobs)
 
+const LOWSPEED_SEPARATIONS = ("standard", "corrected")
+"""
+The turbulence model near stall (request key lowspeed_separation). "standard", the default: SST as published in 2003. "corrected": the change that Griffin et al. (2026,
+arXiv 2610.33268) make to it where the pressure rises strongly for the layer at the wall (PB_SST_SEPARATION, turbulence.jl): the flow leaves the wall earlier and the largest lift is
+smaller. An abrupt switch: near the stall the answer can depend on the flow a run starts from.
+"""
+function lowspeed_separation!(settings::AbstractDict, flow::AbstractDict)
+    choice = get(flow, "lowspeed_separation", "standard")
+    choice in LOWSPEED_SEPARATIONS || throw(ArgumentError("lowspeed_separation must be standard or corrected"))
+    choice == "corrected" && (settings["separation"] = String(choice))
+    settings
+end
+lowspeed_corrects_separation(ls) = get(ls, "separation", "standard") == "corrected"
+"The solver's knob of the choice; none without it."
+lowspeed_separation_knob!(knobs::AbstractDict, ls) = (lowspeed_corrects_separation(ls) && (knobs["PB_SST_SEPARATION"] = "griffin2026"); knobs)
+
 const _LAMINAR_ENDS = Dict("amplification"=>"transition", "separation"=>"laminar separation", "limit"=>"the limit of 0.9 chord")
 "What ended the laminar part of one side. A record with the place where the attached layer ended comes from a solver that follows the waves on behind it; older ones ended there."
 function _laminar_end(q, side)
@@ -33,11 +49,12 @@ function lowspeed_laminar_part(meta)
     Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_laminar_end(q, "upper"), "lower_ends_at"=>_laminar_end(q, "lower"),
         "ncrit"=>q["ncrit"], "moves"=>q["moves"], "upper_reading"=>q["upper_reading"], "lower_reading"=>q["lower_reading"], "source"=>"the CFD's own surface pressure, e^N method")
 end
-lowspeed_turbulence(ls) = lowspeed_predicts_transition(ls) ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m"
+lowspeed_turbulence(ls) = (lowspeed_predicts_transition(ls) ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m") *
+    (lowspeed_corrects_separation(ls) ? ", with the separation correction of Griffin et al. 2026" : "")
 """The result note on the model, and what a panel code's result can be compared with. The solver's reading of its final pressure differs from the stations in
 use when the two do not settle on each other, which happens near laminar separation."""
 function lowspeed_turbulence_note(ls, laminar=nothing)
-    far = "freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"])."
+    far = "freestream Tu $(round(100*ls["tu"]; sigdigits=3))%, mu_t/mu $(ls["mut_ratio"])." * (lowspeed_corrects_separation(ls) ? " With the separation correction of Griffin et al. (2026)." : "")
     laminar === nothing && return "Fully turbulent k-omega SST (SST-2003m; no transition model): $far"
     off = max(abs(laminar["upper"] - laminar["upper_reading"]), abs(laminar["lower"] - laminar["lower_reading"]))
     @sprintf("k-omega SST (SST-2003m), laminar up to x/c %.4f on the upper side (%s) and %.4f on the lower side (%s), predicted from the CFD's own surface pressure at Ncrit %.3g: %s",

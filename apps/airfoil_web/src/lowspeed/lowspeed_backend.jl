@@ -55,7 +55,7 @@ end
 "Every low-speed name that a request may use; another one is a spelling mistake and is refused, so that it cannot run as something else than meant."
 const LOWSPEED_REQUEST_KEYS = ("lowspeed_march", "lowspeed_resolution", "lowspeed_gpu", "lowspeed_tu", "lowspeed_mut_ratio", "lowspeed_steady_tol",
     "lowspeed_turb_steady_tol", "lowspeed_wall_cap_s", "lowspeed_max_steps", "lowspeed_live_every", "lowspeed_initial_job_id", "lowspeed_cpl_au",
-    "lowspeed_cpl_restart", "lowspeed_transition", "lowspeed_turb_step_tol", "lowspeed_turb_step_maxit", LOWSPEED_TIME_MARCH_KEYS...)
+    "lowspeed_cpl_restart", "lowspeed_transition", "lowspeed_separation", "lowspeed_turb_step_tol", "lowspeed_turb_step_maxit", LOWSPEED_TIME_MARCH_KEYS...)
 "Names in a resolved case only: the topology, which the backend chooses from the section."
 const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology",)
 lowspeed_check_names(flow::AbstractDict) = for key in keys(flow)
@@ -139,6 +139,7 @@ function lowspeed_configuration(flow::AbstractDict)
         "wall_cap"=>cap, "max_steps"=>ms, "live_every"=>live, "gpu"=>lowspeed_gpu(flow),
         "iteration_controls"=>lowspeed_iteration_controls(flow))
     march == "steady" && (settings["march"] = march)      # absent for the time march
+    lowspeed_separation!(settings, flow)
     lowspeed_transition!(settings, flow)
 end
 
@@ -155,6 +156,7 @@ lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-bas
     "march_option"=>Dict{String,Any}("request_key"=>"lowspeed_march", "choices"=>["steady","time"], "default"=>"steady",
         "knobs"=>Dict(LOWSPEED_STEADY_KNOBS), "note"=>"steady: the same equations, mesh and steady stop as the time march, reached by pseudo-steps"),
     "transition_option"=>Dict{String,Any}("request_key"=>"lowspeed_transition", "choices"=>collect(LOWSPEED_TRANSITIONS), "default"=>"predicted", "needs"=>"lowspeed_march = steady; a time march is turbulent from the nose"),
+    "separation_option"=>Dict{String,Any}("request_key"=>"lowspeed_separation", "choices"=>collect(LOWSPEED_SEPARATIONS), "default"=>"standard", "note"=>"corrected: SST with the change of Griffin et al. 2026 near stall"),
     "mach"=>"ignored (incompressible)", "resolutions"=>Dict(k=>v.label for (k, v) in LOWSPEED_MESHES),
     "krylov"=>Dict{String,Any}("request_keys"=>["lowspeed_cpl_restart","lowspeed_cpl_maxit"],
         "restart_bounds"=>[1,120], "maxit_bounds"=>[1,10000], "true_residual_required"=>true,
@@ -422,7 +424,7 @@ function _lowspeed_point(case, path, flow, alpha, dir, progress, log, warmdir=no
     isempty(geometry["change"]) || _deliver_log(log, geometry["change"] * ".")
     warm_start, trend_start = _lowspeed_start(ls, warmdir, warm_required, sweep)
     cfg = _lowspeed_input(snap, head, foil, ls, alpha, dir; warm_start, trend_start)
-    lowspeed_transition_knob!(cfg["knobs"], ls)
+    lowspeed_separation_knob!(lowspeed_transition_knob!(cfg["knobs"], ls), ls)
     warm_required && (cfg["require_warm_start"]=true)
     cfg_path = joinpath(dir, "input.toml")
     open(io -> TOML.print(io, cfg), cfg_path, "w")

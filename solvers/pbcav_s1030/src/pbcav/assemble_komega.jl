@@ -119,7 +119,12 @@ mutable struct TurbWork{V,FS,LF}
     tr::Any                   # the laminar part of the boundary layer (transition.jl); nothing without one
     lam::Any                  # per cell its turbulent share, 0.0 in the laminar part and 1.0 outside it; nothing without one
     kcut::V; kbq::V           # turb_k_bound: what the bound on k removed and its budget, as wcut and wbq
+    a1::Any                   # the limiter's constant per cell with the separation correction (sst_separation); nothing without it
+    wnx::Any; wny::Any        # with it, the direction away from the nearest wall point
 end
+"The SST limiter's constant of cell c."
+@inline _a1(::Nothing, c) = SST_A1
+@inline _a1(a1, c) = @inbounds a1[c]
 
 "Lay the stations of T.tr on the cells: no production of k and no mu_t in the laminar part."
 set_laminar!(T, m::PBMesh, be) = (T.lam === nothing || copyto!(T.lam, _dev(be, laminar_field(T.tr, m.nc))); T)
@@ -156,7 +161,7 @@ function turbwork(m::PBMesh, bc, cfg)
     nu = cfg.mu/cfg.rho_l
     kin, win = sst_freestream(cfg.U_ref, cfg.sst_tu, cfg.sst_mut_ratio, nu)
     z(n) = KernelAbstractions.zeros(be, Float64, n)
-    wd = z(nc)
+    wd = z(nc); sep = cfg.sst_separation[1] > 0; wnx, wny = sep ? (z(nc), z(nc)) : (nothing, nothing)
     bk = _host(bc.kind); wq = findall(is_wall_bc, bk)
     if isempty(wq)
         fill!(wd, Inf)
@@ -164,6 +169,8 @@ function turbwork(m::PBMesh, bc, cfg)
         bna = _host(m.bna)[wq]; bnb = _host(m.bnb)[wq]; xn = _host(m.xn); yn = _host(m.yn)
         _launch!(_k_wdist!, be, nc, wd, m.xc, m.yc, _dev(be, xn[bna]), _dev(be, yn[bna]), _dev(be, xn[bnb]), _dev(be, yn[bnb]),
                  Int32(length(wq)))
+        sep && _launch!(_k_wall_direction!, be, nc, wnx, wny, m.xc, m.yc, _dev(be, xn[bna]), _dev(be, yn[bna]), _dev(be, xn[bnb]), _dev(be, yn[bnb]),
+                        Int32(length(wq)))
         pb_sync(be)
     end
     wwall = z(max(nb, 1)); d1b = z(max(nb, 1))
@@ -184,7 +191,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc))
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc), sep ? fill!(z(nc), SST_A1) : nothing, wnx, wny)
 end
 
 """
@@ -237,13 +244,35 @@ took the inflow values, outflow parts of a far field included)."
         end
     end
 end
+"The unit vector from the nearest point of the walls to each cell's centre (the separation correction's n); the search is _k_wdist!'s."
+@kernel function _k_wall_direction!(nx, ny, xc, yc, wax, way, wbx, wby, nw::Int32)
+    c = @index(Global)
+    @inbounds begin
+        px = xc[c]; py = yc[c]; dmin = Inf; ux = 0.0; uy = 0.0
+        for q in 1:nw
+            ax = wax[q]; ay = way[q]; ex = wbx[q] - ax; ey = wby[q] - ay
+            tt = clamp(((px - ax)*ex + (py - ay)*ey)/max(ex*ex + ey*ey, 1e-300), 0.0, 1.0)
+            rx = px - (ax + tt*ex); ry = py - (ay + tt*ey); d = sqrt(rx^2 + ry^2)
+            d < dmin && (dmin = d; ux = rx; uy = ry)
+        end
+        nx[c] = ux/dmin; ny[c] = uy/dmin
+    end
+end
+"The limiter's constant of every cell with the separation correction (turbulence.jl)."
+@kernel function _k_sst_a1!(a1, wdist, nx, ny, u, v, gux, guy, gvx, gvy, nu::Float64, low::Float64, G::Float64, width::Float64)
+    c = @index(Global)
+    @inbounds begin
+        lambda, crit = sst_separation_sensor(wdist[c], nu, u[c], v[c], gux[c], guy[c], gvx[c], gvy[c], nx[c], ny[c], G)
+        a1[c] = sst_separation_a1(lambda, crit, low, width)
+    end
+end
 @kernel function _k_sst_cell!(mut, sigk, sigw, Pk, Pw, bet, cross, F1, F2, stat, k, w, wdist, r::Float64, gux, guy, gvx, gvy,
-                              gkx, gky, gwx, gwy, nu::Float64)
+                              gkx, gky, gwx, gwy, nu::Float64, a1)
     c = @index(Global)
     @inbounds begin
         kk = k[c]; ww = w[c]
         if kk > 0 && ww > 0 && isfinite(kk) && isfinite(ww)       # never evaluated otherwise (sqrt(k)): flagged instead
-            t = sst_terms(kk, ww, wdist[c], nu, r, gux[c], guy[c], gvx[c], gvy[c], gkx[c]*gwx[c] + gky[c]*gwy[c])
+            t = sst_terms(kk, ww, wdist[c], nu, r, gux[c], guy[c], gvx[c], gvy[c], gkx[c]*gwx[c] + gky[c]*gwy[c], 1.0, _a1(a1, c))
             mt = r*t.nut
             mut[c] = mt; sigk[c] = t.sigk; sigw[c] = t.sigw; Pk[c] = t.P; Pw[c] = t.Pw; bet[c] = t.beta; cross[c] = t.cross
             F1[c] = t.F1; F2[c] = t.F2
@@ -298,8 +327,10 @@ function turb_update!(w, m::PBMesh, st::PBState, bc, cfg; level::Integer=1)
                  m.bdx, m.bdy, bc.kind, Int32(m.nf), LSQ_VEL, Int32(0), Int32(0))
     end
     mut = lev(st.mut, 1)
+    T.a1 === nothing || _launch!(_k_sst_a1!, be, m.nc, T.a1, T.wdist, T.wnx, T.wny, lev(st.ux, level), lev(st.uy, level), w.gux, w.guy, w.gvx, w.gvy, T.nu,
+                                 cfg.sst_separation...)
     _launch!(_k_sst_cell!, be, m.nc, mut, T.sigk, T.sigw, T.Pk, T.Pw, T.bet, T.cross, T.F1, T.F2, T.stat, T.k, T.w, T.wdist,
-             cfg.rho_l, w.gux, w.guy, w.gvx, w.gvy, T.gkx, T.gky, T.gwx, T.gwy, T.nu)
+             cfg.rho_l, w.gux, w.guy, w.gvx, w.gvy, T.gkx, T.gky, T.gwx, T.gwy, T.nu, T.a1)
     T.lam === nothing || _launch!(_k_sst_laminar!, be, m.nc, mut, T.Pk, T.lam)
     _launch!(_k_mueff_face!, be, m.nf, w.muf, mut, m.fw, m.own, m.nei, cfg.mu)
     _launch!(_k_mueff_bface!, be, m.nb, w.mub, mut, bc.kind, m.bown, cfg.mu, cfg.rho_l*T.kin/T.win, lev(st.Fb, level))

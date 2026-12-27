@@ -176,6 +176,7 @@ function check_saved(saved)                          # a saved state of the same
     saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
     saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
     saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("freestream eddy viscosity differs")
+    get(saved, "separation", "off") == get(ENVK, "PB_SST_SEPARATION", "off") || error("separation correction differs")
 end
 "A sweep's angle in the steady mode: the trend of the two angles before it; `nothing` if there is none or it is refused."
 function trend_start!()
@@ -331,7 +332,7 @@ if R.outcome != :NOT_REACHED
     checkpoint = Dict{String,Any}(
         "commit"=>CFG["commit"], "source_sha256"=>SOURCE_SHA, "native_load_mode"=>NATIVE_LOAD.mode, "native_host_bundle_sha256"=>NATIVE_LOAD.provenance.bundle_sha256, "mesh_hashes"=>collect(BLOCKS.hashes),
         "foil_sha256"=>FOIL_SHA, "reynolds"=>k["PB_RE"],
-        "tu"=>k["PB_SST_TU_INF"], "mut_ratio"=>k["PB_SST_MUT_RATIO"],
+        "tu"=>k["PB_SST_TU_INF"], "mut_ratio"=>k["PB_SST_MUT_RATIO"], "separation"=>get(ENVK, "PB_SST_SEPARATION", "off"),
         "alpha_deg"=>k["PB_ALPHA"], "gamma"=>pv.G,
         "dt"=>st.dt, "dt_prev"=>st.dt_prev)
     for f in PBCav.STATE_FIELDS

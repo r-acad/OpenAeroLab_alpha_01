@@ -135,7 +135,10 @@
     // The set-up on the left is compared with the one that gave the shown result.
     let stale=false;
     if(rows.length&&state.analysisCase)try{stale=setupKey(collectCase())!==(state.analysisSetup||setupKey(state.analysisCase));}catch{stale=true;}
-    $("result-stale").hidden=!stale;
+    // The separation correction is an option of the API only: a run from this page uses the standard model.
+    const corrected=rows.length>0&&state.analysisCase?.flow?.lowspeed_separation==="corrected",chip=$("result-stale");
+    chip.hidden=!stale&&!corrected;chip.textContent=corrected?"With separation correction":"Set-up edited since";
+    chip.title=corrected?"This result was computed with the separation correction. A new run from this page uses the standard model.":"The set-up on the left has been edited since this result was computed. Run again to update it.";
     $("export-csv").disabled=!rows.length;filterPoints(rows);
     const html=point?checks(point):"";
     summary.hidden=!html;if(summary.innerHTML!==html)summary.innerHTML=html;

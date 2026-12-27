@@ -347,6 +347,7 @@ function check_saved(saved)                          # a saved state of the same
     saved["reynolds"] == k["PB_RE"] || error("Reynolds number differs")
     saved["tu"] == k["PB_SST_TU_INF"] || error("turbulence intensity differs")
     saved["mut_ratio"] == k["PB_SST_MUT_RATIO"] || error("eddy viscosity differs")
+    get(saved, "separation", "off") == get(ENVK, "PB_SST_SEPARATION", "off") || error("separation correction differs")
 end
 "A sweep's angle in the steady mode: the trend of the two angles before it; `nothing` if there is none or it is refused."
 function trend_start!()
@@ -499,7 +500,7 @@ if R.outcome != :NOT_REACHED
         "strip_hashes"=>[MESH_RESULT["strip_x_sha256"], MESH_RESULT["strip_y_sha256"]],
         "foil_sha256"=>FOIL_SHA, "baffle"=>get(ENVK, "PB_BAFFLE", ""),
         "reynolds"=>k["PB_RE"], "tu"=>k["PB_SST_TU_INF"],
-        "mut_ratio"=>k["PB_SST_MUT_RATIO"], "alpha_deg"=>k["PB_ALPHA"],
+        "mut_ratio"=>k["PB_SST_MUT_RATIO"], "separation"=>get(ENVK, "PB_SST_SEPARATION", "off"), "alpha_deg"=>k["PB_ALPHA"],
         "gamma"=>pv === nothing ? 0.0 : pv.G, "dt"=>st.dt, "dt_prev"=>st.dt_prev)
     for f in PBCav.STATE_FIELDS; checkpoint[string(f)] = Array(getfield(st, f)); end
     tmp = joinpath(OUT, "state_checkpoint.jls.tmp")

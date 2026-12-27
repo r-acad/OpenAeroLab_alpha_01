@@ -89,7 +89,7 @@ body(response)=A.AirfoilWire.decode(copy(response.body),:msgpack)
     @test post(request(seed=f.id)).status==400
     A.JOBS[f.id]["status"]="cancelled"
     @test A._lowspeed_initial_source(A._validated_case(request(seed=f.id))).id==f.id
-    for extra in (Dict("reynolds"=>4e6),Dict("lowspeed_tu"=>.02),Dict("lowspeed_mut_ratio"=>20.),Dict("lowspeed_resolution"=>"fine"))
+    for extra in (Dict("reynolds"=>4e6),Dict("lowspeed_tu"=>.02),Dict("lowspeed_mut_ratio"=>20.),Dict("lowspeed_resolution"=>"fine"),Dict("lowspeed_separation"=>"corrected"))
         @test post(request(seed=f.id,extra=extra)).status==400
     end
     wrong=request(seed=f.id);wrong["airfoil"]["id"]="0012"
@@ -132,6 +132,14 @@ end
         @test_throws ArgumentError A._check_lowspeed_initial_point(seed.dir,f.target,12.)
         write(checkpoint,original)
     end
+    # a flow with the separation correction and one without it: not the start of each other, in both directions
+    corrected=A._lowspeed_initial_target(A._validated_case(request(extra=Dict("lowspeed_separation"=>"corrected"))),f.path,mktempdir(SCRATCH))
+    @test A._check_lowspeed_initial_point(seed.dir,f.target,12.)==12
+    @test_throws "separation correction differs" A._check_lowspeed_initial_point(seed.dir,corrected,12.)
+    file=joinpath(seed.dir,"input.toml");plain=read(file);input=TOML.parsefile(file);B.lowspeed_separation_knob!(input["knobs"],corrected.ls);open(io->TOML.print(io,input),file,"w")
+    @test_throws "separation correction differs" A._check_lowspeed_initial_point(seed.dir,f.target,12.)
+    @test A._check_lowspeed_initial_point(seed.dir,corrected,12.)==12
+    write(file,plain)
     flap=A._validated_case(request(seed=f.id,extra=Dict("gurney_height"=>.01,"gurney_mode"=>"lower")))
     @test_throws ArgumentError A._resolve_lowspeed_initial(flap,f.path,mktempdir(SCRATCH))
     A.JOBS[f.id]["case"]["backends"]=["jxfoil"]

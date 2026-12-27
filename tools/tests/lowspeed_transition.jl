@@ -33,6 +33,18 @@ quiet(_) = nothing
     @test named() == "predicted" && named(lowspeed_march="time") == "turbulent" && named(lowspeed_transition="turbulent") == "turbulent"    # a saved study states it
 end
 
+@testset "the separation correction (request key lowspeed_separation)" begin
+    for topology in ("sharp", "ch_native"), layer in ("turbulent", "predicted")
+        base = B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition=layer)); @test !haskey(base, "separation") && isempty(B.lowspeed_separation_knob!(Dict{String,Any}(), base))
+        @test base == B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition=layer, lowspeed_separation="standard"))
+        q = B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition=layer, lowspeed_separation="corrected")); @test merge(base, Dict("separation" => "corrected")) == q
+        @test B.lowspeed_separation_knob!(Dict{String,Any}(), q) == Dict("PB_SST_SEPARATION" => "griffin2026")
+        @test occursin("Griffin", B.lowspeed_turbulence(q)) && !occursin("Griffin", B.lowspeed_turbulence(base))
+        for bad in ("griffin2026", true, nothing); @test_throws ArgumentError B.lowspeed_configuration(flow(lowspeed_topology=topology, lowspeed_transition=layer, lowspeed_separation=bad)); end
+    end
+    @test "lowspeed_separation" in B.LOWSPEED_REQUEST_KEYS && B.lowspeed_capabilities()["separation_option"]["default"] == "standard"
+end
+
 @testset "the result" begin
     ls = B.lowspeed_configuration(flow(lowspeed_transition="turbulent")); @test B.lowspeed_laminar_part(Dict{String,Any}()) === nothing && B.lowspeed_turbulence(ls) == "fully turbulent k-omega SST-2003m"
     @test occursin("no transition model", B.lowspeed_turbulence_note(ls)) && occursin("fixed transition", B.lowspeed_comparison_note(ls))

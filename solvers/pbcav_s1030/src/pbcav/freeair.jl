@@ -595,6 +595,7 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
     s *= @sprintf(" cpl_restart=%d cpl_maxit=%d", cfg.cpl_restart, cfg.cpl_maxit)
     sst && any(>(0), cfg.sst_laminar) && (s *= @sprintf(" laminar_nose=%.6g,%.6g", cfg.sst_laminar...))
     sst && cfg.sst_ncrit > 0 && (s *= @sprintf(" transition=predicted ncrit=%.4g", cfg.sst_ncrit))
+    sst && cfg.sst_separation[1] > 0 && (s *= @sprintf(" separation_correction=%.6g,%.6g,%.6g", cfg.sst_separation...))
     (cfg.cpl_eta != 0.1 || cfg.cpl_sweeps != 1 || cfg.cpl_vcycles != 1) &&
         (s *= @sprintf(" cpl_eta=%.4g cpl_sweeps=%d cpl_vcycles=%d", cfg.cpl_eta, cfg.cpl_sweeps, cfg.cpl_vcycles))
     # W7's speed settings, printed only when one differs from its default (so the receipt of a default run is the one before W7);
