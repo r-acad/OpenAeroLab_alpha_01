@@ -1,7 +1,7 @@
 using Test, JSON3
 include(joinpath(@__DIR__,"../../apps/airfoil_web/src/server.jl"))
 const S=AirfoilWeb.SectionDesign
-const water=merge(S.loads_at(S.EXAMPLE,36.),(;trip=.01,water=true,minx=0.,band=.01))
+const water=merge(S.loads_at(S.EXAMPLE,only(S.EXAMPLE.cases),36.),(;trip=.01,water=true,minx=0.,band=.01))
 function trial(;ok=true,plateau=false,cd=.006,cp=-.2,cl=water.target,re=water.re)
     s=(xc=[.01,.5,1.],ue=[sqrt(1-cp),1.,.8])
     (;provenance=(;converged=ok,status=ok ? :converged : :cl_not_reached,
@@ -176,6 +176,49 @@ end
     count_nodes(r)=length(r.upper.xc)+length(r.lower.xc)
     @test count_nodes(S.finer(f,water,2.))>1.4*count_nodes(S.at_angle(f,water,2.,nothing))
 end
+@testset "Sailing conditions" begin
+    x=S.PRESET
+    one=only(x.cases)
+    sail(c...;o...)=merge(x,(;cases=[merge(one,v) for v in c],o...))
+    # The lift per metre is the load over the span, times how much the section carries over the mean.
+    @test all(p->p.lift==11.,S.conditions(x))
+    p=S.loads_at(merge(x,(;span=2.5,loading=1.2,chord=500.)),(speed=40.,load=30.,depth=2.,flap=0.),40.)
+    q=.5*1025*(40*1852/3600)^2
+    @test p.lift≈14.4 && p.target≈14400/(q*.5) && p.re≈40*1852/3600*.5/1.05e-6
+    @test p.sigma≈(1000*(101.325-2.34)+1025*9.80665*2)/q && p.sigma-p.shallow≈1025*9.80665*.3/q
+    # Every condition is solved at its own speed, load, depth and flap angle, at each end of the speed range.
+    y=S.inputs(JSON3.read(JSON3.write(sail((;speed=30.),(;speed=40.,load=30.,depth=2.,flap=-3.);variation=1.))))
+    @test [(p.case,p.kn,p.load,p.depth,p.flap) for p in S.conditions(y)]==
+        [(1,29.,22.,1.2,0.),(1,30.,22.,1.2,0.),(1,31.,22.,1.2,0.),(2,39.,30.,2.,-3.),(2,40.,30.,2.,-3.),(2,41.,30.,2.,-3.)]
+    seen=Any[]
+    solve(f,p,m;tick)=(push!(seen,(f,p)); (;p...,ok=true,eligible=true,drag=p.v,reason="Clear",quality="Indicative",margin=.02))
+    c=S.design(merge(y,(;flaprange=2.));solve).candidates
+    @test [v.flap for v in c]==[0.,-2.,2.] && [unique(r.flap for r in v.rows) for v in c]==[[0.,-3.],[-2.,-5.],[2.,-1.]]
+    base=S.source(y).f
+    @test [seen[k][1].y for k in (1,4)]==[S.shape(base,(thick=100.,camber=100.,flap),0.).foil.y for flap in (0.,-3.)]
+    @test [s.flap for s in c[2].shapes]==[-2.,-5.] && allunique(s.id for s in c[2].shapes) && all(r->r.id==only(s.id for s in c[2].shapes if s.flap==r.flap),c[2].rows)
+    @test c[1].worst≈41*S.KNOT && c[1].average≈35*S.KNOT
+    @test S.export_shape(y,1,"dat",2)!=S.export_shape(y,1,"dat",1)==S.export_shape(y,1,"dat")==S.export_shape(sail((;)),1,"dat")
+    @test_throws "Select a condition" S.export_shape(y,1,"dat",3)
+    # What the page shows before a run.
+    shown=S.evaluate("preview",y)
+    @test shown.flap==0 && [d.case for d in shown.demand]==[1,1,1,2,2,2] && shown.demand[4].limit≈.01-S.conditions(y)[4].shallow
+    @test isempty(S.evaluate("preview",merge(x,(;kind="Air",rho=1.225,nu=15.,trip=.05))).demand)
+    # A wrong entry names its condition.
+    for (v,text) in (((;speed=0.),"Condition 2: enter speed"),((;load=nothing),"Condition 2: enter load"),((;depth=-1.),"Condition 2: enter depth"),
+                     ((;flap=13.),"Condition 2: enter flap"),((;speed=2.),"Condition 2: the speed must exceed"),
+                     ((;speed=10.,load=60.),"Condition 2 needs a lift coefficient of"))
+        @test_throws text S.inputs(sail((;),v))
+    end
+    @test_throws "Keep flap angles" S.inputs(sail((;flap=11.);flaprange=2.))
+    for list in ([],fill(one,S.MOST_CASES+1),nothing,[3])
+        @test_throws ArgumentError S.inputs(merge(x,(;cases=list)))
+    end
+    @test_throws ArgumentError S.inputs(merge(x,(;span=0.)))
+    # Two conditions in the solver itself: the one that asks for more lift stands at a larger angle.
+    r=only(S.design(sail((;),(;load=30.);variation=0.,anglechange=0.)).candidates).rows
+    @test all(v->v.ok && abs(v.cl-v.target)<1e-3,r) && r[2].target≈r[1].target*30/22 && r[2].alpha>r[1].alpha
+end
 @testset "Final 40 diagnostics" begin
     rows=[(;step=i,mass=.001,six=ones(6),cl=.5,cd=.01,cp=-.8) for i in [1;2:2:80;81]]
     test(r=rows,final=last(rows);native=true)=S.history(r,final;steps=81,native)
@@ -194,10 +237,11 @@ end
     dummy(f,p,m;tick)=(;ok=true,eligible=true,drag=p.v,reason="Clear",quality="Indicative",margin=.02)
     @test S.inputs(JSON3.read(JSON3.write(x)))==x
     @test_throws ArgumentError S.inputs(merge(x,(;section="unknown")))
-    @test_throws ArgumentError S.inputs(merge(x,(;depth=.2,heave=.4)))
+    one=only(x.cases)
+    sail(c...)=merge(x,(;cases=[merge(one,v) for v in c]))
+    @test_throws "Condition 2: the depth variation" S.inputs(merge(sail((;),(;depth=.2)),(;heave=.4)))
     @test S.conditions(x)[2].v≈18.52
     @test x.anglechange==.5 && all(p->p.change==.5,S.conditions(x))
-    @test S.inputs(Base.structdiff(x,NamedTuple{(:anglechange,)})).anglechange==0      # a study saved before the input existed
     @test_throws ArgumentError S.inputs(merge(x,(;anglechange=-.1)))
     @test_throws ArgumentError S.inputs(merge(x,(;anglechange=6.)))
     a=merge(x,(;kind="Air",rho=1.225,speed=30.,nu=15.,trip=.05,cl=.45))

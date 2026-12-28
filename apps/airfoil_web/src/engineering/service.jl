@@ -59,11 +59,16 @@ function evaluate(route,obj)
     if route=="preview"
         x=inputs(obj)
         g=source(x)
-        s=shape(g.f,first(variants(x)),0.)
-        return (;s.profile,s.tc,s.rad,s.id)
+        v=first(variants(x))
+        points=conditions(x)
+        flap=v.flap+first(points).flap
+        s=shape(g.f,merge(v,(;flap)),0.)
+        # What each sailing condition asks of the section, before any flow is solved.
+        demand=x.kind=="Water" ? [(;p.case,p.kn,p.lift,p.target,p.re,limit=p.band-p.shallow) for p in points] : ()
+        return (;s.profile,s.tc,s.rad,s.id,flap,demand)
     end
     if route=="export"
-        return (;file=export_shape(obj,get(obj,:index,nothing),get(obj,:format,nothing)))
+        return (;file=export_shape(obj,get(obj,:index,nothing),get(obj,:format,nothing),get(obj,:case,1)))
     end
     throw(ArgumentError("Unknown design request."))
 end

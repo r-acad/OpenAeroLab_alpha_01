@@ -21,13 +21,13 @@ function currentSection(){
   if(!g||g.sourceKey!==geometrySourceKey(a,source.flow))throw Error("Wait for the current Lab geometry preview.");
   return {...clear,section:"dat",dat:asDat(g.geometry)};
 }
-async function sendToLab(c,r,match=false){
+async function sendToLab(shape,r,match=false){
   if(active())throw Error("Wait for the current solver run to finish.");
   if(gurneyEnabled()||Number(el["trailing-edge-thickness"].value)>0)
     throw Error("Clear the Gurney plate and trailing-edge overrides before transferring a section.");
-  if(!c.profile)throw Error("No nominal geometry to transfer.");
+  if(!shape?.profile)throw Error("No nominal geometry to transfer.");
   const identity=state.previewGeneration;
-  const data=await request("/api/airfoil/import-dat?filename=design.dat",{method:"POST",raw:asDat(c.profile)});
+  const data=await request("/api/airfoil/import-dat?filename=design.dat",{method:"POST",raw:asDat(shape.profile)});
   if(identity!==state.previewGeneration||active()||host.hidden)throw Error("The Lab setup changed. Check it before transferring.");
   el["source-kind"].value="dat";
   sourceChanged();
@@ -43,7 +43,7 @@ async function sendToLab(c,r,match=false){
     el["transition-mode"].value="forced";
     el["trip-upper"].value=el["trip-lower"].value=String(r.trip);
   }
-  el["dat-status"].textContent="Design outline "+c.shapes[0].id.slice(0,10)+" · normalized to unit chord."+
+  el["dat-status"].textContent="Design outline "+shape.id.slice(0,10)+" · normalized to unit chord."+
       (match?" JXfoil at Mach zero, Ncrit 9, both trips "+r.trip+", Reynolds number and angle copied.":r?" Reynolds and angle copied. Review all other flow settings.":" Flow settings retained.");
   clearError();updateSetup();invalidatePreviewMesh();switchTab("geometry");dirty();
   window.AirfoilWorkflow.select(r?"flow":"model");
@@ -124,38 +124,54 @@ function pressure(r,limit=null,taps=[]){
 }
 let dat="",study=null,idx=0,row=0,running=false,job="",timer,version=0;
 const nums=["chord"];
+// The sailing conditions, one row each: speed, load on the whole foil, depth and flap angle.
+const CASE=[["speed","speed in knots"],["load","load in kN"],["depth","depth in metres"],["flap","flap angle in degrees"]],MOST_CASES=12;
+function cases(){return [...$("sailing-rows").rows].map(r=>Object.fromEntries([...r.querySelectorAll("input")].map(i=>[i.dataset.key,+i.value])));}
+function showCases(list){
+ $("sailing-rows").innerHTML=list.map((c,i)=>`<tr><th scope="row">${i+1}</th>${CASE.map(([k,name])=>`<td class="${k}"><input type="number" step="any" required data-key="${k}" value="${esc(c[k]??"")}" aria-label="Condition ${i+1}, ${name}"></td>`).join("")}<td><button type="button" class="icon-button" data-drop="${i}" aria-label="Remove condition ${i+1}" title="Remove this condition"${list.length>1?"":" disabled"}>×</button></td></tr>`).join("");
+ $("add-case").disabled=list.length>=MOST_CASES;
+}
+const goodCases=list=>Array.isArray(list)&&list.length>0&&list.length<=MOST_CASES&&list.every(c=>c&&CASE.every(([k])=>Number.isFinite(c[k])));
+// Slowest to fastest, or lowest to highest: one number when they are the same.
+const span=(v,n)=>{const lo=fmt(Math.min(...v),n),hi=fmt(Math.max(...v),n);return lo===hi?lo:lo+" to "+hi;};
 for(const s of DATA.library)$("section").add(new Option("Library · P"+s.id,"p"+s.id));
 function fields(target,list){
  for(const [id,title,scope] of list){
   $(target).insertAdjacentHTML("beforeend",`<label class="field ${scope||""}" id="field_${id}"><span>${title}</span><input type="number" step="any" id="${id}" required></label>`);nums.push(id);
  }
 }
-fields("conditions",[["speed","Speed, kn"],["variation","Speed ±, kn","water"],["lift","Lift, kN/m","water"],["depth","Depth, m","water"],["heave","Depth ±, m","water"],["anglechange","Angle ±, °","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Earliest transition, x/c","air"]]);
+fields("conditions",[["span","Span, m","water"],["loading","Local / mean load","water"],["variation","Speed ±, kn","water"],["heave","Depth ±, m","water"],["speed","Speed, m/s","air"],["anglechange","Angle ±, °","water"],["band","Cp allowance","water"],["cl","Target CL","air"],["dc","CL ±","air"],["minx","Earliest transition, x/c","air"]]);
 fields("fluid",[["rho","Density, kg/m³"],["nu","Viscosity, mm²/s"],["air","Ambient pressure, kPa","water"],["vapour","Vapour pressure, kPa","water"],["trip","Transition trip, x/c"]]);
-fields("shape",[["sizechange","Thickness ±, %"],["camber","Camber ±, %"],["flap","Flap angle, °","flaps"],["flaprange","Flap angle ±, °","flaps"],["manufacture","Build error ±, %"],["minth","Least thickness, % chord"],["minrad","Least nose radius, % c"]]);
+fields("shape",[["sizechange","Thickness ±, %"],["camber","Camber ±, %"],["flap","Flap angle, °","air flaps"],["flaprange","Flap angle ±, °","flaps"],["manufacture","Build error ±, %"],["minth","Least thickness, % chord"],["minrad","Least nose radius, % c"]]);
+$("field_loading").title="Lift per metre at this section over the mean along the span. 1.27 in the middle of an elliptic distribution.";
+$("field_span").title="The part of the foil that carries the load";
 function options(){
  const w=$("kind").value==="Water",s=$("section").value,free=$("kind").value==="Laminar";
  for(const el of $$(".water,.air,.flaps")){
-  el.hidden=el.classList.contains("water")?!w:el.classList.contains("air")?w:s.startsWith("p");
+  el.hidden=el.classList.contains("water")&&!w||el.classList.contains("air")&&w||el.classList.contains("flaps")&&s.startsWith("p");
   el.querySelector("input").disabled=el.hidden;
  }
- $("field_speed").firstChild.textContent=w?"Speed, kn":"Speed, m/s";
+ $("sailing").hidden=$("sailing").disabled=!w;
+ $("sailing").classList.toggle("no-flap",s.startsWith("p"));
+ $("field_flaprange").firstChild.textContent=w?"All flaps ±, °":"Flap angle ±, °";
  $("code").hidden=s!=="naca";$("upload").hidden=s!=="dat";
- if(s.startsWith("p")){$("flap").value=0;$("flaprange").value=0;}
+ if(s.startsWith("p"))for(const e of [$("flap"),$("flaprange"),...$$('#sailing [data-key="flap"]')])e.value=0;
  $("trip").readOnly=free;if(free)$("trip").value=1;
  $("browse").textContent=dat?"Loaded · change…":"Load file…";
  const v=k=>$(k).value,spread=k=>+v(k)?` ± ${v(k)}`:"";
  $("sum-section").textContent=s==="naca"?"NACA "+v("naca"):s==="dat"?(dat?"Loaded outline":"No outline yet"):$("section").selectedOptions[0]?.textContent||"";
- $("sum-range").textContent=w?`${v("speed")}${spread("variation")} kn · ${v("lift")} kN/m`:`${v("speed")} m/s · CL ${v("cl")}${spread("dc")}`;
+ const list=cases();
+ $("sum-range").textContent=w?(list.length>1?list.length+" conditions · ":"")+`${span(list.map(c=>c.speed),1).replace(/\.0(?=\D|$)/g,"")}${spread("variation")} kn`:`${v("speed")} m/s · CL ${v("cl")}${spread("dc")}`;
  $("sum-fluid").textContent=free?"Free transition":"Trip at "+v("trip")+" c";
  const n=["sizechange","camber","flaprange"].reduce((v,k)=>v*(+$(k).value?3:1),1);
- const cases=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1);
- const solves=cases*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?2+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${cases} ${cases===1?"condition":"conditions"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
+ const points=n*(+$("manufacture").value?3:1)*(+$(w?"variation":"dc").value?3:1)*(w?list.length:1);
+ const solves=points*($("mode").selectedIndex+2+(w&&+$("anglechange").value>0?2+2*Math.ceil(+$("anglechange").value/.5-1e-9):0)); $("estimate").textContent=`${n} ${n===1?"shape":"shapes"} · ${points} ${points===1?"point":"points"} · ${solves} ${solves===1?"solve":"solves"}. The first run takes longer to start.`;
  $("sum-shapes").textContent=n===1?"This shape only":n+" shapes";
  $("submit").textContent=n>1?"Search designs":"Evaluate section";
 }
 function load(x){
  for(const k of [...nums,"kind","section","mode","naca"])$(k).value=x[k]??"";
+ showCases(x.cases);
  dat=x.dat||"";options();reset();
 }
 function airReference(){
@@ -171,44 +187,54 @@ function airReference(){
 let previewTimer;
 function updateOutline(){
  clearTimeout(previewTimer);
- const region=$("outline-preview");
+ const region=$("outline-preview"),demand=$("demand");
  if(!region)return;
  const x=inputs();
  if(x.section==="dat"&&!x.dat)return;
- region.textContent="Checking the nominal section…";
+ region.textContent="Checking the section…";
  previewTimer=setTimeout(async()=>{
   if(!region.isConnected||running)return;
   try{
    const preview=await request("preview",x);
    if(!region.isConnected)return;
-   region.innerHTML=foil(preview.profile)+'<p>Nominal thickness '+fmt(preview.tc,2)+'% · Nose radius '+fmt(preview.rad,3)+'% of chord</p>';
-  }catch(e){if(region.isConnected)region.textContent=e.message;}
+   region.innerHTML=foil(preview.profile)+'<p>Thickness '+fmt(preview.tc,2)+'% · Nose radius '+fmt(preview.rad,3)+'% of chord'+(preview.flap?' · Flap '+fmt(preview.flap,1)+'°':'')+'</p>';
+   demand.innerHTML=demandTable(x,preview.demand);
+  }catch(e){if(region.isConnected){region.textContent=e.message;demand.textContent="";}}
  },300);
+}
+// What the load, span, speed and depth ask of the section, before any flow is solved.
+function demandTable(x,points){
+ if(!points.length)return "";
+ return `<h2>What each condition asks for</h2><p>${x.loading===1?"The lift per metre is the load over the span, as if spread evenly. In the middle of an elliptic distribution it is 1.27 times as much: enter that as Local / mean load.":`The lift per metre is ${esc(x.loading)} times the load over the span.`} The pressure on the section must not fall below the lowest Cp, taken at the shallow depth${x.band?" with the allowance":""}.</p>
+ ${table(["Condition","Speed, kn","Lift, kN/m","CL","Re, million","Lowest Cp"],x.cases.map((c,i)=>{const p=points.filter(q=>q.case===i+1);return tr([i+1,fmt(c.speed,1)+(x.variation?" ± "+esc(x.variation):""),fmt(p[0].lift,2),span(p.map(q=>q.target),3),span(p.map(q=>q.re/1e6),2),span(p.map(q=>q.limit),3)]);}))}`;
 }
 function reset(){
  study=null;$("downloads").hidden=true;$("progress").textContent="";$("heading").textContent="Section comparison";
  const p=DATA.library.find(s=>"p"+s.id===$("section").value);
  $("result").innerHTML=`<article><h2>${p?esc(DATA.title)+" · point "+p.id:$("section").value==="naca"?"NACA "+esc($("naca").value):dat?"Loaded outline":"Load a file or use the Airfoil Lab section"}</h2>
  <p>${p?"Reference outline with its flap already built in. JXfoil's lift for these outlines depends on its panels, so this search will rarely shortlist one. Check them with the low-speed CFD solver. ":""}Set the load and the operating range on the left. Open Shapes to try to vary the design.</p>
- ${p?foil(p.profile):'<div id="outline-preview" role="status"></div>'}</article>
+ <div id="outline-preview" role="status">${p?foil(p.profile):""}</div><div id="demand"></div></article>
  <div class="side"><article><h2>Which section works?</h2><p>Each candidate must meet every sampled condition. The shortlist holds the designs within 2% of the lowest worst-case drag per metre.</p></article><article><h2>How sure is it?</h2><p>JXfoil at zero Mach number solves every case. Two or three starts repeat the calculation from different angles. A repeatable result can still miss a pressure limit, and it says nothing about physical accuracy.</p></article></div>${airReference()}`;
  updateOutline();
 }
 function inputs(){
- const x={...DATA.preset,librarySHA:$("section").value.startsWith("p")?DATA.librarySHA:"",dat:$("section").value==="dat"?dat:""};
+ const x={...DATA.preset,cases:cases(),librarySHA:$("section").value.startsWith("p")?DATA.librarySHA:"",dat:$("section").value==="dat"?dat:""};
  for(const k of nums) x[k]=+$(k).value;
  for(const k of ["kind","section","mode","naca"])x[k]=$(k).value;
  return x;
 }
 function busy(on){$("fields").disabled=$("mode").disabled=on;$("submit").hidden=on;$("stop").hidden=!on;}
 function toTop(){for(const node of $$(".work,.page"))node.scrollTop=0;}
-$("settings").oninput=()=>{if(!running){options();reset();dirty();}};
+const edited=()=>{if(!running){options();reset();dirty();}};
+$("settings").oninput=edited;
+$("add-case").onclick=()=>{if(running)return;const list=cases();showCases([...list,list.at(-1)]);edited();$("sailing-rows").lastElementChild.querySelector("input").focus();};
+$("sailing-rows").onclick=e=>{const i=e.target.dataset.drop;if(i===undefined||running)return;showCases(cases().filter((_,k)=>k!==+i));edited();$("add-case").focus();};
 $("kind").onchange=()=>{
  const kind=$("kind").value;
- const {rho,nu,speed,trip,minx,cl}=DATA.preset;
- const flow=kind==="Water"?{rho,nu,speed,trip,minx,cl}:{rho:1.225,nu:15,speed:30,trip:kind==="Air"?.05:1,minx:kind==="Air"?0:.1,cl:.45};
+ const {rho,nu,trip,minx,cl}=DATA.preset;
+ const flow=kind==="Water"?{rho,nu,trip,minx,cl}:{rho:1.225,nu:15,speed:30,trip:kind==="Air"?.05:1,minx:kind==="Air"?0:.1,cl:.45};
  load({...inputs(),kind,...flow});dirty();
- $("progress").textContent="Profile and design ranges kept. Check the new fluid properties, speed, lift and transition settings.";
+ $("progress").textContent="Profile and design ranges kept. Check the new fluid properties, operating range and transition settings.";
 };
 $("browse").onclick=()=>$("dat").click();$("open").onclick=()=>$("json").click();
 $("dat").onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>240000){$("progress").textContent="Geometry limit is 240 kB";return;}dat=await f.text();options();reset();dirty();e.target.value="";};
@@ -217,7 +243,7 @@ $("json").onchange=async e=>{
   const f=e.target.files[0]; if(!f)return;
   if(f.size>80000000)throw Error("Design files must be smaller than 80 MB.");
   const d=JSON.parse(await f.text());
-  if(d.schema!==1||!d.settings||typeof d.settings.dat!=="string"||!nums.every(k=>Number.isFinite(completed(d.settings)[k])))throw Error("Select a design JSON file.");
+  if(d.schema!==1||!d.settings||typeof d.settings.dat!=="string")throw Error("Select a design JSON file.");
   if(running)throw Error("Finish the current calculation before opening a file.");
   const x=completed(d.settings);
   if(String(x.section).startsWith("p")){
@@ -244,7 +270,9 @@ $("settings").onsubmit=async e=>{
 };
 $("stop").onclick=async()=>{try{await request("cancel",{id:job});$("progress").textContent="Stopping after the current solve…";}catch(e){$("progress").textContent=e.message;}};
 // How far the angle can move each way before the pressure margin falls to the allowance.
-const signed=v=>(v>0?"+":"")+fmt(v,2)+"°";
+const signed=(v,n=2)=>(v>0?"+":"")+fmt(v,n)+"°";
+// The nominal outline as it is set in the selected condition.
+const outline=(c,r)=>c.shapes.find(s=>s.err===0&&s.flap===r?.flap)||c.shapes.find(s=>s.err===0);
 function room(r){
  return r.room?.length?r.room.map(e=>(e.least?"≥ ":"")+fmt(e.angle,2)+"°").join(" / "):"—";
 }
@@ -255,24 +283,25 @@ function angleTable(r){
       :[signed(e.change),"—","—","—","—","—",tag(e.reason,"hold")])))}`;
 }
 function render(){
- const d=study,c=d.candidates[idx],x=d.settings,w=x.kind==="Water",r=c.rows[row],g=c.shapes.find(s=>s.err===0);
+ const d=study,c=d.candidates[idx],x=d.settings,w=x.kind==="Water",r=c.rows[row],g=outline(c,r);
+ const many=w&&x.cases.length>1,flapped=w&&c.rows.some(v=>v.flap!==0);
  $("heading").textContent=d.name;$("downloads").hidden=false;
  const pick=d.candidates.filter(s=>s.group==="Shortlist").length;
- const summary=w?`${x.speed} ± ${x.variation} kn · ${x.lift} kN/m · depth ${x.depth} ± ${x.heave} m · angle ± ${x.anglechange}° · allowance ${x.band}`:`${x.speed} m/s · CL ${x.cl} ± ${x.dc} · transition ≥ ${x.minx}`;
+ const summary=w?`${many?x.cases.length+" conditions":x.cases[0].speed+" kn · "+x.cases[0].load+" kN · depth "+x.cases[0].depth+" m"} · speed ± ${x.variation} kn · depth ± ${x.heave} m · angle ± ${x.anglechange}° · allowance ${x.band} · span ${x.span} m · local / mean load ${x.loading}`:`${x.speed} m/s · CL ${x.cl} ± ${x.dc} · transition ≥ ${x.minx}`;
  $("result").innerHTML=`<p>${esc(summary)} · ${x.chord} mm · trip ${x.trip} · ${esc(x.mode)}</p><p>Density ${x.rho} kg/m³ · Viscosity ${x.nu} mm²/s ${w?`· Ambient ${x.air} kPa · Vapour ${x.vapour} kPa`:""} · Minimum thickness ${x.minth}% and nose radius ${x.minrad}% of chord</p>
  <div class="banner ${pick?"":"warn"}"><b>${pick?pick+" shortlisted of "+d.candidates.length:"No candidate clears this study"}</b> · Worst case per metre across all samples. Treat differences up to 2% from the best eligible result as a tie.</div>
  <article><h2>Design choices</h2><p>Thickness and camber are factors relative to the source. The first row uses the requested baseline.</p>
- ${table(["Design","Thickness","Camber","Flap","Worst drag, N/m",w?"Min. margin":"Starts","Decision"],d.candidates.map((q,i)=>tr([button("choice",i,i?"#"+(i+1):"Baseline"),fmt(q.thick,1)+"%",fmt(q.camber,1)+"%",fmt(q.flap,1)+"°",fmt(q.worst,2),w?fmt(q.clearance,4):q.rows.reduce((a,b)=>a+b.attempts.length,0),tag(q.group,q.eligible?"ok":"hold")],i===idx)))}
+ ${table(["Design","Thickness","Camber",w?"All flaps":"Flap","Worst drag, N/m",...(many?["Average drag, N/m"]:[]),w?"Min. margin":"Starts","Decision"],d.candidates.map((q,i)=>tr([button("choice",i,i?"#"+(i+1):"Baseline"),fmt(q.thick,1)+"%",fmt(q.camber,1)+"%",w?signed(q.flap,1):fmt(q.flap,1)+"°",fmt(q.worst,2),...(many?[fmt(q.average,2)]:[]),w?fmt(q.clearance,4):q.rows.reduce((a,b)=>a+b.attempts.length,0),tag(q.group,q.eligible?"ok":"hold")],i===idx)))}
  <p>${tag(c.quality,c.quality==="Indicative"?"":"hold")} &nbsp; ${esc(c.reason)}</p>
- <div class="bar"><h3>${idx?"Design "+(idx+1):"Baseline"} · nominal</h3><div class="actions">${g?button("export","dat","Save DAT")+button("export","step","Save STEP")+(c.smooth?button("export","nurbs.json",x.section.startsWith("p")?"Save fitted curve":"Save curve"):""):""}</div></div>
- ${foil(c.profile)}
+ <div class="bar"><h3>${idx?"Design "+(idx+1):"Baseline"} · nominal${many?" · condition "+(r?.case??1):""}${g?.flap?" · flap "+fmt(g.flap,1)+"°":""}</h3><div class="actions">${g?button("export","dat","Save DAT")+button("export","step","Save STEP")+(g.smooth?button("export","nurbs.json",x.section.startsWith("p")?"Save fitted curve":"Save curve"):""):""}</div></div>
+ ${foil(g?.profile)}
  ${g?`<div class="actions">${button("apply","shape","Use in Airfoil Lab")}${r?.ok&&r.err===0?button("apply","flow","Copy shape + Reynolds + angle")+button("apply","match","Recheck in JXfoil"):""}</div><p>Transfers the nominal outline as unit-chord coordinates. Copying a point replaces the angle sweep. Recheck selects JXfoil with Mach zero, Ncrit 9 and both trips. Other transfers keep the existing solver. Check flow settings before running.</p>`:""}
- <p>Thickness ${fmt(g?.tc,2)}% · Nose radius ${fmt(g?.rad,3)}% chord · Build error ±${x.manufacture}% of thickness. ${c.smooth?(x.section.startsWith("p")?"STEP exports the original curve. The fitted curve is an approximation for editing. Analyse it again before use.":"STEP exports the smooth curve. Save curve exports its editable definition."):"STEP exports a segmented wire outline."}</p></article>
+ <p>Thickness ${fmt(g?.tc,2)}% · Nose radius ${fmt(g?.rad,3)}% chord · Build error ±${x.manufacture}% of thickness. ${g?.smooth?(x.section.startsWith("p")?"STEP exports the original curve. The fitted curve is an approximation for editing. Analyse it again before use.":"STEP exports the smooth curve. Save curve exports its editable definition."):"STEP exports a segmented wire outline."}</p></article>
  ${c.rows.length?`<article><h2>Operating points</h2><p>Drag and margin use the least favourable successful start. Other numbers and curves show the first accepted solution.${w&&x.anglechange?` The margin is the lowest from ${x.anglechange}° below to ${x.anglechange}° above the angle that gives the lift. Room is how far the angle can move, below and above, before the margin falls to the allowance. The sign ≥ means that no limit was met that far.`:""}</p>
- ${table([w?"kn":"CL target","Build","Angle","CL","Drag, N/m",...(w?["Margin","Room, below / above"]:["Transition, upper / lower"]),"Check"],c.rows.map((v,i)=>tr([button("row",i,fmt(w?v.kn:v.target,2)),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),...(w?[fmt(v.margin,4),room(v)]:[fmt(v.top,2)+" / "+fmt(v.bottom,2)]),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
+ ${table([w?(many?"Condition · kn":"kn"):"CL target",...(flapped?["Flap"]:[]),"Build","Angle","CL","Drag, N/m",...(w?["Margin","Room, below / above"]:["Transition, upper / lower"]),"Check"],c.rows.map((v,i)=>tr([button("row",i,(many?v.case+" · ":"")+fmt(w?v.kn:v.target,2)),...(flapped?[fmt(v.flap,1)+"°"]:[]),fmt(v.err,1)+"%",fmt(v.alpha,2),fmt(v.cl,4),fmt(v.drag,2),...(w?[fmt(v.margin,4),room(v)]:[fmt(v.top,2)+" / "+fmt(v.bottom,2)]),tag(v.reason,v.eligible?"ok":"hold")],i===row)))}</article>`:""}
  ${r?`<article><div class="bar"><h2>Selected condition</h2>${tag(r.evidence||r.quality)}</div>
  ${r.ok?`<div class="tiles">${tile("Drag CD",fmt(r.cd,5))}${tile("Moment Cm",fmt(r.cm,4))}${tile("Minimum Cp",fmt(r.cp,4))}${tile("Location",r.side+" "+pct(r.x))}</div>
- ${pressure(r,w?x.band-r.shallow:null)}<p>Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.steadymargin,4)+", at the angle that gives the lift.":""} ${(r.panel==null?"No solution with finer panels at one of the angles":"With finer panels the lift changes by up to "+fmt(100*Math.abs(r.panel),1)+"%")+(r.panelmargin==null?".":" and the lowest margin is "+fmt(r.panelmargin,4)+".")}</p>${angleTable(r)}`:esc(r.reason)}
+ ${pressure(r,w?x.band-r.shallow:null)}<p>${w?`Condition ${r.case} · ${fmt(r.kn,2)} kn · load ${fmt(r.load,2)} kN · lift ${fmt(r.lift,2)} kN/m · depth ${fmt(r.depth,2)} m · flap ${fmt(r.flap,1)}° · `:""}Re ${fmt(r.re/1e6,3)} million · Transition x/c ${fmt(r.top,3)} upper and ${fmt(r.bottom,3)} lower. ${w?"Worst-start margin at nominal depth "+fmt(r.nominal,4)+" and shallow "+fmt(r.steadymargin,4)+", at the angle that gives the lift.":""} ${(r.panel==null?"No solution with finer panels at one of the angles":"With finer panels the lift changes by up to "+fmt(100*Math.abs(r.panel),1)+"%")+(r.panelmargin==null?".":" and the lowest margin is "+fmt(r.panelmargin,4)+".")}</p>${angleTable(r)}`:esc(r.reason)}
  <details><summary>Convergence record · ${r.attempts.length} ${r.attempts.length===1?"attempt":"attempts"}</summary><pre>${esc(JSON.stringify({attempts:r.attempts,stability:r.tests,...(r.angles?.length?{angles:r.angles.map(e=>({change:e.change,tries:e.tries}))}:{})},null,2))}</pre></details>
  </article>`:""}<p>${esc(d.method)}. Indicative results support comparisons only. Verify checks starting angles. ${w?"Pressure clearance does not establish cavitation-free operation.":"Transition locations are estimates."}</p>${airReference()}`;
 }
@@ -282,13 +311,13 @@ $("result").onclick=async e=>{
  if(b.row!==undefined){row=+b.row;render();}
  if(b.apply){
    const c=study.candidates[idx];e.target.disabled=true;
-   try{await sendToLab(c,b.apply==="shape"?null:c.rows[row],b.apply==="match");}
+   try{await sendToLab(outline(c,c.rows[row]),b.apply==="shape"?null:c.rows[row],b.apply==="match");}
    catch(err){$("progress").textContent=err.message;}
    finally{e.target.disabled=false;}
  }
  if(b.export){
-  const n=idx;
-  try{const a=await request("export",{...study.settings,index:n+1,format:b.export});save("section-"+(n+1)+"."+b.export,a.file,"text/plain");}
+  const n=idx,cond=study.candidates[n].rows[row]?.case??1;
+  try{const a=await request("export",{...study.settings,index:n+1,case:cond,format:b.export});save("section-"+(n+1)+(study.settings.kind==="Water"&&study.settings.cases.length>1?"-condition-"+cond:"")+"."+b.export,a.file,"text/plain");}
   catch(err){$("progress").textContent=err.message;}
  }
 };
@@ -300,8 +329,8 @@ function sideMargin(r,side){
  return known.length&&(known.length===m.length||low<=study.settings.band)?low:"";
 }
 $("csv").onclick=()=>{
- const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_deg","decision","quality","reason","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","panel_lift_change_pct","panel_min_margin","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
- study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,(r.reason||c.reason||"").replaceAll("°"," deg"),r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.steadymargin,r.angles?.length?study.settings.anglechange:"",sideMargin(r,-1),sideMargin(r,1),...[0,1].map(i=>r.room&&!r.room[i].least?r.room[i].angle:""),r.panel==null?"":100*r.panel,r.panelmargin,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
+ const rows=[["design","thickness_factor_pct","camber_factor_pct","flap_change_deg","decision","quality","reason","condition","speed_kn","load_kN","lift_kN_m","depth_m","flap_deg","build_pct","m_s","Re","target_CL","alpha_deg","CL","CD","Cm","drag_worst_N_m","min_Cp","margin_shallow_worst","margin_at_lift","angle_change_deg","margin_angle_minus","margin_angle_plus","limit_minus_deg","limit_plus_deg","panel_lift_change_pct","panel_min_margin","xtr_top","xtr_bottom","attempts","recovered","geometry"]];
+ study.candidates.forEach((c,i)=>{for(const r of c.rows.length?c.rows:[{}])rows.push([i+1,c.thick,c.camber,c.flap,c.group,r.quality||c.quality,(r.reason||c.reason||"").replaceAll("°"," deg"),r.case,r.kn,r.load,r.lift,r.depth,r.flap,r.err,r.v,r.re,r.target,r.alpha,r.cl,r.cd,r.cm,r.drag,r.cp,r.margin,r.steadymargin,r.angles?.length?study.settings.anglechange:"",sideMargin(r,-1),sideMargin(r,1),...[0,1].map(i=>r.room&&!r.room[i].least?r.room[i].angle:""),r.panel==null?"":100*r.panel,r.panelmargin,r.top,r.bottom,r.attempts?.length,r.recovered,r.id]);});
  save("airfoil-results.csv",rows.map(a=>a.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n"),"text/csv");
 };
 function operatingRange(i=0){
@@ -492,11 +521,16 @@ function take(){
   $("progress").textContent="Lab airfoil loaded. Check the operating range and constraints.";
  }catch(e){tab("design");$("progress").textContent=e.message;}
 }
-// A study saved before the angle change was an input was computed without one.
-const completed=x=>({anglechange:x.kind==="Water"?0:DATA.preset.anglechange,...x});
+// Earlier studies: without a change of angle before 26 December 2026; with one speed, one depth and the lift per metre
+// before 28 December 2026, which is the load on a span of one metre.
+function completed(x){
+ const {span,loading,speed,cases}=DATA.preset,water=x.kind==="Water";
+ const old=x.cases?{}:water?{span:1,loading:1,speed,flap:0,cases:[{speed:x.speed,load:x.lift,depth:x.depth,flap:x.flap}]}:{span,loading,cases};
+ return {anglechange:water?0:DATA.preset.anglechange,...x,...old};
+}
 const earlier=x=>x.kind==="Water"&&x.anglechange===undefined?" This study was saved without a change of angle, so Angle ± is 0.":"";
 function compatible(x){
- return nums.every(k=>Number.isFinite(x[k]))&&typeof x.dat==="string"&&typeof x.naca==="string"&&
+ return nums.every(k=>Number.isFinite(x[k]))&&goodCases(x.cases)&&typeof x.dat==="string"&&typeof x.naca==="string"&&
     ["Air","Water","Laminar"].includes(x.kind)&&["Explore","Design","Verify"].includes(x.mode)&&
     [...$("section").options].some(o=>o.value===x.section)&&(!String(x.section).startsWith("p")||Boolean(DATA.librarySHA&&x.librarySHA===DATA.librarySHA));
 }

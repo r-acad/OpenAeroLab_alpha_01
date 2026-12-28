@@ -12,11 +12,28 @@ Open **Design** or follow **Design search** from the Workbench home page.
 Choose a NACA four-digit section, import a DAT or Lab NURBS definition, or use
 **Compare this section in Design** from the Airfoil step. The outline preview
 uses the same nominal geometry as the search. Set the chord in millimetres.
-Water uses knots and lift per metre of span. Air uses metres per second and
-section lift coefficient. Switching fluid resets the flow defaults, so check
-the speed, trip, density and viscosity before evaluating.
+Air uses metres per second and section lift coefficient. Switching fluid resets
+the flow defaults, so check the trip, density and viscosity before evaluating.
 
-Open **Geometry and search** to vary thickness, camber and flap angle.
+In water, enter your own **Sailing conditions**, up to twelve. Each row has its
+speed in knots, the load on the whole foil in kN, the depth in metres and the
+flap angle (hinge at 75% of the chord). **Span** is the part of the foil that
+carries the load. The lift per metre at the section is the load over the span,
+times **Local / mean load**: 1 for a load spread evenly, 1.27 in the middle of
+an elliptic distribution. **Speed ±** and **Depth ±** apply to every condition.
+Before a run, **What each condition asks for** shows the lift coefficient, the
+Reynolds number and the lowest pressure coefficient that the section may reach.
+A condition that needs a lift coefficient above 2.5 is refused.
+
+A shape must pass every condition, with its flap set as the condition says. The
+ranking uses the highest drag of all; with more than one condition the average
+is listed too. Select a row under **Operating points** to see, save or copy the
+outline with the flap of that condition. A water study saved before the
+conditions existed opens with one condition and a span of one metre, on which
+its lift per metre is the load.
+
+Open **Shapes to try** to vary thickness, camber and flap angle. In water
+**All flaps ±** moves the flap of every condition by the same angle.
 A zero variation holds that input fixed. The search compares the centre and
 both extremes of each range. The build tolerance varies the thickness again
 for each candidate. **Explore** starts once, **Design** starts twice and
