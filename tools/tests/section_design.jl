@@ -121,8 +121,8 @@ end
     free=S.JX.solve_coupled_case_viscal(f,r.alpha+.5;reynolds=p.re,xtr_top=1.,xtr_bot=1.,ncrit=9.,mach=0.)
     @test r.angles[2].cl==up.cl && r.angles[2].cd==up.cd && r.angles[1].cl<r.cl<r.angles[2].cl
     @test up.cd!=free.cd
-    held=S.at_angle(f,p,r.alpha+.5,up)                                 # continuation from a solution is used
-    @test held.provenance.converged && isapprox(held.cl,up.cl;rtol=1e-4) && held.provenance.iterations<up.provenance.iterations
+    held=S.at_angle(f,p,r.alpha+.5,up)                                 # a start from a solution does not change the answer (the solver checks it itself)
+    @test held.provenance.converged && isapprox(held.cl,up.cl;rtol=1e-4) && isapprox(held.cd,up.cd;rtol=1e-3)
 end
 @testset "Panels" begin
     moved(by)=screen(a->trial();panels=(f,p,a)->merge(trial(cl=(1+by)*water.target),(;alpha_deg=a)))

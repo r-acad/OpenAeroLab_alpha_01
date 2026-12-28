@@ -371,7 +371,7 @@ function bldif_residuals(
             hr = hkc / max(model.gacon * ald * hka, eps)
             uq = (T(0.5) * cfa - hr^2) / max(model.gbcon * da, eps)
 
-            scc = model.sccon * T(1.333) / max(one(T) + usa, eps)
+            scc = _lag_k(hka, model) * _lag_b(T, model) / max(one(T) + usa, eps)
             slog = log(max(p2.s, eps) / max(p1.s, eps))
             dxi = p2.x - p1.x
 
