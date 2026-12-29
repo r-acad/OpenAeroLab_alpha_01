@@ -14,7 +14,7 @@ window.AirfoilBenchmarks = (() => {
   }
   function current() { return items.find(item => item.id === selectedId); }
   function isMatch(item, request) {
-    if (!item || !request || request.airfoil.kind !== item.kind) return false;
+    if (!item || !request || request.airfoil.kind !== item.kind || request.airfoil.control) return false;
     const f = request.flow, expected = item.case.flow;
     if ('gurney_height' in f || Number(f.cfd_te_thickness)>0 || f.cfd_fully_turbulent || f.cfd_transition_model==='fully_turbulent') return false;
     if (request.sweep?.enabled && item.id!=='naca0012-stall') return false;
@@ -71,7 +71,7 @@ window.AirfoilBenchmarks = (() => {
     if(item.unsteady)Object.assign(values,{'cfd-duration-ctu':f.cfd_duration_ctu,'cfd-burnin-ctu':f.cfd_burnin_ctu});
     for (const [id,value] of Object.entries(values)) if($(id)) $(id).value=String(value);
     if($('cfd-viscosity-model')) $('cfd-viscosity-model').dataset.chosen='1';   // the case's own law, also on C+H
-    for (const id of ['sweep-enabled','gurney-enabled','streamline-align','lbm-spoiler']) if($(id)) $(id).checked=false;
+    for (const id of ['sweep-enabled','control-enabled','gurney-enabled','streamline-align','lbm-spoiler']) if($(id)) $(id).checked=false;
     $('cfd-gpu').checked=true; $('cfd-rk').checked=!item.unsteady; $('cfd-auto-stop').checked=!item.unsteady;
     if(item.id==='naca0012-stall'){
       $('naca-code').value='0012';$('lowspeed-gpu').checked=true;

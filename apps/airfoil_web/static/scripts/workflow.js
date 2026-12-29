@@ -88,7 +88,8 @@
   const chosen=id=>$(id)?.selectedOptions?.[0]?.textContent.replace(/\s*\(.*\)$/,"")||"";
   const compact=value=>{const n=Number(value);return !Number.isFinite(n)||String(value).trim()===""?"—":Math.abs(n)>=1e6?`${Number((n/1e6).toPrecision(4))} M`:Math.abs(n)>=1e4?`${Number((n/1e3).toPrecision(4))} k`:String(Number(n.toPrecision(4)));};
   function summaries(active,meshed){
-    const kind=el["source-kind"].value,flap=$("gurney-enabled").checked?` + ${compact(Number($("gurney-height").value)*100)} % flap`:"";
+    const kind=el["source-kind"].value,turned=$("control-enabled").checked?` + control ${$("control-angle").value.replace("-","−")||"…"}°`:"";
+    const flap=turned+($("gurney-enabled").checked?` + ${compact(Number($("gurney-height").value)*100)} % flap`:"");
     const name=kind==="naca4"?`NACA ${el["naca-code"].value||"…"}`:kind==="dat"?(state.embeddedAirfoil?.id||"No file chosen"):
       kind==="uiuc"?(el["airfoil-select"].value||"UIUC database"):kind==="nurbs"?($("nurbs-name").value||"NURBS section"):
       kind==="cavitation_reference"?(chosen("cav-reference-select")||"Cavitation reference"):chosen("source-kind");
@@ -117,10 +118,13 @@
     for(const [name,available] of Object.entries({results:data.results,field:data.field,polar:data.polar,diagnostics:data.diagnostics,log:data.log||data.exports||Boolean(state.job)}))$("tab-button-"+name).hidden=!available;
     $("tab-button-field").textContent=["jxfoil","xfoil"].includes(currentResult()?.backend)?"Boundary layer":"Flow field";
     if($("tab-button-"+state.activeTab)?.hidden)switchTab("geometry");
-    // Airfoil: the Gurney flap belongs to the low-speed CFD and to LBM 3D.
+    // Airfoil: the control surface belongs to the low-speed CFD and the panel methods, the Gurney flap to the low-speed CFD and to LBM 3D.
+    const turned=$("control-enabled").checked;
+    $("control-group").hidden=!(turned||(!(gas||cav||lbm)&&el["source-kind"].value!=="cavitation_reference"));
     $("gurney-group").hidden=!(flapAllowed||$("gurney-enabled").checked);
     for(const option of el.backend.options){
-      const unsupported=$("gurney-enabled").checked&&selectedBackends(option.value).some(name=>["transonic","cavitation"].includes(name));
+      const names=selectedBackends(option.value);
+      const unsupported=$("gurney-enabled").checked&&names.some(name=>["transonic","cavitation"].includes(name))||turned&&!names.every(name=>controlRules.backends.includes(name));
       option.hidden=unsupported&&option.value!==el.backend.value;
     }
     // Flow, Mesh and Solver settings: the fields of another solver are not shown.

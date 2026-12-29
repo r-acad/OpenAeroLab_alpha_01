@@ -49,7 +49,7 @@ function resolve_airfoil(source::AbstractDict; offline=false)
         kind=="dat" && _safe_dat_id(id)
         coordinates = study_coordinates(source["coordinates"])
         kind=="dat" && _validate_dat_contour(coordinates["x"],coordinates["y"])
-        foil = JXfoil.Airfoil(id,coordinates["x"],coordinates["y"])
+        foil = JXfoil.Airfoil(haskey(source,"control") ? replace(id,r"\.dat$"i=>"") : id,coordinates["x"],coordinates["y"])
         return (airfoil=foil,metadata=Dict{String,Any}("source"=>kind,"id"=>id,"name"=>id,
             "source_url"=>kind=="uiuc" ? UIUC_BASE_URL*"/ads/coord/"*id : nothing,"embedded"=>true,
             "x"=>copy(foil.x),"y"=>copy(foil.y)))

@@ -192,7 +192,7 @@ const AirfoilWire = { encodeMsgpack, decodeMsgpack, encodeBson, decodeBson };
 if (typeof window !== "undefined") window.AirfoilWire = AirfoilWire;
 
 const $ = id => document.getElementById(id);
-const minimumServiceRevision = 32;
+const minimumServiceRevision = 33;
 const wireFormat = "msgpack";   // job, preview and saved-result requests (health checks use BSON)
 const el = Object.fromEntries([
   "point-downloads",
@@ -203,6 +203,7 @@ const el = Object.fromEntries([
   "mach", "reynolds", "alpha", "ncrit", "transition-mode", "jx-trip-pair", "jx-trip-line", "guarded-start", "guarded-start-line", "trip-controls", "trip-upper", "trip-lower", "sigma", "sigma-field", "flow-hint", "backend", "backend-note", "cfd-run-controls", "cfd-march-controls", "cav-controls", "cav-fs-extent", "cfd-block-field", "cfd-mass-ceiling-field", "cfd-steps", "cfd-gpu", "cfd-rk", "cfd-rk-field", "gas-physics-fields", "cfd-auto-stop", "cfd-mass-ceiling", "cfd-sfd-storage", "cfd-viscosity-model", "cfd-temperature-field", "cfd-temperature", "cav-warm-steps", "cav-duration", "cav-frames", "cav-channel", "cav-channel-field", "cav-fluid", "cav-domain", "cav-domain-note", "cav-depth", "cav-depth-field", "cav-air-mode", "cav-air-mode-field", "operation-feedback", "operation-label", "curvature-scale", "curvature-scale-field",
   "cav-reference-picker", "cav-reference-select", "cav-reference-meta", "cav-reference-status", "cav-reference-note", "cav-reference-link", "run-status", "job-progress", "sweep-enabled", "sweep-controls", "alpha-start", "alpha-stop", "alpha-step", "sweep-count", "run-button", "cancel-button", "form-error", "job-title", "job-message", "job-percent", "progress-bar", "job-id", "log-state", "log-count", "log-follow", "log-download", "log-view", "log-empty", "log-warning",
   "lowspeed-controls", "lowspeed-resolution", "lowspeed-tu", "lowspeed-mut-ratio", "lowspeed-steady-tol", "lowspeed-turb-steady-tol", "lowspeed-march", "lowspeed-transition", "lowspeed-gpu", "recent-list", "recent-status",
+  "control-group", "control-enabled", "control-controls", "control-hinge", "control-angle", "control-height", "control-note",
   "gurney-group", "gurney-enabled", "gurney-controls", "gurney-height", "gurney-mode", "gurney-note", "gurney-range",
   "streamline-align", "streamline-controls", "streamline-mode", "streamline-admission", "streamline-fallback", "streamline-note", "show-streamlines", "show-section-name",
   "result-bar", "result-name", "result-conditions", "selected-coefficients", "result-state", "alpha-previous", "alpha-next",
@@ -215,6 +216,45 @@ const colors = { jxfoil: "var(--series-1)", xfoil: "var(--series-5)", transonic:
 const backendName = { jxfoil: "JXfoil (Julia clone)", xfoil: "XFOIL executable", transonic: "Compressible CFD", cmesh: "Compressible CFD", cavitation: "Species / cavitation CFD", lowspeed: "Low-speed 2D CFD", lbm: "LBM 3D (LUDWIG)" };
 function selectedBackends(value) {
   return ({both:["jxfoil","transonic"],cfd_both:["transonic","cavitation"],xfoil_cfd_both:["xfoil","transonic","cavitation"],xfoil_lowspeed:["xfoil","lowspeed"]})[value] || [value];
+}
+// ---- Control surface: the rear part of the section turned about a hinge, the gap sealed. The page sends the section as it is
+// and the control beside it; the server makes the one outline that every solver uses (geometry/control_surface.jl).
+const controlRules={hinge:[.4,.95],angle:60,meshAngle:40,backends:["lowspeed","jxfoil","xfoil"]};
+function controlEnabled(){return !!el["control-enabled"]?.checked;}
+// The control's settings, or null when it is off. strict: refuse invalid inputs with a message; otherwise return undefined.
+function controlSettings(strict=true){
+  if(!controlEnabled())return null;
+  const read=id=>el[id].value.trim()===""?NaN:Number(el[id].value),hinge=read("control-hinge"),angle=read("control-angle"),height=read("control-height");
+  const [lo,hi]=controlRules.hinge,fail=message=>{if(strict)throw new Error(message);return undefined;};
+  if(!(hinge>=lo&&hinge<=hi))return fail(`Enter a hinge station between ${lo} and ${hi} chord.`);
+  if(!(Math.abs(angle)<=controlRules.angle))return fail(`Enter a control angle between −${controlRules.angle} and ${controlRules.angle} degrees.`);
+  if(!(height>=0&&height<=1))return fail("Select where the hinge lies in the thickness.");
+  return {hinge,angle_deg:angle,height};
+}
+// The section record with its control; undefined when the control's inputs are not valid (strict: a message instead).
+function withControl(airfoil,strict=false){
+  const control=controlSettings(strict);
+  return control===undefined?undefined:control?{...airfoil,control}:airfoil;
+}
+// The same cases that the server refuses.
+function controlRefusal(airfoil,flow,backends){
+  if(!airfoil?.control)return "";
+  if(!backends.every(name=>controlRules.backends.includes(name)))return "The control surface is available with the low-speed CFD, JXfoil and XFOIL. Choose one of them, or remove the control.";
+  if(airfoil.kind==="cavitation_reference")return "A control cannot be added to a cavitation reference case: its conditions belong to the section as published.";
+  if(flow.gurney_height!=null)return "The Gurney flap stands on the undeflected trailing edge: use it or the control surface, not both.";
+  if(flow.cfd_streamline_align)return "The streamline-aligned mesh is not offered for a section with a control surface. Switch one of them off.";
+  return "";
+}
+function updateControlSetup(backends){
+  const on=controlEnabled(),note=el["control-note"];
+  el["control-controls"].classList.toggle("hidden",!on);note.classList.toggle("hidden",!on);
+  if(!on)return;
+  const control=controlSettings(false),low=backends.includes("lowspeed");
+  const refusal=control?controlRefusal({kind:el["source-kind"].value,control},{...(gurneyFlow(false)||{}),...streamlineFlow()},backends):
+    `The hinge lies between ${controlRules.hinge.join(" and ")} chord and the angle within ±${controlRules.angle}°.`;
+  const steep=low&&control&&Math.abs(control.angle_deg)>controlRules.meshAngle?` The low-speed mesh takes controls up to about ${controlRules.meshAngle}°, less with a hinge near mid-chord.`:"";
+  note.textContent=refusal||"Positive angles turn the trailing edge down; the gap is sealed. Angle of attack and forces stay referred to the chord of the section itself."+steep;
+  note.classList.toggle("warning-text",Boolean(refusal||steep));
 }
 // ---- Gurney flap (23 Oct 2026): a zero-thickness plate perpendicular to the chord at the trailing edge, exact sharp
 // root and tip corners (gurney.jl). One side: the plate extends h from that trailing-edge point; symmetric: a T, h/2 each way.
@@ -583,7 +623,7 @@ function usesCoupledCh({airfoil,flow={},backends=[],preview=null}) {
 const speciesFiniteEdgeRefusal={tunnelAir:"Species air in the tunnel runs on one C block, which needs a closed (sharp) trailing edge. This section has a finite trailing edge: select the free-fluid domain (C+H mesh), or run water in the tunnel.",steadyAir:"Species air on a finite trailing edge (C+H mesh) runs in physical time: the steady pseudo-time iteration has one C block. Select Physical time, or use the Compressible solver for a steady result."};
 function coupledChForControls(speciesWater=false) {
   const kind=el["source-kind"].value,id=selectedSourceId(kind);
-  const airfoil=portableAirfoil(kind,id),thickness=el["trailing-edge-thickness"].value.trim()===""?undefined:Number(el["trailing-edge-thickness"].value);
+  const section=portableAirfoil(kind,id),airfoil=withControl(section)||section,thickness=el["trailing-edge-thickness"].value.trim()===""?undefined:Number(el["trailing-edge-thickness"].value);
   const gurney=gurneyFlow(false)||{},sourceKey=geometrySourceKey(airfoil,{cfd_te_thickness:thickness,...gurney});
   if(speciesWater===true)return finiteTrailingEdge({airfoil,flow:{cfd_te_thickness:thickness,...gurney},
     preview:state.preview?.sourceKey===sourceKey?state.preview:null});
@@ -704,6 +744,7 @@ function updateSetup() {
   el.ncrit.closest(".field").classList.toggle("hidden",!backends.some(b=>["jxfoil","xfoil"].includes(b))&&!lowspeedPredictsTransition(backends));
   el["transition-mode"].closest(".field").classList.toggle("hidden",!tripCapable);
   updateLowspeedSetup(backends);
+  updateControlSetup(backends);
   updateGurneySetup(backends,underwater);
   updateStreamlineSetup(backends);
   window.AirfoilLBM?.updateSetup(backends);   // LBM 3D (LUDWIG, lbm.js): its controls, notes and estimate
@@ -829,7 +870,7 @@ function collectCase() {
   else if(gurneyEnabled())throw new Error("The Gurney flap is not available for the nonlinear free surface (an annular development mesh with the native trailing edge).");
   // The same airfoil record, hence the same geometry key, as the preview and the setup use (an embedded .dat or UIUC
   // section carries its coordinates): the request and the page agree on whether the section runs on C+H.
-  const airfoil=portableAirfoil(kind,id);
+  const airfoil=withControl(portableAirfoil(kind,id),true);
   const sectionPreview=state.preview?.sourceKey===geometrySourceKey(airfoil,flow)?state.preview:null;
   const coupledCh=usesCoupledCh({airfoil,flow,backends,preview:sectionPreview});
   // Published presets set the visible prescribed-trip controls. Subsequent
@@ -920,6 +961,7 @@ function collectCase() {
     Object.assign(flow, window.AirfoilLBM.flowKeys(flow, true));
   }
   applyReferenceTripControls(flow);
+  const turnedRefusal=controlRefusal(airfoil,flow,backends);if(turnedRefusal)throw new Error(turnedRefusal);
   const gurneyRefusal=gurneyBackendRefusal(flow,backends);if(gurneyRefusal)throw new Error(gurneyRefusal);
   const alignRefusal=streamlineRefusal(flow,backends);if(alignRefusal)throw new Error(alignRefusal);
   const speciesPhysical=backends.includes("cavitation")&&(flow.cav_fluid==="air" ? flow.cav_air_mode==="physical" : flow.cav_domain==="free_fluid");
@@ -1000,7 +1042,8 @@ function previewCase(mesh) {
   if(flow.cav_domain!=="underwater"&&gurneyEnabled()){const g=gurneyFlow(false);if(!g)return null;Object.assign(flow,g);}
   if(flow.cav_domain!=="underwater")Object.assign(flow,streamlineFlow());
   try{applyReferenceTripControls(flow);}catch{return null;}
-  return { airfoil: portableAirfoil(kind,id), flow, mesh, backends:selectedBackends(el.backend.value) };
+  const airfoil=withControl(portableAirfoil(kind,id));if(!airfoil)return null;
+  return { airfoil, flow, mesh, backends:selectedBackends(el.backend.value) };
 }
 function scheduleGeometryPreview() {
   clearTimeout(state.previewTimer);
@@ -1032,10 +1075,10 @@ function geometryDisplayChanged() {
 async function loadGeometryPreview(mesh = false, generation = ++state.previewGeneration) {
   clearTimeout(state.previewTimer);
   const lowspeedMesh = mesh && selectedBackends(el.backend.value).includes("lowspeed");
-  if (mesh && gurneyEnabled()) {try{gurneyFlow(true);}catch(err){displayError(err);return;}}
+  if (mesh) {try{controlSettings(true);if(gurneyEnabled())gurneyFlow(true);}catch(err){displayError(err);return;}}
   const value = previewCase(mesh);
   if (!value) {if(mesh)displayError("Check the selected airfoil, transition and flow settings before creating the mesh. Nonlinear free surface also requires valid dimensions, duration and step limit.");return;}
-  if (mesh) {const refusal=gurneyBackendRefusal(value.flow,value.backends)||streamlineRefusal(value.flow,value.backends);if(refusal){displayError(refusal);return;}}
+  if (mesh) {const refusal=controlRefusal(value.airfoil,value.flow,value.backends)||gurneyBackendRefusal(value.flow,value.backends)||streamlineRefusal(value.flow,value.backends);if(refusal){displayError(refusal);return;}}
   state.previewAbort?.abort();
   const controller = new AbortController(); state.previewAbort = controller;
   const done = beginOperation("preview", lowspeedMesh ? "Creating the low-speed CFD mesh…" : mesh ? "Creating mesh…" : "Loading selected airfoil…", mesh ? [[el["create-mesh"], "Creating…"]] : []);
@@ -3049,11 +3092,19 @@ async function loadRecentResults() {
     return [];
   }
 }
+function restoreControlSurface(control){
+  el["control-enabled"].checked=Boolean(control);if(!control)return;
+  el["control-hinge"].value=String(control.hinge);el["control-angle"].value=String(control.angle_deg);
+  const height=String(control.height??.5),list=el["control-height"];
+  if(![...list.options].some(option=>option.value===height))list.add(new Option(`${height} of the thickness`,height));
+  list.value=height;
+}
 // Put a reopened job's own inputs back in the form (NACA, RAE 2822 and OAT15A sources), so the sidebar describes the shown
 // result and Run analysis repeats it. Other sources leave the form as it is. Returns whether the form was updated.
 function applySavedRequestToForm(saved) {
   window.LudwigOutputControls?.restore(saved);
-  const foil=saved?.airfoil||{},flow=saved?.flow||{},backends=Array.isArray(saved?.backends)?saved.backends:[];
+  const turned=saved?.airfoil||{},flow=saved?.flow||{},backends=Array.isArray(saved?.backends)?saved.backends:[];
+  const foil=turned.control&&turned.base||turned;      // a section with a control: the form takes the section itself and the control beside it
   if(foil.kind==="naca4"&&/^\d{4}$/.test(String(foil.id))){el["source-kind"].value="naca4";el["naca-code"].value=String(foil.id);}
   else if(["rae2822","oat15a"].includes(foil.kind))el["source-kind"].value=foil.kind;
   else if(foil.kind==="uiuc"){
@@ -3092,6 +3143,7 @@ function applySavedRequestToForm(saved) {
     el["transition-mode"].value="forced";el["trip-upper"].value=String(flow.trip_upper??"");el["trip-lower"].value=String(flow.trip_lower??"");
   }
   el["trailing-edge-thickness"].value=finite(Number(flow.cfd_te_thickness))&&Number(flow.cfd_te_thickness)>0?String(flow.cfd_te_thickness):"";
+  restoreControlSurface(turned.control);
   el["gurney-enabled"].checked=finite(Number(flow.gurney_height));
   if(el["gurney-enabled"].checked){
     el["gurney-height"].value=String(flow.gurney_height);el["gurney-mode"].value=["symmetric","lower","upper"].includes(flow.gurney_mode)?flow.gurney_mode:"lower";
@@ -3128,7 +3180,8 @@ async function openSavedJob(id,{restoreForm=true,rethrow=false}={}) {
     state.analysisCase={airfoil:saved.airfoil||{},flow:saved.flow||{},sweep:saved.sweep||{enabled:false},
       backends:Array.isArray(saved.backends)&&saved.backends.length?saved.backends:[...new Set(results.map(r=>r.backend))]};
     const formUpdated=restoreForm?applySavedRequestToForm(saved):false;
-    state.analysisGeometryKey=geometrySourceKey({kind:state.analysisCase.airfoil.kind,id:state.analysisCase.airfoil.id},state.analysisCase.flow||{});
+    const section=formUpdated&&previewCase(false)?.airfoil||{kind:state.analysisCase.airfoil.kind,id:state.analysisCase.airfoil.id};
+    state.analysisGeometryKey=geometrySourceKey(section,state.analysisCase.flow||{});
     state.analysisMeshKey=formUpdated?meshSettingsKey():null;
     // The form as restored stands for this result; the saved request itself can hold keys that the form adds or leaves out.
     state.analysisSetup=null;state.viewChosen=true;
@@ -3192,6 +3245,8 @@ el["airfoil-search"].addEventListener("input", renderAirfoils);
 el["airfoil-select"].addEventListener("change", () => { updateAirfoilMeta(); scheduleGeometryPreview(); });
 el["naca-code"].addEventListener("input", () => {updateSetup();scheduleGeometryPreview();});
 el["trailing-edge-thickness"].addEventListener("input", () => {updateSetup();scheduleGeometryPreview();});
+["control-enabled","control-height"].forEach(id=>el[id].addEventListener("change", () => {updateSetup();scheduleGeometryPreview();}));
+["control-hinge","control-angle"].forEach(id=>el[id].addEventListener("input", () => {updateSetup();scheduleGeometryPreview();}));
 el["gurney-enabled"].addEventListener("change", () => {updateSetup();scheduleGeometryPreview();});
 ["gurney-height"].forEach(id=>el[id].addEventListener("input", () => {updateSetup();scheduleGeometryPreview();}));
 el["gurney-mode"].addEventListener("change", () => {updateSetup();scheduleGeometryPreview();});

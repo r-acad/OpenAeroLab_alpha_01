@@ -21,6 +21,7 @@ include(joinpath("geometry", "nurbs_airfoil.jl"))
 using .AirfoilNurbs
 include(joinpath("geometry", "nurbs_export.jl"))
 using .AirfoilNurbsExport
+include(joinpath("geometry", "control_surface.jl"))
 import LinearAlgebra
 const CavitationReferences = AirfoilJXBackend.AirfoilCavitationCases
 include(joinpath("backends", "xfoil_backend.jl"))
@@ -193,10 +194,8 @@ function _retire_saved_options!(flow::AbstractDict, backends)
     isempty(gone) || pushfirst!(notes, "Left out, because Airfoil Lab no longer has them: $(join(gone, ", ")). Check the setup before running it.")
     notes
 end
-function _validated_case(data; geometry_only::Bool=false)
-    data isa AbstractDict || throw(ArgumentError("request must be a map"))
-    foil = get(data, "airfoil", nothing)
-    foil isa AbstractDict || throw(ArgumentError("airfoil must be a map"))
+"The kind and the name of a section source, checked."
+function _airfoil_source(foil)
     kind = String(get(foil, "kind", ""))
     kind in ("naca4", "uiuc", "dat", "rae2822", "oat15a", "cavitation_reference") ||
         throw(ArgumentError("airfoil.kind must be naca4, uiuc, dat, rae2822, oat15a, or cavitation_reference"))
@@ -204,6 +203,34 @@ function _validated_case(data; geometry_only::Bool=false)
     id = strip(String(get(foil, "id", "")))
     1 <= ncodeunits(id) <= 128 || throw(ArgumentError("airfoil.id is required and must be <=128 bytes"))
     kind=="dat" && AirfoilJXBackend._safe_dat_id(id)
+    kind == "naca4" && !occursin(r"^[0-9]{4}$", id) && throw(ArgumentError("NACA airfoil must be four digits"))
+    kind in ("rae2822", "oat15a") && lowercase(id) != kind &&
+        throw(ArgumentError("airfoil.id must be $kind for this source"))
+    kind, id
+end
+"The record of a section source that a case keeps: its coordinates and, for one made in the NURBS designer, its definition."
+_airfoil_record(foil, kind, id) = merge(Dict{String,Any}("kind"=>kind, "id"=>id), kind in ("uiuc","dat") && haskey(foil,"coordinates") ?
+    Dict("coordinates"=>AirfoilJXBackend.study_coordinates(foil["coordinates"])) : Dict(),
+    # a section made in the NURBS designer also carries its definition (checked against its coordinates)
+    kind=="dat" && haskey(foil,"coordinates") && get(foil,"nurbs",nothing) !== nothing ?
+    Dict("nurbs"=>_nurbs_checked(foil["nurbs"],AirfoilJXBackend.study_coordinates(foil["coordinates"]))) : Dict())
+"""A section with a control (geometry/control_surface.jl) becomes the coordinate source of its turned outline; `base` is the section itself.
+Another section is returned as it came. Coordinates that come with a base are always made again from the base and the control."""
+function _with_control(foil)
+    control = ControlSurface.settings(get(foil, "control", nothing))
+    control === nothing && return foil
+    base = get(foil, "base", nothing); base === nothing && (base = Dict{String,Any}(String(k)=>v for (k,v) in pairs(foil) if String(k) != "control"))
+    base isa AbstractDict && !haskey(base, "control") && !haskey(base, "base") || throw(ArgumentError("airfoil.base must be a section without a control"))
+    kind, id = _airfoil_source(base)
+    kind == "cavitation_reference" && throw(ArgumentError("A control cannot be added to a cavitation reference case: its conditions belong to the section as published"))
+    ControlSurface.source(_airfoil_record(base, kind, id), control)
+end
+function _validated_case(data; geometry_only::Bool=false)
+    data isa AbstractDict || throw(ArgumentError("request must be a map"))
+    foil = get(data, "airfoil", nothing)
+    foil isa AbstractDict || throw(ArgumentError("airfoil must be a map"))
+    foil = _with_control(foil); control = get(foil, "control", nothing)
+    kind, id = _airfoil_source(foil)
     preset = kind == "cavitation_reference" ? CavitationReferences.preset(id) : nothing
     flow = get(data, "flow", preset === nothing ? nothing : Dict{String,Any}())
     sweep = get(data, "sweep", preset === nothing ? Dict{String,Any}() : preset["sweep"])
@@ -212,14 +239,13 @@ function _validated_case(data; geometry_only::Bool=false)
     sweep isa AbstractDict || throw(ArgumentError("sweep must be a map"))
     backends isa AbstractVector || throw(ArgumentError("backends must be an array"))
     preset === nothing || (flow = merge(preset["flow"], flow))
-    kind == "naca4" && !occursin(r"^[0-9]{4}$", id) && throw(ArgumentError("NACA airfoil must be four digits"))
-    kind in ("rae2822", "oat15a") && lowercase(id) != kind &&
-        throw(ArgumentError("airfoil.id must be $kind for this source"))
     backend_names = unique(String.(backends))
     !isempty(backend_names) && length(backend_names) <= 4 || throw(ArgumentError("select at least one backend"))
     all(b->b in ("jxfoil", "xfoil", "transonic", "cavitation", "lowspeed", "lbm"), backend_names) || throw(ArgumentError("unknown backend"))
     # LBM 3D (LUDWIG, 27 Oct 2026): runs alone (its own geometry, lattice, GPU queue and outputs)
     "lbm" in backend_names && length(backend_names) > 1 && throw(ArgumentError("The LBM 3D (LUDWIG) backend runs alone; select it without other backends."))
+    control === nothing || geometry_only || all(in(ControlSurface.BACKENDS), backend_names) ||
+        throw(ArgumentError("The control surface is available with the low-speed CFD, JXfoil and XFOIL. Choose one of them, or remove the control."))
     mach = _num(get(flow, "mach", 0.0), "mach"; nonnegative=true)
     mach <= 5 || throw(ArgumentError("mach must be <= 5"))
     "xfoil" in backend_names && mach>=1 && throw(ArgumentError("XFOIL executable supports subsonic Mach below1; shocks and supersonic flow require CFD"))
@@ -285,7 +311,9 @@ function _validated_case(data; geometry_only::Bool=false)
     flow_out["cav_chord_m"]=_num(get(flow_out,"cav_chord_m",1.0),"cav_chord_m";positive=true)
     "cavitation" in backend_names && CFDBackend.cavitation_configuration(flow_out)
     # Low-speed CFD (PBCav, version 2): incompressible, so Mach is not one of its inputs; its own settings are checked here.
+    delete!(flow_out, "lowspeed_hinge")                                                   # never the user's: the mesh is drawn together at the control's hinge
     if "lowspeed" in backend_names
+        control === nothing || (flow_out["lowspeed_hinge"] = control["hinge"])
         CFDBackend.lowspeed_configuration(flow_out)
         flow_out["lowspeed_transition"]=CFDBackend.lowspeed_transition_choice(flow_out)      # by name, so that a saved study states it
     end
@@ -388,15 +416,14 @@ function _validated_case(data; geometry_only::Bool=false)
     gurney = CFDBackend.gurney_check_request(flow_out, backend_names; mesh=!geometry_only)   # a geometry-only preview is not a mesh
     # Streamline alignment (development, opt-in): absent keys leave the request exactly as before.
     geometry_only || CFDBackend.streamline_check_request(flow_out, backend_names)
+    control !== nothing && !geometry_only && get(flow_out, "cfd_streamline_align", false) === true &&
+        throw(ArgumentError("The streamline-aligned mesh is not offered for a section with a control surface. Switch one of them off."))
     if gurney !== nothing
+        control === nothing || geometry_only || throw(ArgumentError("The Gurney flap stands on the undeflected trailing edge: use it or the control surface, not both."))
         flow_out["gurney_height"] = gurney.height; flow_out["gurney_mode"] = gurney.mode
     end
     Dict{String,Any}(
-        "airfoil"=>merge(Dict{String,Any}("kind"=>kind, "id"=>id), kind in ("uiuc","dat") && haskey(foil,"coordinates") ?
-            Dict("coordinates"=>AirfoilJXBackend.study_coordinates(foil["coordinates"])) : Dict(),
-            # a section made in the NURBS designer also carries its definition (checked against its coordinates)
-            kind=="dat" && haskey(foil,"coordinates") && get(foil,"nurbs",nothing) !== nothing ?
-            Dict("nurbs"=>_nurbs_checked(foil["nurbs"],AirfoilJXBackend.study_coordinates(foil["coordinates"]))) : Dict()),
+        "airfoil"=>merge(_airfoil_record(foil, kind, id), control === nothing ? Dict() : Dict("control"=>control, "base"=>foil["base"])),
         "flow"=>flow_out,
         "sweep"=>Dict("enabled"=>length(alphas)>1, "start"=>alphas[1], "stop"=>alphas[end], "step"=>length(alphas)>1 ? alphas[2]-alphas[1] : 0.0),
         "alphas"=>alphas,
@@ -1065,7 +1092,7 @@ end
 const JOB_RECORD_FILE = "job_record.msgpack"
 const JOB_SUMMARY_FILE = "job_summary.msgpack"
 _job_request(case) = case isa AbstractDict ? Dict{String,Any}(
-    "airfoil"=>Dict{String,Any}(k=>v for (k,v) in get(case,"airfoil",Dict()) if k in ("kind","id","coordinates","nurbs")),
+    "airfoil"=>Dict{String,Any}(k=>v for (k,v) in get(case,"airfoil",Dict()) if k in ("kind","id","coordinates","nurbs","control","base")),
     "flow"=>get(case,"flow",Dict{String,Any}()),"sweep"=>get(case,"sweep",Dict{String,Any}()),
     "backends"=>get(case,"backends",String[]),"alphas"=>get(case,"alphas",Float64[]),
     "outputs"=>get(case,"outputs",Dict{String,Any}()),"display_every"=>get(case,"display_every",nothing)) : nothing
@@ -1256,7 +1283,7 @@ function app_handler(req::HTTP.Request)
             payload=_output_folders(String(get(HTTP.queryparams(uri),"path","")))
             return HTTP.Response(200,["Content-Type"=>"application/json; charset=utf-8","Cache-Control"=>"no-store"],JSON3.write(payload))
         elseif method == "GET" && path == "/api/health"
-            return _response(200, Dict("ok"=>true,"api_revision"=>32,"protocols"=>["msgpack","bson"],
+            return _response(200, Dict("ok"=>true,"api_revision"=>33,"protocols"=>["msgpack","bson"],
                 "rans_methods"=>collect(CFDBackend.RANSAcceleration.METHODS),
                 "result_storage"=>Dict("study_folder_default"=>true,"timestamped_job_folders"=>true,"timestamp_timezone"=>"UTC"),
                 "job_control"=>Dict("cancel"=>true,"cooperative_grace_seconds"=>30),

@@ -10,7 +10,11 @@
     "alpha":["Angle of attack","The angle in degrees between the incoming flow and the airfoil chord. Positive angles raise the leading edge relative to the flow. Near stall, inspect the flow and convergence before interpreting forces."],
     "mach":["Mach number","Freestream speed divided by the speed of sound. Low-speed CFD is incompressible and ignores Mach; this input appears only for solvers that use it."],
     "ncrit":["Transition Ncrit","How far the disturbances in the laminar layer grow before it turns turbulent: 9 for a very quiet stream, 5 to 6 for the wind tunnels compared in the README, less in a noisier stream. XFOIL and JXfoil use it, and the low-speed CFD unless its boundary layer is turbulent from the nose."],
-    "gurney-enabled":["Gurney flap","Add a straight, thin plate perpendicular to the chord at the trailing edge. The lower-side default extends below the airfoil. Low-speed flaps require finite trailing-edge coordinates: a closed trailing edge is refused, preserving your source section. The clean and flap cases use matching solver settings. Compare at the same Reynolds number and angle."],
+    "control-enabled":["Control surface","Turn the rear part of the section about a hinge, as an aileron, elevator, rudder or plain flap does; the gap is sealed. The low-speed CFD, JXfoil and XFOIL all use the same turned outline, and the low-speed mesh is finer at the hinge. For control power, sweep the angle of attack with the control turned and undeflected and compare the largest lift. Beyond about 15 degrees the flow often leaves the control: there the computed largest lift has been above the wind tunnel's."],
+"control-hinge":["Hinge station","Distance of the hinge from the leading edge, in chords. A hinge at 0.75 gives a control of a quarter of the chord."],
+"control-angle":["Control angle","Deflection in degrees. Positive turns the trailing edge down and adds lift. The low-speed mesh takes angles up to about 40 degrees, less with a hinge near mid-chord."],
+"control-height":["Hinge height","Where the hinge lies in the thickness of the section at its station. On the side that opens, an arc about the hinge closes the outline; on the other side the two surfaces meet in a corner."],
+"gurney-enabled":["Gurney flap","Add a straight, thin plate perpendicular to the chord at the trailing edge. The lower-side default extends below the airfoil. Low-speed flaps require finite trailing-edge coordinates: a closed trailing edge is refused, preserving your source section. The clean and flap cases use matching solver settings. Compare at the same Reynolds number and angle."],
     "gurney-height":["Gurney flap height","Height divided by chord: 0.01 is a 1% chord flap. For a symmetric plate, the entered height is the total, split equally above and below the trailing edge."],
     "gurney-mode":["Gurney flap side","Lower places the flap below the trailing edge, upper above it, and symmetric places half the entered height on each side. The plate is normal to the chord."],
     "preview-resolution":["Mesh resolution","The one resolution of the compressible and Species meshes: Create mesh and Run both use it. Standard uses curvature-aware leading-edge spacing. The actual block dimensions and total cells appear after Create mesh."],
@@ -33,7 +37,7 @@
   // How to use the page, in the order a user works.
   const workflow=[
     "Solver: choose it first. Every section below then shows only what that solver uses. Low-speed 2D CFD is the default.",
-    "Airfoil: type a NACA number, search the UIUC database, open a coordinate file, or draw a section in the NURBS designer. A Gurney flap is added here, for the low-speed CFD and LBM 3D.",
+    "Airfoil: type a NACA number, search the UIUC database, open a coordinate file, or draw a section in the NURBS designer. A control surface (low-speed CFD, JXfoil, XFOIL) or a Gurney flap (low-speed CFD, LBM 3D) is added here.",
     "Flow: enter Reynolds number and angle, and Mach where the solver uses it. Switch on the angle sweep for a polar.",
     "Mesh and Solver settings: the defaults suit an ordinary run. Run creates the mesh by itself; Create mesh shows it first.",
     "Run analysis: the page follows the run and opens the flow field, the results or the polar when it ends. Cancel keeps what is complete.",

@@ -81,9 +81,9 @@ window.AirfoilStudies = (() => {
       // applying the snapshot. No network fetch is needed for UIUC geometry.
       applySavedRequestToForm(study.request);
       restoreControls(study.controls);restoreLowspeedMethod(study.request);      // the opened request decides, not the controls of an earlier version
-      const foil=study.request.airfoil;
+      const turned=study.request.airfoil,foil=turned.control&&turned.base||turned;      // a section with a control: its base is the source
       window.SectionEngineering?.restore(study.view?.engineering);
-      state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:{x:study.geometry.x,y:study.geometry.y}}:null;
+      state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:foil===turned?{x:study.geometry.x,y:study.geometry.y}:foil.coordinates}:null;
       // A section made in the NURBS designer: its definition stays with the coordinates and the designer shows it.
       if(foil.kind==='dat'&&foil.nurbs&&window.AirfoilNurbsDesigner?.restore(foil.nurbs)){state.embeddedAirfoil.nurbs=foil.nurbs;el['source-kind'].value='nurbs';}
       else if(el['source-kind'].value==='nurbs')el['source-kind'].value='dat';

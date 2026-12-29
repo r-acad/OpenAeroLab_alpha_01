@@ -88,6 +88,7 @@ function lowspeed_ch_configuration(flow::AbstractDict)
     march == "steady" && (cfgd["march"] = march)
     lowspeed_separation!(cfgd, flow)
     lowspeed_transition!(cfgd, flow)
+    lowspeed_hinge!(cfgd, flow)
     g === nothing || (cfgd["baffle"] = Dict{String,Any}("side"=>g.mode, "h"=>g.height))
     cfgd
 end
@@ -168,6 +169,7 @@ function _lowspeed_ch_knobs(ls::AbstractDict, gap::Real)
             "PB_MESH_REMAP_WAKE"=>"300,500","PB_MESH_LEVEL"=>ls["resolution"]=="fine" ? "2" : "1","PB_MESH_REFINE"=>"curve",
             "PB_MESH_LE_DS"=>LOWSPEED_CH_NOSE))
     end
+    haskey(ls, "hinge") && (kn["PB_MESH_HINGE"] = lowspeed_hinge_knob(ls, parse(Int, get(kn, "PB_MESH_LEVEL", "0"))))
     # the steady mode (the default) with its lifting start; or the time march with its ramp start (projection when asked)
     get(ls, "march", "time") == "steady" && merge!(kn, Dict{String,String}(LOWSPEED_STEADY_KNOBS), Dict{String,String}("PB_START"=>"kutta"))
     get(ls, "start", "projection") == "ramp" && merge!(kn, Dict{String,String}("PB_START"=>"ramp", "PB_START_RAMP"=>LOWSPEED_CH_RAMP))

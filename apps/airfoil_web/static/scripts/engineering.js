@@ -11,6 +11,7 @@ const asDat=p=>"Section\n"+p.x.map((x,i)=>x+" "+p.y[i]).join("\n");
 function currentSection(){
   const source=previewCase(false);
   if(!source)throw Error("Choose a valid source on the Airfoil step first.");
+  if(controlEnabled())throw Error("Remove the control surface on the Airfoil step first: this page turns its own flap.");
   if(gurneyEnabled())throw Error("The separate Gurney plate cannot be screened as a single outline.");
   if(source.flow.cfd_te_thickness>0)throw Error("Clear the trailing-edge override or import its modified contour explicitly.");
   const a=source.airfoil;
@@ -23,8 +24,8 @@ function currentSection(){
 }
 async function sendToLab(shape,r,match=false){
   if(active())throw Error("Wait for the current solver run to finish.");
-  if(gurneyEnabled()||Number(el["trailing-edge-thickness"].value)>0)
-    throw Error("Clear the Gurney plate and trailing-edge overrides before transferring a section.");
+  if(controlEnabled()||gurneyEnabled()||Number(el["trailing-edge-thickness"].value)>0)
+    throw Error("Clear the control surface, the Gurney plate and trailing-edge overrides before transferring a section.");
   if(!shape?.profile)throw Error("No nominal geometry to transfer.");
   const identity=state.previewGeneration;
   const data=await request("/api/airfoil/import-dat?filename=design.dat",{method:"POST",raw:asDat(shape.profile)});

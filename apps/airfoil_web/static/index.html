@@ -129,6 +129,15 @@
                   <div class="button-row"><button type="button" data-nurbs-export="step" title="STEP AP214: the exact curve, or a solid when the span is above 0">STEP</button><button type="button" data-nurbs-export="iges" title="IGES 5.3: the exact curve (entity 126), or its extruded surfaces when the span is above 0">IGES</button><button type="button" data-nurbs-export="json" title="The NURBS definition: order, knots and control points. This is the file the adjoint optimiser starts from.">Definition</button><button type="button" data-nurbs-export="dat" title="XFOIL coordinate file of the outline the solvers use">.dat</button></div>
                 </section>
               </div>
+              <section id="control-group" class="stacked">
+                <label class="check-line" title="Turn the rear part of the section about a hinge: aileron, elevator, rudder or plain flap, with the gap sealed. The section itself is kept."><input id="control-enabled" type="checkbox"><span>Control surface</span></label>
+                <div id="control-controls" class="three-fields hidden">
+                  <label class="field"><span>Hinge x/c</span><input id="control-hinge" type="number" min="0.4" max="0.95" step="0.01" value="0.75" title="Station of the hinge, in chords (0.4 to 0.95): 0.75 is a control of a quarter of the chord"></label>
+                  <label class="field"><span>Angle, &deg;</span><input id="control-angle" type="number" min="-60" max="60" step="1" value="20" title="Deflection in degrees (-60 to 60); positive turns the trailing edge down"></label>
+                  <label class="field"><span>Hinge at</span><select id="control-height" title="Height of the hinge within the thickness of the section: in the middle, on the lower surface or on the upper surface"><option value="0.5" selected>Middle</option><option value="0">Lower side</option><option value="1">Upper side</option></select></label>
+                </div>
+                <p id="control-note" class="hint hidden"></p>
+              </section>
               <section id="gurney-group" class="stacked">
                 <label class="check-line" title="Add a thin plate perpendicular to the chord. Low-speed flaps require finite trailing-edge coordinates; the source section is preserved."><input id="gurney-enabled" type="checkbox"><span>Gurney flap</span></label>
                 <div id="gurney-controls" class="form-grid hidden">

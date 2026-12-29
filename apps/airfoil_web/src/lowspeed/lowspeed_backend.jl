@@ -56,8 +56,8 @@ end
 const LOWSPEED_REQUEST_KEYS = ("lowspeed_march", "lowspeed_resolution", "lowspeed_gpu", "lowspeed_tu", "lowspeed_mut_ratio", "lowspeed_steady_tol",
     "lowspeed_turb_steady_tol", "lowspeed_wall_cap_s", "lowspeed_max_steps", "lowspeed_live_every", "lowspeed_initial_job_id", "lowspeed_cpl_au",
     "lowspeed_cpl_restart", "lowspeed_transition", "lowspeed_separation", "lowspeed_turb_step_tol", "lowspeed_turb_step_maxit", LOWSPEED_TIME_MARCH_KEYS...)
-"Names in a resolved case only: the topology, which the backend chooses from the section."
-const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology",)
+"Names in a resolved case only: the topology, which the backend chooses from the section, and the hinge station of its control."
+const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology", "lowspeed_hinge")
 lowspeed_check_names(flow::AbstractDict) = for key in keys(flow)
     startswith(String(key), "lowspeed_") && !(key in LOWSPEED_REQUEST_KEYS || key in LOWSPEED_RESOLVED_KEYS) &&
         throw(ArgumentError("$key is not a low-speed option; the options are $(join(LOWSPEED_REQUEST_KEYS, ", "))"))
@@ -141,7 +141,21 @@ function lowspeed_configuration(flow::AbstractDict)
     march == "steady" && (settings["march"] = march)      # absent for the time march
     lowspeed_separation!(settings, flow)
     lowspeed_transition!(settings, flow)
+    lowspeed_hinge!(settings, flow)
 end
+"The wall interval at a control's hinge on the finished mesh, in chords, by resolution."
+const LOWSPEED_HINGE_DS = Dict("standard"=>1e-3, "fine"=>5e-4, "smoke"=>1e-2)
+"The smoothing sweeps of a mesh with a control: its sharpest cells are best near this number (at 80 the corner at the hinge is still in them)."
+const LOWSPEED_HINGE_SWEEPS = 320
+"The station of a control's hinge (server.jl sets it for a section with a control); without one the settings stay as they are."
+function lowspeed_hinge!(settings, flow)
+    haskey(flow, "lowspeed_hinge") || return settings
+    settings["hinge"] = _number(flow, "lowspeed_hinge", 0.75; lo=0.0, hi=1.0)
+    mesh = split(settings["mesh"], ','); mesh[5] = string(LOWSPEED_HINGE_SWEEPS); settings["mesh"] = join(mesh, ',')
+    settings
+end
+"The solver's setting that draws the wall cells of both surfaces together at the hinge; `level`: how often the mesh is still halved after it."
+lowspeed_hinge_knob(ls, level::Int=0) = string(ls["hinge"], ",", (ds = LOWSPEED_HINGE_DS[ls["resolution"]]*2^level; ds), ",", ds, ls["resolution"] == "smoke" ? ",0.2" : ",0.1")
 
 lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-based, new)",
     "solver"=>"PBCav (version 2, in development, not yet validated)",
@@ -288,6 +302,7 @@ function _lowspeed_input(snap, head, foil, ls, alpha, dir; mesh_only::Bool=false
     merge!(cfg["knobs"],get(ls,"iteration_controls",Dict{String,String}()))
     ls["resolution"] == "standard" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"128,1.12,5"))
     ls["resolution"] == "fine" && merge!(cfg["knobs"], Dict{String,Any}("PB_MESH_REMAP"=>"common", "PB_MESH_REMAP_LAW"=>"142,0,0", "PB_MESH_TE_DS"=>"5e-4"))
+    haskey(ls, "hinge") && (cfg["knobs"]["PB_MESH_HINGE"] = lowspeed_hinge_knob(ls))
     warm_start === nothing || (cfg["warm_start"] = String(warm_start))
     isempty(trend_start) || (cfg["trend_start"] = trend_start)
     mesh_only && (cfg["mesh_only"] = true)
