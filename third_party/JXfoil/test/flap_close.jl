@@ -95,10 +95,10 @@ _dpoly(af, px, py) = minimum(begin
         up = deflect_flap(a12, xh, d; close = :intersect); dn = deflect_flap(a12, xh, -d; close = :intersect)
         @test length(up.x) == length(dn.x) && maximum(abs.(reverse(dn.x) .- up.x)) < 1e-12 && maximum(abs.(reverse(dn.y) .+ up.y)) < 1e-12
     end
-    # with the inscribed arc the default already finds the crossing: with merge = 0 the two cuts agree to rounding (with merge > 0
+    # with the inscribed arc the earlier construction finds the crossing too: with merge = 0 the two cuts agree to rounding (with merge > 0
     # the legacy split also drops a closing-side node near the tangent point: at merge 0.1 up to 8e-5 chord apart on these sections)
     @test all(begin
-            g = deflect_flap(af, xh, d; arc = :inscribed); h = deflect_flap(af, xh, d; arc = :inscribed, close = :intersect)
+            g = deflect_flap(af, xh, d; arc = :inscribed, close = :legacy); h = deflect_flap(af, xh, d; arc = :inscribed, close = :intersect)
             length(g.x) == length(h.x) && maximum(abs.(g.x .- h.x)) < 1e-12 && maximum(abs.(g.y .- h.y)) < 1e-12
         end for af in (a12, a4412, a65), xh in (0.65, 0.75, 0.85), d in (-25.0, -10.0, -3.0, 3.0, 10.0, 25.0))
     # derivatives through the cut (dual numbers against central differences, Float64): a thickness scaling, a camber-like

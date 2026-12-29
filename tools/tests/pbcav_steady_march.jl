@@ -70,8 +70,18 @@ end
     b = case(); b.st.dt = cut*250.0; @test upd!(b, cfg, P._komega_step_update!) === :accepted && kw(a) == kw(b)         # the same bits as with this step from the start
     b.st.dt = 4cut*250.0; @test upd!(b, cfg, P._komega_step_update!) === :turb_linear_failed                          # and no longer one would do
     @test upd!(a, P.with_config(cfg; turb_lin_rtol=1e-2), P._komega_cut_update!) === :accepted && a.w.turb.cut == 2cut          # it doubles back
-    c = case(); @test upd!(c, P.with_config(cfg; dt_turb=2.5e6), P._komega_cut_update!) === :turb_linear_failed && c.w.turb.cut ≈ 4.0^-P.KW_MAX_CUTS && c.st.dt == dt
+    c = case(); @test upd!(c, P.with_config(cfg; dt_turb=2.5e6), P._komega_cut_update!) === :turb_linear_failed && c.w.turb.cut == 4.0^-P.KW_MAX_CUTS && c.st.dt == dt
+    @test upd!(c, P.with_config(cfg; dt_turb=2.5e6), P._komega_cut_update!) === :turb_linear_failed && c.w.turb.cut == 4.0^-P.KW_MAX_CUTS      # tried again after a refusal: never below the least step
     d = case(); e = case(); easy = P.with_config(d.cfg; dt_turb=2.5); upd!(d, easy, P._komega_cut_update!); e.st.dt = 2.5; upd!(e, easy, P._komega_step_update!); @test d.w.turb.cut == 1.0 && kw(d) == kw(e)
+    # the updates thrown away are not counted: neither the updates nor the cells raised to the floor
+    function counts(f!, dt)
+        c = case(); T = c.w.turb; T.kmin = 1e-4; c.st.dt = dt; n = Ref(0); P.restore_level!(c.st); P.turb_update!(c.w, c.m, c.st, c.bc, cfg)
+        (f!(c.w, c.m, c.st, c.bc, cfg, n, Ref(0.0)), n[], T.nfloor_k, T.nfloor_w, T.added_k, T.added_w, T.cut)
+    end
+    x = counts(P._komega_cut_update!, dt); y = counts(P._komega_step_update!, x[end]*250.0); @test x[1:6] == y[1:6] && x[1] === :accepted && x[2] == 1 && x[3] > 0 && x[end] < 1
+    # the march says how often and how far
+    g = case(); r = steady((; g..., cfg=P.with_config(g.cfg; turb_sweeps_max=1, turb_lin_rtol=1e-5)); max_steps=8)
+    @test r.nstep == 8 && 0 < r.steady.cut_steps <= 8 && 4.0^-P.KW_MAX_CUTS <= r.steady.least_cut < 1
 end
 
 @testset "the same steady state as the time march" begin
@@ -79,6 +89,7 @@ end
     ra = P.freeair_run!(a.st, a.m, a.bc, a.cfg, a.fs; wall_cap=300.0, vortex=a.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=a.w)
     rb = P.freeair_steady!(b.st, b.m, b.bc, b.cfg, b.fs; wall_cap=300.0, vortex=b.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=b.w)
     @test ra.outcome === :STEADY && rb.outcome === :STEADY
+    @test rb.steady.cut_steps == 0 && rb.steady.least_cut == 1
     @test rule(a, ra) && rule(b, rb) && rb.steady.closing >= 2 && b.st.dt == b.cfg.dt
     @test isapprox(ra.loads.CL, rb.loads.CL; rtol=1e-6) && isapprox(ra.loads.CD, rb.loads.CD; rtol=1e-5)
     ka = sum(r.linear_its for r in ra.hist); println("Krylov iterations: time march $ka in $(ra.nstep) steps, steady mode $(rb.steady.krylov) in $(rb.nstep) steps")

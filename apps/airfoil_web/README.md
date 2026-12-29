@@ -390,17 +390,18 @@ transition (NACA 0012: grit strips at 5 % of the chord), Standard mesh:
 
 On average `corrected` is 3.7 % off and `standard` 15.1 %. It is still not the default:
 - At Coles and Wadcock's point (NACA 4412, Re 1.52 million, 13.87°, transition fixed
-  near the nose) the measured lift is 1.67; `corrected` gives 1.37, `standard` 1.65.
-  The tunnels differ by a tenth on this section. Against the higher value `corrected`
-  is about 10 % low on the Standard mesh and no better on the Fine one, where the
-  angle of its largest lift did not settle.
+  near the nose) the measured lift is 1.67; `corrected` gives 1.37 (18 % low),
+  `standard` 1.65 (1 % low).
+- The tunnels differ by a tenth on that section: with 1.67 as the largest lift in place
+  of the table's 1.52, the 1.51 of `corrected` is 10 % low. The Fine mesh gives no
+  more, and the angle of the largest lift did not settle on it.
 - Beyond the largest lift neither setting follows the measured fall of the lift.
 - Near the stall the flow can settle on either of two answers about 1 % apart,
   depending on the angle it was started from. Go up one degree at a time.
 
-So take the two settings as an upper and a lower estimate of the largest lift; the
-measured value of all six sections above lies between them or within 5 % of
-`corrected`.
+So run both settings and read them as a range, not as limits. The measured largest
+lift lies between them on five of the six sections; on the NACA 0012 both are too
+high, and at Coles and Wadcock's point both are too low.
 
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard

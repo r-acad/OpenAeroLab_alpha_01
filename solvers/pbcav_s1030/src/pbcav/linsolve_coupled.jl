@@ -1024,7 +1024,7 @@ function _komega_step_update!(w, m::PBMesh, st::PBState, bc, cfg, iters::Ref{Int
     end
 end
 
-"The most quarters that one k-omega update's step is cut into (_komega_cut_update!): 4^-6 of cfg.dt_turb."
+"The least step of a k-omega update that is made again (_komega_cut_update!) is 4^-KW_MAX_CUTS of cfg.dt_turb."
 const KW_MAX_CUTS = 6
 """
     _komega_cut_update!(w, mesh, st, bc, cfg, iters, res) -> Symbol
@@ -1033,19 +1033,18 @@ The steady mode's k-omega update, with its own step cfg.dt_turb. Where the flow 
 elements), the sweeps carry a value from cell to cell only, and with a long step a line solve can miss its goal whatever the flow's step is. Then
 only this update is made again, from the committed k and omega with a quarter of its step, at most KW_MAX_CUTS times; the flow's iterate stays.
 `w.turb.cut`, the part of cfg.dt_turb taken, is kept for the next step and doubles with each update that needs no cut. An update that never
-misses its goal takes cfg.dt_turb, and the steady state does not depend on the step.
+misses its goal takes cfg.dt_turb, and the steady state does not depend on the step. A repeat counts its updates and its floored cells afresh.
 """
 function _komega_cut_update!(w, m::PBMesh, st::PBState, bc, cfg, iters::Ref{Int}, res::Ref{Float64})
-    T = w.turb; dtf = st.dt; why = :turb_linear_failed; T.cut = min(1.0, 2T.cut)
-    for n in 0:KW_MAX_CUTS
-        if n > 0
-            T.cut /= 4; copyto!(lev(st.rk, 1), lev(st.rk, 2)); copyto!(lev(st.rw, 1), lev(st.rw, 2)); st.dt = dtf
-            turb_update!(w, m, st, bc, cfg) || return :nonfinite
-        end
+    T = w.turb; dtf = st.dt; least = 4.0^-KW_MAX_CUTS; T.cut = min(1.0, 2T.cut)
+    n0 = iters[]; floors = (T.nfloor_k, T.nfloor_w, T.added_k, T.added_w)
+    while true
         st.dt = T.cut*cfg.dt_turb; why = _komega_step_update!(w, m, st, bc, cfg, iters, res); st.dt = dtf
-        why === :turb_linear_failed || break
+        (why === :turb_linear_failed && T.cut > least) || return why
+        T.cut = max(T.cut/4, least); iters[] = n0; T.nfloor_k, T.nfloor_w, T.added_k, T.added_w = floors
+        copyto!(lev(st.rk, 1), lev(st.rk, 2)); copyto!(lev(st.rw, 1), lev(st.rw, 2))
+        turb_update!(w, m, st, bc, cfg) || return :nonfinite
     end
-    why
 end
 
 "`:outer`'s per-step k-omega acceptance tolerance: PBConfig.turb_outer_tol, or turb_tol when it is 0 (the default; W6)."

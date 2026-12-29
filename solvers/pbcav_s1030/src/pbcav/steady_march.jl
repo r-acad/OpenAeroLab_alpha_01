@@ -309,8 +309,9 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; nvn = 0; nmix = 0; abest = Inf; astall = 0
     sep = sst && w.turb.a1 !== nothing && opt.sep_hold > 0; hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false; w.turb.cut = 1.0)
     release!() = (hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false); nothing)
+    ncut = 0; lcut = 0; cmin = 1.0                                                   # steps with a cut k-omega step, the last of them, the smallest part taken
     function loads_still()                                                           # over the load window, whatever the residuals do (sep_hold)
-        length(recs) >= opt.load_window || return false
+        length(recs) - lcut >= opt.load_window || return false                       # with a cut k-omega step the loads stand still for another reason
         h = @view recs[end-opt.load_window+1:end]; spread(f) = maximum(f, h) - minimum(f, h)
         spread(x -> x.CL) <= SEP_HOLD_STILL*max(abs(h[end].CL), 0.1) && spread(x -> x.CD) <= SEP_HOLD_STILL*abs(h[end].CD)
     end
@@ -347,6 +348,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             outcome = :NOT_REACHED; reason = :mg_refused; stalled = :linear; break
         end
         nlin += sum(info.fcg; init=0)
+        sst && w.turb.cut < 1 && (ncut += 1; lcut = length(recs) + 1; cmin = min(cmin, w.turb.cut))
         if !acc
             ledger.rejections[why] = get(ledger.rejections, why, 0) + 1; tally[why] = get(tally, why, 0) + 1
             ledger.last_rejection = rejection_record(why, info, st, m, bc, w, cs)
@@ -402,7 +404,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             end
             met && closing && nclose >= opt.closing && (outcome = :STEADY; break)
             met && !closing && (closing = true; nclose = 0)      # and stays: the caller's step from here
-            if opt.load_tol > 0 && !closing && !trnew && length(recs) >= opt.load_window && fac >= 1
+            if opt.load_tol > 0 && !closing && !trnew && length(recs) - lcut >= opt.load_window && fac >= 1
                 h = @view recs[end-opt.load_window+1:end]
                 spread(f) = maximum(f, h) - minimum(f, h)
                 if spread(x -> x.CL) <= opt.load_tol*max(abs(L.CL), 0.1) && spread(x -> x.CD) <= opt.load_tol*abs(L.CD) &&
@@ -449,12 +451,13 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     end
     mixed && back!(AA.g[end][1], AA.G[end]); restore_level!(st)
     misfits = nheld > 0 ? separation_misfits(w, m, st, bc, cfg) : (0, 0); sst && (w.turb.hold = false)
+    ncut > 0 && @printf("steady march: a shorter k-omega step in %d of %d steps, the least %.2g of the full one\n", ncut, length(recs), cmin)
     control === nothing || merge!(control, Dict{String,Any}("streak" => 0, "nrej" => 0, "nstall" => 0, "tally" => Dict{String,Int}()))
     L = airfoil_loads!(lw, st, m, bc, w, cfg, fs); fl = boundary_fluxes(lw, st, m; backend=be); tr === nothing || readtr!()
     (outcome=outcome, t=st.t, nstep=st.nstep - n0, dt=st.dt, wall=time() - t0, refusal=refusal, tally=copy(ledger.rejections),
      history=recs, ledger=ledger, marches=1, reason=reason, stalled=stalled, last_rejection=ledger.last_rejection, loads=L, fluxes=fl,
      hist=recs, vortex=vortex, lw=lw,
-     steady=(steps=length(recs), closing=nclose, krylov=nlin, accelerated=AA.used, resets=AA.resets, restarts=nback, ec=ecn, limiter_steps=nvn, dtfloor, held=nheld, misfits))
+     steady=(steps=length(recs), closing=nclose, krylov=nlin, accelerated=AA.used, resets=AA.resets, restarts=nback, ec=ecn, limiter_steps=nvn, dtfloor, held=nheld, misfits, cut_steps=ncut, least_cut=cmin))
 end
 
 # ---- the start from the coarsened mesh -----------------------------------------------------------------------------------------------------
