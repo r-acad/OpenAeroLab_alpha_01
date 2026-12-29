@@ -23,14 +23,15 @@ near(b,side)=((x,_)=wall(b);d=steps(b);n=argmin(x);r=side==:lower ? (1:n-1) : (n
 
 @testset "The wall cells drawn together at a hinge" begin
     mktempdir() do dir
-        f=flapped(joinpath(dir,"d20.dat"),20.);b0=mesh(f);b=mesh(f,"PB_MESH_HINGE"=>"0.75,0.002,0.005,0.1","PB_MESH"=>"224,96,3e-5,1.18,80,48")
+        f=flapped(joinpath(dir,"d20.dat"),20.);b0=mesh(f);b=mesh(f,"PB_MESH_HINGE"=>"0.75,0.002,0.005,0.1")
         @test .8*.002<near(b,:upper)<1.15*.002 && .8*.005<near(b,:lower)<1.15*.005 && near(b0,:upper)>.008
         d=steps(b);r=max.(d[2:end]./d[1:end-1],d[1:end-1]./d[2:end]);@test maximum(r)<1.2                # no jump from cell to cell
         x,_=wall(b);n=argmin(x);@test isodd(n) && isapprox(d[n-1],d[n];rtol=.12)                         # the nose on an even interval, both sides alike there
-        @test length(d)==224 && wall(b)[1][1]==wall(b0)[1][1] && wall(b)[2][end]==wall(b0)[2][end]       # the count as asked, the trailing edge in place
+        d0=steps(b0);@test length(d)>length(d0)==192 && (length(d)-192)%32==0 && .85<d[n]/minimum(d0)<1.02 # the cells the hinge needs are added; the nose keeps its spacing
+        @test wall(b)[1][1]==wall(b0)[1][1] && wall(b)[2][end]==wall(b0)[2][end]                         # the trailing edge in place
         m=PBCav.build_faces(PBCav.freeair_blocks(b));w=argmax(m.theta);m0=PBCav.build_faces(PBCav.freeair_blocks(b0));@printf("smallest cell %.2e, largest angle %.1f at (%.3f, %+.3f); without the hinge %.1f\n",minimum(m.vol),m.theta[w],m.xf[w],m.yf[w],maximum(m0.theta));@test minimum(m.vol)>0 && maximum(m.theta)<maximum(m0.theta)+1         # the wake of this small mesh is what it was
         @test maximum(m.theta[q] for q in 1:m.nf if hypot(m.xf[q]-.75,m.yf[q])<.1)<60                     # and the cells about the hinge are sound
-        up=flapped(joinpath(dir,"d0.dat"),0.);s=mesh(up,"PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1","PB_MESH"=>"224,96,3e-5,1.18,80,48");x,y=wall(s)
+        up=flapped(joinpath(dir,"d0.dat"),0.);s=mesh(up,"PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1");x,y=wall(s)
         @test maximum(abs.(x.-reverse(x)))<1e-6 && maximum(abs.(y.+reverse(y)))<1e-6                     # a symmetric section keeps its symmetry
         a=mesh(f,"PB_MESH_HINGE"=>"");@test a.X==b0.X && a.Y==b0.Y                                       # empty: the mesh as before
     end
@@ -40,7 +41,9 @@ end
         f=flapped(joinpath(dir,"t20.dat"),20.;te=.004);th=("PB_MESH"=>"256,96,3e-5,1.18,80,64","PB_MESH_LE_DS"=>"0","PB_MESH_TE_BASE"=>"6","PB_MESH_TE_DS"=>"5e-4","PB_MESH_TE_TOPOLOGY"=>"strip")
         b0=mesh(f,th...);b=mesh(f,th...,"PB_MESH_HINGE"=>"0.75,0.002,0.005,0.1");d0=steps(b0);d=steps(b)
         @test .8*.002<near(b,:upper)<1.15*.002 && .8*.005<near(b,:lower)<1.15*.005 && near(b0,:upper)>.004
-        @test isapprox(d[1],d0[1];rtol=1e-6) && isapprox(d[end],d0[end];rtol=1e-6) && length(d)==length(d0)  # the trailing-edge cells are what they were
+        @test isapprox(d[1],d0[1];rtol=1e-6) && isapprox(d[end],d0[end];rtol=1e-6) && length(d)>length(d0)   # the trailing-edge cells are what they were
+        c=mesh(f,th...,"PB_MESH_TE_DS"=>"0","PB_MESH_TE_BASE"=>"0","PB_MESH_HINGE"=>"","PB_FOIL"=>flapped(joinpath(dir,"c.dat"),0.));e=mesh(f,th...,"PB_MESH_TE_DS"=>"0","PB_MESH_TE_BASE"=>"0","PB_FOIL"=>joinpath(dir,"c.dat"),"PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1")
+        @test .8*.002<near(e,:upper)<1.15*.002 && .9<minimum(steps(e)[60:end-60])/minimum(steps(c)[60:end-60])   # the plain cosine spacing takes a hinge too
         r=max.(d[2:end]./d[1:end-1],d[1:end-1]./d[2:end]);r0=max.(d0[2:end]./d0[1:end-1],d0[1:end-1]./d0[2:end]);@printf("thick edge: largest step from cell to cell %.3f, without the hinge %.3f\n",maximum(r),maximum(r0));@test maximum(r)<1.25
         m=PBCav.build_faces(PBCav.freeair_blocks(b));@test minimum(m.vol)>0 && maximum(m.theta[q] for q in 1:m.nf if hypot(m.xf[q]-.75,m.yf[q])<.1)<60
         a=mesh(f,th...,"PB_MESH_HINGE"=>"");@test a.X==b0.X && a.Y==b0.Y

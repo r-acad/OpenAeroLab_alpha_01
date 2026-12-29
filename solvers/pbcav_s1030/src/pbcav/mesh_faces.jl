@@ -97,7 +97,7 @@ Base.@kwdef struct CMeshCall
     n_foil::Int; n_normal::Int; dn1::Float64; growth::Float64 = 1.20; smooth::Int = 80; n_wake::Int
     le_ds::Float64 = 0.0
     te::Union{Nothing,NamedTuple} = nothing
-    hinge::Union{Nothing,NamedTuple} = nothing          # (x, upper, lower, growth): the wall cells drawn together at a control's hinge
+    hinge::Union{Nothing,NamedTuple} = nothing          # (x, upper, lower, growth): the wall cells drawn together at a control's hinge, added to n_foil
     H::Float64; xin::Float64; xout::Float64; alpha::Float64
 end
 

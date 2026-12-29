@@ -218,7 +218,7 @@ const PB_KNOBS = [
            "leading-edge surface interval, chord units; 0 the default distribution (TOPO_MESH_LE_DS); nose:<share> that share of the nose radius (nose_interval)"),
     PBKnob("PB_MESH_HINGE", "", _parse_hinge,
            "x,upper,lower,growth: the wall cells drawn together at a control's hinge, station x: the interval there on each side, growing by that slope away from it " *
-           "(the side the control turns towards bends inwards and takes the longer one: cells crowd there); empty: none (n_foil stays)"),
+           "(the side the control turns towards bends inwards and takes the longer one: cells crowd there); the cells it needs are added to n_foil; empty: none"),
     PBKnob("PB_MESH_TE_BASE", "8", _parse_int(0, 10_000; name="PB_MESH_TE_BASE"),
            "cells per half of the trailing-edge base; 0 a sharp edge (TOPO_MESH_TE_BASE)"),
     PBKnob("PB_MESH_TE_DS", "5.62e-4", _parse_float(0.0, 0.0999; name="PB_MESH_TE_DS"),

@@ -199,16 +199,15 @@ function _station_at(af, s_all, s0::Float64, s1::Float64, x::Float64; n::Int=20_
 end
 
 """
-    _hinge_nodes(t, L, sh, ds, growth; te=0) -> t'
+    _hinge_nodes(t, n, L, sh, ds, growth; te=0) -> t'
 
-One side's wall nodes `t` (fractions of its length L) drawn together at the arc length `sh`, a control's hinge: the interval is at most ds there and may
-grow by the ratio 1 + growth from cell to cell away from it. The number of cells stays, so every other interval grows by one common factor (raise n_foil
-to hold it near 1). `growth` is the slope of the interval over the distance. `te` = 1 or 2: the trailing edge is at the first or the last node and its
-interval stays as it is (a thick edge: the wake strip is matched to it); the common factor sets in over the next dozen cells.
+One side's wall nodes `t` (fractions of its length L) as n cells drawn together at the arc length `sh`, a control's hinge: the interval is at most ds there
+and may grow by the ratio 1 + growth from cell to cell away from it (`growth` is the slope of the interval over the distance). Elsewhere the intervals are
+those of `t` times one common factor, `_hinge_factor`. `te` = 1 or 2: the trailing edge is at the first or the last node and its interval stays as it is (a
+thick edge: the wake strip is matched to it); the common factor sets in over the next dozen cells.
 """
-function _hinge_nodes(t::AbstractVector{Float64}, L::Float64, sh::Float64, ds::Float64, growth::Float64; m::Int=20_000, te::Int=0)
-    n = length(t) - 1; h = _hinge_law(t, L, sh, ds, growth; te); c = _hinge_factor(t, L, sh, ds, growth; m, te); x = range(0, L; length=m+1)
-    isfinite(c) || throw(ArgumentError("hinge spacing $ds needs more wall cells than $n on this side: raise n_foil"))
+function _hinge_nodes(t::AbstractVector{Float64}, n::Int, L::Float64, sh::Float64, ds::Float64, growth::Float64; m::Int=20_000, te::Int=0)
+    h = _hinge_law(t, L, sh, ds, growth; te); c = _hinge_factor(t, n, L, sh, ds, growth; m, te); x = range(0, L; length=m+1)
     q = zeros(m + 1); for k in 1:m; q[k+1] = q[k] + 1/h(0.5*(x[k] + x[k+1]), c)*L/m; end
     out = zeros(n + 1); j = 1
     for k in 1:n-1
@@ -217,8 +216,8 @@ function _hinge_nodes(t::AbstractVector{Float64}, L::Float64, sh::Float64, ds::F
     end
     out[end] = 1.0; te == 0 && return out
     # the trailing-edge node exactly where `t` has it; the small shift fades over the next cells
-    d = te == 1 ? t[2] - out[2] : t[n] - out[n]; first = te == 1 ? t[2] : 1 - t[n]
-    abs(d) < 0.2*first || throw(ArgumentError("hinge spacing: the trailing-edge interval would change by $(round(100*abs(d)/first; digits=1)) %: raise n_foil"))
+    first = te == 1 ? t[2] : 1 - t[end-1]; d = te == 1 ? first - out[2] : 1 - first - out[n]
+    abs(d) < 0.2*first || throw(ArgumentError("hinge spacing: the trailing-edge interval would change by $(round(100*abs(d)/first; digits=1)) %"))
     for k in 1:n-1; out[te == 1 ? k + 1 : n + 1 - k] += d*exp(-(k - 1)/4); end
     out
 end
@@ -229,25 +228,45 @@ function _hinge_law(t, L, sh, ds, growth; te::Int=0)
     far(s) = 1 - exp(-((te == 1 ? s : L - s)/(12h0[te == 1 ? 1 : n]))^2)                     # 0 at a kept trailing edge, 1 away from it
     (s, c) -> (a = te == 0 ? c*base(s) : (1 + (c - 1)*far(s))*base(s); b = ds + growth*abs(s - sh); (a^-8 + b^-8)^(-1/8))
 end
-"The factor c with which the interval h makes as many cells as `t` has; Inf when the hinge alone needs more."
-function _hinge_factor(t, L, sh, ds, growth; m::Int=4_000, te::Int=0)
-    n = length(t) - 1; h = _hinge_law(t, L, sh, ds, growth; te); x = range(0, L; length=m+1)
-    count(c) = sum(1/h(0.5*(x[k] + x[k+1]), c) for k in 1:m)*L/m
-    lo, hi = 1.0, 1.0
-    while count(hi) > n; hi *= 1.5; hi > 1e3 && return Inf; end
-    while count(lo) < n; lo /= 1.5; lo < 1e-3 && error("hinge spacing: no factor found"); end
-    for _ in 1:40; c = sqrt(lo*hi); count(c) > n ? (lo = c) : (hi = c); end
+"The number of cells (not a whole one) the interval h(s, c) makes over the length L."
+_hinge_cells(h, c, L; m::Int=4_000) = sum(1/h((k - 0.5)*L/m, c) for k in 1:m)*L/m
+"The factor c with which the interval h makes n cells."
+function _hinge_factor(t, n, L, sh, ds, growth; m::Int=4_000, te::Int=0)
+    h = _hinge_law(t, L, sh, ds, growth; te); lo, hi = 1.0, 1.0
+    while _hinge_cells(h, hi, L; m) > n; hi *= 1.5; hi > 1e3 && return Inf; end
+    while _hinge_cells(h, lo, L; m) < n; lo /= 1.5; lo < 1e-3 && error("hinge spacing: no factor found"); end
+    for _ in 1:40; c = sqrt(lo*hi); _hinge_cells(h, c, L; m) > n ? (lo = c) : (hi = c); end
     sqrt(lo*hi)
 end
-"Both sides drawn together at a hinge: the cells are shared so that the two intervals at the nose are alike. lower(n), upper(n): the nodes without the hinge. Returns the cells of the lower side and both node lists."
-function _hinge_sides(af, s_all, s_le, s_tot, N, hinge, lower, upper; te::Bool=false)
-    hl = _station_at(af, s_all, 0.0, s_le, hinge.x); hu = _station_at(af, s_all, s_le, s_tot, hinge.x) - s_le; Lu = s_tot - s_le
-    fl(n) = (t = lower(n); _hinge_factor(t, s_le, hl, hinge.lower, hinge.growth; te=te ? 1 : 0)*(1 - t[n])*s_le)      # the interval at the nose, from below
-    fu(n) = (t = upper(n); _hinge_factor(t, Lu, hu, hinge.upper, hinge.growth; te=te ? 2 : 0)*t[2]*Lu)               # and from above
+"""
+    _hinge_wall(af, hinge, n_foil, b, le_ds, te_ds) -> (lower, upper)
+
+The wall nodes of both sides (fractions of their lengths; lower from the trailing edge to the nose, upper from the nose on) drawn together at a control's hinge.
+Away from it the mesh is the one n_foil cells make without a hinge; the cells the hinge needs are ADDED, in steps of 32 so that every coarser mesh of the
+solver still fits. The cells are shared so that the two intervals at the nose are alike.
+"""
+function _hinge_wall(af, hinge, n_foil::Int, b, le_ds::Float64, te_ds::Float64)
+    s_all = _arclen(af.x, af.y); s_le = s_all[argmin(af.x)]; s_tot = s_all[end]; Lu = s_tot - s_le
+    sl = _station_at(af, s_all, 0.0, s_le, hinge.x); su = _station_at(af, s_all, s_le, s_tot, hinge.x) - s_le
+    n0 = clamp(round(Int, n_foil*s_le/s_tot), 8, n_foil - 8); n1 = n_foil - n0
+    tl, tu = if te_ds > 0
+        (_vinokur_te_chord(af, s_all, 0.0, s_le, n0, te_ds, le_ds > 0 ? le_ds/s_le : 1 - _cluster((n0-1)/n0, b), :lower),
+         _vinokur_te_chord(af, s_all, s_le, Lu, n1, te_ds, le_ds > 0 ? le_ds/Lu : _cluster(1/n1, b), :upper))
+    elseif le_ds > 0
+        (_vinokur(n0, _cluster(1/n0, b), le_ds/s_le), _vinokur(n1, le_ds/Lu, 1 - _cluster((n1-1)/n1, b)))
+    else
+        ([_cluster(k/n0, b) for k in 0:n0], [_cluster(k/n1, b) for k in 0:n1])
+    end
+    el, eu = te_ds > 0 ? (1, 2) : (0, 0); g = hinge.growth
+    need = _hinge_cells(_hinge_law(tl, s_le, sl, hinge.lower, g; te=el), 1.0, s_le) + _hinge_cells(_hinge_law(tu, Lu, su, hinge.upper, g; te=eu), 1.0, Lu)
+    N = n_foil + 32*max(0, ceil(Int, (need - n_foil)/32))
+    N <= 2n_foil || throw(ArgumentError("hinge spacing: $(N - n_foil) cells more than the $n_foil asked for would be needed; ask for a longer interval or a faster growth"))
+    fl(n) = _hinge_factor(tl, n, s_le, sl, hinge.lower, g; te=el)*(1 - tl[end-1])*s_le        # the interval at the nose, from below
+    fu(n) = _hinge_factor(tu, n, Lu, su, hinge.upper, g; te=eu)*tu[2]*Lu                      # and from above
     lo, hi = 8, N - 8
-    while hi - lo > 1; n = (lo + hi) ÷ 2; fl(n) > fu(N - n) ? (lo = n) : (hi = n); end
-    nlo = hi + isodd(hi)                                        # even: a mesh of every second node keeps the nose
-    nlo, _hinge_nodes(lower(nlo), s_le, hl, hinge.lower, hinge.growth; te=te ? 1 : 0), _hinge_nodes(upper(N - nlo), Lu, hu, hinge.upper, hinge.growth; te=te ? 2 : 0)
+    while hi - lo > 1; n = (lo + hi) ÷ 2; fl(n) > (1 + 1e-9)*fu(N - n) ? (lo = n) : (hi = n); end
+    n = hi + isodd(hi)                                          # even: a mesh of every second node keeps the nose
+    _hinge_nodes(tl, n, s_le, sl, hinge.lower, g; te=el), _hinge_nodes(tu, N - n, Lu, su, hinge.upper, g; te=eu)
 end
 
 # ---- Catmull-Rom on the ordered point set, parametrized by cumulative arc length -----------------------
@@ -1202,7 +1221,10 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
         "interval must be at least the first wall spacing (plan section 3; a blunt edge meets it through G7 and G8). " *
         "Measured at dn1 1e-4: te_ds 1e-6 to 3e-5 failed late, at the convexity check or the 0.2 floor " *
         "(docs/_records/2026-10-02_blunt_te/stage1/verify_range/README.md F9)"))
-    NIF_s, NIW, NJ = n_foil, n_wake, n_normal                  # NIF_s: surface cells
+    b = clamp(0.5*(cluster_le + cluster_te)*2, 0.0, 0.95)      # cosine blend weight from the clustering knobs
+    hinged = hinge === nothing ? nothing : _hinge_wall(af, hinge, n_foil, b, le_ds, te_ds)
+    NIF_s = hinged === nothing ? n_foil : length(hinged[1]) + length(hinged[2]) - 2      # surface cells
+    NIW, NJ = n_wake, n_normal
     NIF = strip_mode ? NIF_s : NIF_s + 2n_base                 # foil-range cells: the surface and two base halves (strip: no fold)
     NI = 2NIW + NIF
     s_all = _arclen(af.x, af.y)
@@ -1210,24 +1232,23 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
     s_le, s_tot = s_all[ile], s_all[end]
 
     # -- surface resample: NIF_s cells split across lower/upper in proportion to arc length -------------
-    hinge === nothing || le_ds > 0 || te_ds > 0 || throw(ArgumentError("hinge spacing needs le_ds > 0 or te_ds > 0"))
-    b = clamp(0.5*(cluster_le + cluster_te)*2, 0.0, 0.95)      # cosine blend weight from the clustering knobs
     nlo = round(Int, NIF_s * s_le/s_tot); nlo = clamp(nlo, 8, NIF_s-8); nup = NIF_s - nlo
     surf_s = Vector{Tuple{Float64,Float64}}(undef, NIF_s+1)
-    if te_ds > 0
+    if hinged !== nothing
+        tl, tu = hinged; nlo = length(tl) - 1; nup = NIF_s - nlo
+        for k in 0:nlo; surf_s[k+1] = _cr_eval(af.x, af.y, s_all, tl[k+1]*s_le); end
+        for k in 1:nup; surf_s[nlo+1+k] = _cr_eval(af.x, af.y, s_all, s_le + tu[k+1]*(s_tot-s_le)); end
+    elseif te_ds > 0
         # With a base, G6-G8 first, on the gap this resample will have, so a refusal of the base is not reported as the
         # te_ds solve's refusal G11 (F8); they run again on te_gap_base below, the same value.
         n_base > 0 && _te_base_guards(_te_ds_corner_gap(af, s_all, s_le, s_tot), n_base, te_ds, dn1; topology=te_topology)
         # Trailing-edge spacing (2 Oct 2026): each side is the two-sided Vinokur stretching whose trailing-edge interval is
         # te_ds, met exactly as the chord between the resampled nodes (_vinokur_te_chord), and whose leading-edge interval
         # is le_ds or, without it, the default distribution's own leading-edge interval.
-        lower_te(n) = _vinokur_te_chord(af, s_all, 0.0, s_le, n, te_ds, le_ds > 0 ? le_ds/s_le : 1 - _cluster((n-1)/n, b), :lower)
-        upper_te(n) = _vinokur_te_chord(af, s_all, s_le, s_tot - s_le, n, te_ds, le_ds > 0 ? le_ds/(s_tot - s_le) : _cluster(1/n, b), :upper)
-        if hinge === nothing
-            tl = lower_te(nlo); tu = upper_te(nup)
-        else
-            nlo, tl, tu = _hinge_sides(af, s_all, s_le, s_tot, NIF_s, hinge, lower_te, upper_te; te=true); nup = NIF_s - nlo
-        end
+        le_lo = le_ds > 0 ? le_ds/s_le : 1 - _cluster((nlo-1)/nlo, b)
+        le_up = le_ds > 0 ? le_ds/(s_tot - s_le) : _cluster(1/nup, b)
+        tl = _vinokur_te_chord(af, s_all, 0.0, s_le, nlo, te_ds, le_lo, :lower)
+        tu = _vinokur_te_chord(af, s_all, s_le, s_tot - s_le, nup, te_ds, le_up, :upper)
         for k in 0:nlo; surf_s[k+1] = _cr_eval(af.x, af.y, s_all, tl[k+1]*s_le); end
         for k in 1:nup; surf_s[nlo+1+k] = _cr_eval(af.x, af.y, s_all, s_le + tu[k+1]*(s_tot-s_le)); end
     elseif le_ds > 0
@@ -1235,13 +1256,9 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
         # whose LE interval is le_ds (arc length, chord units) and whose TE interval is the default distribution's, so the
         # trailing edge and the wake junction are those of the default mesh; the tangential resolution moves from mid-chord
         # to the leading edge, where the V2 ladder found the error.
-        lower(n) = _vinokur(n, _cluster(1/n, b), le_ds/s_le)                        # TE (t = 0) -> LE (t = 1)
-        upper(n) = _vinokur(n, le_ds/(s_tot - s_le), 1 - _cluster((n-1)/n, b))      # LE -> TE
-        if hinge === nothing
-            tl = lower(nlo); tu = upper(nup)
-        else
-            nlo, tl, tu = _hinge_sides(af, s_all, s_le, s_tot, NIF_s, hinge, lower, upper); nup = NIF_s - nlo
-        end
+        te_lo = _cluster(1/nlo, b); te_up = 1 - _cluster((nup-1)/nup, b)
+        tl = _vinokur(nlo, te_lo, le_ds/s_le)                   # lower: TE (t = 0) -> LE (t = 1)
+        tu = _vinokur(nup, le_ds/(s_tot - s_le), te_up)         # upper: LE -> TE
         for k in 0:nlo; surf_s[k+1] = _cr_eval(af.x, af.y, s_all, tl[k+1]*s_le); end
         for k in 1:nup; surf_s[nlo+1+k] = _cr_eval(af.x, af.y, s_all, s_le + tu[k+1]*(s_tot-s_le)); end
     else
