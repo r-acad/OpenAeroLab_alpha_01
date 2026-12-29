@@ -123,15 +123,36 @@ const N60R_RECEIPT = ("3af028027f166a2ede9121720872008455791f3792aa8557a16a8989b
 
 Version 1's mesh: `generate_cmesh` with the version-1 driver's fixed arguments (R_ff 25, L_wake 25, bl_freeze 6, the
 channel's xi_ref 0.5 and ref (0.5, 0)). Version 2 builds only channel meshes (plan section 9).
+
+A mesh refused for its cells (a corner too sharp, a cell that is not convex, a jump in the spacing) is tried again with more smoothing
+(`MORE_SWEEPS`); a control turned by 40 degrees needs it. A mesh accepted with the sweeps asked for is never touched.
 """
 function generate_v1(c::CMeshCall)
     c.H > 0 || throw(ArgumentError("version 2 builds channel meshes only (plan section 9): H must be > 0 (got $(c.H))"))
     af = read_airfoil_dat(foil_path(c))
     ch = ChannelSpec(; height=c.H, xi_in=c.xin, xi_out=c.xout, xi_ref=0.5, ref=(0.5, 0.0), angle_deg=c.alpha)
     kw = c.te === nothing ? (;) : c.te
-    generate_cmesh(af; n_foil=c.n_foil, n_wake=c.n_wake, n_normal=c.n_normal, dn1=c.dn1, growth_max=c.growth,
-                   R_ff=25.0, L_wake=25.0, smooth_iters=c.smooth, bl_freeze=6, le_ds=c.le_ds, hinge=c.hinge, channel=ch, kw...)
+    build(sweeps) = generate_cmesh(af; n_foil=c.n_foil, n_wake=c.n_wake, n_normal=c.n_normal, dn1=c.dn1, growth_max=c.growth,
+                   R_ff=25.0, L_wake=25.0, smooth_iters=sweeps, bl_freeze=6, le_ds=c.le_ds, hinge=c.hinge, channel=ch, kw...)
+    refusal = nothing
+    for sweeps in (c.smooth, filter(>(c.smooth), MORE_SWEEPS)...)
+        try
+            m = build(sweeps)
+            refusal === nothing || println("PB MESH: $(c.smooth) smoothing sweeps left cells the mesh check refuses; made with $sweeps")
+            return m
+        catch err
+            err isa Union{ArgumentError,ErrorException} && occursin(MESH_CELL_REFUSAL, sprint(showerror, err)) || rethrow()
+            refusal === nothing && (refusal = err)
+        end
+    end
+    c.hinge === nothing && throw(refusal)
+    throw(ArgumentError("no sound mesh about a control turned this far (hinge at $(c.hinge.x) c): the cells beside the hinge become too sharp. " *
+        "Controls up to about 40 degrees can be meshed, 30 for a hinge near mid-chord. The mesh check says: " * sprint(showerror, refusal)))
 end
+"The smoothing sweeps tried after those asked for (`generate_v1`); beyond about a thousand the cells get worse again."
+const MORE_SWEEPS = (320, 640, 1280)
+"The refusals of the mesh generator that more smoothing can cure."
+const MESH_CELL_REFUSAL = r"minimum corner sine|non-convex cells|not strictly convex|channel spacing repair"
 
 # ---- block descriptions (what subdivision acts on) -------------------------------------------------------------------
 """

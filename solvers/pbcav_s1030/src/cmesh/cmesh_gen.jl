@@ -1141,6 +1141,9 @@ function _te_post_checks_strip(X, Y, Xs, Ys, NI::Int, NJ::Int, NIW::Int, NIF::In
     nothing
 end
 
+"How often the arc-length spacing of the columns is repeated at most, until the straight distances between the nodes meet the growth limit."
+const CHANNEL_REPAIR_PASSES = 12
+
 """
     generate_cmesh(af; n_foil, n_wake, n_normal, dn1, growth_max, R_ff, L_wake, cluster_le, cluster_te, smooth_iters,
                    bl_freeze, channel, smooth_block, smooth_max_extra, le_ds,
@@ -1651,6 +1654,10 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
         if !frozen_spacing_repair
             @warn "channel cmesh: realised adjacent spacing ratio $(realised_before.ratio_symmetric_max) exceeds growth_max=$growth_max; reparameterizing columns by arc length"
         end
+        # The schedule holds along the column's curve; the limit below is on straight distances between the new nodes, which are shorter
+        # where the curve bends between two of them (over a turned control or behind it). The pass is then repeated on the polygon of its
+        # own nodes, on which the two agree better each time. A mesh that meets the limit after the first pass is what it always was.
+        for pass in 1:CHANNEL_REPAIR_PASSES
         Xcurve = copy(X); Ycurve = copy(Y)
         sold = zeros(NJ+1); snew = similar(sold)
         # ★ CHANNEL REPARAMETERISATION SMOOTHING (2026-08-05, TOPO_CHREPAR; 0 = bitwise legacy).
@@ -1714,10 +1721,12 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
                               "the column redistribution created the defect -- report this configuration")
         end
         realised = _radial_spacing_stats(X, Y, NI, NJ)
-        realised.ratio_symmetric_max <= growth_max + grading_tol || error(
+        realised.ratio_symmetric_max <= growth_max + grading_tol && break
+        pass == CHANNEL_REPAIR_PASSES && error(
             "channel spacing repair exceeds requested growth_max=$growth_max: " *
             "realised adjacent ratio=$(realised.ratio_symmetric_max) at " *
             "$(realised.ratio_symmetric_location)")
+        end
     end
 
     # Trailing-edge options: the post-build checks of every channel mesh built with one (DECISION.md 4.4, P1-P4). Strip

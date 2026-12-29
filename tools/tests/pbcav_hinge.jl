@@ -49,6 +49,19 @@ end
         a=mesh(f,th...,"PB_MESH_HINGE"=>"");@test a.X==b0.X && a.Y==b0.Y
     end
 end
+@testset "A control turned far, behind a thick trailing edge" begin
+    mktempdir() do dir
+        th=("PB_MESH"=>"192,128,3e-5,1.10,80,64","PB_MESH_LE_DS"=>"0","PB_MESH_TE_BASE"=>"17","PB_MESH_TE_DS"=>"1.19e-4","PB_MESH_TE_TOPOLOGY"=>"strip","PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1")
+        call(f,more...)=(k=PBCav.read_knobs(merge(Dict("PB_DOMAIN"=>"freeair","PB_FOIL"=>f),Dict(th...),Dict(more...)));PBCav.mesh_call(k...))
+        say(f)=(p=tempname();r=open(p,"w") do io;redirect_stdout(f,io);end;(r,read(p,String)))
+        f=flapped(joinpath(dir,"t20.dat"),20.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(f)));@test !occursin("smoothing",t)      # accepted as asked for: nothing is tried again
+        g=flapped(joinpath(dir,"t40.dat"),40.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));print(t);@test occursin("smoothing sweeps left cells",t) # 80 sweeps are refused, more are not
+        s=parse(Int,match(r"made with (\d+)",t)[1]);a=PBCav.generate_v1(call(g,"PB_MESH"=>"192,128,3e-5,1.10,$s,64"));@test a.X==b.X && a.Y==b.Y      # and it is the mesh those sweeps make
+        @test G.corner_sine_min(b.X,b.Y,1:size(b.X,1)-1,1:size(b.X,2)-1)[1]>=.2
+        h=flapped(joinpath(dir,"t60.dat"),60.;te=.004);e=try;say(()->PBCav.generate_v1(call(h)));nothing;catch err;err;end
+        @test e isa ArgumentError && occursin("no sound mesh about a control turned this far",e.msg)                                                    # beyond that the refusal says why
+    end
+end
 @testset "What the setting refuses" begin
     for bad in ("0.75,0.001","0.75,0,0.001,0.1","1.2,0.001,0.001,0.1","0.75,0.001,0.001,0.9","a,b,c,d");@test_throws ArgumentError PBCav.read_knobs(Dict("PB_MESH_HINGE"=>bad));end
     mktempdir() do dir;f=flapped(joinpath(dir,"d0.dat"),0.);@test_throws ArgumentError mesh(f,"PB_MESH_HINGE"=>"0.75,0.00001,0.00001,0.01");end                          # more cells asked for than there are
