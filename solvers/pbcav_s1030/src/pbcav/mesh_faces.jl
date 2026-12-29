@@ -97,6 +97,7 @@ Base.@kwdef struct CMeshCall
     n_foil::Int; n_normal::Int; dn1::Float64; growth::Float64 = 1.20; smooth::Int = 80; n_wake::Int
     le_ds::Float64 = 0.0
     te::Union{Nothing,NamedTuple} = nothing
+    hinge::Union{Nothing,NamedTuple} = nothing          # (x, upper, lower, growth): the wall cells drawn together at a control's hinge
     H::Float64; xin::Float64; xout::Float64; alpha::Float64
 end
 
@@ -129,7 +130,7 @@ function generate_v1(c::CMeshCall)
     ch = ChannelSpec(; height=c.H, xi_in=c.xin, xi_out=c.xout, xi_ref=0.5, ref=(0.5, 0.0), angle_deg=c.alpha)
     kw = c.te === nothing ? (;) : c.te
     generate_cmesh(af; n_foil=c.n_foil, n_wake=c.n_wake, n_normal=c.n_normal, dn1=c.dn1, growth_max=c.growth,
-                   R_ff=25.0, L_wake=25.0, smooth_iters=c.smooth, bl_freeze=6, le_ds=c.le_ds, channel=ch, kw...)
+                   R_ff=25.0, L_wake=25.0, smooth_iters=c.smooth, bl_freeze=6, le_ds=c.le_ds, hinge=c.hinge, channel=ch, kw...)
 end
 
 # ---- block descriptions (what subdivision acts on) -------------------------------------------------------------------

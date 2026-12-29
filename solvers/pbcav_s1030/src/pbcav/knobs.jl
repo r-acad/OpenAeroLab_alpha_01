@@ -35,6 +35,13 @@ function _parse_wake_near(s::AbstractString)
 end
 _parse_float(lo, hi; name) = s -> (x = parse(Float64, s); isfinite(x) && lo <= x <= hi ||
                                     throw(ArgumentError("$name must lie in [$lo, $hi] (got \"$s\")")); x)
+"PB_MESH_HINGE: empty, or x,upper,lower,growth."
+function _parse_hinge(s)
+    isempty(strip(s)) && return nothing
+    v = tryparse.(Float64, split(s, ',')); length(v) == 4 && all(!isnothing, v) && 0 < v[1] < 1 && all(0 .< v[2:3] .< 0.1) && 0 < v[4] <= 0.3 ||
+        throw(ArgumentError("PB_MESH_HINGE needs x,upper,lower,growth with 0 < x < 1, spacings below 0.1, 0 < growth <= 0.3 (got $s)"))
+    (x=v[1], upper=v[2], lower=v[3], growth=v[4])
+end
 "PB_MESH_LE_DS: an interval, or nose:<share> of the nose radius (kept as the negative share)."
 _parse_le_ds(s) = startswith(s, "nose:") ? -_parse_float(0.01, 0.5; name="PB_MESH_LE_DS=nose:<share>")(s[6:end]) : _parse_float(0.0, 0.0999; name="PB_MESH_LE_DS")(s)
 "SIMPLEC's factor: a number, or `mesh` (0: simplec_factor)."
@@ -209,6 +216,9 @@ const PB_KNOBS = [
            "n_foil,n_normal,dn1,growth,smooth,n_wake (version 1's TOPO_MESH, all six fields required)"),
     PBKnob("PB_MESH_LE_DS", "3e-4", _parse_le_ds,
            "leading-edge surface interval, chord units; 0 the default distribution (TOPO_MESH_LE_DS); nose:<share> that share of the nose radius (nose_interval)"),
+    PBKnob("PB_MESH_HINGE", "", _parse_hinge,
+           "x,upper,lower,growth: the wall cells drawn together at a control's hinge, station x: the interval there on each side, growing by that slope away from it " *
+           "(the side the control turns towards bends inwards and takes the longer one: cells crowd there); empty: none (n_foil stays)"),
     PBKnob("PB_MESH_TE_BASE", "8", _parse_int(0, 10_000; name="PB_MESH_TE_BASE"),
            "cells per half of the trailing-edge base; 0 a sharp edge (TOPO_MESH_TE_BASE)"),
     PBKnob("PB_MESH_TE_DS", "5.62e-4", _parse_float(0.0, 0.0999; name="PB_MESH_TE_DS"),
@@ -701,7 +711,7 @@ function mesh_call(vals::AbstractDict, src=nothing)
     H, xin, xout, al = fa ? (vals["PB_FARFIELD_H"], vals["PB_FARFIELD_XMIN"], vals["PB_FARFIELD_XMAX"], vals["PB_FARFIELD_ANGLE"]) :
                             (vals["PB_CHANNEL_H"], vals["PB_CHANNEL_XMIN"], vals["PB_CHANNEL_XMAX"], vals["PB_ALPHA"])
     call(ds) = CMeshCall(; foil=vals["PB_FOIL"], n_foil=m.n_foil, n_normal=m.n_normal, dn1=m.dn1, growth=m.growth, smooth=m.smooth,
-                         n_wake=m.n_wake, le_ds=ds, te=te, H=H, xin=xin, xout=xout, alpha=al)
+                         n_wake=m.n_wake, le_ds=ds, te=te, hinge=vals["PB_MESH_HINGE"], H=H, xin=xin, xout=xout, alpha=al)
     ds = vals["PB_MESH_LE_DS"]
     ds < 0 ? call(nose_interval(section_curve(foil_path(call(0.0))), -ds)) : call(ds)
 end
