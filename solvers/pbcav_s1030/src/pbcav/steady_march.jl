@@ -316,7 +316,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         spread(x -> x.CL) <= SEP_HOLD_STILL*max(abs(h[end].CL), 0.1) && spread(x -> x.CD) <= SEP_HOLD_STILL*abs(h[end].CD)
     end
     tr = sst ? w.turb.tr : nothing; tr !== nothing && tr.ncrit == 0 && (tr = nothing); ntr = 0
-    readtr!() = (i = _host(lw.pbf)[tr.faces]; read_transition!(tr, (i .- fs.p_inf) ./ qinf(fs), fs.U*fs.chord*cfg.rho_l/cfg.mu))
+    readtr!() = (i = _host(lw.pbf)[tr.faces]; read_transition!(tr, (i .- fs.p_inf) ./ qinf(fs), fs.U*fs.chord*cfg.rho_l/cfg.mu, cfg.sst_ncrit_friction ? wall_friction(tr, _host(lw.fvx), _host(lw.fvy)) : nothing))
     tr0 = tr === nothing ? nothing : (tr.up.s, tr.lo.s)
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return

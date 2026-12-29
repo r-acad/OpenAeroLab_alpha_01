@@ -594,7 +594,7 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
     s *= " cpl_visc_nonorth=" * string(cfg.cpl_visc_nonorth) * (cfg.cpl_au > 0 ? @sprintf(" cpl_au=%.4g", cfg.cpl_au) : " cpl_au=mesh")       # W6b
     s *= @sprintf(" cpl_restart=%d cpl_maxit=%d", cfg.cpl_restart, cfg.cpl_maxit)
     sst && any(>(0), cfg.sst_laminar) && (s *= @sprintf(" laminar_nose=%.6g,%.6g", cfg.sst_laminar...))
-    sst && cfg.sst_ncrit > 0 && (s *= @sprintf(" transition=predicted ncrit=%.4g", cfg.sst_ncrit))
+    sst && cfg.sst_ncrit > 0 && (s *= @sprintf(" transition=predicted ncrit=%.4g", cfg.sst_ncrit) * (cfg.sst_ncrit_friction ? " separation=friction" : ""))
     sst && cfg.sst_separation[1] > 0 && (s *= @sprintf(" separation_correction=%.6g,%.6g,%.6g", cfg.sst_separation...))
     (cfg.cpl_eta != 0.1 || cfg.cpl_sweeps != 1 || cfg.cpl_vcycles != 1) &&
         (s *= @sprintf(" cpl_eta=%.4g cpl_sweeps=%d cpl_vcycles=%d", cfg.cpl_eta, cfg.cpl_sweeps, cfg.cpl_vcycles))

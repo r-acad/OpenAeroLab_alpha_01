@@ -22,7 +22,11 @@ steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_c
     k, s = P.read_knobs(base); @test k["PB_SST_NCRIT"] == 0 && P.freeair_config(k).sst_ncrit == 0 && !occursin("PB_SST_NCRIT", P.knob_receipt(k, s, base))
     k, s = P.read_knobs(on); @test P.freeair_config(k).sst_ncrit == 5 && occursin("PB_SST_NCRIT=5", P.knob_receipt(k, s, on))
     @test occursin("transition=predicted ncrit=5", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
-    for bad in (Dict("PB_MARCH" => "time"), Dict("PB_TURBULENCE" => "laminar"), Dict("PB_SST_NCRIT" => "-1"), Dict("PB_SST_NCRIT" => "x"), Dict("PB_SST_LAMINAR" => "0.1,0.1")); @test_throws ArgumentError P.read_knobs(merge(on, bad)); end
+    @test !P.freeair_config(k).sst_ncrit_friction && !occursin("FRICTION", P.knob_receipt(k, s, on)) && !occursin("friction", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
+    fr = merge(on, Dict("PB_SST_NCRIT_FRICTION" => "on")); k, s = P.read_knobs(fr); @test P.freeair_config(k).sst_ncrit_friction && occursin("PB_SST_NCRIT_FRICTION=on", P.knob_receipt(k, s, fr))
+    @test occursin("transition=predicted ncrit=5 separation=friction", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
+    @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_SST_NCRIT_FRICTION" => "on")))
+    for bad in (Dict("PB_SST_NCRIT_FRICTION" => "yes"), Dict("PB_MARCH" => "time"), Dict("PB_TURBULENCE" => "laminar"), Dict("PB_SST_NCRIT" => "-1"), Dict("PB_SST_NCRIT" => "x"), Dict("PB_SST_LAMINAR" => "0.1,0.1")); @test_throws ArgumentError P.read_knobs(merge(on, bad)); end
 end
 
 @testset "the laminar layer on known flows" begin
@@ -85,6 +89,23 @@ end
     end
 end
 
+@testset "a separation that the friction shows" begin
+    s = collect(range(0, 1.0; length=4001))[2:end]; flat = min.(s ./ 0.002, 1.0); re = 1e6; full = P.laminar_end(s, flat, re, 9.0); @test full[2] === :limit
+    # told to separate, the layer leaves with what it has there: by hand, Blasius' thickness and the envelope written out in "the laminar layer on known flows"
+    q = P.laminar_end(s, flat, re, 9.0, 0.5); th = 0.664*sqrt(0.5/re); @test q[2] === :separation && q[4] ≈ 0.5 && 0.5 < q[1] < 0.6
+    @test isapprox(q[1], P.behind_separation(0.5, q[3], th, re*th, 9.0, 1.0); atol=3e-4) && isapprox(q[3], P.laminar_end(s[s .<= 0.5], flat[s .<= 0.5], re, 1e9)[3]; rtol=1e-3)
+    # a place between two stations counts as such, and moves the end evenly
+    ends = [P.laminar_end(s[1:40:end], flat[1:40:end], re, 9.0, x)[1] for x in 0.40:0.001:0.44]; @test maximum(abs, diff(ends, dims=1) .- 0.001) < 3e-4
+    # nothing is known, or the equations end the layer before: as without it, to the last bit
+    how = [u < 0.002 ? u/0.002 : 1.002 - u for u in s]
+    @test P.laminar_end(s, flat, re, 9.0, Inf) === full && P.laminar_end(s, how, re, 9.0, 0.3) === P.laminar_end(s, how, re, 9.0) && P.laminar_end(s, flat, 1e7, 9.0, 0.9)[2] === :amplification
+    @test P.laminar_end(s, flat, re, 9.0, 1e-4) === full && P.laminar_end(s, zero(s), re, 9.0, 0.5)[2] === :limit
+    # where the friction turns: the zero between two places; a single backward place, the front of the stagnation point and what lies behind the station do not count
+    g = collect(0.0:0.1:2.0); f = 1.05 .- g; T = P.friction_turns
+    @test T(g, f, 3.0) ≈ 1.05 && T(g, f, 1.0) == Inf && T(g, f, 1.15) ≈ 1.05 && T(g, abs.(f), 3.0) == Inf && T(g, -abs.(f), 3.0) == Inf
+    b = copy(f); b[4] = -1; @test T(g, b, 3.0) ≈ 1.05; b[1:3] .= -1; b[4] = 0.75; @test T(g, b, 3.0) ≈ 1.05; b[5:7] .= -0.1; @test 0.3 < T(g, b, 3.0) < 0.4
+end
+
 @testset "stations on a section" begin
     c = case(; kw=Dict("PB_SST_LAMINAR" => "0.1,0.3")); t = c.w.turb.tr; v = Array(c.w.turb.lam)
     @test t.ncrit == 0 && t.up.rest && t.lo.rest && all(isapprox.(P.transition_stations(t), (0.1, 0.3); atol=1e-9)) && issorted(t.S) && t.x[argmin(t.x)] == 0
@@ -92,6 +113,16 @@ end
     wall = [first(i for (i, k) in zip(t.cells, t.col) if k == q) for q in eachindex(t.faces)]
     @test isapprox(sum((1 .- v[wall]) .* diff(t.S)), t.up.s - t.lo.s; rtol=1e-12) && count(q -> 0 < v[q] < 1, wall) == 2      # the laminar length is exact on any mesh
     @test all(q -> (c.m.yc[q] > 0 ? 0.1 : 0.3) + 0.05 > c.m.xc[q], findall(==(0.0), v))
+    # the friction along the wall, on a made flow: a force along the stream on every face, against it from 0.4 to 0.7 chord on the lower side. Only a station behind 0.4 sees it
+    m = c.m; L = P.LoadsWork(m); w = Int.(Array(L.walls)); @test w[t.at] == t.faces && all(isapprox.(hypot.(t.tx, t.ty), 1.0; atol=1e-12))
+    back = [m.byf[b] < 0 && 0.4 < m.bxf[b] < 0.7 for b in w]; fx = [(k ? -1.0 : 1.0)*m.bSmag[b] for (b, k) in zip(w, back)]; cf = P.wall_friction(t, fx, zero(fx))
+    sm = 0.5 .* (t.S[1:end-1] .+ t.S[2:end]); up = sm .> t.S[argmin(t.x)]; xm = 0.5 .* (t.x[1:end-1] .+ t.x[2:end]); on = xm .> 0.1
+    @test all(>(0.9), cf[up .& on]) && all(<(-0.9), cf[.!up .& on .& .!(0.39 .< xm .< 0.71)]) && all(>(0.9), cf[.!up .& (0.41 .< xm .< 0.69)]) && count(.!up .& (0.41 .< xm .< 0.69)) >= 3
+    cp = [x < 0.02 ? 1 - x/0.02 : 0.0 for x in xm]; cp[argmax(cp)] = 1.0
+    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false)
+    P.read_transition!(q, cp, 1e6); a = P.transition_reading(q); P.read_transition!(q, cp, 1e6, cf); b = P.transition_reading(q); println("a made bubble from 0.4: the reading goes from ", a, " to ", b)
+    @test a[1] == b[1] && a[2] > 0.8 && 0.38 < b[2] < 0.55 && q.lo.how === :separation
+    q.lo.s = P.station_of(t, 0.35, -1); P.read_transition!(q, cp, 1e6, cf); @test P.transition_reading(q) == a
 end
 
 @testset "moving the stations" begin

@@ -10,6 +10,8 @@
 #     integrated along it. The station is where N = sst_ncrit, TRANSITION_XMAX chords at most. A layer that separates before stays laminar for a short
 #     way, in which it lifts off the wall and N grows on (behind_separation); the station then has the cause `separation`, and the record keeps the
 #     separation point. Predicting it here and not in a panel code makes it consistent with the flow it is used in and keeps Gurney flaps possible.
+#     The pressure alone does not show every separation: over a long bubble it is nearly constant, and a layer marched on it stays attached to the bubble's
+#     end. With sst_ncrit_friction the layer has also separated where the flow's own wall friction turns backwards ahead of the station (29 Dec 2026).
 # sst_ncrit stands for the disturbances of the stream: 9 is XFOIL's default; measured transition of the NLF(1)-0416 (NASA TP-1861, Re 1e6 to 4e6) and of
 # the NACA 0012 (ARC R&M 3726) is matched to about 0.01 chord by 5 to 6.
 #
@@ -43,6 +45,9 @@ mutable struct Transition
     x::Vector{Float64}
     cells::Vector{Int}
     col::Vector{Int}
+    at::Vector{Int}                  # each face's place in the mesh's list of wall faces, and the wall's direction there, of increasing S
+    tx::Vector{Float64}
+    ty::Vector{Float64}
     up::Station; lo::Station
     moves::Int
     exact::Bool                      # the flow has met its tolerances once: from there on only converged readings count
@@ -70,16 +75,16 @@ function transition_work(m::PBMesh, cfg, wdist)
     xu, xl = cfg.sst_laminar; xu == 0 && xl == 0 && cfg.sst_ncrit == 0 && return nothing
     m.family === :cmesh && !is_hybrid(m) || throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need a C-mesh of one section"))
     f = Int.(_host(m.foil)); isempty(f) && throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need an airfoil"))
-    ci = _host(m.ci); own = _host(m.bown); col = Int.(ci[own[f]]); p = sortperm(col); f = f[p]; col = col[p]
+    ci = _host(m.ci); own = _host(m.bown); col = Int.(ci[own[f]]); p = sortperm(col); f = f[p]; col = col[p]      # p: the faces' places in the mesh's list
     xn = _host(m.xn); yn = _host(m.yn); a = _host(m.bna)[f]; b = _host(m.bnb)[f]
     b[1] == a[2] || ((a, b) = (b, a))                                             # each face from the end it shares with the face before it
     all(b[k] == a[k+1] for k in 1:length(f)-1) || throw(ArgumentError("the airfoil's wall faces do not form one line"))
     X = vcat(xn[a], xn[b[end]]); Y = vcat(yn[a], yn[b[end]]); n = argmin(X)
-    if sum(Y[1:n])/n > sum(Y[n:end])/(length(Y) - n + 1); reverse!(X); reverse!(Y); reverse!(f); reverse!(col); n = argmin(X); end
-    S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
+    if sum(Y[1:n])/n > sum(Y[n:end])/(length(Y) - n + 1); reverse!(X); reverse!(Y); reverse!(f); reverse!(col); reverse!(p); n = argmin(X); end
+    S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); ds = diff(S); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
     blk = _host(m.cblk); d = _host(wdist); lim = laminar_depth(cfg)*(hi - lo)
     cells = [c for c in 1:m.nc if blk[c] == 0x00 && d[c] < lim && haskey(at, Int(ci[c]))]
-    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], Station(S[n]), Station(S[n]), 0, false, false)
+    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false)
     cfg.sst_ncrit == 0 ? (t.up = Station(station_of(t, xu, 1)); t.lo = Station(station_of(t, xl, -1))) : restart_transition!(t, S[n], S[n])
     t
 end
@@ -139,7 +144,14 @@ March the laminar layer along s (from the stagnation point, increasing) with the
 grow on until N = ncrit (behind_separation). Without that way the point would jump by some hundredths of the chord where the cause changes, and lie in front of the
 measured one. Stagnation flow (theta^2 = 0.075 nu/(due/ds), H = 2.216) up to ue = 0.03.
 """
-function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real)
+laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real) = _laminar_march(s, ue, re, ncrit, s[end], false)
+"The same for a layer that is known to separate at `sep`, if these equations keep it attached that far (sep = Inf: nothing is known)."
+function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real, sep::Real)
+    i = findfirst(>=(sep), s); k = findfirst(>=(0.03), ue); (i === nothing || k === nothing || i <= k + 1) && return laminar_end(s, ue, re, ncrit)
+    _laminar_march(vcat(s[1:i-1], sep), vcat(ue[1:i-1], ue[i-1] + (ue[i] - ue[i-1])*(sep - s[i-1])/(s[i] - s[i-1])), re, ncrit, s[end], true)
+end
+"`last`: where a separated layer ends at most; `leaves`: the layer separates at the last station."
+function _laminar_march(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real, last::Real, leaves::Bool)
     n = length(s); k = findfirst(>=(0.03), ue); (k === nothing || k == n) && return (s[n], :limit, 0.0, s[n])
     ue = max.(ue, 1e-6)                                                            # a speed that falls to zero separates as one that falls to nearly zero
     th = sqrt(0.075*s[k]/(re*ue[k])); h = 2.216; N = 0.0
@@ -160,7 +172,7 @@ function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Rea
         end
         (false, th, h)
     end
-    behind(x, M, T, u) = (behind_separation(x, M, T, re*u*T, ncrit, s[n]), :separation, M, x)
+    behind(x, M, T, u) = (behind_separation(x, M, T, re*u*T, ncrit, last), :separation, M, x)
     for i in k+1:n
         done = false; far = s[i-1]; Nf = N; Tf = th
         # a long step in parts, the edge speed linear between the stations. The layer follows its edge speed over the length ue theta^2/nu: at the nose of a
@@ -183,26 +195,45 @@ function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Rea
         end
         done || return behind(far, Nf, Tf, ue[i-1])                                 # no solution of the attached equations beyond this point: the layer has separated
     end
-    (s[n], :limit, N, s[n])
+    leaves ? behind(s[n], N, th, ue[n]) : (s[n], :limit, N, s[n])
 end
 
 """
-    read_transition!(t, cp, re) -> t
+    friction_turns(s, f, last) -> place
 
-The stations that the surface pressure coefficients `cp` (one per face, in t.faces' order) ask for, into t.up and t.lo.
+Where the friction f at the places s (positive downstream), once it has run downstream, turns backwards for three places running: the zero between the two
+places. Inf where it does not before `last`: behind the station in use the layer is turbulent, and its separation says nothing of a laminar one.
 """
-function read_transition!(t::Transition, cp::AbstractVector, re::Real)
+function friction_turns(s::AbstractVector, f::AbstractVector, last::Real)
+    a = findfirst(>(0), f); a === nothing && return Inf
+    for j in a+1:length(s)-2
+        s[j] < last || return Inf
+        f[j] < 0 && f[j+1] < 0 && f[j+2] < 0 && return s[j-1] + (s[j] - s[j-1])*f[j-1]/(f[j-1] - f[j])
+    end
+    Inf
+end
+
+"""
+    read_transition!(t, cp, re, cf=nothing) -> t
+
+The stations that the surface pressure coefficients `cp` (one per face, in t.faces' order) ask for, into t.up and t.lo; with the wall friction `cf` (in the same order,
+positive towards increasing S) a layer has also separated where the friction turns backwards ahead of its station.
+"""
+function read_transition!(t::Transition, cp::AbstractVector, re::Real, cf::Union{Nothing,AbstractVector}=nothing)
     n = length(cp); sm = [0.5*(t.S[k] + t.S[k+1]) for k in 1:n]; ue = sqrt.(max.(1 .- cp, 0.0)); k = clamp(argmax([t.x[i] < 0.5 ? cp[i] : -Inf for i in 1:n]), 2, n - 1)
     a, b = (cp[k] - cp[k-1])/(sm[k] - sm[k-1]), (cp[k+1] - cp[k])/(sm[k+1] - sm[k])          # the stagnation point: the parabola through the largest Cp
     s0 = b < a ? clamp(0.5*(sm[k-1] + sm[k]) + 0.5*(sm[k+1] - sm[k-1])*a/(a - b), sm[k-1], sm[k+1]) : sm[k]
-    function side(idx, sgn, xmax)
-        q, how, _, e = laminar_end([sgn*(sm[i] - s0) for i in idx], ue[idx], re, t.ncrit)
+    function side(idx, sgn, xmax, now)
+        g = [sgn*(sm[i] - s0) for i in idx]
+        q, how, _, e = cf === nothing ? laminar_end(g, ue[idx], re, t.ncrit) : laminar_end(g, ue[idx], re, t.ncrit, friction_turns(g, sgn .* cf[idx], sgn*(now - s0)))
         s = s0 + sgn*q; e = s0 + sgn*e; sgn*(s - xmax) >= 0 ? (xmax, :limit, sgn*(e - xmax) >= 0 ? xmax : e) : (s, how, e)
     end
-    t.up.r, t.up.how, t.up.sep = side([i for i in 1:n if sm[i] > s0], 1, station_of(t, TRANSITION_XMAX, 1))
-    t.lo.r, t.lo.how, t.lo.sep = side([i for i in n:-1:1 if sm[i] < s0], -1, station_of(t, TRANSITION_XMAX, -1))
+    t.up.r, t.up.how, t.up.sep = side([i for i in 1:n if sm[i] > s0], 1, station_of(t, TRANSITION_XMAX, 1), t.up.s)
+    t.lo.r, t.lo.how, t.lo.sep = side([i for i in n:-1:1 if sm[i] < s0], -1, station_of(t, TRANSITION_XMAX, -1), t.lo.s)
     t
 end
+"The wall friction along S on the faces of t, from the viscous force (fx, fy) on the mesh's wall faces; its sign and its zeros are all that is read of it."
+wall_friction(t::Transition, fx::AbstractVector, fy::AbstractVector) = (fx[t.at] .* t.tx .+ fy[t.at] .* t.ty) ./ diff(t.S)
 const TRANSITION_HOLD = 5e-4         # while the flow forms a station rests when its next move would be no longer than this, chords
 const TRANSITION_NEAR = 2e-3         # a converged reading this near its station is accepted
 const TRANSITION_JUMP = 5e-3         # and one that jumps between two stations this near each other
