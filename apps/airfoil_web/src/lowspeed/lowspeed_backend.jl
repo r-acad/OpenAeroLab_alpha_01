@@ -145,15 +145,18 @@ function lowspeed_configuration(flow::AbstractDict)
 end
 "The wall interval at a control's hinge on the finished mesh, in chords, by resolution."
 const LOWSPEED_HINGE_DS = Dict("standard"=>1e-3, "fine"=>5e-4, "smoke"=>1e-2)
-"The smoothing sweeps of a mesh with a control: up to 40 degrees fewer leave a few cells about the hinge that only just have the right shape."
-const LOWSPEED_HINGE_SWEEPS = 640
-"The wall cells that share one radian of the control's round nose, where that asks for a shorter interval (at most four times shorter)."
+"The smoothing sweeps of a mesh with a control, by the cells along the section that it is made with (before it is refined): fewer leave leaning cells about the
+hinge at 40 degrees, many more let the lines lean elsewhere. The Fine mesh of a closed trailing edge has the most cells to smooth."
+lowspeed_hinge_sweeps(foil_cells) = foil_cells < 500 ? 680 : 1300
+"The shortest wall cell on the control's round nose is its radius over this, where that is shorter than the interval at the hinge (at most four times shorter); the cells grow away from the hinge."
 const LOWSPEED_NOSE_CELLS = 20
 "The station of a control's hinge and the radius of its nose on the side that opens (above 0 the upper side, below 0 the lower; server.jl sets both for a section with a control); without them the settings stay as they are."
 function lowspeed_hinge!(settings, flow)
     haskey(flow, "lowspeed_hinge") || return settings
     settings["hinge"] = _number(flow, "lowspeed_hinge", 0.75; lo=0.0, hi=1.0)
-    mesh = split(settings["mesh"], ','); mesh[5] = string(LOWSPEED_HINGE_SWEEPS); settings["mesh"] = join(mesh, ',')
+    if settings["resolution"] != "smoke"                          # so many would flatten the few cells of the test mesh
+        mesh = split(settings["mesh"], ','); mesh[5] = string(lowspeed_hinge_sweeps(parse(Int, mesh[1]))); settings["mesh"] = join(mesh, ',')
+    end
     settings["hinge_radius"] = _number(flow, "lowspeed_hinge_radius", 0.0; lo=-1.0, hi=1.0)
     settings
 end

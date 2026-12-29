@@ -314,7 +314,7 @@ function _validated_case(data; geometry_only::Bool=false)
     delete!(flow_out, "lowspeed_hinge"); delete!(flow_out, "lowspeed_hinge_radius")                                                   # never the user's: the mesh is drawn together at the control's hinge
     if "lowspeed" in backend_names
         if control !== nothing
-            q = ControlSurface.nose(foil); flow_out["lowspeed_hinge"] = control["hinge"]
+            q = ControlSurface.nose(foil); flow_out["lowspeed_hinge"] = q["hinge"][1]
             flow_out["lowspeed_hinge_radius"] = (control["angle_deg"] < 0 ? -1 : 1)*ControlSurface.opening_radius(q)
         end
         CFDBackend.lowspeed_configuration(flow_out)
@@ -812,10 +812,9 @@ function _run_job_controlled(id::String)
         AirfoilJobControl.check_cancelled()
         foil = resolved.airfoil
         _append_log(id, "server", "Geometry loaded: $(foil.name), $(length(foil.x)) points.")
-turned = ControlSurface.nose(case["airfoil"])
-turned === nothing || _append_log(id, "server", @sprintf("Control: hinge at (%.4f, %.4f) c, turned %+g deg; radius of its nose %.3f %% c on the upper side, %.3f %% c on the lower side.",
-    turned["hinge"]..., turned["angle_deg"], 100turned["radius_upper"], 100turned["radius_lower"]))
-geom = Dict{String,Any}("name"=>foil.name, "x"=>foil.x, "y"=>foil.y,
+        turned = ControlSurface.nose(case["airfoil"])
+        turned === nothing || _append_log(id, "server", @sprintf("Control: hinge at (%.4f, %.4f) c, turned %+g deg; %s.", turned["hinge"]..., turned["angle_deg"], ControlSurface.words(turned)))
+        geom = Dict{String,Any}("name"=>foil.name, "x"=>foil.x, "y"=>foil.y,
             "source_url"=>get(resolved.metadata,"source_url",nothing),
             "attribution"=>get(resolved.metadata,"attribution",nothing))
         geopath = joinpath(outdir, "airfoil.dat")

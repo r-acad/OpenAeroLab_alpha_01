@@ -198,27 +198,39 @@ function _station_at(af, s_all, s0::Float64, s1::Float64, x::Float64; n::Int=20_
     throw(ArgumentError("the section does not pass x = $x on this side"))
 end
 
+"The arc length of the outline's corner beside a control's hinge, among the nodes i0 to i1 (one side of the section): of the nodes where the outline turns by more than 3 degrees, the nearest to the station x; nothing where there is none within 0.15 and well ahead of the trailing edge, whose own data may have a kink."
+function _hinge_corner(af, s_all, i0::Int, i1::Int, x::Float64)
+    turn(k) = (a = (af.x[k] - af.x[k-1], af.y[k] - af.y[k-1]); b = (af.x[k+1] - af.x[k], af.y[k+1] - af.y[k]); atand(a[1]*b[2] - a[2]*b[1], a[1]*b[1] + a[2]*b[2]))
+    near = min(0.15, 0.6*(max(af.x[1], af.x[end]) - x)); c = [k for k in max(i0, 2):min(i1, length(af.x) - 1) if abs(af.x[k] - x) < near && abs(turn(k)) > 3]
+    isempty(c) ? nothing : s_all[c[argmin([abs(af.x[k] - x) for k in c])]]
+end
+
 """
-    _hinge_nodes(t, n, L, sh, ds, growth; te=0) -> t'
+    _hinge_nodes(t, n, L, sh, ds, growth; te=0, on=false) -> t'
 
 One side's wall nodes `t` (fractions of its length L) as n cells drawn together at the arc length `sh`, a control's hinge: the interval is at most ds there
 and may grow by the ratio 1 + growth from cell to cell away from it (`growth` is the slope of the interval over the distance). Elsewhere the intervals are
 those of `t` times one common factor, `_hinge_factor`. `te` = 1 or 2: the trailing edge is at the first or the last node and its interval stays as it is (a
-thick edge: the wake strip is matched to it); the common factor sets in over the next dozen cells.
+thick edge: the wake strip is matched to it); the common factor sets in over the next dozen cells. `on`: a node lies exactly at `sh`, a corner of the
+outline; the shift, half a cell at most, fades over the dozen cells on each side.
 """
-function _hinge_nodes(t::AbstractVector{Float64}, n::Int, L::Float64, sh::Float64, ds::Float64, growth::Float64; m::Int=20_000, te::Int=0)
+function _hinge_nodes(t::AbstractVector{Float64}, n::Int, L::Float64, sh::Float64, ds::Float64, growth::Float64; m::Int=20_000, te::Int=0, on::Bool=false)
     h = _hinge_law(t, L, sh, ds, growth; te); c = _hinge_factor(t, n, L, sh, ds, growth; m, te); x = range(0, L; length=m+1)
     q = zeros(m + 1); for k in 1:m; q[k+1] = q[k] + 1/h(0.5*(x[k] + x[k+1]), c)*L/m; end
+    at = clamp(searchsortedlast(x, sh), 1, m); to = n*(q[at] + (q[at+1] - q[at])*(sh - x[at])/(x[at+1] - x[at]))/q[end]      # the place of sh in the row of cells
+    i = clamp(round(Int, to), 2, n - 2); wide(k) = k < i ? min(i, 12) : min(n - i, 12)
+    shift(k) = on && abs(k - i) < wide(k) ? (to - i)*cos(0.5pi*(k - i)/wide(k))^2 : 0.0                             # in cells, so that small cells move little
     out = zeros(n + 1); j = 1
     for k in 1:n-1
-        g = q[end]*k/n; while q[j+1] < g; j += 1; end
+        g = q[end]*(k + shift(k))/n; while q[j+1] < g; j += 1; end
         out[k+1] = (x[j] + (x[j+1] - x[j])*(g - q[j])/(q[j+1] - q[j]))/L
     end
-    out[end] = 1.0; te == 0 && return out
+    out[end] = 1.0; on && (out[i+1] = sh/L); te == 0 && return out
     # the trailing-edge node exactly where `t` has it; the small shift fades over the next cells
     first = te == 1 ? t[2] : 1 - t[end-1]; d = te == 1 ? first - out[2] : 1 - first - out[n]
     abs(d) < 0.2*first || throw(ArgumentError("hinge spacing: the trailing-edge interval would change by $(round(100*abs(d)/first; digits=1)) %"))
     for k in 1:n-1; out[te == 1 ? k + 1 : n + 1 - k] += d*exp(-(k - 1)/4); end
+    on && (out[i+1] = sh/L)                                        # there that shift has faded to far below a cell
     out
 end
 "The interval h(s, c): c times the interval of the nodes `t`, or the hinge's where that is shorter."
@@ -242,12 +254,14 @@ end
     _hinge_wall(af, hinge, n_foil, b, le_ds, te_ds) -> (lower, upper)
 
 The wall nodes of both sides (fractions of their lengths; lower from the trailing edge to the nose, upper from the nose on) drawn together at a control's hinge.
-Away from it the mesh is the one n_foil cells make without a hinge; the cells the hinge needs are ADDED, in steps of 32 so that every coarser mesh of the
+Where the outline has a corner beside the hinge (the side that closes; both sides for a hinge on the surface that opens) the cells are shortest at the corner and a
+node lies on it. Away from it the mesh is the one n_foil cells make without a hinge; the cells the hinge needs are ADDED, in steps of 32 so that every coarser mesh of the
 solver still fits. The cells are shared so that the two intervals at the nose are alike.
 """
 function _hinge_wall(af, hinge, n_foil::Int, b, le_ds::Float64, te_ds::Float64)
     s_all = _arclen(af.x, af.y); s_le = s_all[argmin(af.x)]; s_tot = s_all[end]; Lu = s_tot - s_le
-    sl = _station_at(af, s_all, 0.0, s_le, hinge.x); su = _station_at(af, s_all, s_le, s_tot, hinge.x) - s_le
+    ile = argmin(af.x); cl = _hinge_corner(af, s_all, 1, ile, hinge.x); cu = _hinge_corner(af, s_all, ile, length(af.x), hinge.x)
+    sl = something(cl, _station_at(af, s_all, 0.0, s_le, hinge.x)); su = something(cu, _station_at(af, s_all, s_le, s_tot, hinge.x)) - s_le
     n0 = clamp(round(Int, n_foil*s_le/s_tot), 8, n_foil - 8); n1 = n_foil - n0
     tl, tu = if te_ds > 0
         (_vinokur_te_chord(af, s_all, 0.0, s_le, n0, te_ds, le_ds > 0 ? le_ds/s_le : 1 - _cluster((n0-1)/n0, b), :lower),
@@ -266,7 +280,7 @@ function _hinge_wall(af, hinge, n_foil::Int, b, le_ds::Float64, te_ds::Float64)
     lo, hi = 8, N - 8
     while hi - lo > 1; n = (lo + hi) ÷ 2; fl(n) > (1 + 1e-9)*fu(N - n) ? (lo = n) : (hi = n); end
     n = hi + isodd(hi)                                          # even: a mesh of every second node keeps the nose
-    _hinge_nodes(tl, n, s_le, sl, hinge.lower, g; te=el), _hinge_nodes(tu, N - n, Lu, su, hinge.upper, g; te=eu)
+    _hinge_nodes(tl, n, s_le, sl, hinge.lower, g; te=el, on=cl !== nothing), _hinge_nodes(tu, N - n, Lu, su, hinge.upper, g; te=eu, on=cu !== nothing)
 end
 
 # ---- Catmull-Rom on the ordered point set, parametrized by cumulative arc length -----------------------
@@ -1245,6 +1259,7 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
     # strip is 2 n_base cells across; a leg's three ghost rows must not reach the other leg, 2 n_base >= 3).
     te_topology in (:aplus, :strip) || throw(ArgumentError("te_topology must be :aplus or :strip (got $te_topology)"))
     strip_mode = te_topology === :strip
+    hinge !== nothing && n_base > 0 && !strip_mode && throw(ArgumentError("a control's hinge needs te_topology=:strip on a blunt trailing edge"))
     strip_mode && isnothing(channel) &&
         throw(ArgumentError("te_topology=:strip (the strip trailing-edge topology) is implemented on the channel branch only"))
     strip_mode && n_base < 2 && throw(ArgumentError("te_topology=:strip needs n_base >= 2 (the strip is 2 n_base cells " *

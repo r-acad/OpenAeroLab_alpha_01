@@ -1,7 +1,9 @@
 # A plain control surface (aileron, elevator, rudder, plain flap) on any section: the rear part turned about a hinge, the gap sealed.
-# The control turns as a rigid body. Its nose is round about the hinge and touches both surfaces of the section, so its radius is the hinge's distance
-# from the surface: turning carries the nose along itself, and the part of it that comes into view closes the opening side without a corner. On the
-# other side the control's surface moves into the fixed part, and the outline follows whichever lies outside.
+# The control turns as a rigid body. On the side that opens its nose is a circle about the hinge that touches the surface, so its radius is the hinge's
+# distance from that surface: turning carries the nose along itself, and the part of it that comes into view closes that side without a corner. On the
+# other side the control's surface moves into the fixed part, and the outline follows whichever lies outside: one corner. With the hinge midway the nose
+# is one circle for both directions. Off the middle the two radii differ, and when the surface nearer the hinge is the one that opens, the larger nose of
+# the other side must be cut back, or it would come out through that surface; about a hinge on that surface itself the outline has a corner there.
 # The request names the section and `control` = {hinge, angle_deg, height}; the server builds the deflected outline once, so every solver runs the same
 # shape, and keeps the section itself as `base`, so that a saved study opens with the section and the control as they were entered.
 module ControlSurface
@@ -11,7 +13,7 @@ const JX = AirfoilJXBackend.JXfoil
 "The control is offered with these solvers; the others have not been tried on a section with corners at a hinge."
 const BACKENDS = ("lowspeed", "jxfoil", "xfoil")
 const HINGE = (0.4, 0.95); const ANGLE = 60.0
-"Nodes that the outline has at least before the control is turned, and points on the arc that closes the opening side."
+"Nodes that the outline has at least before the control is turned, and intervals on the arc that closes the opening side (fewer on a tiny nose: none shorter than 2e-5 chords, but for the last four)."
 const NODES = 401; const ARC = 24
 
 _number(c, key, default) = (v = get(c, key, default); v isa Real && !(v isa Bool) && isfinite(v) ? Float64(v) : throw(ArgumentError("control.$key must be a number")))
@@ -38,8 +40,8 @@ function refined(x, y; nodes=NODES)
     push!(X, x[end]); push!(Y, y[end]); X, Y
 end
 
-"The nodes without those that lie on their neighbour: about a hinge on the surface itself the closing arc is a point."
-function distinct(x, y; nearest=1e-7)
+"The nodes without those that lie on their neighbour."
+function distinct(x, y; nearest=2e-6)
     keep = [1]
     for i in 2:length(x)-1; hypot(x[i] - x[keep[end]], y[i] - y[keep[end]]) > nearest && push!(keep, i); end
     hypot(x[end] - x[keep[end]], y[end] - y[keep[end]]) > nearest || pop!(keep)
@@ -47,16 +49,18 @@ function distinct(x, y; nearest=1e-7)
 end
 
 """
-The control's nose, turned with it: the hinge (x, y), the radius of curvature on each side (the hinge's distance from that surface of the section) and, to
-be drawn, the nose's line on each side from where it touches the surface to its foremost point.
+The control's nose, turned with it: the hinge (x, y), the radius of curvature on each side when that side opens (the hinge's distance from that surface of
+the section), whether the nose of the side that closes has to be cut back for this turn, and, to be drawn, the nose's line on each side from where it touches
+the surface to its foremost point (none for a side that is cut back).
 """
 function nose(foil, control)
     x, y = JX._ensure_counterclockwise(Float64.(foil.x), Float64.(foil.y)); x, y = refined(x, y)
     q = JX.flap_nose(JX.Airfoil(foil.name, x, y), minimum(x) + control["hinge"]*(maximum(x) - minimum(x)); yhinge=control["height"])
+    d = control["angle_deg"]; cut = d > 0 ? q.lower_radius > 1.001q.upper_radius : d < 0 && q.upper_radius > 1.001q.lower_radius
     line(r, foot, front) = (a = atan(foot[2] - q.hinge[2], foot[1] - q.hinge[1]); t = [a + (front - a)*k/ARC - deg2rad(control["angle_deg"]) for k in 0:ARC];
-        r <= 1e-6 ? Dict("x"=>Float64[], "y"=>Float64[]) : Dict("x"=>q.hinge[1] .+ r .* cos.(t), "y"=>q.hinge[2] .+ r .* sin.(t)))
+        r <= 1e-6 || cut && (front > 0) == (d < 0) ? Dict("x"=>Float64[], "y"=>Float64[]) : Dict("x"=>q.hinge[1] .+ r .* cos.(t), "y"=>q.hinge[2] .+ r .* sin.(t)))
     Dict{String,Any}("station"=>control["hinge"], "angle_deg"=>control["angle_deg"], "height"=>control["height"], "hinge"=>[q.hinge...],
-        "radius_upper"=>q.upper_radius, "radius_lower"=>q.lower_radius, "nose_upper"=>line(q.upper_radius, q.upper_foot, pi), "nose_lower"=>line(q.lower_radius, q.lower_foot, -pi))
+        "radius_upper"=>q.upper_radius, "radius_lower"=>q.lower_radius, "cut_back"=>cut, "nose_upper"=>line(q.upper_radius, q.upper_foot, pi), "nose_lower"=>line(q.lower_radius, q.lower_foot, -pi))
 end
 
 "The arc length on a section's spline at the point nearest to `p`."
@@ -82,10 +86,9 @@ function graded(x, y, at)
     [q[2] for q in u], [q[3] for q in u]
 end
 
-"The corner of the turned outline on the side that closes, and the same point on the control's own surface before it is turned."
-function corner(X, Y, hinge, angle)
-    turn(k) = (a = (X[k] - X[k-1], Y[k] - Y[k-1]); b = (X[k+1] - X[k], Y[k+1] - Y[k]); atan(a[1]*b[2] - a[2]*b[1], a[1]*b[1] + a[2]*b[2]))
-    near = [k for k in 2:length(X)-1 if abs(X[k] - hinge[1]) < 0.15]; k = near[argmin(turn.(near))]
+"The corner of the outline (X, Y) of the section (x, y) turned by `angle` on the side that closes, where the fixed part's own nodes end, and the same point on the control's own surface before it is turned."
+function corner(X, Y, x, y, hinge, angle)
+    own = Set(zip(x, y)); fixed = [k for k in eachindex(X) if (X[k], Y[k]) in own]; k = angle > 0 ? last(fixed) + 1 : first(fixed) - 1
     u, v = X[k] - hinge[1], Y[k] - hinge[2]; s, c = sincosd(angle)
     (X[k], Y[k]), (hinge[1] + u*c - v*s, hinge[2] + u*s + v*c)
 end
@@ -95,15 +98,12 @@ function outline(foil, control)
     x, y = JX._ensure_counterclockwise(Float64.(foil.x), Float64.(foil.y)); x, y = refined(x, y)
     abs(maximum(x) - minimum(x) - 1) <= 0.02 || throw(ArgumentError("A control needs a section of unit chord"))
     angle = control["angle_deg"]; xh = minimum(x) + control["hinge"]*(maximum(x) - minimum(x))
-    turn(a, b) = JX.deflect_flap(JX.Airfoil(foil.name, a, b), xh, angle; arc=:tangent, yhinge=control["height"], narc=ARC, merge=0.1)
     turned = try
+        q = JX.flap_nose(JX.Airfoil(foil.name, x, y), xh; yhinge=control["height"]); r, foot = angle > 0 ? (q.upper_radius, q.upper_foot) : (q.lower_radius, q.lower_foot)
+        narc = clamp(ceil(Int, r*abs(deg2rad(angle))/2e-5), 4, ARC)
+        turn(a, b) = JX.deflect_flap(JX.Airfoil(foil.name, a, b), xh, angle; arc=:tangent, yhinge=control["height"], narc, merge=0.1)
         f = turn(x, y)
-        if abs(angle) >= 1                                        # the corners get close nodes on both sides, twice: the first finds where they are
-            q = JX.flap_nose(JX.Airfoil(foil.name, x, y), xh; yhinge=control["height"])
-            open = angle > 0 ? (q.upper_radius, q.upper_foot) : (q.lower_radius, q.lower_foot)
-            for _ in 1:2; f = turn(graded(x, y, [corner(f.x, f.y, q.hinge, angle)...; open[1] < 1e-6 ? [open[2]] : []])...); end
-        end
-        f
+        abs(angle) < 1 ? f : turn(graded(x, y, [corner(f.x, f.y, x, y, q.hinge, angle)..., foot])...)      # close nodes on both sides of the corner and of the ends of the nose's arc
     catch err
         err isa ArgumentError || rethrow(); throw(ArgumentError("The control cannot be turned by $angle degrees on this section: " * err.msg))
     end
@@ -141,4 +141,11 @@ end
 nose(airfoil::AbstractDict) = haskey(airfoil, "control") ? nose(section(airfoil["base"]), airfoil["control"]) : nothing
 "Its radius on the side that opens, in chords."
 opening_radius(q) = q["angle_deg"] < 0 ? q["radius_lower"] : q["radius_upper"]
+"The nose in words, for the run's log."
+function words(q)
+    up, low = q["radius_upper"], q["radius_lower"]; side = q["angle_deg"] < 0 ? "lower" : "upper"; r = opening_radius(q)
+    abs(up - low) <= 1e-3*max(up, low) && return @sprintf("nose round about the hinge, radius %.3f %% c", 100up)
+    text = r <= 1e-6 ? "the hinge lies on the $side surface, which opens: a corner there" : @sprintf("nose round about the hinge, radius %.3f %% c on the %s side, which opens", 100r, side)
+    q["cut_back"] ? text * "; this turn needs the nose cut back on the other side" : text
+end
 end

@@ -1,4 +1,4 @@
-# The automatic mesh checks in words, for the message that a run was not started. Included by the low-speed C+H worker and its test.
+# The automatic mesh checks in words, for the message that a run was not started. Included by both low-speed workers and their tests.
 module MeshCheckWords
 const NAMES = Dict("theta_max"=>"lean of a cell face, degrees", "minang"=>"smallest corner of a cell, degrees", "skew_of_max"=>"offset of a cell face, share of the cell distance",
     "skew_OF"=>"offset of a cell face, share of the cell distance", "rn_out"=>"growth of the cells far from the wall", "theta_b_outlet"=>"lean of a face at the outlet, degrees",

@@ -52,6 +52,18 @@ _radius3(f, k) = (a = hypot(f.x[k]-f.x[k-1], f.y[k]-f.y[k-1]); b = hypot(f.x[k+1
         p = g(Airfoil("p", a4412.x, a4412.y .+ h .* dY[:, k])); m = g(Airfoil("m", a4412.x, a4412.y .- h .* dY[:, k]))
         @test length(p) == length(vd) == length(m) && maximum(abs.([jx_gradient(v)[k] for v in vd] .- (p .- m) ./ (2h))) < 2e-6
     end
+    # a hinge on the surface that opens: one corner node there, no segment without length, and finite derivatives that match the differences
+    for (share, d) in ((1.0, 20.0), (0.0, -20.0), (1.0, -20.0), (0.0, 20.0))
+        o(af) = deflect_flap(af, 0.75, d; arc = :tangent, yhinge = share, merge = 0.1); f = o(a4412); fd = o(ad)
+        @test minimum(hypot.(diff(f.x), diff(f.y))) > 1e-7
+        q = flap_nose(a4412, 0.75; yhinge = share); opens = d > 0 ? q.upper_radius : q.lower_radius
+        opens < 1e-9 && @test count(k -> hypot(f.x[k] - q.hinge[1], f.y[k] - q.hinge[2]) < 1e-9, eachindex(f.x)) == 1
+        v = vcat(fd.x, fd.y); @test length(fd.x) == length(f.x) && all(all(isfinite, jx_gradient(u)) for u in v)
+        for k in 1:2
+            p = o(Airfoil("p", a4412.x, a4412.y .+ h .* dY[:, k])); m = o(Airfoil("m", a4412.x, a4412.y .- h .* dY[:, k]))
+            @test length(p.x) == length(m.x) == length(f.x) && maximum(abs.([jx_gradient(u)[k] for u in v] .- (vcat(p.x, p.y) .- vcat(m.x, m.y)) ./ (2h))) < 2e-6
+        end
+    end
     @test_throws ArgumentError deflect_flap(a12, 0.75, 5.0; arc = :tangent, yhinge = 1.2)
     @test_throws ArgumentError flap_nose(a12, 1.5)
 end

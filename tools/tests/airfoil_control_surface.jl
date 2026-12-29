@@ -13,6 +13,8 @@ case(foil;flow=Dict(),backends=["lowspeed"],k...)=A._validated_case(Dict("airfoi
 turned(foil,angle;hinge=0.75,more...)=merge(foil,Dict("control"=>merge(Dict{String,Any}("hinge"=>hinge,"angle_deg"=>angle),Dict{String,Any}(String(k)=>v for (k,v) in more))))
 points(c)=(c["airfoil"]["coordinates"]["x"],c["airfoil"]["coordinates"]["y"])
 message(f)=try;f();"";catch err;err isa ArgumentError ? err.msg : rethrow();end
+"The outline's steps on the control's nose: chords of the circle of radius `r` about the hinge H, each over the same share of the angle."
+arc(x,y,H,r,angle)=count(k->all(i->abs(hypot(x[i]-H[1],y[i]-H[2])-r)<3e-6,(k,k+1)) && abs(hypot(x[k+1]-x[k],y[k+1]-y[k])-2r*sind(abs(angle)/2C.ARC))<1e-7,1:length(x)-1)
 "The section's height on one side at x, from the outline's nodes (upper: from the first node to the nose)."
 function height(x,y,at,upper)
     n=argmin(x);r=upper ? (n:-1:1) : (n:length(x));k=findfirst(i->x[r[i]]<=at<=x[r[i+1]],1:length(r)-1);i,j=r[k],r[k+1]
@@ -35,7 +37,7 @@ end
         @test hypot(x[1]-x[end],y[1]-y[end])≈hypot(x0[1]-x0[end],y0[1]-y0[end]) atol=1e-12                               # its thickness is kept
         @test all(abs(height(x,y,at,up)-height(x0,y0,at,up))<1e-5 for at in (.02,.3,.6) for up in (true,false))           # and the section ahead of the hinge
         radius=[hypot(x[i]-hinge,y[i]-middle) for i in eachindex(x) if (y[i]>middle)==(angle>0)]
-        @test count(r->abs(r-q["radius_upper"])<1e-6,radius)==C.ARC+1                                                       # the side that opens follows the control's nose
+        @test arc(x,y,(hinge,middle),q["radius_upper"],angle)==C.ARC && count(r->abs(r-q["radius_upper"])<1e-6,radius)>C.ARC # the side that opens follows the control's nose
         bend=[atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])) for i in 2:length(x)-1]
         near=[bend[i-1] for i in 2:length(x)-1 if abs(x[i]-hinge)<.12]
         @test maximum(near)<abs(angle)/C.ARC+.3 && count(<(-1.5),near)==1 && abs(minimum(near)+abs(angle))<1.5                # without a corner; the one corner is where the control enters the fixed part
@@ -45,34 +47,55 @@ end
     @test low!=high && low[2][1]<high[2][1]+.05 && !isapprox(low[1][1],high[1][1];atol=1e-4)                                # the height of the hinge matters
 end
 
+"The distance from a point to a line through nodes, and whether a closed outline contains it."
+away(x,y,p)=minimum((u=(x[k+1]-x[k],y[k+1]-y[k]);t=clamp(((p[1]-x[k])*u[1]+(p[2]-y[k])*u[2])/max(u[1]^2+u[2]^2,1e-30),0,1);hypot(x[k]+t*u[1]-p[1],y[k]+t*u[2]-p[2])) for k in 1:length(x)-1)
+inside(x,y,p)=isodd(count(k->(j=k==length(x) ? 1 : k+1;(y[k]>p[2])!=(y[j]>p[2]) && p[1]<x[k]+(p[2]-y[k])*(x[j]-x[k])/(y[j]-y[k])),eachindex(x)))
+
 @testset "The control's nose" begin
-    for (h,share) in ((0.0,0.0),(.5,.5),(1.0,1.0),(.25,.25)), angle in (20.0,-30.0)
-        a=case(turned(NACA,angle;height=h))["airfoil"];q=C.nose(a);x,y=points(case(turned(NACA,angle;height=h)));H=q["hinge"]
-        @test q["radius_lower"]*(1-share)≈q["radius_upper"]*share atol=1e-9
-        @test C.opening_radius(q)==(angle>0 ? q["radius_upper"] : q["radius_lower"])
-        for (side,r) in (("nose_upper",q["radius_upper"]),("nose_lower",q["radius_lower"]))
-            p=q[side];r<1e-6 && (@test isempty(p["x"]);continue)
+    for h in (0.0,.25,.5,.8,1.0), angle in (20.0,-30.0)
+        a=case(turned(NACA,angle;height=h))["airfoil"];q=C.nose(a);x,y=points(case(turned(NACA,angle;height=h)));H=q["hinge"];up,low=q["radius_upper"],q["radius_lower"]
+        @test low*(1-h)≈up*h atol=1e-9
+        @test C.opening_radius(q)==(angle>0 ? up : low)
+        @test q["cut_back"]==(angle>0 ? h>.5 : h<.5)                                                                        # the surface nearer the hinge opens: the larger nose does not fit
+        for (side,r,opens) in (("nose_upper",up,angle>0),("nose_lower",low,angle<0))
+            p=q[side];(r<1e-6 || q["cut_back"] && !opens) && (@test isempty(p["x"]);continue)                              # a nose that is cut back is not drawn
             @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
-            @test minimum(hypot(p["x"][1]-u,p["y"][1]-v) for (u,v) in zip(x,y))<1e-6 || (angle>0)==(side=="nose_lower")      # and ends on the control's surface, where that is in view
+            @test all(inside(x,y,v) || away(x,y,v)<1e-5 for v in zip(p["x"],p["y"]))                                       # it never comes out of the turned section
+            opens && @test away(x,y,(p["x"][1],p["y"][1]))<5e-6                                                              # and ends on the control's surface on the side that opens
         end
+        r=C.opening_radius(q);@test r<1e-6 ? count(<(1e-6),hypot.(x.-H[1],y.-H[2]))==1 : arc(x,y,H,r,angle)==C.ARC           # the outline shows that nose, or one node for the corner of a hinge on that surface
     end
     @test C.nose(NACA)===nothing
+    said(angle,h)=C.words(C.nose(case(turned(NACA,angle;height=h))["airfoil"]))
+    @test said(20.0,.5)=="nose round about the hinge, radius 3.143 % c"
+    @test occursin("on the upper side, which opens",said(20.0,.25)) && !occursin("cut back",said(20.0,.25)) && occursin("on the lower side, which opens; this turn needs the nose cut back",said(-20.0,.25))
+    @test startswith(said(20.0,1.0),"the hinge lies on the upper surface, which opens: a corner there")
 end
 
-@testset "The curve through the outline" begin                                                                              # the meshes and the panel codes draw a smooth curve through its nodes
-    JX=C.JX;away(E,p)=minimum(((a,b)=(E[k],E[k+1]);u=(b[1]-a[1],b[2]-a[2]);t=clamp(((p[1]-a[1])*u[1]+(p[2]-a[2])*u[2])/max(u[1]^2+u[2]^2,1e-30),0,1);hypot(a[1]+t*u[1]-p[1],a[2]+t*u[2]-p[2])) for k in 1:length(E)-1)
-    for (id,h,angle,height) in ((2412,.75,20.,.5),(12,.75,-30.,.5),(4415,.9,40.,.5),(2412,.75,-20.,0.),(9,.4,-40.,1.),(2412,.75,1.5,.5))
-        foil=JX.naca4_airfoil(id;n=C.NODES);x,y=C.outline(foil,Dict("hinge"=>h,"angle_deg"=>angle,"height"=>height));xh=minimum(foil.x)+h*(maximum(foil.x)-minimum(foil.x))
-        e=JX.deflect_flap(JX.naca4_airfoil(id;n=16001),xh,angle;arc=:tangent,yhinge=height,narc=400,merge=.1);E=collect(zip(e.x,e.y));s,xs,ys=JX._geom_spline(x,y)
-        off=[away(E,(JX._seval(t,x,xs,s),JX._seval(t,y,ys,s))) for i in 1:length(x)-1 if abs(x[i]-xh)<.1 for t in s[i].+(.25,.5,.75).*(s[i+1]-s[i])]
-        @test maximum(off)<1e-5                                                                                             # rounded by less than a thousandth of a percent of the chord, corners included
+module Mesher; include(joinpath(Main.REPOSITORY,"solvers","pbcav_s1030","src","cmesh","cmesh_gen.jl")); end
+@testset "The curve through the outline" begin                                                                              # the panel codes and the mesh generator each draw a smooth curve through its nodes
+    JX=C.JX;G=Mesher.CMeshGen
+    function check(foil,exact,h,angle,height,x0=0.)
+        x,y=C.outline(foil,Dict("hinge"=>h,"angle_deg"=>angle,"height"=>height));xh=minimum(foil.x)+h*(maximum(foil.x)-minimum(foil.x))
+        e=JX.deflect_flap(exact,xh,angle;arc=:tangent,yhinge=height,narc=600,merge=.1);n=argmin(e.x);sides=((e.x[1:n],e.y[1:n]),(e.x[n:end],e.y[n:end]))
+        s,xs,ys=JX._geom_spline(x,y);l=G._arclen(x,y);off=0.;turn=0.
+        for i in 1:length(x)-1;(abs(x[i]-xh)<.1 && x[i]>x0) || continue;side=sides[i<argmin(x) ? 1 : 2]
+            for u in (.25,.5,.75);t=s[i]+u*(s[i+1]-s[i]);off=max(off,away(side...,(JX._seval(t,x,xs,s),JX._seval(t,y,ys,s))),away(side...,G._cr_eval(x,y,l,l[i]+u*(l[i+1]-l[i]))));end;end
+        @test off<1e-5                                                                                                      # both within a thousandth of a percent of the chord, the corner included
+        @test minimum(hypot.(diff(x),diff(y)))>2e-6                                                                         # and no node on its neighbour
     end
+    for (id,h,angle,height) in ((2412,.75,20.,.5),(12,.75,-30.,.5),(4415,.9,40.,.5),(2412,.75,-20.,0.),(9,.4,-40.,1.),(2412,.75,1.5,.5),(2412,.75,20.,1.),
+            (2412,.75,-20.,.0005),(2412,.75,20.,.9995),(9,.8,-30.,.01),(4415,.75,40.,.95),(2412,.75,-60.,.05))              # with noses down to a few hundred-thousandths of the chord
+        check(JX.naca4_airfoil(id;n=C.NODES),JX.naca4_airfoil(id;n=16001),h,angle,height)
+    end
+    flapped(n)=(g=JX.naca4_airfoil(2412;n);JX.deflect_flap(g,minimum(g.x)+.7,15.;arc=:tangent,narc=n>1000 ? 600 : 24,merge=.1))
+    for angle in (20.,-30.);check(flapped(C.NODES),flapped(16001),.8,angle,.5,.72);end                                        # a section with a corner of its own just ahead of the hinge
 end
 
 @testset "The request" begin
     c=case(turned(NACA,20.0));foil=c["airfoil"]
     @test foil["kind"]=="dat" && occursin("2412",foil["id"]) && occursin("+20 deg",foil["id"]) && foil["base"]==NACA && foil["control"]==Dict("hinge"=>.75,"angle_deg"=>20.0,"height"=>.5)
-    @test c["flow"]["lowspeed_hinge"]==.75
+    @test c["flow"]["lowspeed_hinge"]==C.nose(foil)["hinge"][1]                                                              # where the hinge is, not its share of the chord: they differ on a section that does not start at 0
     again=case(foil);@test again["airfoil"]==foil                                                                           # a checked request passes the check again unchanged
     @test points(case(merge(foil,Dict("coordinates"=>Dict("x"=>[1,.5,0,.5,1],"y"=>[0,.1,0,-.1,0])))))==points(c)            # its outline is always made from the section and the control
     @test !haskey(case(NACA)["flow"],"lowspeed_hinge") && !haskey(case(NACA;flow=Dict("lowspeed_hinge"=>.6,"lowspeed_hinge_radius"=>.1))["flow"],"lowspeed_hinge") # never the user's own key
@@ -93,10 +116,24 @@ end
     end
     for (resolution,ds,level) in (("standard",1e-3,1),("fine",5e-4,2))
         ls,kn=knobs(turned(NACA,20.0),Dict("lowspeed_resolution"=>resolution));plain,_=knobs(NACA,Dict("lowspeed_resolution"=>resolution))
-        @test ls["hinge"]==.75 && split(ls["mesh"],',')[5]=="640" && split(plain["mesh"],',')[5]=="80" && !haskey(plain,"hinge")
-        h=parse.(Float64,split(kn["PB_MESH_HINGE"],','));@test h[1]==.75 && h[2]==h[3]==ds*2^level && h[4]==.08              # the interval holds on the finished mesh
+        @test split(kn["PB_MESH"],',')[[1,5]]==["192","680"] && split(plain["mesh"],',')[5]=="80" && !haskey(plain,"hinge")
+        xh=C.nose(case(turned(NACA,20.0))["airfoil"])["hinge"][1];h=parse.(Float64,split(kn["PB_MESH_HINGE"],','));@test ls["hinge"]==xh && abs(h[1]-xh)<1e-6 && h[2]==h[3]==ds*2^level && h[4]==.08 # the interval holds on the finished mesh
         @test kn["PB_MESH_LEVEL"]==string(level)
     end
+    sharp(resolution)=split(A.CFDBackend.lowspeed_configuration(merge(case(turned(NACA,20.0))["flow"],Dict("lowspeed_topology"=>"sharp","lowspeed_resolution"=>resolution)))["mesh"],',')[[1,5]]
+    @test sharp("standard")==["384","680"] && sharp("fine")==["640","1300"]                                                  # a closed trailing edge: the finest wall takes more smoothing
+    small=[first(knobs(foil,Dict("lowspeed_resolution"=>"smoke"))) for foil in (turned(NACA,20.0),NACA)];@test small[1]["mesh"]==small[2]["mesh"] && haskey(small[1],"hinge") # the test mesh keeps its few sweeps
+end
+
+@testset "A mesh that fails a check is not run" begin                                                                       # on a closed trailing edge too, whose worker used to go on; the real worker, about a minute
+    x=[.5(1+cos(pi*k/80)) for k in 0:160];y=[.09*5*(.2969sqrt(v)-.1260v-.3516v^2+.2843v^3-.1036v^4)*(k<82 ? 1 : -1) for (k,v) in enumerate(x)];y[[1,end]].=0
+    foil=Dict("kind"=>"dat","id"=>"closed.dat","coordinates"=>Dict("x"=>x,"y"=>y));B=A.CFDBackend
+    out=mktempdir(SCRATCH);c=case(turned(foil,60.0);flow=Dict("lowspeed_resolution"=>"standard","lowspeed_wall_cap_s"=>60));px,py=points(c)
+    c["airfoil"]["path"]=joinpath(out,"airfoil.dat");open(io->(println(io,"closed");foreach((a,b)->println(io,a," ",b),px,py)),c["airfoil"]["path"],"w")
+    r=B.run_case(c,"lowspeed",out);@test r["status"]=="failed";err=only(r["points"])["error"];println(err)
+    @test occursin("The run was not started: this section's mesh is outside the quality limits",err) && occursin("lean of a cell face",err)
+    logs=[joinpath(r,f) for (r,_,fs) in walkdir(out) for f in fs if f=="solver.log"];text=read(only(logs),String)
+    @test occursin("MESH CHECKS FAILED",text) && !occursin("PB FREEAIR START",text) && occursin("MESH_READY",text)          # the page still gets the mesh to show
 end
 
 @testset "What is refused" begin

@@ -144,6 +144,12 @@ end
         NI, NJ, MESHC.nc, BLOCKS.NIF, BLOCKS.NIW, CALL.dn1, isempty(GATE_FAILURES) ? "all pass" : "FAIL " * join(GATE_FAILURES, "; "))
 flush(stdout)
 
+# a mesh that fails a check is not marched, as in the C+H worker; Create mesh above shows it with the reasons
+isdefined(Main,:MeshCheckWords) || Base.include(Main,joinpath(@__DIR__,"mesh_check_words.jl"))
+if String(CFG["resolution"]) in ("standard","fine") && !isempty(GATE_FAILURES)
+    println("MESH CHECKS FAILED: ",join(GATE_FAILURES,"; ")); error(Main.MeshCheckWords.sentence(GATE_FAILURES))
+end
+
 # ---- the backend: the CPU, or (on request) the GPU after its shared private lock ---------
 const AirfoilGPULock = Main.AirfoilGPULock
 const GPU_LOCK = !GPU_REQUESTED ? nothing : HOST === nothing ? AirfoilLowSpeedNative.take_lock!(NATIVE_LOAD, "output $(OUT)") : HOST.take_gpu!("output $(OUT) and the sweep's next angles")

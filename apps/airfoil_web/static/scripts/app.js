@@ -245,12 +245,15 @@ function controlRefusal(airfoil,flow,backends){
   if(flow.cfd_streamline_align)return "The streamline-aligned mesh is not offered for a section with a control surface. Switch one of them off.";
   return "";
 }
-// The radius of the control's nose, from the outline that is shown (the server computes it: the hinge's distance from each surface).
+// The control's nose, from the outline that is shown. The server computes its radius on each side: the hinge's distance from that surface, met when that side opens.
 function controlNoseText(control){
   const q=state.preview?.geometry?.control;
   if(!q||!control||q.station!==control.hinge||q.angle_deg!==control.angle_deg||q.height!==control.height)return "";
-  const [up,low]=[q.radius_upper,q.radius_lower].map(r=>(100*Number(r)).toFixed(2));
-  return ` The nose of the control is round about the hinge, radius ${up===low?`${up} % chord`:`${up} % chord on the upper side and ${low} % on the lower side`}.`;
+  const [up,low]=[q.radius_upper,q.radius_lower].map(r=>(100*Number(r)).toFixed(2)),down=control.angle_deg>=0,open=down?up:low,side=down?"upper":"lower";
+  if(up===low)return ` The nose of the control is round about the hinge, radius ${up} % chord.`;
+  if(!control.angle_deg)return ` The nose of the control is round about the hinge on the side that opens: radius ${up} % chord on the upper side (trailing edge down), ${low} % on the lower side (up).`;
+  return (Number(open)?` The nose of the control is round about the hinge, radius ${open} % chord on the ${side} side, which opens.`:` The hinge lies on the ${side} surface, which opens: the outline has a corner there.`)+
+    (q.cut_back?" This turn needs the nose cut back on the other side.":"");
 }
 function updateControlSetup(backends){
   const on=controlEnabled(),note=el["control-note"];

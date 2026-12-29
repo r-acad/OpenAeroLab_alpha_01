@@ -61,11 +61,38 @@ end
         x=[parse.(Float64,split(l)) for l in readlines(g)[2:end]];up=joinpath(dir,"u40.dat");open(io->(println(io,"up");for p in reverse(x);@printf(io,"%.15f %.15f\n",p[1],-p[2]);end),up,"w") # the same control turned up: the mirror image
         (c,t)=say(()->PBCav.generate_v1(call(up)));@test !occursin("smoothing sweeps left cells",t) && isapprox(G.corner_sine_min(c.X,c.Y,1:size(c.X,1)-1,1:size(c.X,2)-1)[1],s;atol=.02)
         l=lean(PBCav.cblocks(PBCav.generate_v1(call(g,"PB_MESH"=>"192,128,3e-5,1.10,640,64"))));@printf("40 degrees, 640 sweeps: largest angle %.1f at (%.3f, %+.3f)\n",l.angle,l.x,l.y);@test l.vol>0 && l.angle<65   # with the page's sweeps the cells about the section pass the check on the angle (its far outlet is squared later)
-        g=flapped(joinpath(dir,"t70.dat"),70.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));print(t);@test occursin("smoothing sweeps left cells",t) # 80 sweeps are refused, more are not
+        g=flapped(joinpath(dir,"t72.dat"),72.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));print(t);@test occursin("smoothing sweeps left cells",t) # 80 sweeps are refused, more are not
         s=parse(Int,match(r"made with (\d+)",t)[1]);a=PBCav.generate_v1(call(g,"PB_MESH"=>"192,128,3e-5,1.10,$s,64"));@test a.X==b.X && a.Y==b.Y      # and it is the mesh those sweeps make
         @test G.corner_sine_min(b.X,b.Y,1:size(b.X,1)-1,1:size(b.X,2)-1)[1]>=.2
         h=flapped(joinpath(dir,"t80.dat"),80.;te=.004);e=try;say(()->PBCav.generate_v1(call(h)));nothing;catch err;err;end
         @test e isa ArgumentError && occursin("no sound mesh about a control turned this far",e.msg)                                                    # beyond that the refusal says why
+    end
+end
+"The same section with the control's corner as one of its nodes, where the turned lower surface meets the fixed one; `kink`: the height of a small bump in the data just ahead of the trailing edge."
+function cornered(path,d;te=0.,kink=0.)
+    yt(x)=5*0.09*(.2969sqrt(x)-.1260x-.3516x^2+.2843x^3-.1036x^4)+te*x/2+kink*max(0.,1-abs(x-.99)/.01);x=[(1+cos(pi*k/160))/2 for k in 0:160];r=yt(.75);c,s=cosd(d),sind(d);turn(p)=(.75+(p[1]-.75)*c+p[2]*s,-(p[1]-.75)*s+p[2]*c)
+    a,b=.75,.85;for _ in 1:80;m=(a+b)/2;p=turn((m,-yt(m)));p[2]<-yt(p[1]) ? (b=m) : (a=m);end;m=(a+b)/2;p=turn((m,-yt(m)))
+    up=[(q,q==1 ? te/2 : yt(q)) for q in x];lo=[(q,-v) for (q,v) in reverse(up)];arc=[(.75+r*sind(t),r*cosd(t)) for t in range(d,0;length=24)]
+    close=(1.6e-3,5.4e-4,1.8e-4,6e-5,2e-5)                                                               # points close to the corner, as the app's outline has them
+    pts=vcat([turn(q) for q in up if q[1]>.751],arc,[q for q in up if q[1]<.749],[q for q in lo if 0<q[1]<p[1]-2e-3],[(p[1]-h,-yt(p[1]-h)) for h in close],[p],[turn((m+h,-yt(m+h))) for h in reverse(close)],[turn(q) for q in lo if q[1]>m+2e-3])
+    open(path,"w") do io;println(io,"cornered");for (u,v) in pts;@printf(io,"%.15f %.15f\n",u,v);end;end
+    path,p
+end
+bends(b)=((x,y)=wall(b);[(atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])),x[i],y[i]) for i in 2:length(x)-1])
+@testset "A wall node on the control's corner" begin
+    mktempdir() do dir
+        thick=("PB_MESH"=>"256,96,3e-5,1.18,80,64","PB_MESH_LE_DS"=>"0","PB_MESH_TE_BASE"=>"6","PB_MESH_TE_DS"=>"5e-4","PB_MESH_TE_TOPOLOGY"=>"strip")
+        for (te,more) in ((0.,()),(.004,thick)), d in (20.,35.)
+            f,p=cornered(joinpath(dir,"c$(te)_$(d).dat"),d;te);b=mesh(f,more...,"PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1");x,y=wall(b)
+            @test minimum(hypot.(x.-p[1],y.-p[2]))<1e-9                                                   # exactly there
+            t=[q for q in bends(b) if hypot(q[2]-p[1],q[3]-p[2])<.02 && abs(q[1])>1];@test length(t)==1 && abs(t[1][1]-d)<1 # so the whole turn is at one node, none cut off
+            k=steps(b);q=max.(k[2:end]./k[1:end-1],k[1:end-1]./k[2:end]);x2=x[2:end-1];@test maximum(q[i] for i in eachindex(q) if .5<x2[i]<.95)<1.2   # and no jump of the cells about it
+        end
+        # a bend of the data at the trailing edge is not the control's corner: the cells there stay as they are without it
+        f,p=cornered(joinpath(dir,"k.dat"),0.;kink=6e-4);b=mesh(f,"PB_MESH_HINGE"=>"0.92,0.002,0.002,0.1");g,_=cornered(joinpath(dir,"n.dat"),0.);a=mesh(g,"PB_MESH_HINGE"=>"0.92,0.002,0.002,0.1")
+        @test any(q->q[2]>.98 && abs(q[1])>3,bends(b)) && maximum(abs.(wall(b)[1].-wall(a)[1]))<1e-3
+        q,_=cornered(joinpath(dir,"q.dat"),20.;te=.004);why=try;mesh(q,thick[1:4]...,"PB_MESH_TE_TOPOLOGY"=>"aplus","PB_MESH_HINGE"=>"0.75,0.002,0.002,0.1");"";catch e;sprint(showerror,e);end
+        @test occursin("a control's hinge needs te_topology=:strip",why)                                 # the other construction of a thick edge has no place for it
     end
 end
 @testset "What the setting refuses" begin
