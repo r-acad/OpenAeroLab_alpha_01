@@ -165,18 +165,22 @@ struct ElementBlock
 end
 
 """
-    element_block(o, others; dn1, H, rows, dsmax, dste, dsend, turn, Lw, ns, share, path, fan) -> ElementBlock
+    element_block(o, others; dn1, H, rows, dsmax, dste, dsend, turn, Lw, ns, share, path, fan, ends) -> ElementBlock
 
 `others`: the points of everything the block has to keep clear of. Spacing along the wall: `dsmax` at most, `turn` degrees of bend a cell,
 `dste` at the trailing edge, 0.1 of the distance to the others, growing by 0.12 a unit of length. Rows: `rows` cells, the first `dn1` high,
-together `H`, or `share` of the distance to the others, or 0.4 of a hollow's radius. The strip: length `Lw` along `path(s)` (point and
-direction; without one straight along the bisector), `ns` cells across the edge, spacing `dsend` at its end. `fan`: the columns beside the
-trailing edge, narrow at the wall, lean away from it with height, by this much sideways a unit of height at most.
+together `H`, or `share` of the distance to the others, or 0.4 of a hollow's radius. `ends`: corners (x, y) of strips that end near the wall
+and the height of their cells there; the wall's spacing opposite is about that of the triangles that grow from them. The strip: length `Lw`
+along `path(s)` (point and direction; without one straight along the bisector), `ns` cells across the edge, spacing `dsend` at most, at its
+end the height of its rows. `fan`: the columns beside the trailing edge, narrow at the wall, lean away from it with height, by this much
+sideways a unit of height at most.
 """
-function element_block(o::ElementOutline, others; dn1=7e-6, H=0.06, rows=48, dsmax=0.01, dste=4e-4, turn=5.0, Lw=0.2, ns=24, share=0.36, path=nothing, dsend=dsmax, fan=0.5)
+function element_block(o::ElementOutline, others; dn1=7e-6, H=0.06, rows=48, dsmax=0.01, dste=4e-4, turn=5.0, Lw=0.2, ns=24, share=0.36, path=nothing, dsend=dsmax, fan=0.5, ends=NTuple{3,Float64}[])
     (iseven(rows) && iseven(ns)) || throw(ArgumentError("element_block: rows and ns must be even"))
     S = o.s[end]; m = 6000; sg = collect(range(0, S; length=m + 1)); F = [frame(o, s) for s in sg]; D = [_near(at(o, s), others) for s in sg]
-    f = [min(dsmax, deg2rad(turn)/max(abs(F[k][2]), 1e-9), 0.1D[k], dste + 0.12min(sg[k], S - sg[k])) for k in 1:m+1]; _limit!(f, sg, 0.12)
+    f = [min(dsmax, deg2rad(turn)/max(abs(F[k][2]), 1e-9), 0.1D[k], dste + 0.12min(sg[k], S - sg[k])) for k in 1:m+1]
+    for k in 1:(isempty(ends) ? 0 : m + 1); p = at(o, sg[k]); f[k] = min(f[k], minimum(1.2e[3] + 0.05hypot(p[1] - e[1], p[2] - e[2]) for e in ends)); end
+    _limit!(f, sg, 0.12)
     lin(v, s) = (k = clamp(floor(Int, s/S*m) + 1, 1, m); w = s/S*m - (k - 1); v[k]*(1 - w) + v[k+1]*w)
     q = _spread(s -> lin(f, s), S, true); nf = length(q) - 1; h = [min(H, share*D[k], F[k][2] < 0 ? -0.4/F[k][2] : H) for k in 1:m+1]; _limit!(h, sg, 0.25)
     # the columns' directions: the normals, evened out along the wall over a length that grows with the height
@@ -199,7 +203,8 @@ function element_block(o::ElementOutline, others; dn1=7e-6, H=0.06, rows=48, dsm
     # the strip behind the edge
     lo = at(o, 0.0); up = at(o, S); t0 = hypot(up[1] - lo[1], up[2] - lo[2]); c0, e0 = _edge(o)
     path === nothing && (path = s -> ((c0[1] + s*e0[1], c0[2] + s*e0[2]), e0)); hw(s) = min(H, share*_near(path(s)[1], others))
-    wd = _spread(s -> min(dste + 0.12s, dsmax, dsend), Lw, false); nw = length(wd) - 1; ht = _limit!([hw(s) for s in wd], wd, 0.25)
+    hend = max(0.7hw(Lw)/rows, t0/ns); wd = _spread(s -> min(dste + 0.12s, dsmax, dsend, hend + 0.12(Lw - s)), Lw, false)      # square cells at its end, where the triangles begin
+    nw = length(wd) - 1; ht = _limit!([hw(s) for s in wd], wd, 0.25)
     half = ns ÷ 2; z0 = _layers(2.5dn1, t0/2, half); base = [-(t0/2) .+ z0; (t0/2) .- reverse(z0)[2:end]]                          # across the edge from below: fine at both corners
     NI = 2nw + nf; X = zeros(NI + 1, rows + 1); Y = zeros(NI + 1, rows + 1); Xs = zeros(nw + 1, ns + 1); Ys = zeros(nw + 1, ns + 1)
     X[nw+1:nw+nf+1, :] = wall[:, :, 1]; Y[nw+1:nw+nf+1, :] = wall[:, :, 2]
@@ -359,10 +364,13 @@ function element_blocks(outlines::Vector{ElementOutline}; fine::Real=1, dn1::Rea
     end
     paths = Any[k < n ? path_along(outlines[k], polys[k+1], set[k].Lw) : nothing for k in 1:n]
     wakes = [k < n ? [[paths[k](s)[1] for s in range(0, set[k].Lw; length=400)]; [paths[k](set[k].Lw)[1] .+ j*0.001 .* paths[k](set[k].Lw)[2] for j in 1:150]] : NTuple{2,Float64}[] for k in 1:n]
-    map(1:n) do k                                               # clear of the other elements and of the strips of those before it
+    blocks = ElementBlock[]; ends = NTuple{3,Float64}[]
+    for k in 1:n                                                # clear of the other elements and of the strips of those before it
         others = [polys[j] for j in 1:n if j != k]; append!(others, wakes[j] for j in 1:k-1)
-        element_block(outlines[k], others; set[k]..., path=paths[k])
+        b = element_block(outlines[k], others; ends, set[k]..., path=paths[k]); push!(blocks, b)
+        for i in (1, size(b.X, 1)); push!(ends, (b.X[i, end], b.Y[i, end], hypot(b.X[i, end] - b.X[i, end-1], b.Y[i, end] - b.Y[i, end-1]))); end
     end
+    blocks
 end
 
 """

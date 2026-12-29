@@ -108,8 +108,8 @@ const M = P.build_faces(B)
     @test P.elements_mesh(two(20.0); fine=0.5, R=20.0).hashes == B.hashes
     # three elements
     b = P.elements_mesh(three(15.0); fine=0.5, R=20.0); m = P.build_faces(b); body = sum(c -> (f = c.NIW+1:c.NIW+c.NIF+1; -area(c.X[f, 1], c.Y[f, 1])), b.c); n = length(b.far)
-    @test length(b.c) == 3 && all(>(0), m.vol) && isapprox(sum(m.vol), n*400/2*sinpi(2/n) - body; rtol=1e-9) && maximum(m.theta) < 85 && count(>(70), m.theta) < 40
-    println("  three elements: ", m.nc, " cells, steepest face ", round(maximum(m.theta); digits=1), " deg, ", count(>(70), m.theta), " beyond 70")
+    @test length(b.c) == 3 && all(>(0), m.vol) && isapprox(sum(m.vol), n*400/2*sinpi(2/n) - body; rtol=1e-9) && maximum(m.theta) < 60      # 66 degrees before the strips ended in square cells
+    println("  three elements: ", m.nc, " cells, steepest face ", round(maximum(m.theta); digits=1), " deg")
     # the settings of one element can be changed
     q = E.element_blocks(two(20.0); fine=0.5, settings=[(;), (rows=20, ns=8)]); @test size(q[2].X, 2) == 21 && size(q[2].Xs, 2) == 9 && size(q[1].X, 2) == 25
 end
