@@ -71,7 +71,7 @@ function _inscribed_on_line(xu, yu, xl, yl, xh)
 end
 
 """
-    deflect_flap(af, xhinge, delta_deg; arc=:xfoil, yhinge=0.5, narc=12, merge=0.0, close=:legacy) -> Airfoil
+    deflect_flap(af, xhinge, delta_deg; arc=:xfoil, yhinge=0.5, narc=12, merge=0.0, close=:intersect) -> Airfoil
 
 The airfoil `af` with a plain flap deflected by `delta_deg` degrees (positive: trailing edge down) about a hinge on the line
 x = `xhinge`. `arc = :inscribed`: the hinge at the centre of the circle inscribed in the section on that line, the opening side
@@ -85,12 +85,12 @@ repanelled solution with respect to the nodes then grow by an order of magnitude
 usable value.
 
 `close` selects the cut on the side that closes (the lower surface for `delta_deg > 0`, the upper for `delta_deg < 0`):
-- `:legacy` (default, the construction of every earlier result): the surface ahead of the break point (`arc = :xfoil`: the surface
+- `:legacy` (the default until 29 Dec 2026, for repeating earlier results): the surface ahead of the break point (`arc = :xfoil`: the surface
   point on the hinge line; `:inscribed`: the tangent point) is cut with the rotated surface behind it, at a crossing searched near
   the break point; where there is none, the two parts are joined as they are. With `arc = :xfoil` the crossing usually lies aft of
   the hinge line, out of reach, so the outline keeps a notch and, at some deflections, folds back on itself (x reverses: defect D-1
   of 11 Dec 2026; hinge 0.75: XFOIL's 280-node NACA 0012 at +-9..+-11 deg, the NACA 65(2)-415 at -3..-24 deg).
-- `:intersect`: the whole surface (fixed) is cut with its rotated image (the flap) at their crossing nearest the hinge whose fixed
+- `:intersect` (default): the whole surface (fixed) is cut with its rotated image (the flap) at their crossing nearest the hinge whose fixed
   point lies ahead of the flap point along the surface, as XFOIL's GDES FLAP does (FLAP in xgdes.f; its SSS in xgeom.f: the two
   surface points equally far from the hinge that subtend the deflection). The outline keeps the fixed surface up to the crossing
   and the rotated surface from it, and the crossing is inserted, wherever it lies: aft of the hinge line (small and moderate
@@ -104,7 +104,7 @@ usable value.
   at larger merge). The search skips segment pairs by their distance from the hinge (about 0.02 s at 6000 nodes).
 """
 function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = :xfoil, yhinge::Real = 0.5, narc::Int = 12, merge::Real = 0.0,
-                      close::Symbol = :legacy)
+                      close::Symbol = :intersect)
     iszero(delta_deg) && return af
     arc in (:xfoil, :inscribed) || throw(ArgumentError("arc = :xfoil or :inscribed"))
     0 <= merge < 0.5 || throw(ArgumentError("merge between 0 and 0.5"))

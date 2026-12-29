@@ -53,10 +53,10 @@ _dpoly(af, px, py) = minimum(begin
 
 @testset "plain flap, closing side cut as XFOIL's FLAP (close = :intersect)" begin
     a12 = naca4_airfoil(12); a4412 = naca4_airfoil(4412); a65 = _af652415()
-    # the default construction folds on the 65(2)-415 at -5 deg (D-1): kept as it is, for the earlier results
-    @test !_x_monotone(deflect_flap(a65, 0.75, -5.0), 0.75)
-    @test _x_monotone(deflect_flap(a65, 0.75, -5.0; close = :intersect), 0.75)
-    @test deflect_flap(a65, 0.75, -5.0; close = :legacy).x == deflect_flap(a65, 0.75, -5.0).x
+    # the earlier construction folds on the 65(2)-415 at -5 deg (D-1): kept under its name, for the earlier results
+    @test !_x_monotone(deflect_flap(a65, 0.75, -5.0; close = :legacy), 0.75)
+    @test _x_monotone(deflect_flap(a65, 0.75, -5.0), 0.75)
+    @test deflect_flap(a65, 0.75, -5.0; close = :intersect).x == deflect_flap(a65, 0.75, -5.0).x
     @test_throws ArgumentError deflect_flap(a12, 0.75, 5.0; close = :other)
     # no fold: -30..30 deg, hinges 0.60..0.85, three sections, both arcs
     bad = String[]

@@ -373,25 +373,34 @@ Limits of the predicted transition:
   500,000 and one million it can take several times longer.
 
 **Largest lift.** The turbulence model lets the flow leave the wall too late, so near
-the stall the lift is too high: at the largest lift by 9 % on the NLF(1)-0416 (Re 4
-million, turbulent from the nose) and by 10 to 20 % on the NACA 4412, whose own
-measurements differ by a tenth. The request key `lowspeed_separation` =
-`corrected` (API only; `standard` is the default) switches on the change that
-Griffin et al. (2026, arXiv 2610.33268) make to the model. Largest lift, Standard
-mesh ("rough": turbulent from 1 % of the chord; "smooth": predicted transition):
+the stall the lift is too high: by 9 to 22 % at the largest lift of six sections
+measured in wind tunnels. The request key `lowspeed_separation` = `corrected` (API
+only; `standard` is the default) switches on the change that Griffin et al. (2026,
+arXiv 2610.33268) make to the model. Largest settled lift, smooth surface, predicted
+transition (NACA 0012: grit strips at 5 % of the chord), Standard mesh:
 
 | | Measured | `standard` | `corrected` |
 |---|---|---|---|
-| NLF(1)-0416, Re 4 million, rough (NASA TP-1861) | 1.77 at 14.3° | 1.93 at 16° | 1.60 at 13° |
-| NLF(1)-0416, Re 4 million, smooth (NASA TP-1861) | 1.77 at 14.2° | 1.92 at 16°, the last angle run | 1.68 at 13° |
-| NACA 4412, Re 3 million, smooth (NACA TR 824) | 1.52 at 13.1° | 1.83 at 16°, the last angle run | 1.53 at 14° |
-| NACA 4412, Re 1.52 million, rough, 13.87° (Coles and Wadcock 1979) | 1.67 | 1.65 | 1.37 |
+| NLF(1)-0416, Re 4 million (NASA TP-1861) | 1.77 at 14.2° | 1.92 at 16° (+9 %) | 1.68 at 13° (-5 %) |
+| NACA 4412, Re 3 million (NACA TR 824) | 1.52 at 13.1° | 1.85 at 17° (+21 %) | 1.51 at 14° (-1 %) |
+| NACA 0012, Re 6 million, grit (NASA TM 4074) | 1.62 at 17.1° | 1.81 at 20°, the last angle run (+12 %) | 1.70 at 18° (+5 %) |
+| S814, Re 1.5 million (NREL/SR-440-6919) | 1.32 at 10.8° | 1.61 at 15° (+22 %) | 1.29 at 11° (-3 %) |
+| S805, Re 1 million (NREL/SR-440-6917) | 1.19 at 14.2° | 1.36 at 13° (+14 %) | 1.17 at 14° (-2 %) |
+| NACA 63(3)-618, Re 1.5 million (Alber et al. 2022) | 1.42 at 10.5° | 1.60 at 15° (+12 %) | 1.32 at 12° (-7 %) |
 
-It is not the default because it corrects too much in three of these four cases
-(by 5 to 18 %), lowers the lift by 1 to 6 % at 4 and 8 degrees as well, and near
-the stall can settle on either of two answers up to 1 % apart, or not settle. Use
-the two settings as an upper and a lower estimate of the largest lift, not as a
-prediction of it.
+On average `corrected` is 3.7 % off and `standard` 15.1 %. It is still not the default:
+- At Coles and Wadcock's point (NACA 4412, Re 1.52 million, 13.87°, transition fixed
+  near the nose) the measured lift is 1.67; `corrected` gives 1.37, `standard` 1.65.
+  The tunnels differ by a tenth on this section. Against the higher value `corrected`
+  is about 10 % low on the Standard mesh and no better on the Fine one, where the
+  angle of its largest lift did not settle.
+- Beyond the largest lift neither setting follows the measured fall of the lift.
+- Near the stall the flow can settle on either of two answers about 1 % apart,
+  depending on the angle it was started from. Go up one degree at a time.
+
+So take the two settings as an upper and a lower estimate of the largest lift; the
+measured value of all six sections above lies between them or within 5 % of
+`corrected`.
 
 **Fine** on a sharp trailing edge has 127,232 cells (640 along the section, 142
 normal, first wall spacing 1e-6 c); on a blunt one it subdivides the Standard

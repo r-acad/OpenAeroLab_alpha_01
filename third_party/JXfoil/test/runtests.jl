@@ -132,9 +132,21 @@ include("flap_close.jl")              # the closing side cut as XFOIL's FLAP cut
     # a deflected flap (deflect_flap at 0.75 c, 10 deg; XFOIL on the same coordinates, FNEW 0.75 0, ALFA 2): the hinge of the flap
     @test all(isapprox.(flap_hinge(af, 0.75), (0.75, 0.0); atol = 1e-9))
     @test abs(flap_hinge(af, 0.75; arc = :inscribed)[2]) < 1e-6
-    hf = hinge_moment(solve_inviscid_case(deflect_flap(af, 0.75, 10.0), 2.0), 0.75; y = flap_hinge(af, 0.75)[2])
+    hf = hinge_moment(solve_inviscid_case(deflect_flap(af, 0.75, 10.0; close = :legacy), 2.0), 0.75; y = flap_hinge(af, 0.75)[2])
     @printf("flap 10 deg, inviscid 2 deg: moment %.6f (XFOIL 0.010997)  forces %.6f %.6f (-0.001188 0.146491)\n", hf.moment, hf.fx, hf.fy)
     @test near(hf, (0.010997, -0.001188, 0.146491))
+    # the outline written to a file, as XFOIL read it (29 Dec 2026): both cuts of the closing side to XFOIL's six printed decimals
+    mktempdir() do dir
+        for (close, ref) in ((:legacy, (0.010992, -0.001224, 0.146462)), (:intersect, (0.011013, -0.001441, 0.146069)))
+            f = deflect_flap(af, 0.75, 10.0; close = close); path = joinpath(dir, "flap.dat")
+            open(path, "w") do io
+                println(io, "flap"); foreach((x, y) -> @printf(io, "%.9f %.9f\n", x, y), f.x, f.y)
+            end
+            g = hinge_moment(solve_inviscid_case(load_airfoil(path), 2.0), 0.75; y = 0.0)
+            @printf("  the same from a file, close = %s: moment %.6f  forces %.6f %.6f (XFOIL %.6f %.6f %.6f)\n", close, g.moment, g.fx, g.fy, ref...)
+            @test all(abs.((g.moment, g.fx, g.fy) .- ref) .< 1.1e-6)
+        end
+    end
 end
 
 @testset "inviscid derivatives against central differences (verification precision)" begin
