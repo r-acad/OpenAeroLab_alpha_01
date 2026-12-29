@@ -53,6 +53,9 @@ Settings of the steady mode.
 * tr_every: with a predicted transition (PBConfig.sst_ncrit, transition.jl) the stations are read from the surface pressure (and the wall friction, sst_ncrit_friction) every so many accepted steps, at
   the start (unless the coarsened mesh handed them on), at the tolerances and at the end. A move empties the acceleration's window. Once the tolerances have
   been met only the readings there move the stations: the flow answers a move late, and a reading before that is not yet the station's own.
+* tr_hold: the march no longer gets on when its largest residual over its tolerance has not halved in so many steps since a station last moved. Of 406 stored runs with
+  a predicted transition 393 settled; 99 % of them never stood still for longer than 270 steps, those with 12 moves or more never for 200, and half of the 13 others for more than 640. Then
+  stations that have used up their moves far from their readings go on (go_on!; 0: never).
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
   forth for ever while the loads stand still. When the largest residual over its tolerance has not halved in so many accelerated steps and CL and CD have varied by less than
   SEP_HOLD_STILL over load_window steps, it is held in which cells the correction acts (separation_hold!; 0: never), until a transition station moves or the march goes back to its start. The result says
@@ -93,6 +96,7 @@ Base.@kwdef struct SteadyOptions
     turb_relax_low::Float64 = 0.5
     turb_stall::Int = 15
     tr_every::Int = 10
+    tr_hold::Int = 200
     sep_hold::Int = 100
     closing::Int = 2
     load_tol::Float64 = 0.0
@@ -309,6 +313,8 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; nvn = 0; nmix = 0; abest = Inf; astall = 0
     sep = sst && w.turb.a1 !== nothing && opt.sep_hold > 0; hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false; w.turb.cut = 1.0)
     release!() = (hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false); nothing)
+    togo(e, d, k, w) = max(e/steady_tol, d/vortex_tol, sst ? max(k, w)/turb_steady_tol : 0.0)        # how far from the stop: the largest ratio to its tolerance
+    sbest = Inf; still = 0                                                           # steps since it last halved (tr_hold)
     ncut = 0; lcut = 0; cmin = 1.0                                                   # steps with a cut k-omega step, the last of them, the smallest part taken
     function loads_still()                                                           # over the load window, whatever the residuals do (sep_hold)
         length(recs) - lcut >= opt.load_window || return false                       # with a cut k-omega step the loads stand still for another reason
@@ -391,14 +397,16 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
                     outcome = :NOT_REACHED; reason = :diverged; refusal = "freeair_steady!: the march diverged $(nback + 1) times, last at ec $ecn"; break
                 end
                 nback += 1; ecn = min(opt.ec0, opt.ec)/2^nback; fac = opt.ramp0; closing = false; accel = false; relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; abest = Inf; astall = 0; release!()
-                _anderson_clear!(AA); back!(start[1], start[2]); st.dt = opt.dt_continuity; restore_level!(st); starttr!(); steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
+                _anderson_clear!(AA); back!(start[1], start[2]); st.dt = opt.dt_continuity; restore_level!(st); starttr!(); sbest = Inf; still = 0; steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
                 @printf("PB STEADY GUARD: diverged at step %d (steady residual %.2e, limit %.2e); back to the start with Ec %.3g\n", r.step, r.steady, opt.blowup*sref, ecn)
                 continue
             end
             met = steady <= steady_tol && defect <= vortex_tol && (!sst || (sk <= turb_steady_tol && sw <= turb_steady_tol))
+            tr === nothing || (q = togo(steady, defect, sk, sw); q < 0.5*sbest ? (sbest = q; still = 0) : (still += 1))
             if tr !== nothing && !closing && ((ntr += 1) % opt.tr_every == 0 || met) && length(recs) < max_steps
-                readtr!(); alone = !tr.friction; way = follow_transition!(tr, met)
-                alone && tr.friction && @printf("PB TRANSITION: no rest with the surface pressure alone: from step %d on the wall friction is read as well (stations %.4f %.4f)\n", length(recs), transition_stations(tr)...)
+                readtr!(); alone = !tr.friction; way = follow_transition!(tr, met, opt.tr_hold > 0 && still >= opt.tr_hold)
+                (way > 0 || alone && tr.friction) && (sbest = Inf; still = 0)
+                alone && tr.friction && @printf("PB TRANSITION: no rest with the surface pressure alone: from step %d on this mesh of %d cells on the wall friction is read as well (stations %.4f %.4f)\n", length(recs), m.nc, transition_stations(tr)...)
                 if way > 0                                   # another problem from here: its residual, a new window
                     set_laminar!(w.turb, m, be); _anderson_clear!(AA); abest = Inf; astall = 0; met = false; release!(); steady = steady_residual(st, m, bc, w, cfg); restore_level!(st); trnew = true
                 end
@@ -420,7 +428,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             if !accel && opt.anderson > 0 && fac >= 1 && (!sst || max(sk, sw) <= opt.anderson_start)
                 accel = true
             elseif accel && !(met && closing) && !trnew
-                far = max(steady/steady_tol, defect/vortex_tol, sst ? max(sk, sw)/turb_steady_tol : 0.0)      # how far from the stop: the largest ratio to its tolerance
+                far = togo(steady, defect, sk, sw)
                 far < 0.5*abest ? (abest = far; astall = 0) : (astall += 1)
                 if sep && nheld == 0
                     far < 0.5*hbest ? (hbest = far; hstall = 0) : (hstall += 1)

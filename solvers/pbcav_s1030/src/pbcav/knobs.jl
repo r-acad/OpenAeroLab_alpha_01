@@ -255,7 +255,7 @@ const PB_KNOBS = [
     PBKnob("PB_SST_NCRIT", "0", _parse_float(0.0, 100.0; name="PB_SST_NCRIT"),
            "SST, steady mode: > 0 predicts those stations from the flow's own surface pressure while it marches (e^N method; 9: XFOIL's default, 5 to 6 match measured transition in wind tunnels)"),
     PBKnob("PB_SST_NCRIT_FRICTION", "auto", _parse_choice(("auto", "on", "off"); name="PB_SST_NCRIT_FRICTION"),
-           "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, once the stations find no rest without it; on, from the start; off, never"),
+           "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, once the march no longer gets on without it; on, from the start; off, never"),
     PBKnob("PB_SST_SEPARATION", "off", _parse_separation,
            "SST: a lower limiter constant where the pressure rises strongly, so that the flow separates earlier near the stall: griffin2026 (arXiv 2610.33268) or a1,G,width (turbulence.jl)"),
     PBKnob("PB_WALL_OMEGA", "v1", _parse_choice(("v1", "auto"); name="PB_WALL_OMEGA"),

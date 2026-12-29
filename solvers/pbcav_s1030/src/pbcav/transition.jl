@@ -12,8 +12,8 @@
 #     separation point. Predicting it here and not in a panel code makes it consistent with the flow it is used in and keeps Gurney flaps possible.
 #     The pressure alone does not show every separation: over a long bubble it is nearly constant, and a layer marched on it stays attached to the bubble's
 #     end; a station can then stand inside the bubble and the flow finds no rest. With sst_ncrit_friction the layer has also separated where the flow's own wall
-#     friction turns backwards ahead of the station: from the start (:on), or once the stations have used up their moves far from their readings and the flow has
-#     still not come to rest (:auto, the default; a run that settles on the pressure alone is the same to the last bit) (29 Dec 2026).
+#     friction turns backwards ahead of the station: from the start (:on), or once the stations have used up their moves far from their readings and the march no
+#     longer gets on (:auto, the default; a run with fewer moves, or one that gets on, is the same to the last bit) (29 Dec 2026).
 # sst_ncrit stands for the disturbances of the stream: 9 is XFOIL's default; measured transition of the NLF(1)-0416 (NASA TP-1861, Re 1e6 to 4e6) and of
 # the NACA 0012 (ARC R&M 3726) is matched to about 0.01 chord by 5 to 6.
 #
@@ -23,8 +23,7 @@
 const TRANSITION_XMAX = 0.9
 const TRANSITION_MOVES = 12        # most moves of the stations while the flow forms
 const TRANSITION_TRIES = 20        # and after converged readings
-const TRANSITION_WAIT = 5          # with the friction read: readings after which stations that have used up their moves far from them go on, half the way
-const TRANSITION_PATIENCE = 20     # sst_ncrit_friction = :auto: such readings after which the friction is read as well
+const TRANSITION_FIRST = 2e-2      # longest first move after the friction has been taken up, chords
 const TRANSITION_FAR = 1e-2        # farther than this from its reading a station is not settled, chords
 
 """
@@ -59,7 +58,6 @@ mutable struct Transition
     handed::Bool                     # the stations come from the coarsened mesh
     friction::Bool                   # a layer has also separated where the wall friction turns (sst_ncrit_friction)
     auto::Bool                       # that is taken up only when the stations find no rest without it
-    waits::Int                       # readings far from the stations while the moves are used up: since the last move, or (friction not read) in all
 end
 
 "Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
@@ -92,7 +90,7 @@ function transition_work(m::PBMesh, cfg, wdist)
     S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); ds = diff(S); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
     blk = _host(m.cblk); d = _host(wdist); lim = laminar_depth(cfg)*(hi - lo)
     cells = [c for c in 1:m.nc if blk[c] == 0x00 && d[c] < lim && haskey(at, Int(ci[c]))]
-    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false, cfg.sst_ncrit_friction === :on, cfg.sst_ncrit_friction === :auto, 0)
+    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false, cfg.sst_ncrit_friction === :on, cfg.sst_ncrit_friction === :auto)
     cfg.sst_ncrit == 0 ? (t.up = Station(station_of(t, xu, 1)); t.lo = Station(station_of(t, xl, -1))) : restart_transition!(t, S[n], S[n])
     t
 end
@@ -291,37 +289,32 @@ function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     way
 end
 """
-Stations that have used up their moves far from their readings, in a flow that is not at rest: a station left inside a bubble can be the reason (review of 29 Dec 2026).
-With the friction read as well they may go half the way after every TRANSITION_WAIT readings in a row, until the flow has met its tolerances once. Without it nothing moves
-them here. With sst_ncrit_friction = :auto the friction is read from the TRANSITION_PATIENCE-th such reading of the run on, and the stations begin anew from where they stand:
-the count goes on when the flow comes to rest and the converged reading sends a station away again, over and over.
+Stations that have used up their moves far from their readings, in a march that no longer gets on (`stuck`): a station left inside a bubble can be the reason (reviews of
+29 Dec 2026). With the friction read as well they go half the way to their readings. Without it nothing moves them; with sst_ncrit_friction = :auto it is read from here on,
+and the stations begin anew from where they stand, with short moves first, since the march is accelerated by now. While the march gets on, nothing happens here.
 """
-function go_on!(t::Transition)
-    far = [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR]; !isempty(far) && t.moves >= TRANSITION_MOVES || (t.friction && (t.waits = 0); return false)
-    if !t.friction
-        t.auto && (t.waits += 1) >= TRANSITION_PATIENCE && (restart_transition!(t, t.up.s, t.lo.s); t.friction = true)
-        return false
-    end
-    t.exact && (t.waits = 0; return false); (t.waits += 1) >= TRANSITION_WAIT || return false
-    t.waits = 0; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; end
-    true
+function go_on!(t::Transition, stuck::Bool)
+    far = [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR]; stuck && !isempty(far) && t.moves >= TRANSITION_MOVES || return false
+    if t.friction; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; end; return true; end
+    t.auto && (restart_transition!(t, t.up.s, t.lo.s); t.up.longest = t.lo.longest = TRANSITION_FIRST; t.friction = true)
+    false
 end
 """
-    follow_transition!(t, met) -> way
+    follow_transition!(t, met, stuck=false) -> way
 
-One reading's worth of moving; `met`: the flow is at its tolerances. The longer way of the two stations; 0: they stay.
+One reading's worth of moving; `met`: the flow is at its tolerances; `stuck`: the march no longer gets on (SteadyOptions.tr_hold). The longer way of the two stations; 0: they stay.
 """
-function follow_transition!(t::Transition, met::Bool)
+function follow_transition!(t::Transition, met::Bool, stuck::Bool=false)
     met && !t.exact && (t.exact = true; t.up.longest = t.lo.longest = Inf)
     su, sl = t.up.s, t.lo.s; su >= sl || (su = sl = 0.5*(su + sl))
     way = met ? max(settle_station!(t.up, sl, sl, station_of(t, TRANSITION_XMAX, 1)), settle_station!(t.lo, su, station_of(t, TRANSITION_XMAX, -1), su)) :
-        (!t.exact && t.moves < TRANSITION_MOVES) || go_on!(t) ? max(move_station!(t.up), move_station!(t.lo)) : 0.0
+        (!t.exact && t.moves < TRANSITION_MOVES) || go_on!(t, stuck) ? max(move_station!(t.up), move_station!(t.lo)) : 0.0
     way > 0 && (t.moves += 1)
     way
 end
 "The stations of a start, with nothing learnt from earlier readings; `handed`: they come from the coarsened mesh and are near the answer. What they are read from stays."
 function restart_transition!(t::Transition, su::Real, sl::Real; handed::Bool=t.handed)
-    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.waits = 0; t.exact = false; t.handed = handed
+    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.exact = false; t.handed = handed
     for q in (t.up, t.lo); q.rest = false; handed && (q.longest = 0.1); end
     t
 end
@@ -332,7 +325,7 @@ function hand_on!(t::Transition, from::Transition)
     xu, xl = transition_stations(from); restart_transition!(t, station_of(t, xu, 1), station_of(t, xl, -1); handed=true); t.friction = from.friction
     t
 end
-"The same as transition_line, for a result file."
+"The same as transition_line, for a result file. `moves`: since the friction was taken up, where it was."
 function transition_record(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
     Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b,
