@@ -259,7 +259,7 @@ function updateControlSetup(backends){
   const control=controlSettings(false),low=backends.includes("lowspeed");
   const refusal=control?controlRefusal({kind:el["source-kind"].value,control},{...(gurneyFlow(false)||{}),...streamlineFlow()},backends):
     `The hinge lies between ${controlRules.hinge.join(" and ")} chord and the angle within ±${controlRules.angle}°.`;
-  const steep=low&&control&&Math.abs(control.angle_deg)>controlRules.meshAngle?` The low-speed mesh takes controls up to about ${controlRules.meshAngle}°, less with a hinge near mid-chord.`:"";
+  const steep=low&&control&&Math.abs(control.angle_deg)>controlRules.meshAngle?` The low-speed mesh takes controls up to about ${controlRules.meshAngle}°.`:"";
   note.textContent=refusal||"Positive angles turn the trailing edge down; the gap is sealed. Angle of attack and forces stay referred to the chord of the section itself."+controlNoseText(control)+steep;
   note.classList.toggle("warning-text",Boolean(refusal||steep));
 }

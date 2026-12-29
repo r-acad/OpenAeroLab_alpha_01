@@ -212,7 +212,8 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','controlEnabled','controlSettings','withControl','controlRefusal','controlNoseText','updateControlSetup','restoreControlSurface','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const controlRules=')).replace('const ','var '),context,{filename:'app.js:controlRules'});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
 
@@ -353,6 +354,16 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   $('streamline-align').checked=false;
   $('rans-method').value='standard';vm.runInContext('updateSetup()',context);refresh();
   ok(!$('cfd-gpu').closest('label').classList.contains('hidden')&&!$('streamline-align').closest('label').hidden,'Another method shows the GPU switch and the alignment again');
+  // A section with a control: the form takes the section itself and the control beside it, and sends both back as they were.
+  context.savedControl={airfoil:{kind:'dat',id:'NACA 2412 control +20 deg at 0.7c.dat',coordinates:{x:[1,0,1],y:[0,0,0]},control:{hinge:.7,angle_deg:20,height:1},base:{kind:'naca4',id:'2412'}},backends:['jxfoil'],flow:{reynolds:3e6,mach:0,alpha_deg:2,ncrit:9}};
+  ok(vm.runInContext('applySavedRequestToForm(savedControl)',context),'A saved section with a control is applied to the form');
+  ok($('control-enabled').checked&&$('source-kind').value==='naca4'&&$('naca-code').value==='2412'&&$('control-hinge').value==='0.7'&&$('control-angle').value==='20'&&$('control-height').value==='1','The form shows the section itself and the control');
+  const turned=vm.runInContext('collectCase()',context).airfoil;
+  ok(turned.kind==='naca4'&&turned.id==='2412'&&turned.control.hinge===.7&&turned.control.angle_deg===20&&turned.control.height===1,'The request sends the section with its control');
+  $('control-angle').value='80';let refusedAngle='';try{vm.runInContext('collectCase()',context);}catch(error){refusedAngle=error.message;}
+  ok(/control angle between/.test(refusedAngle),'An angle beyond the limit is refused with its limits');
+  $('control-angle').value='20';$('control-enabled').checked=false;
+  ok(vm.runInContext('collectCase()',context).airfoil.control===undefined,'Without the tick no control is sent');
   // A saved Implicit Newton request restores its method and step limit; its cfd_gpu=false is not the user's switch.
   $('cfd-gpu').checked=true;$('cfd-steps').value='500000';
   context.savedNewton={airfoil:{kind:'naca4',id:'0012'},backends:['transonic'],flow:{mach:.5,reynolds:3e6,alpha_deg:2,rans_method:'newton',cfd_gpu:false,cfd_steps:300,cfd_time_mode:'steady',cfd_resolution:'standard',cfd_viscosity_model:'sutherland',cfd_freestream_temperature_k:288.15}};

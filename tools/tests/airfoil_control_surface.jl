@@ -35,7 +35,7 @@ end
         @test hypot(x[1]-x[end],y[1]-y[end])≈hypot(x0[1]-x0[end],y0[1]-y0[end]) atol=1e-12                               # its thickness is kept
         @test all(abs(height(x,y,at,up)-height(x0,y0,at,up))<1e-5 for at in (.02,.3,.6) for up in (true,false))           # and the section ahead of the hinge
         radius=[hypot(x[i]-hinge,y[i]-middle) for i in eachindex(x) if (y[i]>middle)==(angle>0)]
-        @test count(r->abs(r-q["radius_upper"])<1e-9,radius)==C.ARC+1                                                       # the side that opens follows the control's nose
+        @test count(r->abs(r-q["radius_upper"])<1e-6,radius)==C.ARC+1                                                       # the side that opens follows the control's nose
         bend=[atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])) for i in 2:length(x)-1]
         near=[bend[i-1] for i in 2:length(x)-1 if abs(x[i]-hinge)<.12]
         @test maximum(near)<abs(angle)/C.ARC+.3 && count(<(-1.5),near)==1 && abs(minimum(near)+abs(angle))<1.5                # without a corner; the one corner is where the control enters the fixed part
@@ -53,10 +53,20 @@ end
         for (side,r) in (("nose_upper",q["radius_upper"]),("nose_lower",q["radius_lower"]))
             p=q[side];r<1e-6 && (@test isempty(p["x"]);continue)
             @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
-            @test minimum(hypot(p["x"][1]-u,p["y"][1]-v) for (u,v) in zip(x,y))<1e-9 || (angle>0)==(side=="nose_lower")      # and ends on the control's surface, where that is in view
+            @test minimum(hypot(p["x"][1]-u,p["y"][1]-v) for (u,v) in zip(x,y))<1e-6 || (angle>0)==(side=="nose_lower")      # and ends on the control's surface, where that is in view
         end
     end
     @test C.nose(NACA)===nothing
+end
+
+@testset "The curve through the outline" begin                                                                              # the meshes and the panel codes draw a smooth curve through its nodes
+    JX=C.JX;away(E,p)=minimum(((a,b)=(E[k],E[k+1]);u=(b[1]-a[1],b[2]-a[2]);t=clamp(((p[1]-a[1])*u[1]+(p[2]-a[2])*u[2])/max(u[1]^2+u[2]^2,1e-30),0,1);hypot(a[1]+t*u[1]-p[1],a[2]+t*u[2]-p[2])) for k in 1:length(E)-1)
+    for (id,h,angle,height) in ((2412,.75,20.,.5),(12,.75,-30.,.5),(4415,.9,40.,.5),(2412,.75,-20.,0.),(9,.4,-40.,1.),(2412,.75,1.5,.5))
+        foil=JX.naca4_airfoil(id;n=C.NODES);x,y=C.outline(foil,Dict("hinge"=>h,"angle_deg"=>angle,"height"=>height));xh=minimum(foil.x)+h*(maximum(foil.x)-minimum(foil.x))
+        e=JX.deflect_flap(JX.naca4_airfoil(id;n=16001),xh,angle;arc=:tangent,yhinge=height,narc=400,merge=.1);E=collect(zip(e.x,e.y));s,xs,ys=JX._geom_spline(x,y)
+        off=[away(E,(JX._seval(t,x,xs,s),JX._seval(t,y,ys,s))) for i in 1:length(x)-1 if abs(x[i]-xh)<.1 for t in s[i].+(.25,.5,.75).*(s[i+1]-s[i])]
+        @test maximum(off)<1e-5                                                                                             # rounded by less than a thousandth of a percent of the chord, corners included
+    end
 end
 
 @testset "The request" begin
@@ -84,7 +94,7 @@ end
     for (resolution,ds,level) in (("standard",1e-3,1),("fine",5e-4,2))
         ls,kn=knobs(turned(NACA,20.0),Dict("lowspeed_resolution"=>resolution));plain,_=knobs(NACA,Dict("lowspeed_resolution"=>resolution))
         @test ls["hinge"]==.75 && split(ls["mesh"],',')[5]=="640" && split(plain["mesh"],',')[5]=="80" && !haskey(plain,"hinge")
-        h=parse.(Float64,split(kn["PB_MESH_HINGE"],','));@test h[1]==.75 && h[2]==h[3]==ds*2^level && h[4]==.1              # the interval holds on the finished mesh
+        h=parse.(Float64,split(kn["PB_MESH_HINGE"],','));@test h[1]==.75 && h[2]==h[3]==ds*2^level && h[4]==.08              # the interval holds on the finished mesh
         @test kn["PB_MESH_LEVEL"]==string(level)
     end
 end

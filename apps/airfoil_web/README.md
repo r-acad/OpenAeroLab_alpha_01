@@ -221,15 +221,16 @@ curvature on a side is the hinge's distance from that surface: 3.14 % of the cho
 both sides of a NACA 2412 with the hinge at 0.75 and midway. Turning carries the nose
 along itself. The part that comes into view closes the opening side without a corner;
 on the other side the control moves into the fixed part and the outline has one corner,
-of the angle turned. The plot shows the hinge and the nose inside the section, the note
+of the angle turned. Close points on both sides of it keep that corner within 0.001 % of
+the chord in every solver. The plot shows the hinge and the nose inside the section, the note
 under the settings gives the radius, and the run's log records both. A hinge on a
 surface (`height` 0 or 1) gives a nose that starts at a point on that side.
 
 The low-speed mesh is finer at the hinge, and on the nose where its radius asks for it
-(20 cells per radian). Its lines leave the turned control and its wake at right angles. Standard
-meshes of six sections with the hinge between 0.6 and 0.9 pass every mesh check up to 30
-degrees either way, and at 40 degrees with one exception (RAE 2822, hinge at 0.9).
-Larger angles usually fail a check, and the run is then refused.
+(20 cells per radian). Its lines leave the turned control and its wake at right angles.
+Standard meshes of six sections with the hinge at 0.4 to 0.95 pass every mesh check at 20,
+30 and 40 degrees either way. Larger angles usually fail a check, and the run is then
+refused.
 
 Chord, incidence and moment reference stay those of the section itself. Beyond about 15
 degrees the flow often leaves the control; on two sections tested in wind tunnels the

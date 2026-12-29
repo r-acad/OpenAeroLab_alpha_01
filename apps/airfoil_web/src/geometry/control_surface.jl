@@ -59,14 +59,53 @@ function nose(foil, control)
         "radius_upper"=>q.upper_radius, "radius_lower"=>q.lower_radius, "nose_upper"=>line(q.upper_radius, q.upper_foot, pi), "nose_lower"=>line(q.lower_radius, q.lower_foot, -pi))
 end
 
+"The arc length on a section's spline at the point nearest to `p`."
+function station(x, y, s, xs, ys, p)
+    off(t) = hypot(JX._seval(t, x, xs, s) - p[1], JX._seval(t, y, ys, s) - p[2])
+    k = argmin(hypot.(x .- p[1], y .- p[2])); a, b = s[max(k - 1, 1)], s[min(k + 1, length(s))]
+    for _ in 1:80; c, d = a + (b - a)/3, b - (b - a)/3; off(c) < off(d) ? (b = d) : (a = c); end
+    (a + b)/2
+end
+
+"The distances, in chords, of the nodes on each side of a corner: a curve drawn through the outline then rounds it by no more than the first of them."
+const CORNER = (2e-5, 6e-5, 1.8e-4, 5.4e-4, 1.6e-3)
+"The section with nodes on its own spline on both sides of the points `at`; nodes that would lie almost on one of them give way."
+function graded(x, y, at)
+    s, xs, ys = JX._geom_spline(x, y); t = Float64[]
+    for p in at
+        c = station(x, y, s, xs, ys, p); k = clamp(searchsortedlast(s, c), 1, length(s) - 1); room = 0.7*(s[k+1] - s[k])
+        for d in CORNER, sign in (-1, 1); d < room && s[1] < c + sign*d < s[end] && push!(t, c + sign*d); end
+    end
+    sort!(t); t = [v for (i, v) in enumerate(t) if i == 1 || v - t[i-1] > 5e-6]
+    own = [i for i in eachindex(s) if i in (1, length(s)) || all(v -> abs(v - s[i]) > 1e-5, t)]
+    u = vcat([(s[i], x[i], y[i]) for i in own], [(v, JX._seval(v, x, xs, s), JX._seval(v, y, ys, s)) for v in t]); sort!(u; by=first)
+    [q[2] for q in u], [q[3] for q in u]
+end
+
+"The corner of the turned outline on the side that closes, and the same point on the control's own surface before it is turned."
+function corner(X, Y, hinge, angle)
+    turn(k) = (a = (X[k] - X[k-1], Y[k] - Y[k-1]); b = (X[k+1] - X[k], Y[k+1] - Y[k]); atan(a[1]*b[2] - a[2]*b[1], a[1]*b[1] + a[2]*b[2]))
+    near = [k for k in 2:length(X)-1 if abs(X[k] - hinge[1]) < 0.15]; k = near[argmin(turn.(near))]
+    u, v = X[k] - hinge[1], Y[k] - hinge[2]; s, c = sincosd(angle)
+    (X[k], Y[k]), (hinge[1] + u*c - v*s, hinge[2] + u*s + v*c)
+end
+
 "The section with the control turned: an outline in the same axes, chord and incidence still those of the section itself."
 function outline(foil, control)
     x, y = JX._ensure_counterclockwise(Float64.(foil.x), Float64.(foil.y)); x, y = refined(x, y)
     abs(maximum(x) - minimum(x) - 1) <= 0.02 || throw(ArgumentError("A control needs a section of unit chord"))
+    angle = control["angle_deg"]; xh = minimum(x) + control["hinge"]*(maximum(x) - minimum(x))
+    turn(a, b) = JX.deflect_flap(JX.Airfoil(foil.name, a, b), xh, angle; arc=:tangent, yhinge=control["height"], narc=ARC, merge=0.1)
     turned = try
-        JX.deflect_flap(JX.Airfoil(foil.name, x, y), minimum(x) + control["hinge"]*(maximum(x) - minimum(x)), control["angle_deg"]; arc=:tangent, yhinge=control["height"], narc=ARC, merge=0.1)
+        f = turn(x, y)
+        if abs(angle) >= 1                                        # the corners get close nodes on both sides, twice: the first finds where they are
+            q = JX.flap_nose(JX.Airfoil(foil.name, x, y), xh; yhinge=control["height"])
+            open = angle > 0 ? (q.upper_radius, q.upper_foot) : (q.lower_radius, q.lower_foot)
+            for _ in 1:2; f = turn(graded(x, y, [corner(f.x, f.y, q.hinge, angle)...; open[1] < 1e-6 ? [open[2]] : []])...); end
+        end
+        f
     catch err
-        err isa ArgumentError || rethrow(); throw(ArgumentError("The control cannot be turned by $(control["angle_deg"]) degrees on this section: " * err.msg))
+        err isa ArgumentError || rethrow(); throw(ArgumentError("The control cannot be turned by $angle degrees on this section: " * err.msg))
     end
     X, Y = distinct(Float64.(turned.x), Float64.(turned.y))
     try; AirfoilJXBackend._validate_dat_contour(X, Y)
