@@ -307,7 +307,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         nothing
     end
     relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; nvn = 0; nmix = 0; abest = Inf; astall = 0
-    sep = sst && w.turb.a1 !== nothing && opt.sep_hold > 0; hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false)
+    sep = sst && w.turb.a1 !== nothing && opt.sep_hold > 0; hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false; w.turb.cut = 1.0)
     release!() = (hbest = Inf; hstall = 0; nheld = 0; sst && (w.turb.hold = false); nothing)
     function loads_still()                                                           # over the load window, whatever the residuals do (sep_hold)
         length(recs) >= opt.load_window || return false

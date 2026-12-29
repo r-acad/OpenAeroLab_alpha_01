@@ -62,6 +62,18 @@ end
     @test P._anderson_coefficients(zeros(3, 3)) == [0.0, 0.0, 1.0]        # nothing moves: the last state is kept
 end
 
+@testset "a k-omega solve that misses its goal: a shorter step for this update only" begin
+    upd!(c, cfg, f!) = (P.restore_level!(c.st); P.turb_update!(c.w, c.m, c.st, c.bc, cfg); f!(c.w, c.m, c.st, c.bc, cfg, Ref(0), Ref(0.0)))
+    kw(c) = (Array(P.lev(c.st.rk, 1)), Array(P.lev(c.st.rw, 1))); hard = (dt_turb=250.0, turb_sweeps_max=1, turb_lin_rtol=1e-5, turb_step_relax=1.0)
+    a = case(); cfg = P.with_config(a.cfg; hard...); dt = a.st.dt; @test upd!(a, cfg, P._komega_cut_update!) === :accepted && a.st.dt == dt
+    cut = a.w.turb.cut; @test cut < 1 && log(4, 1/cut) ≈ round(log(4, 1/cut))
+    b = case(); b.st.dt = cut*250.0; @test upd!(b, cfg, P._komega_step_update!) === :accepted && kw(a) == kw(b)         # the same bits as with this step from the start
+    b.st.dt = 4cut*250.0; @test upd!(b, cfg, P._komega_step_update!) === :turb_linear_failed                          # and no longer one would do
+    @test upd!(a, P.with_config(cfg; turb_lin_rtol=1e-2), P._komega_cut_update!) === :accepted && a.w.turb.cut == 2cut          # it doubles back
+    c = case(); @test upd!(c, P.with_config(cfg; dt_turb=2.5e6), P._komega_cut_update!) === :turb_linear_failed && c.w.turb.cut ≈ 4.0^-P.KW_MAX_CUTS && c.st.dt == dt
+    d = case(); e = case(); easy = P.with_config(d.cfg; dt_turb=2.5); upd!(d, easy, P._komega_cut_update!); e.st.dt = 2.5; upd!(e, easy, P._komega_step_update!); @test d.w.turb.cut == 1.0 && kw(d) == kw(e)
+end
+
 @testset "the same steady state as the time march" begin
     a = case(); b = case()
     ra = P.freeair_run!(a.st, a.m, a.bc, a.cfg, a.fs; wall_cap=300.0, vortex=a.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=a.w)

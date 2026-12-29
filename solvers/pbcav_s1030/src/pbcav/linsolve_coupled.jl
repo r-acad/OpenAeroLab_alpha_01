@@ -959,9 +959,7 @@ function coupled_outer!(st::PBState, m::PBMesh, bc, w, cfg, t_new::Real, theta0:
                 # turb_mut = :frozen (W6): the SST terms re-formed at the accepted iterate first, so the k-omega update is
                 # :iterate's (its production from the accepted strain), whatever mu_t the step's solves held
                 cfg.turb_mut === :frozen && (turb_update!(w, m, st, bc, cfg) || return reject(:nonfinite))
-                dtf = st.dt; isnan(cfg.dt_turb) || (st.dt = cfg.dt_turb)      # the steady mode's own k-omega step
-                why = _komega_step_update!(w, m, st, bc, cfg, titer, tres)
-                st.dt = dtf
+                why = isnan(cfg.dt_turb) ? _komega_step_update!(w, m, st, bc, cfg, titer, tres) : _komega_cut_update!(w, m, st, bc, cfg, titer, tres)
                 why === :accepted || return reject(why)
             end
             return (true, :accepted, merge((outer=nsolve, R=Rhist, fcg=kits, theta=theta, mom=resmom, mom_pre=resmom, linres=lres, Rm=Rm, Rt=Rt, linf=linf, lin0=lin0), tinfo()))
@@ -1024,6 +1022,30 @@ function _komega_step_update!(w, m::PBMesh, st::PBState, bc, cfg, iters::Ref{Int
         res[] <= cfg.turb_step_tol && return :accepted
         iters[] >= cfg.turb_step_maxit && return :turb_not_converged
     end
+end
+
+"The most quarters that one k-omega update's step is cut into (_komega_cut_update!): 4^-6 of cfg.dt_turb."
+const KW_MAX_CUTS = 6
+"""
+    _komega_cut_update!(w, mesh, st, bc, cfg, iters, res) -> Symbol
+
+The steady mode's k-omega update, with its own step cfg.dt_turb. Where the flow crosses a wide field of cells without lines (between several
+elements), the sweeps carry a value from cell to cell only, and with a long step a line solve can miss its goal whatever the flow's step is. Then
+only this update is made again, from the committed k and omega with a quarter of its step, at most KW_MAX_CUTS times; the flow's iterate stays.
+`w.turb.cut`, the part of cfg.dt_turb taken, is kept for the next step and doubles with each update that needs no cut. An update that never
+misses its goal takes cfg.dt_turb, and the steady state does not depend on the step.
+"""
+function _komega_cut_update!(w, m::PBMesh, st::PBState, bc, cfg, iters::Ref{Int}, res::Ref{Float64})
+    T = w.turb; dtf = st.dt; why = :turb_linear_failed; T.cut = min(1.0, 2T.cut)
+    for n in 0:KW_MAX_CUTS
+        if n > 0
+            T.cut /= 4; copyto!(lev(st.rk, 1), lev(st.rk, 2)); copyto!(lev(st.rw, 1), lev(st.rw, 2)); st.dt = dtf
+            turb_update!(w, m, st, bc, cfg) || return :nonfinite
+        end
+        st.dt = T.cut*cfg.dt_turb; why = _komega_step_update!(w, m, st, bc, cfg, iters, res); st.dt = dtf
+        why === :turb_linear_failed || break
+    end
+    why
 end
 
 "`:outer`'s per-step k-omega acceptance tolerance: PBConfig.turb_outer_tol, or turb_tol when it is 0 (the default; W6)."

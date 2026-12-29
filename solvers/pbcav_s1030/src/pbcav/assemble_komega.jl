@@ -122,6 +122,7 @@ mutable struct TurbWork{V,FS,LF}
     a1::Any                   # the limiter's constant per cell with the separation correction (sst_separation); nothing without it
     wnx::Any; wny::Any        # with it, the direction away from the nearest wall point
     hold::Bool                # a1 stays as it is (separation_hold in steady_march.jl)
+    cut::Float64              # the steady mode's: the part of cfg.dt_turb that the last k-omega update took (_komega_cut_update!)
 end
 "The SST limiter's constant of cell c."
 @inline _a1(::Nothing, c) = SST_A1
@@ -192,7 +193,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc), sep ? fill!(z(nc), SST_A1) : nothing, wnx, wny, false)
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc), sep ? fill!(z(nc), SST_A1) : nothing, wnx, wny, false, 1.0)
 end
 
 """
