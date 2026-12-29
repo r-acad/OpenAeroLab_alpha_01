@@ -1,5 +1,5 @@
 using Test, Printf
-# The transition that the low-speed solver predicts from its own surface pressure (transition.jl; PB_SST_NCRIT). CPU, about two minutes with 8 threads.
+# The transition that the low-speed solver predicts from its own surface pressure (transition.jl; PB_SST_NCRIT). CPU, about five minutes with 3 threads.
 #   julia --startup-file=no --threads=8 --project=solvers/pbcav_s1030/src/pbcav tools/tests/pbcav_transition.jl
 const SOLVER = get(ENV, "SOLVER", normpath(joinpath(@__DIR__, "..", "..", "solvers", "pbcav_s1030")))
 include(joinpath(SOLVER, "src", "pbcav", "PBCav.jl"))
@@ -100,9 +100,13 @@ end
     how = [u < 0.002 ? u/0.002 : 1.002 - u for u in s]
     @test P.laminar_end(s, flat, re, 9.0, Inf) === full && P.laminar_end(s, how, re, 9.0, 0.3) === P.laminar_end(s, how, re, 9.0) && P.laminar_end(s, flat, 1e7, 9.0, 0.9)[2] === :amplification
     @test P.laminar_end(s, flat, re, 9.0, 1e-4) === full && P.laminar_end(s, zero(s), re, 9.0, 0.5)[2] === :limit
+    # so close behind the nose that no wave can grow on what has left the wall: the attached layer's own end, which comes first, not the last station
+    thin = P._laminar_march(vcat(s[s .< 0.0013], 0.0013), vcat(how[s .< 0.0013], 0.65), 2e5, 9.0, 1.0, true); own = P.laminar_end(s, how, 2e5, 9.0); println("left the wall at 0.0013: ", thin[1], ", the attached layer's end ", own[1])
+    @test thin[1] > own[1] + 0.1 && P.laminar_end(s, how, 2e5, 9.0, 0.0013) === own
     # where the friction turns: the zero between two places; a single backward place, the front of the stagnation point and what lies behind the station do not count
     g = collect(0.0:0.1:2.0); f = 1.05 .- g; T = P.friction_turns
     @test T(g, f, 3.0) ≈ 1.05 && T(g, f, 1.0) == Inf && T(g, f, 1.15) ≈ 1.05 && T(g, abs.(f), 3.0) == Inf && T(g, -abs.(f), 3.0) == Inf
+    b = copy(f); b[5:6] .= -0.1; @test T(g, b, 3.0) ≈ 1.05; b[5:7] .= -0.1; @test 0.3 < T(g, b, 3.0) < 0.4
     b = copy(f); b[4] = -1; @test T(g, b, 3.0) ≈ 1.05; b[1:3] .= -1; b[4] = 0.75; @test T(g, b, 3.0) ≈ 1.05; b[5:7] .= -0.1; @test 0.3 < T(g, b, 3.0) < 0.4
 end
 
@@ -119,10 +123,32 @@ end
     sm = 0.5 .* (t.S[1:end-1] .+ t.S[2:end]); up = sm .> t.S[argmin(t.x)]; xm = 0.5 .* (t.x[1:end-1] .+ t.x[2:end]); on = xm .> 0.1
     @test all(>(0.9), cf[up .& on]) && all(<(-0.9), cf[.!up .& on .& .!(0.39 .< xm .< 0.71)]) && all(>(0.9), cf[.!up .& (0.41 .< xm .< 0.69)]) && count(.!up .& (0.41 .< xm .< 0.69)) >= 3
     cp = [x < 0.02 ? 1 - x/0.02 : 0.0 for x in xm]; cp[argmax(cp)] = 1.0
-    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false)
+    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false, true, 0)
     P.read_transition!(q, cp, 1e6); a = P.transition_reading(q); P.read_transition!(q, cp, 1e6, cf); b = P.transition_reading(q); println("a made bubble from 0.4: the reading goes from ", a, " to ", b)
     @test a[1] == b[1] && a[2] > 0.8 && 0.38 < b[2] < 0.55 && q.lo.how === :separation
     q.lo.s = P.station_of(t, 0.35, -1); P.read_transition!(q, cp, 1e6, cf); @test P.transition_reading(q) == a
+    # the same bubble on the upper side is seen from the upper side's station, and from that alone
+    top = [m.byf[b] > 0 && 0.4 < m.bxf[b] < 0.7 for b in w]; cg = P.wall_friction(t, [(k ? -1.0 : 1.0)*m.bSmag[b] for (b, k) in zip(w, top)], zero(fx))
+    for (u, l, seen) in ((0.8, 0.3, true), (0.3, 0.8, false)); q.up.s = P.station_of(t, u, 1); q.lo.s = P.station_of(t, l, -1); P.read_transition!(q, cp, 1e6, cg); d = P.transition_reading(q); @test d[2] == a[2] && (seen ? 0.38 < d[1] < 0.55 : d[1] == a[1]); end
+    # a force of one size along the wall on every face has the friction 1 everywhere: both components, each face in its place
+    fx = zeros(length(w)); fy = zero(fx); for (k, b) in enumerate(t.at); fx[b] = t.tx[k]*(t.S[k+1] - t.S[k]); fy[b] = t.ty[k]*(t.S[k+1] - t.S[k]); end
+    @test all(isapprox.(P.wall_friction(t, fx, fy), 1.0; atol=1e-12)) && maximum(abs, P.wall_friction(t, fx, zero(fy)) .- 1) > 0.5 && !all(isapprox.(t.tx, 1.0; atol=1e-3))
+    # on a mesh that lists its wall faces in another order, or runs round the section the other way, every face keeps its own friction
+    n = length(w); mix = sortperm(mod.(37 .* (1:n), 101)); wd = P._host(c.w.turb.wdist); fx = [(k ? -1.0 : 1.0)*m.bSmag[b]*(1 + m.bxf[b]) for (b, k) in zip(w, back)]; cf = P.wall_friction(t, fx, zero(fx)); @test !issorted(mix)
+    for (turn, o) in ((1, mix), (-1, 1:n), (-1, mix)); m2 = P.PBMesh((k === :foil ? m.foil[o] : k === :yn ? turn .* m.yn : getfield(m, k) for k in fieldnames(P.PBMesh))...); t2 = P.transition_work(m2, c.cfg, wd)
+        @test w[o][t2.at] == t2.faces && P.wall_friction(t2, fx[o], zero(fx)) ≈ (turn > 0 ? cf : -reverse(cf)); end
+end
+
+@testset "stations left far from their readings" begin
+    c = case(; kw=Dict("PB_SST_NCRIT" => "9")); t = c.w.turb.tr; at(x) = P.station_of(t, x, -1); @test !t.friction && t.waits == 0
+    # a bubble's far end holds the station: no move is left, the flow does not come to rest, the reading asks for 0.55
+    function stuck!(on); t.friction = on; t.waits = 0; t.exact = false; t.moves = P.TRANSITION_MOVES; t.up = P.Station(P.station_of(t, 0.06, 1)); t.lo = P.Station(at(0.742)); t.lo.r = at(0.55); t.lo.rest = true; t; end
+    stuck!(false); @test all(P.follow_transition!(t, false) == 0 for _ in 1:50) && t.lo.s == at(0.742) && !P.settled(t) && endswith(P.transition_line(t), " settled=no")
+    stuck!(true); w = [P.follow_transition!(t, false) for _ in 1:P.TRANSITION_WAIT]; @test all(==(0), w[1:end-1]) && isapprox(w[end], abs(at(0.742) - at(0.55))/2; rtol=1e-9) && t.moves == P.TRANSITION_MOVES + 1 && t.up.s == t.up.r
+    for _ in 1:60; P.follow_transition!(t, false); end; @test P.settled(t) && t.waits == 0 && (n = t.moves; all(P.follow_transition!(t, false) == 0 for _ in 1:50) && t.moves == n)      # near its reading it stays
+    @test occursin("separation=friction", P.transition_line(t)) && !occursin("settled", P.transition_line(t)) && P.transition_record(t)["settled"] && P.transition_record(t)["separation"] == "pressure and friction"
+    stuck!(true); t.waits = 3; P.restart_transition!(t, t.up.s, t.lo.s); @test t.waits == 0 == t.moves
+    stuck!(true); t.exact = true; @test all(P.follow_transition!(t, false) == 0 for _ in 1:50)                                                        # after a converged flow only converged readings count
 end
 
 @testset "moving the stations" begin
@@ -214,6 +240,18 @@ end
     n = P.free_floor_cells!(c0.st, c0.m, c0.bc, c0.w, c0.cfg); q = findall(P.lev(c0.st.rk, 2) .!= k0); println("k raised in ", n, " cells"); @test n == length(q) >= 1 && all(<(1e-9*c0.w.turb.kin), k0[q])
     for L in 1:P.NTIME; copyto!(P.lev(c0.st.rk, L), k0); end
     e = go(0.2, c0; n=120); @test e.outcome === :STEADY && isapprox(e.loads.CD, a.loads.CD; rtol=1e-6)
+end
+
+@testset "a run that reads the friction" begin
+    # a long laminar bubble, its station given behind it: what the march reads there with the option is the reading of the solver's own friction, not that of the pressure alone
+    kw = Dict("PB_RE" => "2e5", "PB_SST_LAMINAR" => "0.8,0.8"); a = case(; alpha=0.0, kw); @test steady(a).outcome === :STEADY; x = P._steady_snapshot(a.st, 0.0)[1]
+    function read(on); d = case(; alpha=0.0, kw=Dict("PB_RE" => "2e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => on)); P._steady_restore!(d.st, x); t = d.w.turb.tr
+        P.restart_transition!(t, P.station_of(t, 0.8, 1), P.station_of(t, 0.8, -1); handed=true); r = steady(d; max_steps=1); (; t, r, m=d.m, fs=d.fs, now=P.transition_reading(t)); end
+    off = read("off"); on = read("on"); t = on.t; w = P.surface_distribution(on.r.lw, on.m, on.fs); q = P.qinf(on.fs)
+    cf = P.wall_friction(t, Array(on.r.lw.fvx), Array(on.r.lw.fvy)) ./ q; way = sign(sum(t.tx .* (t.x[2:end] .> 0.5) .* cf)); own = w.Cf[t.at]
+    @test t.friction && !off.t.friction && w.face[t.at] == t.faces && all(isapprox.(abs.(cf), abs.(own); atol=1e-12)) && (all(isapprox.(cf, own; atol=1e-12)) || all(isapprox.(cf, -own; atol=1e-12)))
+    z = deepcopy(t); P.read_transition!(z, w.Cp[t.at], 2e5); plain = P.transition_reading(z); P.read_transition!(z, w.Cp[t.at], 2e5, cf); println("station 0.8: the pressure reads ", plain, ", with the friction ", P.transition_reading(z), ", the march ", on.now, " (option off ", off.now, ")")
+    @test all(isapprox.(P.transition_reading(z), on.now; atol=1e-9)) && all(isapprox.(plain, off.now; atol=2e-3)) && all(on.now .< off.now .- 0.02)
 end
 
 @testset "a run" begin

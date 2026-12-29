@@ -21,6 +21,8 @@
 const TRANSITION_XMAX = 0.9
 const TRANSITION_MOVES = 12        # most moves of the stations while the flow forms
 const TRANSITION_TRIES = 20        # and after converged readings
+const TRANSITION_WAIT = 5          # with sst_ncrit_friction: readings after which stations that have used up their moves far from them go on, half the way
+const TRANSITION_FAR = 1e-2        # farther than this from its reading a station is not settled, chords
 
 """
 One side's station: where its laminar layer ends, as an arc length. `s` in use, `r` the last reading and `how` it ended the layer (:amplification, :separation,
@@ -52,6 +54,8 @@ mutable struct Transition
     moves::Int
     exact::Bool                      # the flow has met its tolerances once: from there on only converged readings count
     handed::Bool                     # the stations come from the coarsened mesh
+    friction::Bool                   # a layer has also separated where the wall friction turns (sst_ncrit_friction)
+    waits::Int                       # readings since the last move while the moves are used up
 end
 
 "Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
@@ -84,7 +88,7 @@ function transition_work(m::PBMesh, cfg, wdist)
     S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); ds = diff(S); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
     blk = _host(m.cblk); d = _host(wdist); lim = laminar_depth(cfg)*(hi - lo)
     cells = [c for c in 1:m.nc if blk[c] == 0x00 && d[c] < lim && haskey(at, Int(ci[c]))]
-    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false)
+    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false, cfg.sst_ncrit_friction, 0)
     cfg.sst_ncrit == 0 ? (t.up = Station(station_of(t, xu, 1)); t.lo = Station(station_of(t, xl, -1))) : restart_transition!(t, S[n], S[n])
     t
 end
@@ -145,10 +149,13 @@ grow on until N = ncrit (behind_separation). Without that way the point would ju
 measured one. Stagnation flow (theta^2 = 0.075 nu/(due/ds), H = 2.216) up to ue = 0.03.
 """
 laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real) = _laminar_march(s, ue, re, ncrit, s[end], false)
-"The same for a layer that is known to separate at `sep`, if these equations keep it attached that far (sep = Inf: nothing is known)."
+"""
+The same for a layer that is known to separate at `sep`, if these equations keep it attached that far (sep = Inf: nothing is known); the earlier end of the two. Close behind
+the nose the layer that has left the wall can be too thin for any wave to grow, and would reach the last station where the attached one turns turbulent early.
+"""
 function laminar_end(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real, sep::Real)
-    i = findfirst(>=(sep), s); k = findfirst(>=(0.03), ue); (i === nothing || k === nothing || i <= k + 1) && return laminar_end(s, ue, re, ncrit)
-    _laminar_march(vcat(s[1:i-1], sep), vcat(ue[1:i-1], ue[i-1] + (ue[i] - ue[i-1])*(sep - s[i-1])/(s[i] - s[i-1])), re, ncrit, s[end], true)
+    p = laminar_end(s, ue, re, ncrit); i = findfirst(>=(sep), s); k = findfirst(>=(0.03), ue); (i === nothing || k === nothing || i <= k + 1) && return p
+    q = _laminar_march(vcat(s[1:i-1], sep), vcat(ue[1:i-1], ue[i-1] + (ue[i] - ue[i-1])*(sep - s[i-1])/(s[i] - s[i-1])), re, ncrit, s[end], true); q[1] < p[1] ? q : p
 end
 "`last`: where a separated layer ends at most; `leaves`: the layer separates at the last station."
 function _laminar_march(s::AbstractVector, ue::AbstractVector, re::Real, ncrit::Real, last::Real, leaves::Bool)
@@ -280,6 +287,16 @@ function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     way
 end
 """
+With the friction read as well: stations that have used up their moves far from their readings, in a flow that does not come to rest, may go half the way after every
+TRANSITION_WAIT readings. A station left inside a bubble can be the reason why the flow does not come to rest (review of 29 Dec 2026).
+"""
+function go_on!(t::Transition)
+    far = [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR]; (t.friction && !isempty(far)) || (t.waits = 0; return false)
+    (t.waits += 1) >= TRANSITION_WAIT || return false
+    t.waits = 0; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; end
+    true
+end
+"""
     follow_transition!(t, met) -> way
 
 One reading's worth of moving; `met`: the flow is at its tolerances. The longer way of the two stations; 0: they stay.
@@ -287,25 +304,27 @@ One reading's worth of moving; `met`: the flow is at its tolerances. The longer 
 function follow_transition!(t::Transition, met::Bool)
     met && !t.exact && (t.exact = true; t.up.longest = t.lo.longest = Inf)
     su, sl = t.up.s, t.lo.s; su >= sl || (su = sl = 0.5*(su + sl))
-    way = met ? max(settle_station!(t.up, sl, sl, station_of(t, TRANSITION_XMAX, 1)), settle_station!(t.lo, su, station_of(t, TRANSITION_XMAX, -1), su)) : t.exact || t.moves >= TRANSITION_MOVES ? 0.0 : max(move_station!(t.up), move_station!(t.lo))
+    way = met ? max(settle_station!(t.up, sl, sl, station_of(t, TRANSITION_XMAX, 1)), settle_station!(t.lo, su, station_of(t, TRANSITION_XMAX, -1), su)) : t.exact || (t.moves >= TRANSITION_MOVES && !go_on!(t)) ? 0.0 : max(move_station!(t.up), move_station!(t.lo))
     way > 0 && (t.moves += 1)
     way
 end
 "The stations of a start, with nothing learnt from earlier readings; `handed`: they come from the coarsened mesh and are near the answer."
 function restart_transition!(t::Transition, su::Real, sl::Real; handed::Bool=t.handed)
-    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.exact = false; t.handed = handed
+    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.waits = 0; t.exact = false; t.handed = handed
     for q in (t.up, t.lo); q.rest = false; handed && (q.longest = 0.1); end
     t
 end
+"Both stations stand near their readings: else no pair was found that the flow agrees with, and the loads depend on the stations by that much."
+settled(t::Transition) = t.ncrit == 0 || max(abs(t.up.r - t.up.s), abs(t.lo.r - t.lo.s)) <= TRANSITION_FAR
 "The same as transition_line, for a result file."
 function transition_record(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
     Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b,
-        "upper_attached_to"=>_interp1(t.S, t.x, t.up.sep), "lower_attached_to"=>_interp1(t.S, t.x, t.lo.sep))
+        "upper_attached_to"=>_interp1(t.S, t.x, t.up.sep), "lower_attached_to"=>_interp1(t.S, t.x, t.lo.sep), "separation"=>t.friction ? "pressure and friction" : "pressure", "settled"=>settled(t))
 end
 "The run's stations and the reading at its end, in one line."
 function transition_line(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
     t.ncrit == 0 ? @sprintf("PB TRANSITION: given, upper=%.6f lower=%.6f", u, l) :
-        @sprintf("PB TRANSITION: predicted, ncrit=%.4g upper=%.6f (%s) lower=%.6f (%s) moves=%d reading_upper=%.6f reading_lower=%.6f", t.ncrit, u, t.up.how, l, t.lo.how, t.moves, a, b)
+        @sprintf("PB TRANSITION: predicted, ncrit=%.4g upper=%.6f (%s) lower=%.6f (%s) moves=%d reading_upper=%.6f reading_lower=%.6f", t.ncrit, u, t.up.how, l, t.lo.how, t.moves, a, b)*(t.friction ? " separation=friction" : "")*(settled(t) ? "" : " settled=no")
 end

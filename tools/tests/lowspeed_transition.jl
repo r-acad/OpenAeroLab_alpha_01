@@ -55,6 +55,10 @@ end
     @test d["upper_ends_at"] == "transition behind laminar separation at 0.1830" && d["lower_ends_at"] == "the limit of 0.9 chord"
     @test occursin("0.2000 on the upper side (transition behind laminar separation at 0.1830)", B.lowspeed_turbulence_note(ls, d))
     @test occursin("0.2000 on the upper side (laminar separation)", B.lowspeed_turbulence_note(ls, q)) && !occursin("asks for", B.lowspeed_turbulence_note(ls, q))
+    # what the stations were read from: the pressure, or the wall friction as well when the record says so
+    f = record(0.2); f["transition"]["separation"] = "pressure and friction"; f = B.lowspeed_laminar_part(f); p = record(0.2); p["transition"]["separation"] = "pressure"; p = B.lowspeed_laminar_part(p)
+    @test q["read_from"] == p["read_from"] == "surface pressure" && p["source"] == q["source"] == "the CFD's own surface pressure, e^N method" && f["source"] == "the CFD's own surface pressure and wall friction, e^N method"
+    @test occursin("own surface pressure at Ncrit", B.lowspeed_turbulence_note(ls, p)) && occursin("own surface pressure and wall friction at Ncrit", B.lowspeed_turbulence_note(ls, f))
 slow = B.lowspeed_configuration(flow(lowspeed_transition="predicted", reynolds=2e5))                                # long laminar bubbles: told in the note
 @test occursin("Below a Reynolds number of 500,000", B.lowspeed_turbulence_note(slow, q)) && !occursin("Below a Reynolds", B.lowspeed_turbulence_note(ls, q))
 @test isempty(B.lowspeed_transition_caution(ls)) && isempty(B.lowspeed_transition_caution(B.lowspeed_configuration(flow(reynolds=2e5, lowspeed_transition="turbulent"))))
