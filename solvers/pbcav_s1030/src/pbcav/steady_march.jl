@@ -56,6 +56,7 @@ Settings of the steady mode.
 * tr_hold: the march no longer gets on when its largest residual over its tolerance has not halved in so many steps since a station last moved. Of 406 stored runs with
   a predicted transition 393 settled; 99 % of them never stood still for longer than 270 steps, those with 12 moves or more never for 200, and half of the 13 others for more than 640. Then
   stations that have used up their moves far from their readings go on (go_on!; 0: never).
+  With load_tol loads that settle while a station is left so far take up the friction once (take_up!) instead of ending the march.
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
   forth for ever while the loads stand still. When the largest residual over its tolerance has not halved in so many accelerated steps and CL and CD have varied by less than
   SEP_HOLD_STILL over load_window steps, it is held in which cells the correction acts (separation_hold!; 0: never), until a transition station moves or the march goes back to its start. The result says
@@ -323,6 +324,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     end
     tr = sst ? w.turb.tr : nothing; tr !== nothing && tr.ncrit == 0 && (tr = nothing); ntr = 0
     readtr!() = (i = _host(lw.pbf)[tr.faces]; read_transition!(tr, (i .- fs.p_inf) ./ qinf(fs), fs.U*fs.chord*cfg.rho_l/cfg.mu, tr.friction ? wall_friction(tr, _host(lw.fvx), _host(lw.fvy)) : nothing))
+    taken_up(why) = @printf("PB TRANSITION: %s with the surface pressure alone: from step %d on this mesh of %d cells on the wall friction is read as well (stations %.4f %.4f)\n", why, length(recs), m.nc, transition_stations(tr)...)
     tr0 = tr === nothing ? nothing : (tr.up.s, tr.lo.s)
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return
@@ -406,7 +408,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             if tr !== nothing && !closing && ((ntr += 1) % opt.tr_every == 0 || met) && length(recs) < max_steps
                 readtr!(); alone = !tr.friction; way = follow_transition!(tr, met, opt.tr_hold > 0 && still >= opt.tr_hold)
                 (way > 0 || alone && tr.friction) && (sbest = Inf; still = 0)
-                alone && tr.friction && @printf("PB TRANSITION: no rest with the surface pressure alone: from step %d on this mesh of %d cells on the wall friction is read as well (stations %.4f %.4f)\n", length(recs), m.nc, transition_stations(tr)...)
+                alone && tr.friction && taken_up("no rest")
                 if way > 0                                   # another problem from here: its residual, a new window
                     set_laminar!(w.turb, m, be); _anderson_clear!(AA); abest = Inf; astall = 0; met = false; release!(); steady = steady_residual(st, m, bc, w, cfg); restore_level!(st); trnew = true
                 end
@@ -418,7 +420,8 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
                 spread(f) = maximum(f, h) - minimum(f, h)
                 if spread(x -> x.CL) <= opt.load_tol*max(abs(L.CL), 0.1) && spread(x -> x.CD) <= opt.load_tol*abs(L.CD) &&
                         defect <= opt.load_tol*max(abs(L.CL), 0.1)
-                    outcome = :SETTLED; break
+                    tr !== nothing && take_up!(tr) || (outcome = :SETTLED; break)          # settled loads with a station left far from its reading are not the end
+                    taken_up("settled loads but stations far from their readings"); sbest = Inf; still = 0; lcut = length(recs)
                 end
             end
             if vortex !== nothing && !met && st.nstep % opt.vortex_every == 0

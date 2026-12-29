@@ -277,8 +277,8 @@ end
 @testset "auto, from start to rest" begin
     state(c) = reduce(vcat, vec(Array(x)) for x in P._steady_snapshot(c.st, 0.0)[1])
     # `used`: from the first step on the moves are used up, until the friction is taken up at step `at`
-    function go(alpha, mode; hold=200, used=false, n=400); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
-        r = steady(c; max_steps=n, opt=P.SteadyOptions(; tr_hold=hold), on_step=(_...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES)))
+    function go(alpha, mode; hold=200, used=false, n=400, tol=0.0); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
+        r = steady(c; max_steps=n, opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol), on_step=(_...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES)))
         println("auto, ", alpha, " deg, ", mode, ": ", r.outcome, " ", length(r.hist), " taken up ", at, " ", P.transition_line(t)); (; r, t, at, c, x=state(c)); end
     # a run that settles on the pressure is the same with auto to the last bit; at 2 deg the friction would have changed it
     a = go(2.0, "off"); b = go(2.0, "auto"); @test a.r.outcome === b.r.outcome === :STEADY && !b.t.friction && a.x == b.x && [q.steady for q in a.r.hist] == [q.steady for q in b.r.hist]
@@ -287,6 +287,9 @@ end
     d = go(4.0, "auto"; hold=1, used=true); @test d.r.outcome === :STEADY && d.t.friction && 5 < d.at < 60 && P.settled(d.t) && maximum(abs.(P.transition_stations(d.t) .- P.transition_reading(d.t))) < 4e-3
     # steps without progress count from the last halving of the residual: 20 of them are not yet reached at step 20; 0: never
     e = go(0.0, "auto"; hold=20, used=true, n=45); @test 21 < e.at < 45; @test go(0.0, "auto"; hold=0, used=true, n=45).at == 0
+    # loads that settle (a coarse start's end) with a station left far off: not the end, the friction is taken up; the pressure alone ends there
+    g = go(4.0, "auto"; used=true, tol=1e-2); h = go(4.0, "off"; used=true, tol=1e-2)
+    @test g.r.outcome === h.r.outcome === :SETTLED && g.t.friction && g.at == length(h.r.hist) + 1 && length(g.r.hist) >= length(h.r.hist) + 50 && !P.settled(h.t) && P.settled(g.t)
     @test go(0.0, "auto"; hold=60, used=true, n=110).at == 0                                              # more than 60 steps without a halving in all, never 40 in a row
 end
 

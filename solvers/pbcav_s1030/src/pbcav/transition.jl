@@ -288,16 +288,24 @@ function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     way = abs(x - q.s); q.s = x
     way
 end
+"The stations that have used up their moves far from their readings; none while there are moves left."
+left_far(t::Transition) = t.moves >= TRANSITION_MOVES ? [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR] : Station[]
 """
-Stations that have used up their moves far from their readings, in a march that no longer gets on (`stuck`): a station left inside a bubble can be the reason (reviews of
-29 Dec 2026). With the friction read as well they go half the way to their readings. Without it nothing moves them; with sst_ncrit_friction = :auto it is read from here on,
-and the stations begin anew from where they stand, with short moves first, since the march is accelerated by now. While the march gets on, nothing happens here.
+With sst_ncrit_friction = :auto, a station left far from its reading and a march that is stuck, or whose loads have settled (SteadyOptions.load_tol): the wall friction is read
+from here on, and the stations begin anew from where they stand, with short moves first, since the march is accelerated by now. True when it has been taken up.
+"""
+function take_up!(t::Transition)
+    t.auto && !t.friction && !isempty(left_far(t)) || return false
+    restart_transition!(t, t.up.s, t.lo.s); t.up.longest = t.lo.longest = TRANSITION_FIRST; t.friction = true
+end
+"""
+Stations left far from their readings in a march that no longer gets on (`stuck`): a station left inside a bubble can be the reason (reviews of 29 Dec 2026). With the
+friction read as well they go half the way to their readings; without it nothing moves them (:auto: take_up!). While the march gets on, nothing happens here.
 """
 function go_on!(t::Transition, stuck::Bool)
-    far = [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR]; stuck && !isempty(far) && t.moves >= TRANSITION_MOVES || return false
+    stuck || return false; far = left_far(t); isempty(far) && return false
     if t.friction; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; end; return true; end
-    t.auto && (restart_transition!(t, t.up.s, t.lo.s); t.up.longest = t.lo.longest = TRANSITION_FIRST; t.friction = true)
-    false
+    take_up!(t); false
 end
 """
     follow_transition!(t, met, stuck=false) -> way
