@@ -125,7 +125,7 @@ Version 1's mesh: `generate_cmesh` with the version-1 driver's fixed arguments (
 channel's xi_ref 0.5 and ref (0.5, 0)). Version 2 builds only channel meshes (plan section 9).
 
 A mesh refused for its cells (a corner too sharp, a cell that is not convex, a jump in the spacing) is tried again with more smoothing
-(`MORE_SWEEPS`); a control turned by 40 degrees needs it. A mesh accepted with the sweeps asked for is never touched.
+(`MORE_SWEEPS`); a control turned by 70 degrees needs it. A mesh accepted with the sweeps asked for is never touched.
 """
 function generate_v1(c::CMeshCall)
     c.H > 0 || throw(ArgumentError("version 2 builds channel meshes only (plan section 9): H must be > 0 (got $(c.H))"))
@@ -147,7 +147,7 @@ function generate_v1(c::CMeshCall)
     end
     c.hinge === nothing && throw(refusal)
     throw(ArgumentError("no sound mesh about a control turned this far (hinge at $(c.hinge.x) c): the cells beside the hinge become too sharp. " *
-        "Controls up to about 40 degrees can be meshed, 30 for a hinge near mid-chord. The mesh check says: " * sprint(showerror, refusal)))
+        "Meshes that pass every check reach about 40 degrees. The mesh check says: " * sprint(showerror, refusal)))
 end
 "The smoothing sweeps tried after those asked for (`generate_v1`); beyond about a thousand the cells get worse again."
 const MORE_SWEEPS = (320, 640, 1280)

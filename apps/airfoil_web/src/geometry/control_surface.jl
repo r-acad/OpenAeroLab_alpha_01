@@ -1,4 +1,7 @@
 # A plain control surface (aileron, elevator, rudder, plain flap) on any section: the rear part turned about a hinge, the gap sealed.
+# The control turns as a rigid body. Its nose is round about the hinge and touches both surfaces of the section, so its radius is the hinge's distance
+# from the surface: turning carries the nose along itself, and the part of it that comes into view closes the opening side without a corner. On the
+# other side the control's surface moves into the fixed part, and the outline follows whichever lies outside.
 # The request names the section and `control` = {hinge, angle_deg, height}; the server builds the deflected outline once, so every solver runs the same
 # shape, and keeps the section itself as `base`, so that a saved study opens with the section and the control as they were entered.
 module ControlSurface
@@ -43,12 +46,25 @@ function distinct(x, y; nearest=1e-7)
     push!(keep, length(x)); x[keep], y[keep]
 end
 
+"""
+The control's nose, turned with it: the hinge (x, y), the radius of curvature on each side (the hinge's distance from that surface of the section) and, to
+be drawn, the nose's line on each side from where it touches the surface to its foremost point.
+"""
+function nose(foil, control)
+    x, y = JX._ensure_counterclockwise(Float64.(foil.x), Float64.(foil.y)); x, y = refined(x, y)
+    q = JX.flap_nose(JX.Airfoil(foil.name, x, y), minimum(x) + control["hinge"]*(maximum(x) - minimum(x)); yhinge=control["height"])
+    line(r, foot, front) = (a = atan(foot[2] - q.hinge[2], foot[1] - q.hinge[1]); t = [a + (front - a)*k/ARC - deg2rad(control["angle_deg"]) for k in 0:ARC];
+        r <= 1e-6 ? Dict("x"=>Float64[], "y"=>Float64[]) : Dict("x"=>q.hinge[1] .+ r .* cos.(t), "y"=>q.hinge[2] .+ r .* sin.(t)))
+    Dict{String,Any}("station"=>control["hinge"], "angle_deg"=>control["angle_deg"], "height"=>control["height"], "hinge"=>[q.hinge...],
+        "radius_upper"=>q.upper_radius, "radius_lower"=>q.lower_radius, "nose_upper"=>line(q.upper_radius, q.upper_foot, pi), "nose_lower"=>line(q.lower_radius, q.lower_foot, -pi))
+end
+
 "The section with the control turned: an outline in the same axes, chord and incidence still those of the section itself."
 function outline(foil, control)
     x, y = JX._ensure_counterclockwise(Float64.(foil.x), Float64.(foil.y)); x, y = refined(x, y)
     abs(maximum(x) - minimum(x) - 1) <= 0.02 || throw(ArgumentError("A control needs a section of unit chord"))
     turned = try
-        JX.deflect_flap(JX.Airfoil(foil.name, x, y), minimum(x) + control["hinge"]*(maximum(x) - minimum(x)), control["angle_deg"]; yhinge=control["height"], narc=ARC)
+        JX.deflect_flap(JX.Airfoil(foil.name, x, y), minimum(x) + control["hinge"]*(maximum(x) - minimum(x)), control["angle_deg"]; arc=:tangent, yhinge=control["height"], narc=ARC, merge=0.1)
     catch err
         err isa ArgumentError || rethrow(); throw(ArgumentError("The control cannot be turned by $(control["angle_deg"]) degrees on this section: " * err.msg))
     end
@@ -65,16 +81,25 @@ function label(name, control)
     stem * tail
 end
 
-"The coordinate source of `base` (a checked section record) with its control turned."
-function source(base, control)
-    foil = if base["kind"] == "naca4"                                    # as many points as XFOIL gets from the same equations
+"The section of a checked section record."
+function section(base)
+    if base["kind"] == "naca4"                                    # as many points as XFOIL gets from the same equations
         JX.naca4_airfoil(parse(Int, base["id"]); n=NODES)
     else
         AirfoilJXBackend.resolve_airfoil(base).airfoil
     end
+end
+
+"The coordinate source of `base` (a checked section record) with its control turned."
+function source(base, control)
+    foil = section(base)
     x, y = outline(foil, control); keep = Dict{String,Any}(base)
     base["kind"] == "uiuc" && !haskey(base, "coordinates") && (keep["coordinates"] = Dict("x"=>Float64.(foil.x), "y"=>Float64.(foil.y)))
     Dict{String,Any}("kind"=>"dat", "id"=>label(base["kind"] == "naca4" ? "NACA " * base["id"] : base["id"], control),
         "coordinates"=>Dict("x"=>x, "y"=>y), "control"=>control, "base"=>keep)
 end
+"The nose of a checked case's control, or nothing for a section without one."
+nose(airfoil::AbstractDict) = haskey(airfoil, "control") ? nose(section(airfoil["base"]), airfoil["control"]) : nothing
+"Its radius on the side that opens, in chords."
+opening_radius(q) = q["angle_deg"] < 0 ? q["radius_lower"] : q["radius_upper"]
 end

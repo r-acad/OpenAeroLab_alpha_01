@@ -25,7 +25,8 @@ end
 
 "The hinge of `deflect_flap(af, xhinge, delta; arc, yhinge)`: (x, y)."
 function flap_hinge(af::Airfoil, xhinge::Real; arc::Symbol = :xfoil, yhinge::Real = 0.5)
-    arc in (:xfoil, :inscribed) || throw(ArgumentError("arc = :xfoil or :inscribed"))
+    arc in (:xfoil, :inscribed, :tangent) || throw(ArgumentError("arc = :xfoil, :inscribed or :tangent"))
+    arc === :tangent && return flap_nose(af, xhinge; yhinge).hinge
     x, y = af.x, af.y; n = length(x); ile = argmin([_primal(v) for v in x])
     xu = x[ile:-1:1]; yu = y[ile:-1:1]; xl = x[ile:n]; yl = y[ile:n]
     arc === :inscribed && return (xhinge, _inscribed_on_line(xu, yu, xl, yl, xhinge)[1])

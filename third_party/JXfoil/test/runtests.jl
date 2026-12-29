@@ -88,6 +88,7 @@ end
 end
 
 include("flap_close.jl")              # the closing side cut as XFOIL's FLAP cuts it (close = :intersect, 11 Dec 2026)
+include("flap_nose.jl")               # the control surface with a round nose about its hinge (arc = :tangent, 29 Dec 2026)
 
 # Last (it redefines JXfoil's precision map for the rest of this process): with the Float32 regions run in Float64, central
 # differences are clean, and the inviscid dual derivatives must match them closely.

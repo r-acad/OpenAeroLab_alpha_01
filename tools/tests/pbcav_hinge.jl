@@ -55,10 +55,16 @@ end
         call(f,more...)=(k=PBCav.read_knobs(merge(Dict("PB_DOMAIN"=>"freeair","PB_FOIL"=>f),Dict(th...),Dict(more...)));PBCav.mesh_call(k...))
         say(f)=(p=tempname();r=open(p,"w") do io;redirect_stdout(f,io);end;(r,read(p,String)))
         f=flapped(joinpath(dir,"t20.dat"),20.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(f)));@test !occursin("smoothing",t)      # accepted as asked for: nothing is tried again
-        g=flapped(joinpath(dir,"t40.dat"),40.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));print(t);@test occursin("smoothing sweeps left cells",t) # 80 sweeps are refused, more are not
+        lean(b)=(m=PBCav.build_faces(PBCav.freeair_blocks(b));near=[q for q in 1:m.nf if -1<m.xf[q]<2 && abs(m.yf[q])<1];w=near[argmax(m.theta[near])];(;angle=m.theta[w],x=m.xf[w],y=m.yf[w],vol=minimum(m.vol)))
+        g=flapped(joinpath(dir,"t40.dat"),40.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));@test !occursin("smoothing sweeps left cells",t)           # nor at 40 degrees: the mesh lines leave the control at right angles
+        s=G.corner_sine_min(b.X,b.Y,1:size(b.X,1)-1,1:size(b.X,2)-1)[1];@test s>=.4
+        x=[parse.(Float64,split(l)) for l in readlines(g)[2:end]];up=joinpath(dir,"u40.dat");open(io->(println(io,"up");for p in reverse(x);@printf(io,"%.15f %.15f\n",p[1],-p[2]);end),up,"w") # the same control turned up: the mirror image
+        (c,t)=say(()->PBCav.generate_v1(call(up)));@test !occursin("smoothing sweeps left cells",t) && isapprox(G.corner_sine_min(c.X,c.Y,1:size(c.X,1)-1,1:size(c.X,2)-1)[1],s;atol=.02)
+        l=lean(PBCav.cblocks(PBCav.generate_v1(call(g,"PB_MESH"=>"192,128,3e-5,1.10,640,64"))));@printf("40 degrees, 640 sweeps: largest angle %.1f at (%.3f, %+.3f)\n",l.angle,l.x,l.y);@test l.vol>0 && l.angle<65   # with the page's sweeps the cells about the section pass the check on the angle (its far outlet is squared later)
+        g=flapped(joinpath(dir,"t70.dat"),70.;te=.004);(b,t)=say(()->PBCav.generate_v1(call(g)));print(t);@test occursin("smoothing sweeps left cells",t) # 80 sweeps are refused, more are not
         s=parse(Int,match(r"made with (\d+)",t)[1]);a=PBCav.generate_v1(call(g,"PB_MESH"=>"192,128,3e-5,1.10,$s,64"));@test a.X==b.X && a.Y==b.Y      # and it is the mesh those sweeps make
         @test G.corner_sine_min(b.X,b.Y,1:size(b.X,1)-1,1:size(b.X,2)-1)[1]>=.2
-        h=flapped(joinpath(dir,"t60.dat"),60.;te=.004);e=try;say(()->PBCav.generate_v1(call(h)));nothing;catch err;err;end
+        h=flapped(joinpath(dir,"t80.dat"),80.;te=.004);e=try;say(()->PBCav.generate_v1(call(h)));nothing;catch err;err;end
         @test e isa ArgumentError && occursin("no sound mesh about a control turned this far",e.msg)                                                    # beyond that the refusal says why
     end
 end

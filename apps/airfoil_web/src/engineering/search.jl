@@ -96,7 +96,7 @@ function shape(f,v,err)
     tf=v.thick/100*(1+err/100)
     z=tf==1 && v.camber==100 ? f : JX.scale_thickness_camber(f;tfac=tf,cfac=v.camber/100)
     if v.flap!=0
-        z=JX.deflect_flap(z,.75,v.flap;arc=:xfoil,yhinge=.5,close=:intersect)
+        z=JX.deflect_flap(z,.75,v.flap;arc=:tangent,yhinge=.5,merge=.1)
     end
     AirfoilJXBackend._validate_dat_contour(z.x,z.y)
     m=JX.geometry_parameters(z)

@@ -938,6 +938,40 @@ function _te_winslow_sweep(X, Y, NI::Int, NJ::Int, bl_freeze::Int, femask, wsoft
     end
 end
 
+"""
+    _wake_bend(slope; reach) -> callable `(d, L) -> (; a, b, slope)`
+
+The line behind a control surface: it leaves at `slope` to the channel's direction (radians) and the slope dies out as exp(-s/reach) of the length s
+along it. For the station `d` of a line whose end lies `L` downstream: the point's distances along (a) and across (b) the channel, and the slope there.
+Stations keep their share of the line's length; the last lands on a = L exactly.
+"""
+struct _WakeBend; slope::Float64; reach::Float64; end
+_wake_bend(slope::Float64; reach::Float64=0.5) = _WakeBend(slope, reach)
+function (w::_WakeBend)(d::Float64, L::Float64)
+    # the integrals of (1 - cos u)/u and sin(u)/u from 0 to u, by their series (|u| < pi/2 here: 12 terms are exact to rounding)
+    cin(u) = (t = 1.0; v = 0.0; for k in 1:12; t *= -u^2/((2k-1)*2k); v -= t/2k; end; v)
+    si(u) = (t = u; v = u; for k in 1:12; t *= -u^2/(2k*(2k+1)); v += t/(2k+1); end; v)
+    at(s) = (u = w.slope*exp(-s/w.reach); (; a = s - w.reach*(cin(w.slope) - cin(u)), b = w.reach*(si(w.slope) - si(u)), slope = u))
+    S = L; for _ in 1:60; S = L + (S - at(S).a); end                                # the line's length
+    q = at(d*S/L)
+    d >= L*(1 - 1e-13) ? (; a = L, b = q.b, slope = q.slope) : q
+end
+
+"""
+    _outer_targets(n, lw, li) -> (; s, nw)
+
+The outer ends of the `n+1` lines of one side of a section with a control surface: distances along the tunnel wall (length `lw`) and on along the
+inlet (`li`), from the trailing edge's column to the nose's. Spread as (1-b) t + b t^p of the line number, drawn towards the trailing edge. One
+line ends in the corner, line `nw`.
+"""
+function _outer_targets(n::Int, lw::Float64, li::Float64; b::Float64=0.9, p::Int=4)
+    L = lw + li; s = [L*((1 - b)*(k/n) + b*(k/n)^p) for k in 0:n]
+    nw = clamp(argmin(abs.(s .- lw)) - 1, 1, n - 1); c = s[nw+1]
+    for k in 0:n; s[k+1] = k <= nw ? s[k+1]*lw/c : lw + (s[k+1] - c)*li/(L - c); end
+    s[nw+1] = lw; s[n+1] = L
+    (; s, nw)
+end
+
 "P1-P4 (DECISION.md 4.4): the checks of every channel mesh built with a trailing-edge option, after the build."
 function _te_post_checks(X, Y, NI::Int, NJ::Int, NIW::Int, NIF::Int)
     wpe = maximum(hypot(X[k,1]-X[NI+2-k,1], Y[k,1]-Y[NI+2-k,1]) for k in 1:NIW+1)
@@ -1435,7 +1469,19 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
             bx = w*nte[1] + (1.0-w)*sx; by = w*nte[2] + (1.0-w)*sy; bn = hypot(bx, by)
             (bx/bn, by/bn)
         end
-        if strip_mode
+        # A control surface (`hinge`): the wake lines leave along the turned trailing edge and bend back to the channel's direction (_wake_bend), and
+        # the lines across them keep to its normals.
+        if hinge !== nothing
+            tdx = -(tlo[1]/tlon) + tup[1]/tupn; tdy = -(tlo[2]/tlon) + tup[2]/tupn                # the edge's direction, downstream
+            bend = _wake_bend(atan(tdx*enx + tdy*eny, tdx*esx + tdy*esy))
+            along(p, d, L) = (q = bend(d, L); (p[1] + q.a*esx + q.b*enx, p[2] + q.a*esy + q.b*eny))
+            turn(v, a) = (v[1]*cos(a) - v[2]*sin(a), v[1]*sin(a) + v[2]*cos(a))
+            across(d, L, nte, sgn) = (q = bend(d, L); wake_normal(d, turn(nte, q.slope - bend.slope), turn((sgn*enx, sgn*eny), q.slope)...))
+            Ll, Lu, dl, du = strip_mode ? (wl_lo, wl_up, dL, dU) : (wake_length, wake_length, dw, dw)
+            for k in 1:NIW+1
+                ib[NIW+2-k] = along(surf[1], dl[k], Ll); nb[NIW+2-k] = across(dl[k], Ll, n_lo, -1)
+            end
+        elseif strip_mode
             for k in 1:NIW+1                                   # lower leg: outlet -> lower corner CL, its own stations
                 d = dL[NIW+2-k]
                 ib[k] = (surf[1][1] + d*esx, surf[1][2] + d*esy); nb[k] = wake_normal(d, n_lo, -enx, -eny)
@@ -1452,7 +1498,12 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
             nb[NIW+k] = (-ty/tn, tx/tn)
         end
         n_base > 0 && !strip_mode && _te_wall_normals!(nb, surf, surf_s, NIW, n_base, n_lo, n_up)   # blunt edge: base, junction, corner fan
-        if strip_mode
+        if hinge !== nothing
+            for k in 1:NIW+1
+                ib[NIW+NIF+k] = strip_mode ? along(surf[end], du[k], Lu) : ib[NIW+2-k]; nb[NIW+NIF+k] = across(du[k], Lu, n_up, 1)
+            end
+            ib[NIW+1] = surf[1]; ib[NIW+NIF+1] = strip_mode ? surf[end] : surf[1]
+        elseif strip_mode
             for k in 1:NIW+1                                   # upper leg: upper corner CU -> outlet, its own stations
                 d = dU[k]
                 ib[NIW+NIF+k] = (surf[end][1] + d*esx, surf[end][2] + d*esy); nb[NIW+NIF+k] = wake_normal(d, n_up, enx, eny)
@@ -1479,7 +1530,12 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
 
         # Decouple outer wake-wall spacing from the tiny inner TE spacing, matching the mean adjacent
         # wall spacing at the junction (the same anti-braiding principle as the legacy far field).
-        ds_join = 0.5*(upstream_length/nlw + upstream_length/nuw)
+        # A control surface (`hinge`): the even spread aims the lines that leave the control far upstream, against a surface
+        # turned the other way. The targets are drawn towards the trailing edge's column instead (_outer_targets).
+        tlo_s = hinge === nothing ? nothing : _outer_targets(nlo, upstream_length, h)
+        tup_s = hinge === nothing ? nothing : _outer_targets(nup, upstream_length, h)
+        hinge === nothing || ((nlw, nli, nuw, nui) = (tlo_s.nw, nlo - tlo_s.nw, tup_s.nw, nup - tup_s.nw))
+        ds_join = hinge === nothing ? 0.5*(upstream_length/nlw + upstream_length/nuw) : 0.5*(tlo_s.s[2] + tup_s.s[2])
         rwo = _solve_growth2(ds_join, NIW, wake_length)
         swo = zeros(NIW+1)
         for k in 1:NIW; swo[k+1] = swo[k] + ds_join*rwo^(k-1); end
@@ -1491,7 +1547,9 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
             ob[k] = to_physical(xi_te+swo[NIW+2-k], -h)
         end
         for q in 0:nlo
-            xi, eta = if q <= nlw
+            xi, eta = if hinge !== nothing
+                q <= nlw ? (xi_te - tlo_s.s[q+1], -h) : (ch.xi_in, -h + (tlo_s.s[q+1] - upstream_length))
+            elseif q <= nlw
                 (xi_te - q*upstream_length/nlw, -h)
             else
                 (ch.xi_in, -h + (q-nlw)*h/nli)
@@ -1499,7 +1557,9 @@ function generate_cmesh(af::AirfoilPts; n_foil::Int=256, n_wake::Int=64, n_norma
             ob[NIW+q+1] = to_physical(xi, eta)
         end
         for q in 1:nup
-            xi, eta = if q <= nui
+            xi, eta = if hinge !== nothing
+                a = tup_s.s[nup-q+1]; a <= upstream_length ? (xi_te - a, h) : (ch.xi_in, h - (a - upstream_length))
+            elseif q <= nui
                 (ch.xi_in, q*h/nui)
             else
                 (ch.xi_in + (q-nui)*upstream_length/nuw, h)

@@ -245,6 +245,13 @@ function controlRefusal(airfoil,flow,backends){
   if(flow.cfd_streamline_align)return "The streamline-aligned mesh is not offered for a section with a control surface. Switch one of them off.";
   return "";
 }
+// The radius of the control's nose, from the outline that is shown (the server computes it: the hinge's distance from each surface).
+function controlNoseText(control){
+  const q=state.preview?.geometry?.control;
+  if(!q||!control||q.station!==control.hinge||q.angle_deg!==control.angle_deg||q.height!==control.height)return "";
+  const [up,low]=[q.radius_upper,q.radius_lower].map(r=>(100*Number(r)).toFixed(2));
+  return ` The nose of the control is round about the hinge, radius ${up===low?`${up} % chord`:`${up} % chord on the upper side and ${low} % on the lower side`}.`;
+}
 function updateControlSetup(backends){
   const on=controlEnabled(),note=el["control-note"];
   el["control-controls"].classList.toggle("hidden",!on);note.classList.toggle("hidden",!on);
@@ -253,7 +260,7 @@ function updateControlSetup(backends){
   const refusal=control?controlRefusal({kind:el["source-kind"].value,control},{...(gurneyFlow(false)||{}),...streamlineFlow()},backends):
     `The hinge lies between ${controlRules.hinge.join(" and ")} chord and the angle within ±${controlRules.angle}°.`;
   const steep=low&&control&&Math.abs(control.angle_deg)>controlRules.meshAngle?` The low-speed mesh takes controls up to about ${controlRules.meshAngle}°, less with a hinge near mid-chord.`:"";
-  note.textContent=refusal||"Positive angles turn the trailing edge down; the gap is sealed. Angle of attack and forces stay referred to the chord of the section itself."+steep;
+  note.textContent=refusal||"Positive angles turn the trailing edge down; the gap is sealed. Angle of attack and forces stay referred to the chord of the section itself."+controlNoseText(control)+steep;
   note.classList.toggle("warning-text",Boolean(refusal||steep));
 }
 // ---- Gurney flap (23 Oct 2026): a zero-thickness plate perpendicular to the chord at the trailing edge, exact sharp
@@ -1873,7 +1880,16 @@ function renderGeometry(xs, ys, geometry=null, mesh=null) {
   const si=spatialCoordinatesSI(null,grid)||geometry?.units==="m";
   const bounds=si?coordinateBounds(grid?meshBlocks(grid):[contour]):{xmin:-0.07,xmax:1.07,ymin:-0.18,ymax:0.18};
   const gurneyBase=!si&&state.preview?.gurney&&state.preview.geometry===geometry;
-  new SpatialPlot("geometry",el["geometry-chart"],bounds,(ctx,plot)=>{if(grid)drawMeshLines(ctx,plot,grid);drawFoil(ctx,plot,contour.x,contour.y,null,geometry?.name);const bm=grid?.baffles?grid:mesh;if(Array.isArray(bm?.baffles)&&bm.baffles.length)drawBaffles(ctx,plot,bm);else if(gurneyBase)drawGurneyPlate(ctx,plot,state.preview.gurney);if(!si)window.AirfoilLBM?.drawSection(ctx,plot,state.preview,geometry);if(grid)drawStreamlines(ctx,plot,grid.streamlines?grid:mesh);},null,{axisUnits:si?"m":"chord"});
+  new SpatialPlot("geometry",el["geometry-chart"],bounds,(ctx,plot)=>{if(grid)drawMeshLines(ctx,plot,grid);drawFoil(ctx,plot,contour.x,contour.y,null,geometry?.name);if(!si&&geometry?.control)drawControlNose(ctx,plot,geometry.control,contour);const bm=grid?.baffles?grid:mesh;if(Array.isArray(bm?.baffles)&&bm.baffles.length)drawBaffles(ctx,plot,bm);else if(gurneyBase)drawGurneyPlate(ctx,plot,state.preview.gurney);if(!si)window.AirfoilLBM?.drawSection(ctx,plot,state.preview,geometry);if(grid)drawStreamlines(ctx,plot,grid.streamlines?grid:mesh);},null,{axisUnits:si?"m":"chord"});
+}
+// The control's hinge and the part of its round nose that lies inside the section (dashed): the rest of it is the outline.
+function drawControlNose(ctx,plot,q,contour){
+  const line=p=>{ctx.beginPath();p.x.forEach((x,i)=>ctx[i?"lineTo":"moveTo"](plot.x(Number(x)),plot.y(Number(p.y[i]))));};
+  ctx.save();line(contour);ctx.closePath();ctx.clip();
+  ctx.strokeStyle=ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--orange").trim()||"#df713e";ctx.lineWidth=1.5;ctx.setLineDash([5,4]);
+  for(const p of [q.nose_upper,q.nose_lower])if(p?.x?.length){line(p);ctx.stroke();}
+  ctx.restore();ctx.save();ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue("--orange").trim()||"#df713e";
+  ctx.beginPath();ctx.arc(plot.x(Number(q.hinge[0])),plot.y(Number(q.hinge[1])),3.5,0,2*Math.PI);ctx.fill();ctx.restore();
 }
 // The Gurney plate (zero thickness, on the trailing-edge station), drawn from the server's plate record over the airfoil.
 function drawGurneyPlate(ctx,plot,g){

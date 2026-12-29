@@ -202,6 +202,41 @@ Species path, low speed pressure based CFD, and LBM 3D. XFOIL executable runs
 require `AIRFOIL_XFOIL_EXE`. RAE 2822 and ONERA OAT15A geometry and measured Cp
 are bundled; they work offline in a fresh installation.
 
+## Control surfaces
+
+**Control surface** in the airfoil step turns the rear part of any section about a
+hinge, as an aileron, an elevator, a rudder or a plain flap does; the gap is sealed.
+Low-speed CFD, JXfoil and XFOIL take it, and all three get the same outline, built once
+by the server. In a request it is `airfoil.control` with
+
+| Key | Meaning | Limits |
+| --- | --- | --- |
+| `hinge` | station of the hinge, in chords | 0.4 to 0.95, 0.75 if left out |
+| `angle_deg` | deflection, trailing edge down positive | within 60 degrees |
+| `height` | where the hinge lies between the lower (0) and the upper surface (1) | 0.5 if left out |
+
+The control turns as a rigid body. Its nose is round about the hinge and touches each
+surface where the perpendicular from the hinge meets it, so the nose's radius of
+curvature on a side is the hinge's distance from that surface: 3.14 % of the chord on
+both sides of a NACA 2412 with the hinge at 0.75 and midway. Turning carries the nose
+along itself. The part that comes into view closes the opening side without a corner;
+on the other side the control moves into the fixed part and the outline has one corner,
+of the angle turned. The plot shows the hinge and the nose inside the section, the note
+under the settings gives the radius, and the run's log records both. A hinge on a
+surface (`height` 0 or 1) gives a nose that starts at a point on that side.
+
+The low-speed mesh is finer at the hinge, and on the nose where its radius asks for it
+(20 cells per radian). Its lines leave the turned control and its wake at right angles. Standard
+meshes of six sections with the hinge between 0.6 and 0.9 pass every mesh check up to 30
+degrees either way, and at 40 degrees with one exception (RAE 2822, hinge at 0.9).
+Larger angles usually fail a check, and the run is then refused.
+
+Chord, incidence and moment reference stay those of the section itself. Beyond about 15
+degrees the flow often leaves the control; on two sections tested in wind tunnels the
+computed largest lift was then about a quarter or more too high, while the lift that the
+control adds was within 13 % on the one where it was measured the same way. Read a control
+sweep as a comparison between shapes, not as a prediction of the largest lift.
+
 ## Studies
 
 Choose **Airfoil → XFOIL coordinate file (.dat)** to open a local

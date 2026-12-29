@@ -311,9 +311,12 @@ function _validated_case(data; geometry_only::Bool=false)
     flow_out["cav_chord_m"]=_num(get(flow_out,"cav_chord_m",1.0),"cav_chord_m";positive=true)
     "cavitation" in backend_names && CFDBackend.cavitation_configuration(flow_out)
     # Low-speed CFD (PBCav, version 2): incompressible, so Mach is not one of its inputs; its own settings are checked here.
-    delete!(flow_out, "lowspeed_hinge")                                                   # never the user's: the mesh is drawn together at the control's hinge
+    delete!(flow_out, "lowspeed_hinge"); delete!(flow_out, "lowspeed_hinge_radius")                                                   # never the user's: the mesh is drawn together at the control's hinge
     if "lowspeed" in backend_names
-        control === nothing || (flow_out["lowspeed_hinge"] = control["hinge"])
+        if control !== nothing
+            q = ControlSurface.nose(foil); flow_out["lowspeed_hinge"] = control["hinge"]
+            flow_out["lowspeed_hinge_radius"] = (control["angle_deg"] < 0 ? -1 : 1)*ControlSurface.opening_radius(q)
+        end
         CFDBackend.lowspeed_configuration(flow_out)
         flow_out["lowspeed_transition"]=CFDBackend.lowspeed_transition_choice(flow_out)      # by name, so that a saved study states it
     end
@@ -637,6 +640,7 @@ function _make_preview(case, want_mesh::Bool)
             "y"=>conditioned.airfoil.y,"curvature"=>conditioned.curvature,
             "source_url"=>get(resolved.metadata,"source_url",nothing),
             "attribution"=>get(resolved.metadata,"attribution",nothing))
+        turned = ControlSurface.nose(case["airfoil"]); turned === nothing || (geometry["control"] = turned)
         payload = Dict{String,Any}("geometry"=>geometry,
             "geometry_metadata"=>conditioned.metadata,"mesh"=>nothing)
         gurney === nothing || (payload["gurney"] = gurney.metadata)
@@ -808,7 +812,10 @@ function _run_job_controlled(id::String)
         AirfoilJobControl.check_cancelled()
         foil = resolved.airfoil
         _append_log(id, "server", "Geometry loaded: $(foil.name), $(length(foil.x)) points.")
-        geom = Dict{String,Any}("name"=>foil.name, "x"=>foil.x, "y"=>foil.y,
+turned = ControlSurface.nose(case["airfoil"])
+turned === nothing || _append_log(id, "server", @sprintf("Control: hinge at (%.4f, %.4f) c, turned %+g deg; radius of its nose %.3f %% c on the upper side, %.3f %% c on the lower side.",
+    turned["hinge"]..., turned["angle_deg"], 100turned["radius_upper"], 100turned["radius_lower"]))
+geom = Dict{String,Any}("name"=>foil.name, "x"=>foil.x, "y"=>foil.y,
             "source_url"=>get(resolved.metadata,"source_url",nothing),
             "attribution"=>get(resolved.metadata,"attribution",nothing))
         geopath = joinpath(outdir, "airfoil.dat")

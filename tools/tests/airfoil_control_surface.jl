@@ -24,19 +24,39 @@ end
     base=A.AirfoilJXBackend.JXfoil.naca4_airfoil(2412;n=401)
     @test all(abs(height(x0,y0,at,up)-height(base.x,base.y,at,up))<2e-6 for at in (.02,.3,.6,.9) for up in (true,false))   # not turned: the section itself
     hinge=minimum(x0)+.75*(maximum(x0)-minimum(x0))                                                                         # three quarters of the section's own extent
-    middle=(height(x0,y0,hinge,true)+height(x0,y0,hinge,false))/2;thick=height(x0,y0,hinge,true)-height(x0,y0,hinge,false)
+    q=C.nose(case(turned(NACA,20.0))["airfoil"]);middle=q["hinge"][2];@test q["hinge"][1]≈hinge atol=1e-12
+    clear(up)=minimum(hypot(x0[i]-hinge,y0[i]-middle) for i in eachindex(x0) if (y0[i]>middle)==up)                          # from the hinge to the nearest node of a side
+    @test q["radius_upper"]≈q["radius_lower"] atol=1e-9                                                                      # the hinge midway: one circle
+    @test 0<clear(true)-q["radius_upper"]<1e-4 || clear(true)≈q["radius_upper"];@test abs(clear(false)-q["radius_lower"])<1e-4  # its radius is the distance to the surface
     for angle in (10.0,20.0,-15.0,40.0)
         x,y=points(case(turned(NACA,angle)));c,s=cosd(angle),sind(angle)
         back(px,py)=(hinge+(px-hinge)*c-(py-middle)*s,middle+(px-hinge)*s+(py-middle)*c)                                        # a node of the control turned back
         for i in (1,length(x)); bx,by=back(x[i],y[i]);j=i==1 ? 1 : length(x0);@test hypot(bx-x0[j],by-y0[j])<1e-6;end     # both corners of the trailing edge turn as one
         @test hypot(x[1]-x[end],y[1]-y[end])≈hypot(x0[1]-x0[end],y0[1]-y0[end]) atol=1e-12                               # its thickness is kept
         @test all(abs(height(x,y,at,up)-height(x0,y0,at,up))<1e-5 for at in (.02,.3,.6) for up in (true,false))           # and the section ahead of the hinge
-        radius=[hypot(x[i]-hinge,y[i]-middle) for i in eachindex(x) if abs(x[i]-hinge)<.6thick && (y[i]>middle)==(angle>0)]
-        @test count(r->abs(r-thick/2)<.02thick,radius)>=8                                                                  # the side that opens is closed by an arc about the hinge
+        radius=[hypot(x[i]-hinge,y[i]-middle) for i in eachindex(x) if (y[i]>middle)==(angle>0)]
+        @test count(r->abs(r-q["radius_upper"])<1e-9,radius)==C.ARC+1                                                       # the side that opens follows the control's nose
+        bend=[atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])) for i in 2:length(x)-1]
+        near=[bend[i-1] for i in 2:length(x)-1 if abs(x[i]-hinge)<.12]
+        @test maximum(near)<abs(angle)/C.ARC+.3 && count(<(-1.5),near)==1 && abs(minimum(near)+abs(angle))<1.5                # without a corner; the one corner is where the control enters the fixed part
         @test y[1]-y0[1]≈(-(x0[1]-hinge)*s+(y0[1]-middle)*(c-1)) atol=1e-6                                                   # positive: trailing edge down
     end
     low,high=points(case(turned(NACA,20.0;height=0.0))),points(case(turned(NACA,20.0;height=1.0)))
     @test low!=high && low[2][1]<high[2][1]+.05 && !isapprox(low[1][1],high[1][1];atol=1e-4)                                # the height of the hinge matters
+end
+
+@testset "The control's nose" begin
+    for (h,share) in ((0.0,0.0),(.5,.5),(1.0,1.0),(.25,.25)), angle in (20.0,-30.0)
+        a=case(turned(NACA,angle;height=h))["airfoil"];q=C.nose(a);x,y=points(case(turned(NACA,angle;height=h)));H=q["hinge"]
+        @test q["radius_lower"]*(1-share)≈q["radius_upper"]*share atol=1e-9
+        @test C.opening_radius(q)==(angle>0 ? q["radius_upper"] : q["radius_lower"])
+        for (side,r) in (("nose_upper",q["radius_upper"]),("nose_lower",q["radius_lower"]))
+            p=q[side];r<1e-6 && (@test isempty(p["x"]);continue)
+            @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
+            @test minimum(hypot(p["x"][1]-u,p["y"][1]-v) for (u,v) in zip(x,y))<1e-9 || (angle>0)==(side=="nose_lower")      # and ends on the control's surface, where that is in view
+        end
+    end
+    @test C.nose(NACA)===nothing
 end
 
 @testset "The request" begin
@@ -45,7 +65,7 @@ end
     @test c["flow"]["lowspeed_hinge"]==.75
     again=case(foil);@test again["airfoil"]==foil                                                                           # a checked request passes the check again unchanged
     @test points(case(merge(foil,Dict("coordinates"=>Dict("x"=>[1,.5,0,.5,1],"y"=>[0,.1,0,-.1,0])))))==points(c)            # its outline is always made from the section and the control
-    @test !haskey(case(NACA)["flow"],"lowspeed_hinge") && !haskey(case(NACA;flow=Dict("lowspeed_hinge"=>.6))["flow"],"lowspeed_hinge") # never the user's own key
+    @test !haskey(case(NACA)["flow"],"lowspeed_hinge") && !haskey(case(NACA;flow=Dict("lowspeed_hinge"=>.6,"lowspeed_hinge_radius"=>.1))["flow"],"lowspeed_hinge") # never the user's own key
     @test case(NACA)["airfoil"]==NACA                                                                                       # a plain request is what it was
     x=[.5(1+cos(pi*k/40)) for k in 0:80];y=[.06sinpi(k/40)*(1-.5cospi(k/40)) for k in 0:80]
     own=Dict("kind"=>"dat","id"=>"own.dat","coordinates"=>Dict("x"=>x,"y"=>y));t=case(turned(own,15.0))["airfoil"]
@@ -56,9 +76,14 @@ end
 
 @testset "The low-speed mesh" begin
     knobs(foil,flow)=(c=case(foil;flow);ls=A.CFDBackend.lowspeed_configuration(c["flow"]);(ls,A.CFDBackend._lowspeed_ch_knobs(merge(ls,Dict("dn1"=>3e-5)),0.0025)))
+    for angle in (20.0,-20.0)                                                                                                # a small nose gets shorter intervals, on the side where it shows
+        q=C.nose(case(turned(NACA,angle;hinge=.92))["airfoil"]);r=C.opening_radius(q);@test r/20<1e-3
+        ls,kn=knobs(turned(NACA,angle;hinge=.92),Dict("lowspeed_resolution"=>"standard"));h=parse.(Float64,split(kn["PB_MESH_HINGE"],','))
+        @test ls["hinge_radius"]≈sign(angle)*r;@test (angle>0 ? h[2:3] : h[[3,2]])≈[2r/20,2e-3] rtol=2e-3
+    end
     for (resolution,ds,level) in (("standard",1e-3,1),("fine",5e-4,2))
         ls,kn=knobs(turned(NACA,20.0),Dict("lowspeed_resolution"=>resolution));plain,_=knobs(NACA,Dict("lowspeed_resolution"=>resolution))
-        @test ls["hinge"]==.75 && split(ls["mesh"],',')[5]=="320" && split(plain["mesh"],',')[5]=="80" && !haskey(plain,"hinge")
+        @test ls["hinge"]==.75 && split(ls["mesh"],',')[5]=="640" && split(plain["mesh"],',')[5]=="80" && !haskey(plain,"hinge")
         h=parse.(Float64,split(kn["PB_MESH_HINGE"],','));@test h[1]==.75 && h[2]==h[3]==ds*2^level && h[4]==.1              # the interval holds on the finished mesh
         @test kn["PB_MESH_LEVEL"]==string(level)
     end

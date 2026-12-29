@@ -9,6 +9,10 @@
 #   arc = :xfoil (the first version, as XFOIL's GDES FLAP): the hinge at the fraction yhinge of the local thickness above the lower
 #     surface; on the opening side an arc about the hinge from the surface point on the hinge line (radius: their distance, so
 #     neither inscribed nor tangent to the surfaces).
+#   arc = :tangent (29 Dec 2026): the control as it is built, for a hinge at any height: the control's nose is round about the hinge and touches
+#     each surface where the perpendicular from the hinge meets it, so its radius on that side is the hinge's distance from the surface. Turning
+#     carries the nose along itself: the exposed part is that circle, without a corner at either end. The hinge height `yhinge` is the share of the
+#     two distances that lies below the hinge (0 on the lower surface, 0.5 the inscribed circle, 1 on the upper surface).
 #
 # Generic in the number type: with dual coordinates the deflected outline carries their derivatives (the inscribed centre by its
 # implicit equation; which nodes are cut and which segments hold the tangent points are discrete choices).
@@ -70,15 +74,51 @@ function _inscribed_on_line(xu, yu, xl, yl, xh)
     return (yc, (du[1] + dl[1]) / 2, (du[4], du[2], du[3]), (dl[4], dl[2], dl[3]))
 end
 
+"""The hinge on the line x = xh whose distance from the lower surface is the share `w` of its distances from both: (centre y, upper radius, upper foot
+(point, segment, parameter), lower radius, lower foot). The feet are where the perpendiculars from the hinge meet the surfaces."""
+function _hinge_between(xu, yu, xl, yl, xh, w)
+    0 <= w <= 1 || throw(ArgumentError("yhinge between 0 (lower surface) and 1 (upper surface)"))
+    yc = if w == 0
+        _surface_y_at(xl, yl, xh)
+    elseif w == 1
+        _surface_y_at(xu, yu, xh)
+    else
+        f(y) = (1 - w) * _nearest_on_polyline(xl, yl, xh, y)[1] - w * _nearest_on_polyline(xu, yu, xh, y)[1]        # rises with y
+        lo = _primal(_surface_y_at(xl, yl, xh)); hi = _primal(_surface_y_at(xu, yu, xh))
+        for _ in 1:80
+            mid = (lo + hi) / 2; _primal(f(mid)) < 0 ? (lo = mid) : (hi = mid)
+            hi - lo < 1e-14 && break
+        end
+        y0 = (lo + hi) / 2; h = min(1e-7, 0.1 * w * (1 - w) * (_primal(_surface_y_at(xu, yu, xh)) - _primal(_surface_y_at(xl, yl, xh))))
+        y0 - f(y0) * 2h / (_primal(f(y0 + h)) - _primal(f(y0 - h)))                # one Newton step: the exact first-order dependence on the nodes
+    end
+    u = _nearest_on_polyline(xu, yu, xh, yc); l = _nearest_on_polyline(xl, yl, xh, yc)
+    return (yc, u[1], (u[4], u[2], u[3]), l[1], (l[4], l[2], l[3]))
+end
+
+"""
+    flap_nose(af, xhinge; yhinge=0.5) -> (; hinge, upper_radius, lower_radius, upper_foot, lower_foot)
+
+The nose of the control surface of `deflect_flap(af, xhinge, delta; arc=:tangent, yhinge)`: the hinge (x, y), the nose's radius of curvature on each side
+(the hinge's distance from that surface; equal for `yhinge = 0.5`) and the points where the nose touches the surfaces of the section.
+"""
+function flap_nose(af::Airfoil, xhinge::Real; yhinge::Real = 0.5)
+    x, y = af.x, af.y; n = length(x); ile = argmin([_primal(v) for v in x])
+    yc, ru, u, rl, l = _hinge_between(x[ile:-1:1], y[ile:-1:1], x[ile:n], y[ile:n], xhinge, yhinge)
+    return (; hinge = (xhinge, yc), upper_radius = ru, lower_radius = rl, upper_foot = u[1], lower_foot = l[1])
+end
+
 """
     deflect_flap(af, xhinge, delta_deg; arc=:xfoil, yhinge=0.5, narc=12, merge=0.0, close=:intersect) -> Airfoil
 
 The airfoil `af` with a plain flap deflected by `delta_deg` degrees (positive: trailing edge down) about a hinge on the line
 x = `xhinge`. `arc = :inscribed`: the hinge at the centre of the circle inscribed in the section on that line, the opening side
 following that circle (tangent to both surfaces). `arc = :xfoil`: the hinge at `yhinge` of the local thickness above the lower
-surface, an arc from the surface point on the hinge line (XFOIL's GDES FLAP). `narc` points close the opening side.
+surface, an arc from the surface point on the hinge line (XFOIL's GDES FLAP). `arc = :tangent`: the control as it is built, for a hinge at any
+height: `yhinge` is the share of the hinge's two distances from the surfaces that lies below it, and the opening side follows the control's round
+nose, a circle about the hinge that touches the surface (`flap_nose` gives its radius). `narc` points close the opening side.
 
-`merge` (default 0: off): a node of `af` closer to an inserted point (with `arc = :inscribed` a tangent point; with either arc and
+`merge` (default 0: off): a node of `af` closer to an inserted point (with `arc = :inscribed` or `:tangent` a tangent point; with either arc and
 either `close` the intersection on the closing side) than `merge` times the length of the segment it bounds is left out. Why
 (6 Dec 2026): a node that lands within 4e-6 chord of the intersection leaves a sliver segment, and the derivatives of the
 repanelled solution with respect to the nodes then grow by an order of magnitude (they no longer predict finite changes); 0.1 is a
@@ -106,7 +146,7 @@ usable value.
 function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = :xfoil, yhinge::Real = 0.5, narc::Int = 12, merge::Real = 0.0,
                       close::Symbol = :intersect)
     iszero(delta_deg) && return af
-    arc in (:xfoil, :inscribed) || throw(ArgumentError("arc = :xfoil or :inscribed"))
+    arc in (:xfoil, :inscribed, :tangent) || throw(ArgumentError("arc = :xfoil, :inscribed or :tangent"))
     0 <= merge < 0.5 || throw(ArgumentError("merge between 0 and 0.5"))
     close in (:legacy, :intersect) || throw(ArgumentError("close = :legacy or :intersect"))
     dist(p, q) = hypot(_primal(p[1]) - _primal(q[1]), _primal(p[2]) - _primal(q[2]))
@@ -117,6 +157,10 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
         ycc, r, tu, tl = _inscribed_on_line(xu, yu, xl, yl, xhinge)
         T = promote_type(eltype(x), typeof(ycc), typeof(float(delta_deg)))
         xh = T(xhinge); yh = T(ycc)
+    elseif arc === :tangent
+        ycc, _, tu, _, tl = _hinge_between(xu, yu, xl, yl, xhinge, yhinge)
+        T = promote_type(eltype(x), typeof(ycc), typeof(float(delta_deg)))
+        xh = T(xhinge); yh = T(ycc)
     else
         yhu = _surface_y_at(xu, yu, xhinge); yhl = _surface_y_at(xl, yl, xhinge)
         T = promote_type(eltype(x), typeof(yhu), typeof(float(delta_deg)))
@@ -124,7 +168,7 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
     end
     d = T(deg2rad(float(delta_deg))); c = cos(d); s = sin(d)
     rot(px, py) = (xh + (px - xh) * c + (py - yh) * s, yh - (px - xh) * s + (py - yh) * c)   # clockwise by d (TE down for d > 0)
-    # each surface split at its break point (inscribed: the tangent point; xfoil: the hinge-line point), included in both parts
+    # each surface split at its break point (inscribed, tangent: the tangent point; xfoil: the hinge-line point), included in both parts
     function split_at(xs, ys, k, p)
         k1 = k; k2 = k + 1
         if merge > 0                                                             # a node almost on the break point is left out
@@ -141,7 +185,7 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
         aft = [(xs[i], ys[i]) for i in k+1:length(xs) if xs[i] > xhinge]
         vcat([(xs[i], ys[i]) for i in 1:k], [(xh, yhs)]), [rot(q...) for q in vcat([(xh, yhs)], aft)]
     end
-    if arc === :inscribed
+    if arc !== :xfoil
         fu, au = split_at(xu, yu, tu[2], tu[1]); fl, al = split_at(xl, yl, tl[2], tl[1])
     else
         fu, au = split_x(xu, yu, _surface_y_at(xu, yu, xhinge)); fl, al = split_x(xl, yl, _surface_y_at(xl, yl, xhinge))
