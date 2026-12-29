@@ -163,7 +163,7 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     sst_mut_ratio::Float64 = 0.1
     sst_laminar::NTuple{2,Float64} = (0.0, 0.0)   # laminar up to these stations, chords behind the nose on the upper and lower side (transition.jl; 0: turbulent everywhere)
     sst_ncrit::Float64 = 0.0                      # > 0: the steady mode predicts the stations from its own surface pressure (e^N, transition.jl)
-    sst_ncrit_friction::Bool = false              # that prediction also takes the layer as separated where the flow's own wall friction turns backwards (transition.jl)
+    sst_ncrit_friction::Symbol = :auto            # that prediction also takes the layer as separated where the flow's own wall friction turns backwards: :on, :off, or :auto, once the stations find no rest without it (transition.jl)
     sst_separation::NTuple{3,Float64} = (0.0, 0.0, 0.0)   # the separation correction (turbulence.jl): the limiter's a1 where it acts, its criterion's G, the width of the change-over; a1 = 0: none
     wall_omega::Symbol = :v1
     turb_coupling::Symbol = :step
@@ -518,7 +518,7 @@ SST until that value is classified here. Each list is every value the code accep
 const SST_DENSITY_ADMITTED_VALUES = (convection=(:linear_upwind, :linear_upwind_unlimited, :linear_upwind_vanalbada, :upwind),
     conv_gradient=(:inverse_distance, :unit), relax_form=(:patankar, :inviscid, :temporal, :patankar_gen),
     mg_update=(:refresh, :build), mg_coarse=(:host, :gj), coupling=(:coupled, :segregated), rc_weight=(:linear, :coefficient),
-    rhie_chow=(:on, :off), theta_drive=(:full, :zero_mean), turbulence=(:laminar, :sst, :sa), wall_omega=(:v1, :auto),
+    rhie_chow=(:on, :off), theta_drive=(:full, :zero_mean), turbulence=(:laminar, :sst, :sa), wall_omega=(:v1, :auto), sst_ncrit_friction=(:auto, :on, :off),
     turb_coupling=(:step, :outer), turb_mut=(:iterate, :frozen), turb_mut_base=(:extrapolated, :committed),
     turb_omega_nonorth=(:full, :wall_off, :limited),
     cpl_visc_nonorth=(:jacobian, :deferred), W7_SPEED_VALUES...)   # W7's speed settings: linear-solver forms only, each keeps rho = rho_l

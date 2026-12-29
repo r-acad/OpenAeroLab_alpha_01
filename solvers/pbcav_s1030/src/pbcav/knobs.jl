@@ -254,8 +254,8 @@ const PB_KNOBS = [
            "SST with a laminar nose: no production of k and no mu_t near the wall ahead of these stations on the upper and lower side, chords from the nose (0,0: none)"),
     PBKnob("PB_SST_NCRIT", "0", _parse_float(0.0, 100.0; name="PB_SST_NCRIT"),
            "SST, steady mode: > 0 predicts those stations from the flow's own surface pressure while it marches (e^N method; 9: XFOIL's default, 5 to 6 match measured transition in wind tunnels)"),
-    PBKnob("PB_SST_NCRIT_FRICTION", "off", _parse_choice(("off", "on"); name="PB_SST_NCRIT_FRICTION"),
-           "with PB_SST_NCRIT: on takes the laminar layer as separated also where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure)"),
+    PBKnob("PB_SST_NCRIT_FRICTION", "auto", _parse_choice(("auto", "on", "off"); name="PB_SST_NCRIT_FRICTION"),
+           "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, once the stations find no rest without it; on, from the start; off, never"),
     PBKnob("PB_SST_SEPARATION", "off", _parse_separation,
            "SST: a lower limiter constant where the pressure rises strongly, so that the flow separates earlier near the stall: griffin2026 (arXiv 2610.33268) or a1,G,width (turbulence.jl)"),
     PBKnob("PB_WALL_OMEGA", "v1", _parse_choice(("v1", "auto"); name="PB_WALL_OMEGA"),
@@ -608,7 +608,7 @@ W6 (22 Oct 2026) turb_mut, turb_omega_nonorth and turb_outer_tol; since 27 Oct 2
 :extrapolated when the dictionary has no PB_TURB_MUT_BASE).
 """
 turbulence_settings(vals::AbstractDict) = (turbulence=vals["PB_TURBULENCE"], sst_tu=vals["PB_SST_TU_INF"],
-                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), sst_ncrit=get(vals, "PB_SST_NCRIT", 0.0), sst_ncrit_friction=String(get(vals, "PB_SST_NCRIT_FRICTION", "off")) == "on",
+                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), sst_ncrit=get(vals, "PB_SST_NCRIT", 0.0), sst_ncrit_friction=Symbol(get(vals, "PB_SST_NCRIT_FRICTION", "auto")),
                                            sst_separation=get(vals, "PB_SST_SEPARATION", (0.0, 0.0, 0.0)), wall_omega=vals["PB_WALL_OMEGA"],
                                            turb_coupling=vals["PB_TURB_COUPLING"], turb_tol=vals["PB_TURB_TOL"],
                                            turb_step_tol=vals["PB_TURB_STEP_TOL"], turb_step_maxit=vals["PB_TURB_STEP_MAXIT"], turb_step_relax=vals["PB_TURB_STEP_RELAX"], turb_nonorth=vals["PB_TURB_NONORTH"],
@@ -654,7 +654,7 @@ function read_knobs(env::AbstractDict=ENV)
         throw(ArgumentError("PB_START_RAMP is read only by PB_START=ramp (got PB_START=$(vals["PB_START"])): unset it, or set " *
                             "PB_START=ramp (refused rather than announced and ignored)"))
     vals["PB_SST_NCRIT"] > 0 && !(vals["PB_TURBULENCE"] !== :laminar && vals["PB_MARCH"] === :steady) && throw(ArgumentError("PB_SST_NCRIT is read only by PB_TURBULENCE=sst or sa with PB_MARCH=steady: unset it"))
-    vals["PB_SST_NCRIT"] > 0 || String(vals["PB_SST_NCRIT_FRICTION"]) == "off" || throw(ArgumentError("PB_SST_NCRIT_FRICTION=on is read only with PB_SST_NCRIT > 0: unset it"))
+    vals["PB_SST_NCRIT"] > 0 || String(vals["PB_SST_NCRIT_FRICTION"]) != "on" || throw(ArgumentError("PB_SST_NCRIT_FRICTION=on is read only with PB_SST_NCRIT > 0: unset it"))
     vals["PB_SST_NCRIT"] > 0 && any(>(0), vals["PB_SST_LAMINAR"]) && throw(ArgumentError("PB_SST_NCRIT predicts the stations that PB_SST_LAMINAR gives: set one of the two"))
     any(>(0), vals["PB_SST_LAMINAR"]) && vals["PB_TURBULENCE"] === :laminar && throw(ArgumentError("PB_SST_LAMINAR is read only by PB_TURBULENCE=sst or sa (got $(vals["PB_TURBULENCE"])): unset it"))
     vals["PB_SST_SEPARATION"][1] > 0 && vals["PB_TURBULENCE"] !== :sst && throw(ArgumentError("PB_SST_SEPARATION is read only by PB_TURBULENCE=sst (got $(vals["PB_TURBULENCE"])): unset it"))

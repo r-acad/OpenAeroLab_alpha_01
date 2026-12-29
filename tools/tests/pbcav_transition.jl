@@ -22,8 +22,11 @@ steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_c
     k, s = P.read_knobs(base); @test k["PB_SST_NCRIT"] == 0 && P.freeair_config(k).sst_ncrit == 0 && !occursin("PB_SST_NCRIT", P.knob_receipt(k, s, base))
     k, s = P.read_knobs(on); @test P.freeair_config(k).sst_ncrit == 5 && occursin("PB_SST_NCRIT=5", P.knob_receipt(k, s, on))
     @test occursin("transition=predicted ncrit=5", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
-    @test !P.freeair_config(k).sst_ncrit_friction && !occursin("FRICTION", P.knob_receipt(k, s, on)) && !occursin("friction", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
-    fr = merge(on, Dict("PB_SST_NCRIT_FRICTION" => "on")); k, s = P.read_knobs(fr); @test P.freeair_config(k).sst_ncrit_friction && occursin("PB_SST_NCRIT_FRICTION=on", P.knob_receipt(k, s, fr))
+    line(kw) = (q = P.read_knobs(kw)[1]; P.freeair_config_line(P.freeair_config(q), P.FreeStream(; alpha=0.0), q))
+    @test P.freeair_config(k).sst_ncrit_friction === :auto && !occursin("FRICTION", P.knob_receipt(k, s, on)) && !occursin("separation=", line(on))
+    no = merge(on, Dict("PB_SST_NCRIT_FRICTION" => "off")); k, s = P.read_knobs(no); @test P.freeair_config(k).sst_ncrit_friction === :off && occursin("PB_SST_NCRIT_FRICTION=off", P.knob_receipt(k, s, no)) && occursin("ncrit=5 separation=pressure", line(no))
+    @test P.read_knobs(merge(base, Dict("PB_SST_NCRIT_FRICTION" => "off")))[1]["PB_SST_NCRIT_FRICTION"] === :off
+    fr = merge(on, Dict("PB_SST_NCRIT_FRICTION" => "on")); k, s = P.read_knobs(fr); @test P.freeair_config(k).sst_ncrit_friction === :on && occursin("PB_SST_NCRIT_FRICTION=on", P.knob_receipt(k, s, fr))
     @test occursin("transition=predicted ncrit=5 separation=friction", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
     @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_SST_NCRIT_FRICTION" => "on")))
     for bad in (Dict("PB_SST_NCRIT_FRICTION" => "yes"), Dict("PB_MARCH" => "time"), Dict("PB_TURBULENCE" => "laminar"), Dict("PB_SST_NCRIT" => "-1"), Dict("PB_SST_NCRIT" => "x"), Dict("PB_SST_LAMINAR" => "0.1,0.1")); @test_throws ArgumentError P.read_knobs(merge(on, bad)); end
@@ -123,7 +126,7 @@ end
     sm = 0.5 .* (t.S[1:end-1] .+ t.S[2:end]); up = sm .> t.S[argmin(t.x)]; xm = 0.5 .* (t.x[1:end-1] .+ t.x[2:end]); on = xm .> 0.1
     @test all(>(0.9), cf[up .& on]) && all(<(-0.9), cf[.!up .& on .& .!(0.39 .< xm .< 0.71)]) && all(>(0.9), cf[.!up .& (0.41 .< xm .< 0.69)]) && count(.!up .& (0.41 .< xm .< 0.69)) >= 3
     cp = [x < 0.02 ? 1 - x/0.02 : 0.0 for x in xm]; cp[argmax(cp)] = 1.0
-    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false, true, 0)
+    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false, true, false, 0)
     P.read_transition!(q, cp, 1e6); a = P.transition_reading(q); P.read_transition!(q, cp, 1e6, cf); b = P.transition_reading(q); println("a made bubble from 0.4: the reading goes from ", a, " to ", b)
     @test a[1] == b[1] && a[2] > 0.8 && 0.38 < b[2] < 0.55 && q.lo.how === :separation
     q.lo.s = P.station_of(t, 0.35, -1); P.read_transition!(q, cp, 1e6, cf); @test P.transition_reading(q) == a
@@ -140,15 +143,30 @@ end
 end
 
 @testset "stations left far from their readings" begin
-    c = case(; kw=Dict("PB_SST_NCRIT" => "9")); t = c.w.turb.tr; at(x) = P.station_of(t, x, -1); @test !t.friction && t.waits == 0
+    c = case(; kw=Dict("PB_SST_NCRIT" => "9")); t = c.w.turb.tr; at(x) = P.station_of(t, x, -1); @test !t.friction && t.auto && t.waits == 0
     # a bubble's far end holds the station: no move is left, the flow does not come to rest, the reading asks for 0.55
-    function stuck!(on); t.friction = on; t.waits = 0; t.exact = false; t.moves = P.TRANSITION_MOVES; t.up = P.Station(P.station_of(t, 0.06, 1)); t.lo = P.Station(at(0.742)); t.lo.r = at(0.55); t.lo.rest = true; t; end
+    function stuck!(on, auto=false); t.friction = on; t.auto = auto; t.waits = 0; t.exact = false; t.moves = P.TRANSITION_MOVES; t.up = P.Station(P.station_of(t, 0.06, 1)); t.lo = P.Station(at(0.742)); t.lo.r = at(0.55); t.lo.rest = true; t; end
     stuck!(false); @test all(P.follow_transition!(t, false) == 0 for _ in 1:50) && t.lo.s == at(0.742) && !P.settled(t) && endswith(P.transition_line(t), " settled=no")
     stuck!(true); w = [P.follow_transition!(t, false) for _ in 1:P.TRANSITION_WAIT]; @test all(==(0), w[1:end-1]) && isapprox(w[end], abs(at(0.742) - at(0.55))/2; rtol=1e-9) && t.moves == P.TRANSITION_MOVES + 1 && t.up.s == t.up.r
     for _ in 1:60; P.follow_transition!(t, false); end; @test P.settled(t) && t.waits == 0 && (n = t.moves; all(P.follow_transition!(t, false) == 0 for _ in 1:50) && t.moves == n)      # near its reading it stays
     @test occursin("separation=friction", P.transition_line(t)) && !occursin("settled", P.transition_line(t)) && P.transition_record(t)["settled"] && P.transition_record(t)["separation"] == "pressure and friction"
     stuck!(true); t.waits = 3; P.restart_transition!(t, t.up.s, t.lo.s); @test t.waits == 0 == t.moves
     stuck!(true); t.exact = true; @test all(P.follow_transition!(t, false) == 0 for _ in 1:50)                                                        # after a converged flow only converged readings count
+    # auto: the friction is taken up at the twentieth such reading and not before; the stations begin anew from where they stand
+    go(n, met=false) = [P.follow_transition!(t, met) for _ in 1:n]; n = P.TRANSITION_PATIENCE; @test n == 20
+    stuck!(false, true); @test all(==(0), go(n - 1)) && !t.friction && t.waits == n - 1 && t.moves == P.TRANSITION_MOVES && t.lo.s == at(0.742)
+    @test go(1) == [0] && t.friction && t.moves == t.waits == 0 && !t.exact && !t.lo.rest && t.lo.s == at(0.742) && t.up.s == P.station_of(t, 0.06, 1)
+    # near its readings (0.009 chord), or with a move left, a run never takes it up: the same moves with auto as without
+    stuck!(false, true); t.lo.r = at(0.733); go(200); @test !t.friction && t.waits == 0
+    for auto in (false, true); stuck!(false, auto); t.moves = P.TRANSITION_MOVES - 1; t.exact = true; go(200); @test !t.friction && t.waits == 0 && t.lo.s == at(0.742); end
+    # a flow that comes to rest again and again, its converged reading sending the station away each time: the count goes on
+    stuck!(false, true); go(10); @test go(1, true)[1] > 0 && t.exact && t.waits == 10 && t.moves == P.TRANSITION_MOVES + 1; t.lo.r = t.lo.s + 0.05; t.up.r = t.up.s; go(9); @test !t.friction && t.waits == 19
+    s = t.lo.s; go(1); @test t.friction && !t.exact && t.moves == 0 && t.lo.s == s
+    # a new start of the same run keeps it, the finer mesh takes it over with the stations; a run without it hands nothing on
+    P.restart_transition!(t, t.up.s, t.lo.s); @test t.friction
+    b = case(; kw=Dict("PB_SST_NCRIT" => "9", "PB_MESH" => "96,40,1e-3,1.30,60,16")).w.turb.tr; P.hand_on!(b, t); @test b.friction && b.handed && all(isapprox.(P.transition_stations(b), P.transition_stations(t); atol=1e-9))
+    t.friction = false; P.hand_on!(b, t); @test !b.friction
+    for (k, on, auto) in (("on", true, false), ("off", false, false), ("auto", false, true)); q = case(; kw=Dict("PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => k)).w.turb.tr; @test q.friction == on && q.auto == auto; end
 end
 
 @testset "moving the stations" begin
@@ -245,13 +263,17 @@ end
 @testset "a run that reads the friction" begin
     # a long laminar bubble, its station given behind it: what the march reads there with the option is the reading of the solver's own friction, not that of the pressure alone
     kw = Dict("PB_RE" => "2e5", "PB_SST_LAMINAR" => "0.8,0.8"); a = case(; alpha=0.0, kw); @test steady(a).outcome === :STEADY; x = P._steady_snapshot(a.st, 0.0)[1]
-    function read(on); d = case(; alpha=0.0, kw=Dict("PB_RE" => "2e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => on)); P._steady_restore!(d.st, x); t = d.w.turb.tr
-        P.restart_transition!(t, P.station_of(t, 0.8, 1), P.station_of(t, 0.8, -1); handed=true); r = steady(d; max_steps=1); (; t, r, m=d.m, fs=d.fs, now=P.transition_reading(t)); end
+    function read(on, n=1, waits=0); d = case(; alpha=0.0, kw=Dict("PB_RE" => "2e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => on)); P._steady_restore!(d.st, x); t = d.w.turb.tr
+        P.restart_transition!(t, P.station_of(t, 0.8, 1), P.station_of(t, 0.8, -1); handed=true); k = 0
+        r = steady(d; max_steps=n, on_step=(_...) -> (k += 1) == 1 && waits > 0 && (t.moves = P.TRANSITION_MOVES; t.waits = waits)); (; t, r, m=d.m, fs=d.fs, now=P.transition_reading(t)); end
     off = read("off"); on = read("on"); t = on.t; w = P.surface_distribution(on.r.lw, on.m, on.fs); q = P.qinf(on.fs)
     cf = P.wall_friction(t, Array(on.r.lw.fvx), Array(on.r.lw.fvy)) ./ q; way = sign(sum(t.tx .* (t.x[2:end] .> 0.5) .* cf)); own = w.Cf[t.at]
     @test t.friction && !off.t.friction && w.face[t.at] == t.faces && all(isapprox.(abs.(cf), abs.(own); atol=1e-12)) && (all(isapprox.(cf, own; atol=1e-12)) || all(isapprox.(cf, -own; atol=1e-12)))
     z = deepcopy(t); P.read_transition!(z, w.Cp[t.at], 2e5); plain = P.transition_reading(z); P.read_transition!(z, w.Cp[t.at], 2e5, cf); println("station 0.8: the pressure reads ", plain, ", with the friction ", P.transition_reading(z), ", the march ", on.now, " (option off ", off.now, ")")
     @test all(isapprox.(P.transition_reading(z), on.now; atol=1e-9)) && all(isapprox.(plain, off.now; atol=2e-3)) && all(on.now .< off.now .- 0.02)
+    # auto takes it up in the march: eleven steps with one reading, the twentieth of its kind; a reading earlier it does not
+    up = read("auto", 11, P.TRANSITION_PATIENCE - 1); no = read("auto", 11, P.TRANSITION_PATIENCE - 2); println("auto: ", P.transition_line(up.t), " | ", P.transition_line(no.t))
+    @test up.t.friction && !no.t.friction && no.t.waits == P.TRANSITION_PATIENCE - 1 && all(up.now .< no.now .- 0.02)
 end
 
 @testset "a run" begin

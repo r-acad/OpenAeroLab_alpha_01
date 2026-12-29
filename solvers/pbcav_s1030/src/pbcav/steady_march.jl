@@ -50,7 +50,7 @@ Settings of the steady mode.
   blowup_ref (rho U^2/c), the march has diverged: it goes back to its start state with half of ec0 and ec, at most max_restarts times (then
   :NOT_REACHED, :diverged). A potential start has a residual above 10; a continued run may start at 1e-6, from which the first,
   unaccelerated steps rise by a hundred times and more without harm (behind a flap; review of 23 Dec 2026): hence blowup_ref.
-* tr_every: with a predicted transition (PBConfig.sst_ncrit, transition.jl) the stations are read from the surface pressure every so many accepted steps, at
+* tr_every: with a predicted transition (PBConfig.sst_ncrit, transition.jl) the stations are read from the surface pressure (and the wall friction, sst_ncrit_friction) every so many accepted steps, at
   the start (unless the coarsened mesh handed them on), at the tolerances and at the end. A move empties the acceleration's window. Once the tolerances have
   been met only the readings there move the stations: the flow answers a move late, and a reading before that is not yet the station's own.
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
@@ -316,7 +316,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         spread(x -> x.CL) <= SEP_HOLD_STILL*max(abs(h[end].CL), 0.1) && spread(x -> x.CD) <= SEP_HOLD_STILL*abs(h[end].CD)
     end
     tr = sst ? w.turb.tr : nothing; tr !== nothing && tr.ncrit == 0 && (tr = nothing); ntr = 0
-    readtr!() = (i = _host(lw.pbf)[tr.faces]; read_transition!(tr, (i .- fs.p_inf) ./ qinf(fs), fs.U*fs.chord*cfg.rho_l/cfg.mu, cfg.sst_ncrit_friction ? wall_friction(tr, _host(lw.fvx), _host(lw.fvy)) : nothing))
+    readtr!() = (i = _host(lw.pbf)[tr.faces]; read_transition!(tr, (i .- fs.p_inf) ./ qinf(fs), fs.U*fs.chord*cfg.rho_l/cfg.mu, tr.friction ? wall_friction(tr, _host(lw.fvx), _host(lw.fvy)) : nothing))
     tr0 = tr === nothing ? nothing : (tr.up.s, tr.lo.s)
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return
@@ -397,8 +397,9 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             end
             met = steady <= steady_tol && defect <= vortex_tol && (!sst || (sk <= turb_steady_tol && sw <= turb_steady_tol))
             if tr !== nothing && !closing && ((ntr += 1) % opt.tr_every == 0 || met) && length(recs) < max_steps
-                readtr!()
-                if follow_transition!(tr, met) > 0                                   # another problem from here: its residual, a new window
+                readtr!(); alone = !tr.friction; way = follow_transition!(tr, met)
+                alone && tr.friction && @printf("PB TRANSITION: no rest with the surface pressure alone: from step %d on the wall friction is read as well (stations %.4f %.4f)\n", length(recs), transition_stations(tr)...)
+                if way > 0                                   # another problem from here: its residual, a new window
                     set_laminar!(w.turb, m, be); _anderson_clear!(AA); abest = Inf; astall = 0; met = false; release!(); steady = steady_residual(st, m, bc, w, cfg); restore_level!(st); trnew = true
                 end
             end
@@ -554,7 +555,7 @@ function steady_coarse_start!(st::PBState, m::PBMesh, b::CBlocks, bc::BCSet, cfg
     r.outcome in (:SETTLED, :STEADY) || return no("the coarse march ended $(r.outcome)"; d...)
     prolong_state!(st, m, bc, cfg, fs, pv.G, stc, mc, ri, rj; work, rs); vortex.G = pv.G
     if turb_on(cfg) && cfg.sst_ncrit > 0                                  # its stations as well
-        xu, xl = transition_stations(wc.turb.tr); t = work.turb.tr; restart_transition!(t, station_of(t, xu, 1), station_of(t, xl, -1); handed=true); set_laminar!(work.turb, m, be)
+        hand_on!(work.turb.tr, wc.turb.tr); set_laminar!(work.turb, m, be)
     end
     (; used=true, why="", d...)
 end
