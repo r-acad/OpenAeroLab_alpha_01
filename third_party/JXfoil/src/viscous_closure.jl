@@ -1,3 +1,16 @@
+"""
+    BLModelParams(; equations = :rfoil, ...)
+
+The constants of the boundary-layer equations.
+
+- `equations = :rfoil`, the default: XFOIL's with three published changes, made for thick sections and for the approach to the stall: the
+  equilibrium locus with A = 6.75, B = 0.83 (XFOIL: 6.7, 0.75) and the shear-lag constant K = 4.625 - 0.975 tanh(0.8 Hk - 4.48)
+  (XFOIL: 5.6), both of RFOIL (van Rooij, IW-96087R, TU Delft, 1996), and the drag at the wake's end referred to the
+  free stream (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016).
+- `equations = :xfoil`: XFOIL's own (6.97), to reproduce that program.
+
+The other keywords set single constants on top of the chosen set.
+"""
 struct BLModelParams
     sccon::Float32
     gacon::Float32
@@ -11,12 +24,15 @@ struct BLModelParams
     cffac::Float32
     hvrat::Float32
     gamma::Float32
+    lag_with_shape::Bool   # K of the shear-lag equation from the shape parameter (RFOIL) instead of the constant sccon
+    wake_drag::Bool        # Ramanujam's correction of the drag at the wake's end
 end
 
 function BLModelParams(;
+    equations::Symbol = :rfoil,
     sccon::Real = 5.6f0,
-    gacon::Real = 6.70f0,
-    gbcon::Real = 0.75f0,
+    gacon::Real = equations === :rfoil ? 6.75f0 : 6.70f0,
+    gbcon::Real = equations === :rfoil ? 0.83f0 : 0.75f0,
     gccon::Real = 18.0f0,
     dlcon::Real = 0.9f0,
     ctrcon::Real = 1.8f0,
@@ -25,7 +41,10 @@ function BLModelParams(;
     cffac::Real = 1.0f0,
     hvrat::Real = 0.35f0,
     gamma::Real = 1.4f0,
+    lag_with_shape::Bool = equations === :rfoil,
+    wake_drag::Bool = equations === :rfoil,
 )
+    equations in (:xfoil, :rfoil) || throw(ArgumentError("equations: :xfoil or :rfoil, not :$(equations)"))
     ctcon = 0.5f0 / (Float32(gacon)^2 * Float32(gbcon))
     return BLModelParams(
         Float32(sccon),
@@ -40,8 +59,16 @@ function BLModelParams(;
         Float32(cffac),
         Float32(hvrat),
         Float32(gamma),
+        lag_with_shape,
+        wake_drag,
     )
 end
+
+# The factor of the shear-lag equation, K * 1/B / (1 + Us): K and its derivative with the shape parameter, and 1/B, which XFOIL
+# writes as 1.333. `p` is any record with the fields sccon, gbcon and lag_with_shape.
+@inline _lag_k(hk, p) = p.lag_with_shape ? oftype(hk, 4.625) - oftype(hk, 0.975) * tanh(oftype(hk, 0.8) * hk - oftype(hk, 4.48)) : oftype(hk, p.sccon)
+@inline _lag_k_hk(hk, p) = p.lag_with_shape ? -oftype(hk, 0.78) * (one(hk) - tanh(oftype(hk, 0.8) * hk - oftype(hk, 4.48))^2) : zero(hk)
+@inline _lag_b(::Type{T}, p) where {T} = p.gbcon == 0.75f0 ? T(1.333) : one(T) / T(p.gbcon)
 
 struct BLFlowParams
     qinfbl::Float32

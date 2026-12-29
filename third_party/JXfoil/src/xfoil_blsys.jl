@@ -83,14 +83,10 @@ struct BLParF32
     sccon::XFT;  gacon::XFT;  gbcon::XFT;  gccon::XFT
     dlcon::XFT;  ctrcon::XFT; ctrcex::XFT; duxcon::XFT
     ctcon::XFT;  cffac::XFT
+    lag_with_shape::Bool     # as in BLModelParams
 end
 
-function BLParF32()
-    sccon = XFT(5.6);  gacon = XFT(6.70); gbcon = XFT(0.75); gccon = XFT(18.0)
-    dlcon = XFT(0.9);  ctrcon = XFT(1.8); ctrcex = XFT(3.3); duxcon = XFT(1.0)
-    ctcon = XFT(0.5) / (gacon^2 * gbcon); cffac = XFT(1.0)
-    return BLParF32(sccon,gacon,gbcon,gccon,dlcon,ctrcon,ctrcex,duxcon,ctcon,cffac)
-end
+BLParF32(m::BLModelParams) = BLParF32(m.sccon, m.gacon, m.gbcon, m.gccon, m.dlcon, m.ctrcon, m.ctrcex, m.duxcon, m.ctcon, m.cffac, m.lag_with_shape)
 
 # ============================================================================
 #  BLPRV — Set BL primary "2" variables from parameter list
@@ -653,10 +649,11 @@ function xbl_bldif!(vs1::AbstractMatrix{<:Real}, vs2::AbstractMatrix{<:Real}, vs
         uq_u2=upw*(uq_cfa*c2.cf_u+uq_hka*c2.hk_u)+uq_upw*upw_u2+XFT(0.5)*uq_rta*c2.rt_u
         uq_ms=(XFT(1)-upw)*(uq_cfa*c1.cf_ms+uq_hka*c1.hk_ms)+uq_upw*upw_ms+upw*(uq_cfa*c2.cf_ms+uq_hka*c2.hk_ms)+XFT(0.5)*uq_rta*(c1.rt_ms+c2.rt_ms)
         uq_re=(XFT(1)-upw)*uq_cfa*c1.cf_re+upw*uq_cfa*c2.cf_re+XFT(0.5)*uq_rta*(c1.rt_re+c2.rt_re)
-        scc=par.sccon*XFT(1.333)/(XFT(1)+usa); scc_usa=-scc/(XFT(1)+usa)
+        scc=_lag_k(hka,par)*_lag_b(XFT,par)/(XFT(1)+usa); scc_usa=-scc/(XFT(1)+usa)
         slog=log(max(abs(c2.s/c1.s),XFT(1e-12))); dxi=c2.x-c1.x
         rezc=scc*(cqa-sa*ald)*dxi-dea*XFT(2)*slog+dea*XFT(2)*(uq*dxi-ulog)*par.duxcon
         z_cfa=dea*XFT(2)*uq_cfa*dxi*par.duxcon; z_hka=dea*XFT(2)*uq_hka*dxi*par.duxcon; z_da=dea*XFT(2)*uq_da*dxi*par.duxcon
+        par.lag_with_shape && (z_hka+=_lag_k_hk(hka,par)*_lag_b(XFT,par)/(XFT(1)+usa)*(cqa-sa*ald)*dxi)
         z_sl=-dea*XFT(2); z_ul=-dea*XFT(2)*par.duxcon; z_dxi=scc*(cqa-sa*ald)+dea*XFT(2)*uq*par.duxcon
         z_usa=scc_usa*(cqa-sa*ald)*dxi; z_cqa=scc*dxi; z_sa=-scc*dxi*ald; z_dea=XFT(2)*((uq*dxi-ulog)*par.duxcon-slog)
         z_upw=z_cqa*(c2.cq-c1.cq)+z_sa*(c2.s-c1.s)+z_cfa*(c2.cf-c1.cf)+z_hka*(c2.hk-c1.hk)

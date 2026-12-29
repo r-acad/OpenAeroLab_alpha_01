@@ -30,6 +30,8 @@ Current status:
 - `CD` uses BL skin-friction integration plus XFoil-style wake-coupled Squire-Young extrapolation from the converged BL/wake state.
 - Public inviscid, viscous, and viscous polar outputs are now at near-executable parity on the bundled validation suites; the remaining meaningful non-parity is concentrated in flagged frontier cases where XFoil itself is unhealthy rather than the default exact-coupled public solver.
 
+Since 28 December 2026 the default boundary-layer equations are no longer XFOIL's (see [The boundary-layer equations](#the-boundary-layer-equations)). Everything said here about parity with XFOIL, and every comparison with XFOIL below, holds with `model = BLModelParams(equations = :xfoil)`.
+
 Latest validated parity snapshot (2026-03-29):
 - Full validation status: `PASS`
 - Inviscid default suite: max `|dCL| = 4.7e-5`, max `|dCM| = 4.9e-5`
@@ -136,6 +138,38 @@ Notes:
 - **Two solutions.** Where transition sits at the edge of a boundary-layer station over a laminar separation, the equations have two neighbouring solutions with transition one station apart, and a polar step can land on either. Seen once in the comparison: the 9 % tunnel section at Mach 0.5, Re 3e6, stepped from 0 straight to 2 deg gave C_L 0.5197 where XFOIL, a cold start and smaller steps all give 0.5251. Smaller incidence steps avoid it. This behaviour of the stepped start is not particular to the Mach number.
 - **Derivatives.** `solve_inviscid_case` with duals and `viscal_derivatives` take the same keyword (the Mach number itself is not a differentiation variable). With strips the viscous derivatives agree with fine scans to 0.5 % (Mach 0.5 and 0.7), and the inviscid ones with central differences to 1e-5. With free transition they do too (checked at Mach 0.5), except at isolated incidences where transition sits at a station edge and XFOIL's own iteration does not settle (NACA 0012, Re 3e6, Mach 0.5, 4.00 deg): there the restart reports a `cl_mismatch` near 1e-4 where 1e-7 is usual, and the derivative should not be used.
 - **Tests:** in `test/runtests.jl`.
+
+## Which answer: the check
+
+Near the stall, and where a laminar bubble is about to burst, the coupled equations can have more than one solution, and a single solve may land on the wrong one. The keyword `check` of `solve_coupled_case_viscal` and `solve_coupled_polar_viscal` says how much is spent on finding out:
+
+- `check = :disagreement` (default): one solve from rest and one from the solution a degree nearer to zero (in a polar, the point before). Where they give the same lift (0.001) and drag (1 %), and the lift has not dropped suddenly since the neighbour, that is the answer. Elsewhere the solver walks from the neighbour to the angle in steps of 0.25 degrees, then 0.125, and takes the answer that two of the solves share. Only where the walk is lost does it climb from zero.
+- `check = :always`: the climb from zero at every point, the only way before 28 December 2026.
+- `check = :never`: one solve, from `continuation_seed` if given. Quick, but near the stall it can be wrong.
+
+On the free polars of seven sections (144 points) the default takes 98 s and the climb 1019 s. The two differ at 5 points; at 2 of them the climb does not converge, and at the others the default's answer lies on the line of its neighbours and the climb's does not.
+
+## The boundary-layer equations
+
+`BLModelParams()`, the default, takes XFOIL's equations with three published changes, made for thick sections and for the approach to the stall: RFOIL's equilibrium locus (A = 6.75, B = 0.83) and shear-lag function (van Rooij, IW-96087R, TU Delft, 1996), and a correction of the drag read at the end of the wake (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016). `BLModelParams(equations = :xfoil)` gives XFOIL's own:
+
+```julia
+solve_coupled_polar_viscal(af, 0.0:1.0:18.0; reynolds = 3e6, model = BLModelParams(equations = :xfoil))
+```
+
+Against measurements that had no part in choosing the changes (twelve NACA sections of 9 to 21 % thickness from NACA Report 824, each at about 3 and 6 million, smooth, N = 9; 24 cases), error of the calculation in per cent:
+
+| | XFOIL's equations | the default |
+|---|---|---|
+| Largest lift: mean error | +20.9 | +9.4 |
+| Largest lift: mean size of the error | 20.9 | 10.0 |
+| Largest lift: range of the error | +2 to +41 | -5 to +25 |
+| Cases within 10 % of the measured largest lift | 4 | 13 |
+| Angle of the largest lift: mean error, degrees | +3.8 | +1.7 |
+| Smallest drag: mean error | -13.2 | -2.2 |
+| Smallest drag: mean size of the error | 13.2 | 3.9 |
+
+The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average.
 
 ## Fixed lift and the types
 

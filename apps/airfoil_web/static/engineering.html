@@ -16,6 +16,9 @@
         <details class="setup-section" open><summary><span class="section-title">Operating range</span><span class="section-summary" id="sum-range"></span></summary>
           <div class="section-body">
             <label class="field"><span>Application</span><select id="kind"><option value="Water">Hydrofoil in water</option><option value="Air">Low speed, air</option><option value="Laminar">Natural transition, air</option></select></label>
+            <fieldset id="sailing"><legend>Sailing conditions</legend>
+              <table><thead><tr><th scope="col"><span class="visually-hidden">Condition</span></th><th scope="col">Speed<small>kn</small></th><th scope="col" title="On the whole foil">Load<small>kN</small></th><th scope="col">Depth<small>m</small></th><th scope="col" class="flap" title="Hinge at 75% of the chord">Flap<small>°</small></th><th></th></tr></thead><tbody id="sailing-rows"></tbody></table>
+              <button type="button" id="add-case">Add condition</button></fieldset>
             <div id="conditions" class="pair"><label class="field"><span>Chord, mm</span><input type="number" step="any" id="chord" required></label></div>
           </div></details>
         <details class="setup-section" id="optim"><summary><span class="section-title">Shapes to try</span><span class="section-summary" id="sum-shapes"></span></summary>

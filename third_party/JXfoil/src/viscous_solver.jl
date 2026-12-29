@@ -2623,6 +2623,7 @@ function _stmove_surface_remap(
     secondary = Vector{BLSecondaryState}(undef, nnew)
     mode = Vector{Symbol}(undef, nnew)
     conv = falses(max(nnew - 1, 0))
+    flags = length(old.converged_intervals) >= nold - 1 ? old.converged_intervals : falses(max(nold - 1, 0))   # a surface that has been remapped before may carry fewer
 
     if shift > 0
         for j in (shift + 1):nnew
@@ -2665,7 +2666,7 @@ function _stmove_surface_remap(
         end
 
         for j in (shift + 1):(nnew - 1)
-            conv[j] = old.converged_intervals[j - shift]
+            conv[j] = flags[j - shift]
         end
     elseif shift < 0
         ishift = -shift
@@ -2688,7 +2689,7 @@ function _stmove_surface_remap(
         end
 
         for j in 1:(nnew - 1)
-            conv[j] = old.converged_intervals[j + ishift]
+            conv[j] = flags[j + ishift]
         end
     else
         for j in 1:nnew
@@ -2707,7 +2708,7 @@ function _stmove_surface_remap(
                 model = model,
             )
         end
-        conv .= old.converged_intervals
+        conv .= view(flags, 1:length(conv))
     end
 
     ue = [p.u for p in primary]
@@ -11032,7 +11033,7 @@ function _viscal_setbl(
                         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
                         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
                         XFT(1), XFT(1e6), XFT(ncrit), Int32(0))
-                    _pr = BLParF32()
+                    _pr = BLParF32(model)
                     # Station 1: use carried COM1 if available
                     if ibl >= 3 && _c1_carried.t > XFT(0)
                         copycom!(_c1_blsys, _c1_carried)
@@ -11494,6 +11495,7 @@ function _viscal_trace_sample(
     state::ViscalBLState,
     inv::CaseResult;
     flow::BLFlowParams,
+    model::BLModelParams,
     ncrit::Float64,
     residual::Real,
     global_iteration::Integer,
@@ -11517,7 +11519,7 @@ function _viscal_trace_sample(
         qinf = Float64(flow.qinfbl),
         minf = Float64(flow.minf),
     )
-    cd = _viscal_pressure_drag(state; flow = flow)
+    cd = _viscal_pressure_drag(state; flow = flow, model = model)
     top_xtr = _viscal_transition_xc(
         state,
         inv,
@@ -11555,6 +11557,7 @@ end
 function _viscal_pressure_drag(
     state::ViscalBLState;
     flow::BLFlowParams,
+    model::BLModelParams,
     minf::Real = flow.minf,
 )
     ibl = max(state.nbl[2], 2)
@@ -11568,6 +11571,13 @@ function _viscal_pressure_drag(
     uewake = uewake_raw * (1.0 - tklam) / max(1.0 - tklam * urat^2, 1.0e-12)
     shwake = dswake / thwake
     cdp = 2.0 * thwake * (uewake / qinf)^(0.5 * (5.0 + shwake))
+    speed = uewake / qinf
+    if model.wake_drag && speed < 1
+        # Ramanujam et al. 2016: the wake's end has not reached the free-stream speed; h1 is the entrainment shape parameter
+        g = Float64(model.gacon)^2 * Float64(model.gbcon) / (2 * 42.0841)
+        h1 = 3.15 + 1.72 / (shwake - 1)
+        cdp *= 1 + (1 - speed) * (speed * (g * h1 - 1) - 1)
+    end
     return max(cdp, 0.0)
 end
 
@@ -13301,7 +13311,7 @@ function _viscal_solve(
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
         XFT(1), XFT(1e6), XFT(ncrit), Int32(0))
-    _par32 = BLParF32()
+    _par32 = BLParF32(model)
     _ante32 = XFT(te_ante)
 
     # Newton iterations: keep MRCHDU active only during the startup phase
@@ -13415,6 +13425,7 @@ function _viscal_solve(
                 state,
                 inv;
                 flow = flow,
+                model = model,
                 ncrit = ncrit,
                 residual = rmsbl,
                 global_iteration = trace_offset + iter,
@@ -13482,7 +13493,7 @@ function _viscal_solve(
             qinf = Float64(flow.qinfbl),
             minf = Float64(flow.minf),
         )
-        cd_exact = _viscal_pressure_drag(result_state; flow = flow)
+        cd_exact = _viscal_pressure_drag(result_state; flow = flow, model = model)
         top_xtr_exact = _viscal_transition_xc(
             result_state,
             inv,
@@ -13836,7 +13847,7 @@ function _mrchue_initial_march(
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
         XFT(1), XFT(1e6), XFT(ncrit), Int32(0))
-    _par32 = BLParF32()
+    _par32 = BLParF32(model)
     _ante32 = XFT(_te_gap_geometry(inv).ante)
 
     # Run MRCHUE for side 1 (upper), then side 2 (lower)
@@ -13932,7 +13943,7 @@ function _mrchue_initial_march_with_wake(
         XFT(flow.reybl), XFT(flow.reybl_ms), XFT(flow.reybl_re),
         XFT(1.4), XFT(flow.gm1bl), XFT(flow.hvrat),
         XFT(1), XFT(1e6), XFT(ncrit), Int32(0))
-    _par32 = BLParF32()
+    _par32 = BLParF32(model)
     _ante32 = XFT(_te_gap_geometry(inv).ante)
 
     # The wake belongs to the lower-side BL chain in XFoil's storage/layout,
@@ -15279,6 +15290,85 @@ end
 """
 Coupled case solver using XFoil-exact VISCAL Newton loop.
 """
+# (28 Dec 2026) Near the stall the coupled equations can have more than one solution at an angle. The full check climbs to the angle
+# from zero and compares, which takes ten to twenty times as long as the solve itself. On 144 points of seven sections, two solves
+# from different starts (from rest, and from the solution one degree nearer to zero) disagreed at 11, among them every point whose
+# plain solve was wrong. So by default the solve from rest is the answer where the second one agrees. Where they disagree, or one has not
+# converged, the solver walks from the neighbour to the angle in steps of 0.25 degrees (then 0.125) and takes the answer two of the
+# solves give: on nineteen sections the walks agreed with each other to the last digit and followed the curve, and the solve from rest was
+# nearly always the wrong one. The full check is left for the points where the walk is lost.
+# The second solve starts from the neighbour's converged layers moved to the new angle: its edge speeds plus the change of the
+# frictionless speeds between the two angles, on the stations of the stagnation point these speeds give.
+function _solve_viscal_from_neighbour(near::CoupledCaseResult, airfoil::Airfoil, alpha_deg::Real; reynolds::Real, ncrit::Real, repanel::Bool,
+        model::BLModelParams, flow::Union{Nothing,BLFlowParams}, viscal_tol::Real, xfoil_load_normalize_digits, max_iter::Integer = 40)
+    inv = solve_inviscid_case(airfoil, alpha_deg; repanel = repanel, xfoil_load_normalize_digits = xfoil_load_normalize_digits,
+        mach = isnothing(flow) ? 0.0 : flow.minf)
+    old = near.inviscid; nu = length(near.upper.ue); n = length(inv.qnode)
+    (nu + length(near.lower.ue) == n == length(old.qnode) && inv.xnode == old.xnode && inv.ynode == old.ynode) || return nothing
+    q = [i <= nu ? near.upper.ue[nu + 1 - i] : -near.lower.ue[i - nu] for i in 1:n] .+ jx_value.(inv.qnode) .- jx_value.(old.qnode)
+    flowp = isnothing(flow) ? _xfoil_bl_flow_params(float(reynolds); model = model) : flow
+    topo = _xfoil_bl_topology_f32(inv; q = q)
+    place(side, from) = (to = _surface_stations(inv, side; ue_panel = q, topology = topo);
+        _stmove_surface_remap(from, to, length(to.ue) - length(from.ue); flow = flowp, model = model))
+    upper = place(:upper, near.upper); lower = place(:lower, near.lower); trace = _wake_station_trace(inv)
+    wake = _march_wake(inv, upper, lower; flow = flowp, model = model, seed = nothing, tol = 1.0e-6, max_iter = 20, ueps = 1.0e-7, mrchue_local = true)
+    r = _viscal_solve(inv, topo, _qdcalc_full(inv, trace), upper, lower; flow = flowp, model = model, ncrit = float(ncrit), max_iter = Int(max_iter),
+        tol = Float64(viscal_tol), wake_trace = trace, wake_march = wake, transition_recheck = false)
+    return CoupledCaseResult(float(alpha_deg), float(reynolds), float(ncrit), r.cl, r.cd, r.cm, r.top_xtr, r.bot_xtr, r.iterations, r.residual, r.upper, r.lower, inv,
+        _solver_provenance(backend = :exact_viscal, selection = :from_neighbour, converged = r.converged, status = r.status, iterations = r.iterations,
+            selected_iteration = r.selected_iteration, selected_residual = r.residual))
+end
+
+# From the neighbour to the angle in equal steps of at most `step` degrees, each from the one before: follows the curve. `nothing` when it is lost.
+function _solve_viscal_walk(near::CoupledCaseResult, airfoil::Airfoil, alpha_deg::Real; step::Real = 0.25, kwargs...)
+    a = near.alpha_deg; m = max(1, ceil(Int, abs(alpha_deg - a) / step - 1.0e-9)); at = near
+    for i in 1:m
+        next = try
+            _solve_viscal_from_neighbour(at, airfoil, i == m ? alpha_deg : a + (alpha_deg - a) * i / m; kwargs...)
+        catch err
+            err isa InterruptException && rethrow()
+            nothing
+        end
+        !isnothing(next) && next.provenance.converged && _plausible_converged_retry_candidate(next) || return nothing
+        at = next
+    end
+    return at
+end
+
+function _solve_viscal_checked(airfoil::Airfoil, alpha_deg::Real, check::Symbol; continuation_seed::Union{Nothing,CoupledCaseResult}, kwargs...)
+    check in (:disagreement, :always, :never) || throw(ArgumentError("check: :disagreement, :always or :never, not :$(check)"))
+    solve(angle, seed, full) = first(_solve_coupled_case_viscal_impl(airfoil, angle; kwargs..., continuation_seed = seed,
+        converged_branch_verify = full, capture_trace = false))
+    check === :disagreement || return solve(alpha_deg, continuation_seed, check === :always)
+    good(r) = !isnothing(r) && r.provenance.converged && isfinite(r.cl) && isfinite(r.cd)
+    same(p, q) = good(p) && good(q) && abs(p.cl - q.cl) <= 1.0e-3 && abs(p.cd - q.cd) <= 0.01 * abs(p.cd)
+    direct = solve(alpha_deg, nothing, false)
+    near = good(continuation_seed) && 0 < abs(continuation_seed.alpha_deg - alpha_deg) <= 2 ?
+        continuation_seed : solve(alpha_deg - (alpha_deg >= 0 ? 1 : -1), nothing, false)
+    if good(near)
+        walk(step) = _solve_viscal_walk(near, airfoil, alpha_deg; step = step, filter(p -> first(p) in
+            (:reynolds, :ncrit, :repanel, :model, :flow, :viscal_tol, :xfoil_load_normalize_digits), kwargs)...)
+        one = walk(2.0)
+        # a sudden loss of lift since the neighbour is not believed on one step alone (S814 at 19 degrees)
+        sudden = good(direct) && sign(alpha_deg - near.alpha_deg) * (near.cl - direct.cl) > 0.05 * abs(alpha_deg - near.alpha_deg)
+        same(direct, one) && !sudden && return direct
+        quarter = walk(0.25)
+        same(direct, quarter) && return direct
+        same(one, quarter) && return quarter
+        eighth = walk(0.125)
+        same(direct, eighth) && return direct
+        (same(quarter, eighth) || same(one, eighth)) && return eighth
+        same(direct, one) && return direct
+    end
+    full = solve(alpha_deg, continuation_seed, true)
+    good(full) && return full
+    # A converged answer is not given up for one that is not, unless it is the very answer the full check has just refused
+    # (NACA 0009 at 21 degrees, continued from 20: lift 2.42 with a drag of 0.007).
+    second = good(near) ? solve(alpha_deg, near, false) : nothing
+    refused = !isnothing(second) && abs(second.cl - full.cl) <= 1.0e-3 && abs(second.cd - full.cd) <= 0.01 * abs(full.cd)
+    return good(second) && !refused ? second : full
+end
+
 function solve_coupled_case_viscal(
     airfoil::Airfoil,
     alpha_deg::Real;
@@ -15299,15 +15389,17 @@ function solve_coupled_case_viscal(
     xtr_bot::Real = 1.0,
     mach::Real = 0.0,      # (7 Dec 2026) free-stream Mach number (XFOIL's MACH, Karman-Tsien correction); 0: incompressible
     type::Integer = 1,     # (7 Dec 2026) XFOIL's TYPE; 2: `reynolds`, `mach` are Re sqrt(C_L), M sqrt(C_L); 3: `reynolds` is Re C_L
+    check::Symbol = :disagreement,   # (28 Dec 2026) when to compare with a climb from zero: where two solves disagree, :always or :never
 )
     type == 1 || return _viscal_alpha_type(airfoil, alpha_deg, type; reynolds = reynolds, mach = mach, flow = flow,
         continuation_seed = continuation_seed, ncrit = ncrit, repanel = repanel, model = model, tol = tol, max_iter = max_iter,
         viscal_max_iter = viscal_max_iter, viscal_tol = viscal_tol, xfoil_load_normalize_digits = xfoil_load_normalize_digits,
-        transition_recheck = transition_recheck, restart_on_nonconverged = restart_on_nonconverged, xtr_top = xtr_top, xtr_bot = xtr_bot)
+        transition_recheck = transition_recheck, restart_on_nonconverged = restart_on_nonconverged, xtr_top = xtr_top, xtr_bot = xtr_bot, check = check)
     flow = _viscal_trip_flow(flow, reynolds, model, xtr_top, xtr_bot, mach)
-    result, _ = _solve_coupled_case_viscal_impl(
+    result = _solve_viscal_checked(
         airfoil,
-        alpha_deg;
+        alpha_deg,
+        check;
         reynolds = reynolds,
         ncrit = ncrit,
         repanel = repanel,
@@ -15321,7 +15413,6 @@ function solve_coupled_case_viscal(
         transition_recheck = transition_recheck,
         restart_on_nonconverged = restart_on_nonconverged,
         continuation_seed = continuation_seed,
-        capture_trace = false,
     )
     return _viscal_speed_limit_check(result, flow)
 end
@@ -15404,6 +15495,7 @@ function solve_coupled_polar_viscal(
     xtr_bot::Real = 1.0,
     mach::Real = 0.0,      # (7 Dec 2026) free-stream Mach number (XFOIL's MACH, Karman-Tsien correction); 0: incompressible
     type::Integer = 1,     # (7 Dec 2026) XFOIL's TYPE, as in solve_coupled_case_viscal
+    check::Symbol = :disagreement,   # as in solve_coupled_case_viscal
 )
     typed = type == 1 ? (;) : (; type = type, xtr_top = xtr_top, xtr_bot = xtr_bot, mach = mach)   # types 2, 3: each point builds its own flow record
     (type == 1 || isnothing(flow)) ||
@@ -15433,6 +15525,7 @@ function solve_coupled_polar_viscal(
             transition_recheck = transition_recheck,
             restart_on_nonconverged = restart_on_nonconverged,
             continuation_seed = seed_case,
+            check = check,
             typed...,
         )
     end
@@ -16195,7 +16288,7 @@ function _bldif_analytic(
         uq_ms_v += _FT(0.5) * uq_rta * bv1.rt2_ms + _FT(0.5) * uq_rta * bv2.rt2_ms
         uq_re_v += _FT(0.5) * uq_rta * bv1.rt2_re + _FT(0.5) * uq_rta * bv2.rt2_re
 
-        scc = _FT(model.sccon) * _FT(1.333) / max(_FT(1) + usa, eps)
+        scc = _lag_k(hka, model) * _lag_b(_FT, model) / max(_FT(1) + usa, eps)
         scc_usa = -scc / max(_FT(1) + usa, eps)
 
         slog = log(max(p2.s, eps) / max(p1.s, eps))
@@ -16207,6 +16300,7 @@ function _bldif_analytic(
 
         z_cfa = dea * _FT(2) * uq_cfa * dxi * _FT(model.duxcon)
         z_hka = dea * _FT(2) * uq_hka * dxi * _FT(model.duxcon)
+        model.lag_with_shape && (z_hka += _lag_k_hk(hka, model) * _lag_b(_FT, model) / max(_FT(1) + usa, eps) * (cqa - sa * ald) * dxi)
         z_da  = dea * _FT(2) * uq_da  * dxi * _FT(model.duxcon)
         z_sl  = -dea * _FT(2)
         z_ul  = -dea * _FT(2) * _FT(model.duxcon)

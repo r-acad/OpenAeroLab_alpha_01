@@ -49,7 +49,7 @@ function native(f,p,seed)
     JX.solve_coupled_case_viscal_cl(f,p.target;reynolds=p.re,xtr_top=p.trip,xtr_bot=p.trip,
         ncrit=9.,mach=0.,cl_tol=cltol(p.target),alpha_guess=seed)
 end
-# The section held at an angle. With `start` the solver continues from that solution.
+# The section held at an angle. `start`: a solution nearby, with which the solver checks its answer.
 at_angle(f,p,angle,start)=JX.solve_coupled_case_viscal(f,angle;reynolds=p.re,xtr_top=p.trip,xtr_bot=p.trip,
     ncrit=9.,mach=0.,continuation_seed=start)
 # The same angle with half as many panels again, closer together at the trailing edge. Where the wall closes steeply the

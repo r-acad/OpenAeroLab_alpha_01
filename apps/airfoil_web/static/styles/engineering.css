@@ -6,6 +6,16 @@ main{flex:1;min-height:0;display:grid}
 #settings{min-height:0}
 #fields{display:contents}
 .section-body .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+#sailing{margin:0;padding:0;border:0;min-width:0}
+#sailing legend{padding:0;color:var(--text-2);font-size:12px;font-weight:500}
+#sailing table{table-layout:fixed;margin:2px 0 8px}
+#sailing th,#sailing td{padding:3px;border:0;text-align:left}
+#sailing th small{margin-left:4px;color:var(--text-3);font-size:12px;font-weight:400}
+#sailing th:first-child{width:18px;padding-left:0}
+#sailing th:last-child,#sailing td:last-child{width:30px;padding:0}
+#sailing input{width:100%;min-width:0;padding-inline:6px}
+#sailing .icon-button{width:30px;min-height:30px;font-size:16px}
+#sailing.no-flap .flap{display:none}
 #upload>span{color:var(--text-2);font-size:12px;font-weight:500}
 #progress{font-size:12px;line-height:1.5;color:var(--text-2);overflow-wrap:anywhere}
 #progress:empty{display:none}

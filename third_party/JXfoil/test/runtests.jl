@@ -5,6 +5,7 @@
 #   julia --project=third_party/JXfoil -e 'using Pkg; Pkg.test()'      (or: julia --project=third_party/JXfoil test/runtests.jl)
 using JXfoil, Test, Printf
 const FD = JXfoil.ForwardDiff
+const XF = BLModelParams(equations = :xfoil)      # XFOIL's own equations, for every comparison with the XFOIL program (the default is RFOIL's since 28 December 2026)
 
 af = naca4_airfoil(12); n = length(af.x)
 camber = 0.01 .* sin.(pi .* clamp.(af.x, 0, 1))
@@ -117,12 +118,12 @@ include("flap_close.jl")              # the closing side cut as XFOIL's FLAP cut
     @test_throws ArgumentError hinge_moment(r, 1.2)
     @test_throws ArgumentError hinge_moment(r, 0.7; rule = :other)
     # viscous, Re 3e6 (VISC 3e6, FNEW, ALFA 4, FMOM), and with a Mach number and strips (MACH 0.5, XTR 0.1 0.1, ALFA 2)
-    v = solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, ncrit = 9.0)
+    v = solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, ncrit = 9.0, model = XF)
     hv = hinge_moment(v, 0.7; y = 0.0)
     @printf("viscous, hinge (0.7, 0): moment %.6f (XFOIL 0.002092)  forces %.6f %.6f (-0.009088 0.024698)\n", hv.moment, hv.fx, hv.fy)
     @test near(hv, (0.002092, -0.009088, 0.024698))
     @test near(hinge_moment(v, 0.8; y = 0.01), (0.000518, -0.004516, 0.010706))
-    vm = solve_coupled_case_viscal(af, 2.0; reynolds = 3e6, ncrit = 9.0, mach = 0.5, xtr_top = 0.1, xtr_bot = 0.1)
+    vm = solve_coupled_case_viscal(af, 2.0; reynolds = 3e6, ncrit = 9.0, model = XF, mach = 0.5, xtr_top = 0.1, xtr_bot = 0.1)
     hm = hinge_moment(vm, 0.7; y = 0.0, mach = 0.5)
     @printf("viscous, Mach 0.5, strips: moment %.6f (XFOIL 0.001282)  forces %.6f %.6f (-0.010298 0.015188)\n", hm.moment, hm.fx, hm.fy)
     @test near(hm, (0.001282, -0.010298, 0.015188))
@@ -154,7 +155,7 @@ end
            ((0.3, 0.6), [(0.0, -0.0063, 0.00594), (2.0, 0.2254, 0.00579), (4.0, 0.4513, 0.00702), (6.0, 0.6734, 0.00853)]),
            ((0.05, 1.0), [(0.0, -0.0128, 0.00700), (2.0, 0.2129, 0.00681), (4.0, 0.4368, 0.00696), (6.0, 0.6548, 0.00760)])]
     for ((xu, xl), rows) in ref
-        res = solve_coupled_polar_viscal(af, first.(rows); reynolds = 3e6, ncrit = 9.0, sweep_anchor = 0.0, xtr_top = xu, xtr_bot = xl)
+        res = solve_coupled_polar_viscal(af, first.(rows); reynolds = 3e6, ncrit = 9.0, model = XF, sweep_anchor = 0.0, xtr_top = xu, xtr_bot = xl)
         for (q, (a, cl, cd)) in zip(res, rows)
             @printf("forced transition %.2f / %.2f, alpha %.0f: C_L %.4f (XFOIL %.4f)  C_D %.5f (%.5f)  x_tr %.4f / %.4f\n", xu, xl, a, q.cl, cl, q.cd, cd, q.top_xtr, q.bot_xtr)
             @test q.provenance.converged
@@ -170,12 +171,12 @@ end
     # A strip between the stagnation point and the first BL station (the lower one here: checked on the inviscid start). XFOIL never
     # forces transition there: at this point it leaves the lower surface laminar (C_D 0.00668), and half a degree later it ends in
     # NaN. JXfoil forces in the first interval, which continues the tripped polar (3.75 deg, both codes: C_L 0.4265, C_D 0.00866).
-    model = JXfoil.BLModelParams(); fl = with_forced_transition(JXfoil._xfoil_bl_flow_params(6e6; model = model), 0.005, 0.005)
+    model = XF; fl = with_forced_transition(JXfoil._xfoil_bl_flow_params(6e6; model = model), 0.005, 0.005)
     inv = solve_inviscid_case(af, 4.0)
     _, lo, _, _ = JXfoil._mrchue_initial_march_with_wake(inv, JXfoil._xfoil_bl_topology_f32(inv); flow = fl, model = model, ncrit = 9.0)
     xi = lo.x[end] - JXfoil._viscal_trip_arcs(inv, fl)[2]
     @test 0 < xi <= lo.x[1]
-    r = solve_coupled_case_viscal(af, 4.0; reynolds = 6e6, ncrit = 9.0, xtr_top = 0.005, xtr_bot = 0.005)
+    r = solve_coupled_case_viscal(af, 4.0; reynolds = 6e6, ncrit = 9.0, model = XF, xtr_top = 0.005, xtr_bot = 0.005)
     @printf("strips at 0.005, 4 deg, Re 6e6: C_L %.4f  C_D %.5f  x_tr %.4f / %.4f
 ", r.cl, r.cd, r.top_xtr, r.bot_xtr)
     @test r.provenance.converged
@@ -230,7 +231,7 @@ end
            ((0.7, 1.0, 1.0), [(2.0, 0.3290, 0.00674), (4.0, 0.6613, 0.00846), (5.0, 0.8265, 0.01024)]),
            ((0.5, 0.1, 0.1), [(0.0, 0.0000, 0.00866), (2.0, 0.2713, 0.00878), (4.0, 0.5456, 0.00921)])]
     for ((m, xu, xl), rows) in ref
-        res = solve_coupled_polar_viscal(af, first.(rows); reynolds = 3e6, ncrit = 9.0, sweep_anchor = first(rows)[1], xtr_top = xu, xtr_bot = xl, mach = m)
+        res = solve_coupled_polar_viscal(af, first.(rows); reynolds = 3e6, ncrit = 9.0, model = XF, sweep_anchor = first(rows)[1], xtr_top = xu, xtr_bot = xl, mach = m)
         for (q, (a, cl, cd)) in zip(res, rows)
             @printf("Mach %.1f, strips %.1f / %.1f, alpha %.0f: C_L %.4f (XFOIL %.4f)  C_D %.5f (%.5f)  x_tr %.4f / %.4f\n", m, xu, xl, a, q.cl, cl, q.cd, cd, q.top_xtr, q.bot_xtr)
             @test q.provenance.converged
@@ -254,7 +255,7 @@ end
     @test JXfoil._kt_edge_speed(1.2f0, fl) == (JXfoil._kt_edge_speed(1.2f0, fl)[1], false) && JXfoil._kt_edge_speed(1.2f0, fl)[1] > 1.2f0
     @test JXfoil._kt_edge_speed(3.2f0, fl)[2] && isfinite(JXfoil._kt_edge_speed(3.2f0, fl)[1])
     @test JXfoil._kt_edge_speed(1.2f0, JXfoil._xfoil_bl_flow_params(3e6)) === (1.2f0, false)
-    rs = solve_coupled_case_viscal(af, 8.0; reynolds = 3e6, ncrit = 9.0, mach = 0.8)
+    rs = solve_coupled_case_viscal(af, 8.0; reynolds = 3e6, ncrit = 9.0, model = XF, mach = 0.8)
     @printf("Mach 0.8, 8 deg: converged %s, status %s\n", rs.provenance.converged, rs.provenance.status)
     @test !rs.provenance.converged
 end
@@ -298,7 +299,7 @@ end
     @test r3.cl === r1.cl                                                      # type 3 leaves the Mach number alone
     # viscous, Ncrit 9 (VISC re, MACH m, TYPE t, then CL c): type, Reynolds input, Mach input, C_L, then XFOIL's incidence and C_D
     for (ty, re, m, cl, a, cd) in ((1, 3e6, 0.0, 0.5, 4.534, 0.00651), (2, 3e6, 0.3, 0.5, 3.982, 0.00651), (3, 1.5e6, 0.0, 1.0, 8.901, 0.01193))
-        q = solve_coupled_case_viscal_cl(af, cl; reynolds = re, ncrit = 9.0, mach = m, type = ty)
+        q = solve_coupled_case_viscal_cl(af, cl; reynolds = re, ncrit = 9.0, model = XF, mach = m, type = ty)
         @printf("type %d, C_L %.1f: incidence %.4f (XFOIL %.3f)  C_L %.5f  C_D %.5f (%.5f)  Re %.4e\n", ty, cl, q.alpha_deg, a, q.cl, q.cd, cd, q.reynolds)
         @test q.provenance.converged
         @test abs(q.cl - cl) <= 5e-5
@@ -308,7 +309,7 @@ end
     end
     # types 2 and 3 at a given incidence (ALFA 4): XFOIL's C_L and C_D
     for (ty, re, m, cl, cd) in ((2, 3e6, 0.3, 0.5021, 0.00652), (3, 1.5e6, 0.0, 0.4438, 0.00614))
-        q = solve_coupled_case_viscal(af, 4.0; reynolds = re, ncrit = 9.0, mach = m, type = ty)
+        q = solve_coupled_case_viscal(af, 4.0; reynolds = re, ncrit = 9.0, model = XF, mach = m, type = ty)
         @printf("type %d, 4 deg: C_L %.4f (XFOIL %.4f)  C_D %.5f (%.5f)  Re %.4e\n", ty, q.cl, cl, q.cd, cd, q.reynolds)
         @test q.provenance.converged
         @test abs(q.cl - cl) < 3e-4
@@ -668,9 +669,56 @@ end
 
 # (25 Dec 2026) the continuation audit preferred a converged state that loses momentum in the wake (C_D 0.0019) to the right one.
 @testset "A converged state must keep its momentum in the wake" begin
-    r = solve_coupled_case(naca4_airfoil(2412), -2.0; reynolds = 3.0e6, ncrit = 9.0)
+    r = solve_coupled_case(naca4_airfoil(2412), -2.0; reynolds = 3.0e6, ncrit = 9.0, model = XF)
     @test r.provenance.converged
     @test isapprox(r.cd, 0.00572; atol = 2.0e-5) && isapprox(r.cl, 0.0207; atol = 2.0e-4)      # XFOIL on the same section, from cold and in sequence
     @test isapprox(r.top_xtr, 0.6581; atol = 1.0e-3) && isapprox(r.bot_xtr, 0.2010; atol = 2.0e-3)
     @test JXfoil._wake_keeps_momentum(r) && !JXfoil._wake_keeps_momentum((upper = r.upper, lower = r.lower, cd = 0.0019))
+end
+
+# (28 Dec 2026) Which answer the coupled equations give: the full climb from zero runs only where two quick solves disagree.
+@testset "The check of the answer (the keyword check)" begin
+    kw = (reynolds = 3e6, ncrit = 9.0)
+    for (section, alpha) in ((12, 4.0), (12, 14.0), (4412, 7.0), (4412, 14.0))
+        s = naca4_airfoil(section); r = solve_coupled_case_viscal(s, alpha; kw...); f = solve_coupled_case_viscal(s, alpha; check = :always, kw...)
+        @test r.provenance.converged && isapprox(r.cl, f.cl; atol = 1.0e-3) && isapprox(r.cd, f.cd; rtol = 0.01)
+    end
+    s = naca4_airfoil(4412); p = solve_coupled_polar_viscal(s, 4.0:1.0:10.0; kw...)
+    @test all(r -> r.provenance.converged, p)
+    @test all(r -> isapprox(r.cl, solve_coupled_case_viscal(s, r.alpha_deg; kw...).cl; atol = 1.0e-3), p)      # a polar and single solves agree
+    near = solve_coupled_case_viscal(s, 6.0; check = :never, kw...)
+    q = JXfoil._solve_viscal_from_neighbour(near, s, 7.0; repanel = true, model = BLModelParams(), flow = nothing, viscal_tol = 1.0e-4, xfoil_load_normalize_digits = nothing, kw...)
+    @test q.provenance.converged && q.coupling_iterations <= 15 && isapprox(q.cl, p[4].cl; atol = 1.0e-3)                            # the second start is close to its answer
+    @test_throws ArgumentError solve_coupled_case_viscal(s, 4.0; check = :sometimes, kw...)
+    # DU 97-like trouble on a NACA section: where the solve from rest leaves the curve, the walk in small steps brings the answer back onto it
+    s = naca4_airfoil(4415); a = [solve_coupled_case_viscal(s, x; kw...) for x in (13.0, 14.0, 15.0)]; w = JXfoil._solve_viscal_walk(a[1], s, 14.0; repanel = true, model = BLModelParams(), flow = nothing, viscal_tol = 1.0e-4, xfoil_load_normalize_digits = nothing, kw...)
+    @test all(r -> r.provenance.converged, a) && abs(a[2].cl - (a[1].cl + a[3].cl) / 2) < 0.02 && isapprox(w.cl, a[2].cl; atol = 1.0e-3)
+    # past the stall: the second solve ends in an impossible answer (lift 2.42, drag 0.007), the full check refuses it, and so must the default
+    s = naca4_airfoil(9); k9 = (reynolds = 6e6, ncrit = 9.0, model = XF); near = nothing
+    for alpha in 0.0:20.0
+        q = solve_coupled_case_viscal(s, alpha; continuation_seed = near, check = :never, k9...); q.provenance.converged && (near = q)
+    end
+    q = solve_coupled_case_viscal(s, 21.0; continuation_seed = near, k9...)
+    @printf("NACA 0009, 21 deg from 20: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
+    @test !(q.provenance.converged && q.cd < 0.05)
+end
+
+# (28 Dec 2026) RFOIL's constants, its shear-lag law and the drag correction are the default; XFOIL's equations by name.
+@testset "The boundary-layer equations (the keyword equations of BLModelParams)" begin
+    x = BLModelParams(equations = :xfoil); r = BLModelParams()
+    @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag
+    @test_throws ArgumentError BLModelParams(equations = :other)
+    for h in (1.3, 2.0, 3.5, 6.0); d = 1.0e-5; @test isapprox(JXfoil._lag_k_hk(h, r), (JXfoil._lag_k(h + d, r) - JXfoil._lag_k(h - d, r)) / 2d; atol = 1.0e-7); end
+    @test Float32(x.gacon) == 6.7f0 && Float32(x.gbcon) == 0.75f0 && JXfoil._lag_k(2.0, x) == 5.6f0 && JXfoil._lag_k_hk(2.0, x) == 0.0
+    s = naca4_airfoil(4421); kw = (reynolds = 3e6, ncrit = 9.0)
+    a = solve_coupled_case_viscal(s, 14.0; model = x, kw...); b = solve_coupled_case_viscal(s, 14.0; model = r, kw...)
+    @test a.provenance.converged && b.provenance.converged && b.cl < a.cl - 0.03                                  # less lift near the stall of a thick section
+    c = solve_coupled_case_viscal(af, 2.0; model = x, kw...); d = solve_coupled_case_viscal(af, 2.0; model = r, kw...)
+    @test isapprox(c.cl, d.cl; rtol = 0.01) && 1.02 < d.cd / c.cd < 1.20                                           # attached flow: the same lift, more drag
+    m = (reynolds = 3e6, ncrit = 9.0, model = r); e = solve_coupled_case_viscal(af, 4.0; m...)
+    g = viscal_derivatives(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(4.0, 2, 2), e; deriv_tol = 1e-4, m...)
+    hs = collect(range(-0.02, 0.02; length = 5)); R = [solve_coupled_case_viscal(af, 4.0 + h; m...) for h in hs]
+    slope(v) = (hcat(ones(5), hs) \ v)[2]
+    @printf("RFOIL's equations: dC_L/dalpha dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope([q.cl for q in R]))
+    @test g.converged && isapprox(jx_gradient(g.cl)[2], slope([q.cl for q in R]); rtol = 0.005)
 end

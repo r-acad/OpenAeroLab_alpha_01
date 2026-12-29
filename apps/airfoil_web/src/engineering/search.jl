@@ -1,5 +1,5 @@
 # Geometry factors are relative to the supplied contour.
-const PRESET=merge(EXAMPLE,(;section="naca",kind="Water",mode="Explore",cl=.5,dc=.15,
+const PRESET=merge(EXAMPLE,(;section="naca",kind="Water",mode="Explore",speed=30.,cl=.5,dc=.15,
     minx=0.,minth=0.,minrad=0.,manufacture=0.,sizechange=0.,camber=0.,flaprange=0.))
 function inputs(o)
     function num(k,a,b)
@@ -18,7 +18,7 @@ function inputs(o)
     end
     water=kind=="Water"
     if water
-        raw=merge(raw,settings(o))
+        raw=merge(raw,settings(o),(;flap=0.))                      # in water each condition sets its own flap
     else
         settings(raw)
         raw=merge(raw,(;speed=num(:speed,.5,70),variation=0.,cl=num(:cl,.01,2.5),dc=num(:dc,0,1.2),
@@ -30,21 +30,27 @@ function inputs(o)
     x=merge(raw,(;kind,mode,minth=num(:minth,0,45),minrad=num(:minrad,0,10),
         manufacture=num(:manufacture,0,10),sizechange=num(:sizechange,0,20),
         camber=num(:camber,0,50),flaprange=num(:flaprange,0,6)))
-    check(abs(x.flap)+x.flaprange<=12,"Keep flap angles within ±12°.")
+    check(all(p->abs(x.flap+p.flap)+x.flaprange<=12,conditions(x)),"Keep flap angles within ±12°.")
     check(x.section in ("dat","naca") || x.flaprange==0,"This section already includes the flap.")
+    for p in conditions(x)
+        check(p.target<=MOST_LIFT,water ? "Condition $(p.case) needs a lift coefficient of $(round(p.target;digits=2)) at "*
+            "$(round(p.kn;digits=1)) kn. Use at most $MOST_LIFT: more chord, span or speed, or less load." : "Use a lift coefficient of at most $MOST_LIFT.")
+    end
     x
 end
 triplet(a,d)=d==0 ? [a] : [a,a-d,a+d]
-speeds(x)=sort(triplet(x.speed,x.variation))
+speeds(x,case)=sort(triplet(case.speed,x.variation))
 function conditions(x)
     if x.kind=="Water"
-        return [merge(loads_at(x,s),(;water=true,trip=x.trip,band=x.band,minx=0.,change=x.anglechange)) for s in speeds(x)]
+        return [merge(loads_at(x,c,s),(;water=true,case=n,c.load,c.depth,c.flap,trip=x.trip,band=x.band,minx=0.,change=x.anglechange))
+            for (n,c) in enumerate(x.cases) for s in speeds(x,c)]
     end
     c=x.chord/1000
     v=x.speed
-    [(;water=false,trip=x.trip,band=0.,minx=x.minx,c,v,target,q=.5*x.rho*v^2,
+    [(;water=false,case=1,flap=0.,trip=x.trip,band=0.,minx=x.minx,c,v,target,q=.5*x.rho*v^2,
         re=v*c/(x.nu*1e-6),shallow=0.,sigma=0.) for target in sort(triplet(x.cl,x.dc))]
 end
+# In water `flap` moves the flap by this much in every condition; in air it is the flap angle itself.
 variants(x)=vec([(;thick,camber,flap) for thick in triplet(100.,x.sizechange),
     camber in triplet(100.,x.camber),flap in triplet(x.flap,x.flaprange)])
 function curve_source(x)
@@ -104,41 +110,43 @@ function candidate(f,x,v,tick,solve)
     rows=NamedTuple[]
     shapes=NamedTuple[]
     blocked=String[]
-    profile=nothing
-    for err in triplet(0.,x.manufacture)
+    foils=Dict{Tuple{Float64,Float64},Any}()
+    points=conditions(x)
+    set(p)=v.flap+p.flap                                          # the flap angle in this condition
+    for err in triplet(0.,x.manufacture),flap in unique(set.(points))
         tick()
+        w=merge(v,(;flap))
         s=try
-            shape(f,v,err)
+            shape(f,w,err)
         catch e
             e isa InterruptException && rethrow()
             push!(blocked,error_text(e))
             continue
         end
-        err==0 && (profile=s.profile)
-        push!(shapes,(;err,s.tc,s.rad,s.id))
+        foils[(err,flap)]=s
+        push!(shapes,(;err,flap,s.tc,s.rad,s.id,profile=err==0 ? s.profile : nothing,smooth=err==0 && original(x,w)))
         s.tc<x.minth && push!(blocked,"Too thin")
         s.rad<x.minrad && push!(blocked,"Nose radius too small")
     end
     if isempty(blocked)
-        for g in shapes
-            s=shape(f,v,g.err)
-            for p in conditions(x)
-                # Specialize the expensive solver once, independently of form and callback types.
-                r=Base.invokelatest(solve,s.foil,p,x.mode;tick)
-                push!(rows,merge(r,(;err=g.err,id=g.id)))
-            end
+        for err in triplet(0.,x.manufacture),p in points
+            s=foils[(err,set(p))]
+            # Specialize the expensive solver once, independently of form and callback types.
+            r=Base.invokelatest(solve,s.foil,p,x.mode;tick)
+            push!(rows,merge(r,(;err,flap=set(p),id=s.id)))
         end
     end
-    complete=isempty(blocked) && length(rows)==length(conditions(x))*length(triplet(0.,x.manufacture)) && all(r->r.ok,rows)
+    complete=isempty(blocked) && length(rows)==length(points)*length(triplet(0.,x.manufacture)) && all(r->r.ok,rows)
     eligible=complete && all(r->r.eligible,rows)
     quality=!complete ? "Invalid" : any(r->r.quality=="Uncertain",rows) ? "Uncertain" : "Indicative"
     reasons=unique(vcat(blocked,[r.reason for r in rows if !r.eligible]))
     reason=isempty(reasons) ? "Clears samples" : join(reasons,", ")
     worst=complete ? maximum(r.drag for r in rows) : nothing
+    average=complete ? sum(r.drag for r in rows)/length(rows) : nothing
     # A point without a margin leaves the lowest one unknown, unless a known margin already fails.
     known=x.kind=="Water" ? [r.margin for r in rows if r.ok && !isnothing(r.margin)] : Float64[]
     clearance=isempty(known) || (length(known)<length(rows) || !complete) && minimum(known)>x.band ? nothing : minimum(known)
-    (;v...,shapes,profile,rows,complete,eligible,quality,reason,worst,clearance,smooth=original(x,v))
+    (;v...,shapes,rows,complete,eligible,quality,reason,worst,average,clearance)
 end
 function rank(candidates)
     best=minimum((r.worst for r in candidates if r.eligible);init=Inf)
@@ -152,11 +160,14 @@ function design(o;tick=()->nothing,solve=analyse)
     (;schema=1,library=startswith(x.section,"p") ? LIBSHA : "",name=g.name,method="JXfoil, M=0, Ncrit 9, matched positive lift",
         settings=merge(x,(;librarySHA=startswith(x.section,"p") ? LIBSHA : "")),candidates)
 end
-function export_shape(o,i,format)
+function export_shape(o,i,format,n=1)
     x=inputs(o)
+    points=conditions(x)
+    check(n isa Integer && !(n isa Bool) && any(p->p.case==n,points),"Select a condition")
     check(i isa Integer && !(i isa Bool) && 1<=i<=length(variants(x)),"Select a design")
     g=source(x)
     v=variants(x)[i]
+    v=merge(v,(;flap=v.flap+first(p.flap for p in points if p.case==n)))
     s=shape(g.f,v,0.)
     a,b=s.profile.x,s.profile.y
     if format=="dat"

@@ -32,10 +32,27 @@ const LIBSHA=PACK===nothing ? "" : PACK.librarySHA
 const KEYS=("naca","dat",("p$(s.id)" for s in SECTIONS)...)
 const KNOT=1852/3600
 const G=9.80665
-const EXAMPLE=(section="naca",speed=36.,variation=2.,chord=450.,lift=11.,depth=1.2,heave=.3,
-               rho=1025.,nu=1.05,air=101.325,vapour=2.34,trip=.01,band=.01,anglechange=.5,flap=0.,naca="2412",dat="")
+const EXAMPLE=(section="naca",variation=2.,chord=450.,span=2.,loading=1.,heave=.3,
+               rho=1025.,nu=1.05,air=101.325,vapour=2.34,trip=.01,band=.01,anglechange=.5,flap=0.,naca="2412",dat="",
+               cases=[(speed=36.,load=22.,depth=1.2,flap=0.)])
+const MOST_CASES=12
+const MOST_LIFT=2.5                        # lift coefficient: past this no section without slots has a solution to look for
 require(x,s)=x || throw(ArgumentError(s))
 number(x)=x isa Real && !(x isa Bool) && isfinite(x)
+# The sailing conditions. Each has its own speed, load on the whole foil, depth and flap angle.
+function sailing(obj)
+    list=get(obj,:cases,nothing)
+    require(list isa AbstractVector && 1<=length(list)<=MOST_CASES,"Enter 1 to $MOST_CASES sailing conditions.")
+    map(enumerate(list)) do (n,c)
+        require(c isa Union{AbstractDict,NamedTuple},"Condition $n is incomplete.")
+        function value(k,a,b)
+            v=get(c,k,nothing)
+            require(number(v) && a<=v<=b,"Condition $n: enter $k from $a to $b.")
+            Float64(v)
+        end
+        (speed=value(:speed,.1,150),load=value(:load,.001,50000),depth=value(:depth,0,100),flap=value(:flap,-12,12))
+    end
+end
 function settings(obj)
     function value(k,a,b)
         x=get(obj,k,nothing)
@@ -44,15 +61,16 @@ function settings(obj)
     end
     section=get(obj,:section,nothing)
     require(section isa AbstractString && section in KEYS,"Select a section.")
-    x=(;section=String(section),speed=value(:speed,0.1,150),variation=value(:variation,0,50),
-        chord=value(:chord,1,20000),lift=value(:lift,.001,5000),depth=value(:depth,0,100),
+    x=(;section=String(section),cases=sailing(obj),variation=value(:variation,0,50),
+        chord=value(:chord,1,20000),span=value(:span,.01,200),loading=value(:loading,.5,3),
         heave=value(:heave,0,100),rho=value(:rho,900,1200),nu=value(:nu,.2,5),
         air=value(:air,50,150),vapour=value(:vapour,.1,49),trip=value(:trip,.001,1),
-        band=value(:band,0,2),flap=value(:flap,-12,12),
-        anglechange=haskey(obj,:anglechange) ? value(:anglechange,0,5) : 0.)            # a study saved before 26 Dec 2026 has none
-    require(x.speed>x.variation,"Speed must exceed speed variation.")
-    require(x.depth>=x.heave,"Minimum immersion cannot be negative.")
-    require(section in ("dat","naca") || x.flap==0,"The archive outlines already include flap deflection.")
+        band=value(:band,0,2),flap=value(:flap,-12,12),anglechange=value(:anglechange,0,5))
+    for (n,c) in enumerate(x.cases)
+        require(c.speed>x.variation,"Condition $n: the speed must exceed the speed variation.")
+        require(c.depth>=x.heave,"Condition $n: the depth variation would lift the foil out of the water.")
+        require(section in ("dat","naca") || c.flap==0 && x.flap==0,"The archive outlines already include flap deflection.")
+    end
     x
 end
 function geometry(x,obj)
@@ -77,14 +95,17 @@ function geometry(x,obj)
     require(all(isfinite,f.x) && all(isfinite,f.y),"Invalid section coordinates.")
     (;f,name)
 end
-function loads_at(x,kn)
+# One sailing condition at one speed. The load on the whole foil is spread over its span; `loading` is the lift per metre
+# at this section over that mean (1.27 in the middle of an elliptic distribution).
+function loads_at(x,case,kn)
     v=kn*KNOT
     c=x.chord/1000
     q=.5*x.rho*v^2
-    p=1000*(x.air-x.vapour)+x.rho*G*x.depth
+    p=1000*(x.air-x.vapour)+x.rho*G*case.depth
+    lift=case.load/x.span*x.loading
     re=v*c/(x.nu*1e-6)
-    target=1000*x.lift/(q*c)
-    (;kn,v,c,q,target,re,sigma=p/q,shallow=(p-x.rho*G*x.heave)/q,deep=(p+x.rho*G*x.heave)/q)
+    target=1000*lift/(q*c)
+    (;kn,v,c,q,lift,target,re,sigma=p/q,shallow=(p-x.rho*G*x.heave)/q,deep=(p+x.rho*G*x.heave)/q)
 end
 function surface(s)
     require(!isempty(s.ue) && length(s.ue)==length(s.xc) && all(isfinite,s.ue) && all(isfinite,s.xc),"Incomplete surface solution.")

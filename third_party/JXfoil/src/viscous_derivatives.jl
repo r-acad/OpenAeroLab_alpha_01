@@ -128,7 +128,7 @@ function viscal_derivatives(
     fl32 = BLFlowF32(XFT(0), XFT(flowp.qinfbl), XFT(flowp.tkbl), XFT(flowp.tkbl_ms), XFT(flowp.rstbl), XFT(flowp.rstbl_ms),
         XFT(flowp.hstinv), XFT(flowp.hstinv_ms), XFT(flowp.reybl), XFT(flowp.reybl_ms), XFT(flowp.reybl_re),
         XFT(1.4), XFT(flowp.gm1bl), XFT(flowp.hvrat), XFT(1), XFT(1e6), XFT(nc), Int32(0))
-    par32 = BLParF32()
+    par32 = BLParF32(model)
     sspan = 0.0
     for i in 2:length(inv.xnode)
         sspan += sqrt((inv.xnode[i] - inv.xnode[i-1])^2 + (inv.ynode[i] - inv.ynode[i-1])^2)
