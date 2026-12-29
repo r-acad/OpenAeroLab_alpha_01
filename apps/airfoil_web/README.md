@@ -225,23 +225,26 @@ of the angle turned. The plot shows the hinge and the nose inside the section, t
 under the settings gives the radius, and the run's log records both.
 
 With the hinge off the middle the two radii differ. When the surface nearer the hinge is
-the one that opens, the larger nose of the other side has to be cut back, or it would come
-out through that surface; the note says so. A hinge on the surface that opens (`height` 1
-with the trailing edge down, 0 with it up) leaves a corner there.
+the one that opens, the larger nose of the other side can come out through that surface at
+larger angles and then has to be cut back; the note says so when it does. A hinge on the
+surface that opens (`height` 1 with the trailing edge down, 0 with it up) leaves a corner
+there.
 
 The outline has close points on both sides of its corner, so that the smooth curve which
 the solvers draw through it stays within 0.001 % of the chord of the exact shape. A corner
 that the section itself already has is as sharp as its own points make it. The low-speed
-mesh has a wall node on the corner. JXfoil lays its straight panels along the curve without
-regard to the corner, and they cut it by up to 0.05 % of the chord.
+mesh has a wall node on every such corner of more than 3 degrees. JXfoil lays its straight
+panels along the curve without regard to the corner, and they cut it by up to 0.06 % of the
+chord at 40 degrees, a little more on a very thick section or beyond that angle.
 
 The low-speed mesh is finer at the hinge, and finer still on a small nose: its shortest
 cell is a twentieth of the radius, but not under a quarter of the interval at the hinge.
 The mesh lines leave the turned control and its wake at right angles. Standard meshes of
 six sections with the hinge at 0.4 to 0.95 pass every mesh check at 20, 30 and 40 degrees
 either way. Of 63 Fine meshes (hinge at 0.6 to 0.9, angles of -30, 20 and 40 degrees) one
-fails: the RAE 2822 with the hinge at 0.9 and 40 degrees. Larger angles usually fail a
-check. A Standard or Fine mesh that fails one is not run, whatever the trailing edge.
+fails: the RAE 2822 with the hinge at 0.9 and 40 degrees. With the hinge further aft Fine
+meshes fail at 40 degrees more often, and larger angles usually fail a check. A Standard or
+Fine mesh that fails one is not run, whatever the trailing edge.
 
 Chord, incidence and moment reference stay those of the section itself. Beyond about 15
 degrees the flow often leaves the control; on two sections tested in wind tunnels the

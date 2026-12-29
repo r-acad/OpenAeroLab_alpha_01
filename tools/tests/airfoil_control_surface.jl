@@ -52,11 +52,15 @@ away(x,y,p)=minimum((u=(x[k+1]-x[k],y[k+1]-y[k]);t=clamp(((p[1]-x[k])*u[1]+(p[2]
 inside(x,y,p)=isodd(count(k->(j=k==length(x) ? 1 : k+1;(y[k]>p[2])!=(y[j]>p[2]) && p[1]<x[k]+(p[2]-y[k])*(x[j]-x[k])/(y[j]-y[k])),eachindex(x)))
 
 @testset "The control's nose" begin
-    for h in (0.0,.25,.5,.8,1.0), angle in (20.0,-30.0)
+    x0,y0=points(case(turned(NACA,0.0)))
+    for h in (0.0,.25,.4,.5,.8,1.0), angle in (20.0,-20.0,-30.0)
         a=case(turned(NACA,angle;height=h))["airfoil"];q=C.nose(a);x,y=points(case(turned(NACA,angle;height=h)));H=q["hinge"];up,low=q["radius_upper"],q["radius_lower"]
         @test low*(1-h)≈up*h atol=1e-9
         @test C.opening_radius(q)==(angle>0 ? up : low)
-        @test q["cut_back"]==(angle>0 ? h>.5 : h<.5)                                                                        # the surface nearer the hinge opens: the larger nose does not fit
+        R=angle>0 ? low : up;foot=argmin(hypot.(x0.-H[1],y0.-H[2]).+1e3*((y0.>H[2]).==(angle>0)));b=atan(y0[foot]-H[2],x0[foot]-H[1])   # the larger nose, from its foot on the undeflected section to its foremost point, turned
+        out=maximum(away(x,y,p)*!inside(x,y,p) for p in ((H[1]+R*cos(t),H[2]+R*sin(t)) for t in range(b,angle>0 ? -pi : pi;length=100).-deg2rad(angle)))
+        @test q["cut_back"]==(R>C.opening_radius(q) && out>1e-4) && (out<1e-5 || out>1e-3)                                  # it is cut back when it would come out of the section, and only then
+        @test q["cut_back"] || !((h,angle) in ((0.,-20.),(.25,-30.),(1.,20.)));@test !q["cut_back"] || !((h,angle) in ((.4,-30.),(.25,-20.),(.5,20.)))
         for (side,r,opens) in (("nose_upper",up,angle>0),("nose_lower",low,angle<0))
             p=q[side];(r<1e-6 || q["cut_back"] && !opens) && (@test isempty(p["x"]);continue)                              # a nose that is cut back is not drawn
             @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
@@ -68,7 +72,7 @@ inside(x,y,p)=isodd(count(k->(j=k==length(x) ? 1 : k+1;(y[k]>p[2])!=(y[j]>p[2]) 
     @test C.nose(NACA)===nothing
     said(angle,h)=C.words(C.nose(case(turned(NACA,angle;height=h))["airfoil"]))
     @test said(20.0,.5)=="nose round about the hinge, radius 3.143 % c"
-    @test occursin("on the upper side, which opens",said(20.0,.25)) && !occursin("cut back",said(20.0,.25)) && occursin("on the lower side, which opens; this turn needs the nose cut back",said(-20.0,.25))
+    @test occursin("on the upper side, which opens",said(20.0,.25)) && !occursin("cut back",said(20.0,.25)) && endswith(said(-20.0,.25),"on the lower side, which opens") && endswith(said(-30.0,.25),"which opens; this turn needs the nose cut back on the other side")
     @test startswith(said(20.0,1.0),"the hinge lies on the upper surface, which opens: a corner there")
 end
 
@@ -88,6 +92,9 @@ module Mesher; include(joinpath(Main.REPOSITORY,"solvers","pbcav_s1030","src","c
             (2412,.75,-20.,.0005),(2412,.75,20.,.9995),(9,.8,-30.,.01),(4415,.75,40.,.95),(2412,.75,-60.,.05))              # with noses down to a few hundred-thousandths of the chord
         check(JX.naca4_airfoil(id;n=C.NODES),JX.naca4_airfoil(id;n=16001),h,angle,height)
     end
+    X=0:.05:1;yt(v)=.6*(.2969sqrt(v)-.1260v-.3516v^2+.2843v^3-.1036v^4)*(v<1);few=JX.Airfoil("few",[reverse(X);X[2:end]],[yt.(reverse(X));-yt.(X[2:end])])
+    many=JX.Airfoil("many",C.refined(few.x,few.y;nodes=16001)...)
+    for (h,angle,height) in ((.75,20.,0.),(.75,-40.,1.),(.4,20.,0.),(.95,-40.,1.));check(few,many,h,angle,height);end          # a point of the section exactly at a hinge on the surface that closes: the corner is there
     flapped(n)=(g=JX.naca4_airfoil(2412;n);JX.deflect_flap(g,minimum(g.x)+.7,15.;arc=:tangent,narc=n>1000 ? 600 : 24,merge=.1))
     for angle in (20.,-30.);check(flapped(C.NODES),flapped(16001),.8,angle,.5,.72);end                                        # a section with a corner of its own just ahead of the hinge
 end
@@ -98,7 +105,7 @@ end
     @test c["flow"]["lowspeed_hinge"]==C.nose(foil)["hinge"][1]                                                              # where the hinge is, not its share of the chord: they differ on a section that does not start at 0
     again=case(foil);@test again["airfoil"]==foil                                                                           # a checked request passes the check again unchanged
     @test points(case(merge(foil,Dict("coordinates"=>Dict("x"=>[1,.5,0,.5,1],"y"=>[0,.1,0,-.1,0])))))==points(c)            # its outline is always made from the section and the control
-    @test !haskey(case(NACA)["flow"],"lowspeed_hinge") && !haskey(case(NACA;flow=Dict("lowspeed_hinge"=>.6,"lowspeed_hinge_radius"=>.1))["flow"],"lowspeed_hinge") # never the user's own key
+    @test !any(k->startswith(k,"lowspeed_hinge"),keys(case(NACA)["flow"])) && !any(k->startswith(k,"lowspeed_hinge"),keys(case(NACA;flow=Dict(k=>.6 for k in A.CFDBackend.LOWSPEED_HINGE_KEYS))["flow"])) # never the user's own key
     @test case(NACA)["airfoil"]==NACA                                                                                       # a plain request is what it was
     x=[.5(1+cos(pi*k/40)) for k in 0:80];y=[.06sinpi(k/40)*(1-.5cospi(k/40)) for k in 0:80]
     own=Dict("kind"=>"dat","id"=>"own.dat","coordinates"=>Dict("x"=>x,"y"=>y));t=case(turned(own,15.0))["airfoil"]
@@ -109,6 +116,13 @@ end
 
 @testset "The low-speed mesh" begin
     knobs(foil,flow)=(c=case(foil;flow);ls=A.CFDBackend.lowspeed_configuration(c["flow"]);(ls,A.CFDBackend._lowspeed_ch_knobs(merge(ls,Dict("dn1"=>3e-5)),0.0025)))
+    g=A.AirfoilJXBackend.JXfoil.naca4_airfoil(2412;n=401);moved(dx)=Dict("kind"=>"dat","id"=>"moved.dat","coordinates"=>Dict("x"=>g.x.+dx,"y"=>copy(g.y)))
+    for (dx,hinge,angle) in ((0.,.75,20.),(0.,.75,-30.),(.1,.95,20.),(-.3,.4,-20.))                                          # the mesh is told where the corner is, and the hinge; also on a section that does not lie between 0 and 1
+        foil=turned(moved(dx),angle;hinge);x,y=points(case(foil));_,kn=knobs(foil,Dict("lowspeed_resolution"=>"standard"));h=parse.(Float64,split(kn["PB_MESH_HINGE"],','))
+        bend(i)=atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i]))
+        k=argmin(i->bend(i),[i for i in 2:length(x)-1 if abs(x[i]-h[1])<.1]);opens,closes=angle>0 ? (5,6) : (6,5)
+        @test length(h)==6 && abs(h[closes]-x[k])<1e-9 && h[opens]==h[1] && abs(h[1]-dx-hinge)<1e-3
+    end
     for angle in (20.0,-20.0)                                                                                                # a small nose gets shorter intervals, on the side where it shows
         q=C.nose(case(turned(NACA,angle;hinge=.92))["airfoil"]);r=C.opening_radius(q);@test r/20<1e-3
         ls,kn=knobs(turned(NACA,angle;hinge=.92),Dict("lowspeed_resolution"=>"standard"));h=parse.(Float64,split(kn["PB_MESH_HINGE"],','))

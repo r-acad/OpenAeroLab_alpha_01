@@ -250,8 +250,9 @@ function deflect_flap(af::Airfoil, xhinge::Real, delta_deg::Real; arc::Symbol = 
         da = a1 - a0; da > pi && (da -= 2pi); da < -pi && (da += 2pi)
         [(xh + rr * cos(a0 + da * k / narc), yh + rr * sin(a0 + da * k / narc)) for k in 1:narc-1]
     end
-    # about a hinge on the surface that opens the control's round nose is a point: one node, not narc + 1 on top of each other
-    opened(f, a) = arc === :tangent && dist(f[end], (xh, yh)) <= 1e-9 ? vcat(f, a[2:end]) : vcat(f, arcpts(f[end], a[1]), a)
+    # about a hinge on the surface that opens, or all but on it, the control's round nose is a point: one node, not narc + 1 almost on top of
+    # each other, through which no spline can be drawn (an arc under 1e-6: the outline moves by less than that)
+    opened(f, a) = arc === :tangent && dist(f[end], (xh, yh))*abs(_primal(d)) <= 1e-6 ? vcat(f, a[2:end]) : vcat(f, arcpts(f[end], a[1]), a)
     if delta_deg > 0                                                             # trailing edge down: upper opens, lower closes
         fl, al = close === :intersect ? cut_whole(xl, yl) : cut(fl, al); upper = opened(fu, au)
         lower = vcat(fl, al[2:end])

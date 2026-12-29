@@ -311,10 +311,11 @@ function _validated_case(data; geometry_only::Bool=false)
     flow_out["cav_chord_m"]=_num(get(flow_out,"cav_chord_m",1.0),"cav_chord_m";positive=true)
     "cavitation" in backend_names && CFDBackend.cavitation_configuration(flow_out)
     # Low-speed CFD (PBCav, version 2): incompressible, so Mach is not one of its inputs; its own settings are checked here.
-    delete!(flow_out, "lowspeed_hinge"); delete!(flow_out, "lowspeed_hinge_radius")                                                   # never the user's: the mesh is drawn together at the control's hinge
+    for key in CFDBackend.LOWSPEED_HINGE_KEYS; delete!(flow_out, key); end                                                          # never the user's: the mesh is drawn together at the control's hinge
     if "lowspeed" in backend_names
         if control !== nothing
             q = ControlSurface.nose(foil); flow_out["lowspeed_hinge"] = q["hinge"][1]
+            flow_out["lowspeed_hinge_upper"], flow_out["lowspeed_hinge_lower"] = q["station_upper"], q["station_lower"]
             flow_out["lowspeed_hinge_radius"] = (control["angle_deg"] < 0 ? -1 : 1)*ControlSurface.opening_radius(q)
         end
         CFDBackend.lowspeed_configuration(flow_out)

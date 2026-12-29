@@ -68,9 +68,9 @@ end
         @test e isa ArgumentError && occursin("no sound mesh about a control turned this far",e.msg)                                                    # beyond that the refusal says why
     end
 end
-"The same section with the control's corner as one of its nodes, where the turned lower surface meets the fixed one; `kink`: the height of a small bump in the data just ahead of the trailing edge."
-function cornered(path,d;te=0.,kink=0.)
-    yt(x)=5*0.09*(.2969sqrt(x)-.1260x-.3516x^2+.2843x^3-.1036x^4)+te*x/2+kink*max(0.,1-abs(x-.99)/.01);x=[(1+cos(pi*k/160))/2 for k in 0:160];r=yt(.75);c,s=cosd(d),sind(d);turn(p)=(.75+(p[1]-.75)*c+p[2]*s,-(p[1]-.75)*s+p[2]*c)
+"The same section with the control's corner as one of its nodes, where the turned lower surface meets the fixed one; `kink`: the height of a small bump in the data just ahead of the trailing edge, or at `at`."
+function cornered(path,d;te=0.,kink=0.,at=.99)
+    yt(x)=5*0.09*(.2969sqrt(x)-.1260x-.3516x^2+.2843x^3-.1036x^4)+te*x/2+kink*max(0.,1-abs(x-at)/.01);x=[(1+cos(pi*k/160))/2 for k in 0:160];r=yt(.75);c,s=cosd(d),sind(d);turn(p)=(.75+(p[1]-.75)*c+p[2]*s,-(p[1]-.75)*s+p[2]*c)
     a,b=.75,.85;for _ in 1:80;m=(a+b)/2;p=turn((m,-yt(m)));p[2]<-yt(p[1]) ? (b=m) : (a=m);end;m=(a+b)/2;p=turn((m,-yt(m)))
     up=[(q,q==1 ? te/2 : yt(q)) for q in x];lo=[(q,-v) for (q,v) in reverse(up)];arc=[(.75+r*sind(t),r*cosd(t)) for t in range(d,0;length=24)]
     close=(1.6e-3,5.4e-4,1.8e-4,6e-5,2e-5)                                                               # points close to the corner, as the app's outline has them
@@ -88,6 +88,10 @@ bends(b)=((x,y)=wall(b);[(atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1
             t=[q for q in bends(b) if hypot(q[2]-p[1],q[3]-p[2])<.02 && abs(q[1])>1];@test length(t)==1 && abs(t[1][1]-d)<1 # so the whole turn is at one node, none cut off
             k=steps(b);q=max.(k[2:end]./k[1:end-1],k[1:end-1]./k[2:end]);x2=x[2:end-1];@test maximum(q[i] for i in eachindex(q) if .5<x2[i]<.95)<1.2   # and no jump of the cells about it
         end
+        # a corner of the section's own nearer the hinge is not the control's: given its station, the mesh has its node on the right one, and with only the hinge's it does not
+        f,p=cornered(joinpath(dir,"own.dat"),20.;kink=1.5e-3,at=.77);miss(knob)=(b=mesh(f,"PB_MESH_HINGE"=>knob);(x,y)=wall(b);minimum(hypot.(x.-p[1],y.-p[2])))
+        X=[parse.(Float64,split(l)) for l in readlines(f)[2:end]];own=X[argmin([v[2]<0 ? abs(v[1]-p[1]-.012) : 9. for v in X])]
+        @test p[1]<.75 && miss("0.75,0.002,0.002,0.1,0.75,$(p[1])")<1e-9 && miss("$(own[1]),0.002,0.002,0.1")>1e-5
         # a bend of the data at the trailing edge is not the control's corner: the cells there stay as they are without it
         f,p=cornered(joinpath(dir,"k.dat"),0.;kink=6e-4);b=mesh(f,"PB_MESH_HINGE"=>"0.92,0.002,0.002,0.1");g,_=cornered(joinpath(dir,"n.dat"),0.);a=mesh(g,"PB_MESH_HINGE"=>"0.92,0.002,0.002,0.1")
         @test any(q->q[2]>.98 && abs(q[1])>3,bends(b)) && maximum(abs.(wall(b)[1].-wall(a)[1]))<1e-3
@@ -96,6 +100,6 @@ bends(b)=((x,y)=wall(b);[(atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1
     end
 end
 @testset "What the setting refuses" begin
-    for bad in ("0.75,0.001","0.75,0,0.001,0.1","1.2,0.001,0.001,0.1","0.75,0.001,0.001,0.9","a,b,c,d");@test_throws ArgumentError PBCav.read_knobs(Dict("PB_MESH_HINGE"=>bad));end
+    for bad in ("0.75,0.001","0.75,0,0.001,0.1","12,0.001,0.001,0.1","0.75,0.001,0.001,0.9","a,b,c,d","0.75,0.001,0.001,0.1,0.75","0.75,0.001,0.001,0.1,0.75,NaN");@test_throws ArgumentError PBCav.read_knobs(Dict("PB_MESH_HINGE"=>bad));end
     mktempdir() do dir;f=flapped(joinpath(dir,"d0.dat"),0.);@test_throws ArgumentError mesh(f,"PB_MESH_HINGE"=>"0.75,0.00001,0.00001,0.01");end                          # more cells asked for than there are
 end

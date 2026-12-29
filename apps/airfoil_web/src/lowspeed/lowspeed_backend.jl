@@ -56,8 +56,9 @@ end
 const LOWSPEED_REQUEST_KEYS = ("lowspeed_march", "lowspeed_resolution", "lowspeed_gpu", "lowspeed_tu", "lowspeed_mut_ratio", "lowspeed_steady_tol",
     "lowspeed_turb_steady_tol", "lowspeed_wall_cap_s", "lowspeed_max_steps", "lowspeed_live_every", "lowspeed_initial_job_id", "lowspeed_cpl_au",
     "lowspeed_cpl_restart", "lowspeed_transition", "lowspeed_separation", "lowspeed_turb_step_tol", "lowspeed_turb_step_maxit", LOWSPEED_TIME_MARCH_KEYS...)
-"Names in a resolved case only: the topology, which the backend chooses from the section, and the hinge station of its control."
-const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology", "lowspeed_hinge", "lowspeed_hinge_radius")
+"Names in a resolved case only: what server.jl sets for a section with a control (lowspeed_hinge!), and the topology, which the backend chooses from the section."
+const LOWSPEED_HINGE_KEYS = ("lowspeed_hinge", "lowspeed_hinge_upper", "lowspeed_hinge_lower", "lowspeed_hinge_radius")
+const LOWSPEED_RESOLVED_KEYS = ("lowspeed_topology", LOWSPEED_HINGE_KEYS...)
 lowspeed_check_names(flow::AbstractDict) = for key in keys(flow)
     startswith(String(key), "lowspeed_") && !(key in LOWSPEED_REQUEST_KEYS || key in LOWSPEED_RESOLVED_KEYS) &&
         throw(ArgumentError("$key is not a low-speed option; the options are $(join(LOWSPEED_REQUEST_KEYS, ", "))"))
@@ -150,10 +151,15 @@ hinge at 40 degrees, many more let the lines lean elsewhere. The Fine mesh of a 
 lowspeed_hinge_sweeps(foil_cells) = foil_cells < 500 ? 680 : 1300
 "The shortest wall cell on the control's round nose is its radius over this, where that is shorter than the interval at the hinge (at most four times shorter); the cells grow away from the hinge."
 const LOWSPEED_NOSE_CELLS = 20
-"The station of a control's hinge and the radius of its nose on the side that opens (above 0 the upper side, below 0 the lower; server.jl sets both for a section with a control); without them the settings stay as they are."
+"""
+A section with a control (server.jl sets the four numbers; without them the settings stay as they are): the station of its hinge, the station to draw the wall
+cells together at on each side (the outline's corner on the side that closes, the hinge on the other; the hinge on both where they are not given), and the
+radius of its nose on the side that opens (above 0 the upper side, below 0 the lower). A section need not lie between 0 and 1.
+"""
 function lowspeed_hinge!(settings, flow)
     haskey(flow, "lowspeed_hinge") || return settings
-    settings["hinge"] = _number(flow, "lowspeed_hinge", 0.75; lo=0.0, hi=1.0)
+    settings["hinge"] = _number(flow, "lowspeed_hinge", 0.75; lo=-10.0, hi=10.0)
+    for side in ("upper", "lower"); haskey(flow, "lowspeed_hinge_$side") && (settings["hinge_$side"] = _number(flow, "lowspeed_hinge_$side", 0.75; lo=-10.0, hi=10.0)); end
     if settings["resolution"] != "smoke"                          # so many would flatten the few cells of the test mesh
         mesh = split(settings["mesh"], ','); mesh[5] = string(lowspeed_hinge_sweeps(parse(Int, mesh[1]))); settings["mesh"] = join(mesh, ',')
     end
@@ -164,7 +170,8 @@ end
 function lowspeed_hinge_knob(ls, level::Int=0)
     ds = LOWSPEED_HINGE_DS[ls["resolution"]]; r = get(ls, "hinge_radius", 0.0)
     nose = round(r == 0 ? ds : clamp(abs(r)/LOWSPEED_NOSE_CELLS, ds/4, ds); sigdigits=3)
-    string(ls["hinge"], ",", (r > 0 ? nose : ds)*2^level, ",", (r < 0 ? nose : ds)*2^level, ls["resolution"] == "smoke" ? ",0.2" : ",0.08")
+    string(ls["hinge"], ",", (r > 0 ? nose : ds)*2^level, ",", (r < 0 ? nose : ds)*2^level, ls["resolution"] == "smoke" ? ",0.2" : ",0.08",
+        haskey(ls, "hinge_upper") && haskey(ls, "hinge_lower") ? string(",", ls["hinge_upper"], ",", ls["hinge_lower"]) : "")
 end
 
 lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-based, new)",

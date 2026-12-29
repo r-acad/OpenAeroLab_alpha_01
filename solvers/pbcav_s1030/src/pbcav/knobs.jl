@@ -35,12 +35,13 @@ function _parse_wake_near(s::AbstractString)
 end
 _parse_float(lo, hi; name) = s -> (x = parse(Float64, s); isfinite(x) && lo <= x <= hi ||
                                     throw(ArgumentError("$name must lie in [$lo, $hi] (got \"$s\")")); x)
-"PB_MESH_HINGE: empty, or x,upper,lower,growth."
+"PB_MESH_HINGE: empty, or x,upper,lower,growth or x,upper,lower,growth,x_upper,x_lower."
 function _parse_hinge(s)
     isempty(strip(s)) && return nothing
-    v = tryparse.(Float64, split(s, ',')); length(v) == 4 && all(!isnothing, v) && 0 < v[1] < 1 && all(0 .< v[2:3] .< 0.1) && 0 < v[4] <= 0.3 ||
-        throw(ArgumentError("PB_MESH_HINGE needs x,upper,lower,growth with 0 < x < 1, spacings below 0.1, 0 < growth <= 0.3 (got $s)"))
-    (x=v[1], upper=v[2], lower=v[3], growth=v[4])
+    v = tryparse.(Float64, split(s, ',')); length(v) in (4, 6) && all(!isnothing, v) && all(abs.(v[[1; 5:end]]) .< 10) && all(0 .< v[2:3] .< 0.1) && 0 < v[4] <= 0.3 ||
+        throw(ArgumentError("PB_MESH_HINGE needs x,upper,lower,growth or x,upper,lower,growth,x_upper,x_lower with stations within 10, spacings below 0.1, 0 < growth <= 0.3 (got $s)"))
+    h = (x=v[1], upper=v[2], lower=v[3], growth=v[4])
+    length(v) == 4 ? h : (; h..., x_upper=v[5], x_lower=v[6])
 end
 "PB_MESH_LE_DS: an interval, or nose:<share> of the nose radius (kept as the negative share)."
 _parse_le_ds(s) = startswith(s, "nose:") ? -_parse_float(0.01, 0.5; name="PB_MESH_LE_DS=nose:<share>")(s[6:end]) : _parse_float(0.0, 0.0999; name="PB_MESH_LE_DS")(s)
@@ -218,7 +219,8 @@ const PB_KNOBS = [
            "leading-edge surface interval, chord units; 0 the default distribution (TOPO_MESH_LE_DS); nose:<share> that share of the nose radius (nose_interval)"),
     PBKnob("PB_MESH_HINGE", "", _parse_hinge,
            "x,upper,lower,growth: the wall cells drawn together at a control's hinge, station x: the interval there on each side, growing by that slope away from it " *
-           "(the side the control turns towards bends inwards and takes the longer one: cells crowd there); the cells it needs are added to n_foil; empty: none"),
+           "(the side the control turns towards bends inwards and takes the longer one: cells crowd there); the cells it needs are added to n_foil; " *
+           "x,upper,lower,growth,x_upper,x_lower: each side's own station as well, exactly that of the outline's corner where it has one; empty: none"),
     PBKnob("PB_MESH_TE_BASE", "8", _parse_int(0, 10_000; name="PB_MESH_TE_BASE"),
            "cells per half of the trailing-edge base; 0 a sharp edge (TOPO_MESH_TE_BASE)"),
     PBKnob("PB_MESH_TE_DS", "5.62e-4", _parse_float(0.0, 0.0999; name="PB_MESH_TE_DS"),

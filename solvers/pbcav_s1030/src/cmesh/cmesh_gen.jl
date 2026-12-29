@@ -198,10 +198,15 @@ function _station_at(af, s_all, s0::Float64, s1::Float64, x::Float64; n::Int=20_
     throw(ArgumentError("the section does not pass x = $x on this side"))
 end
 
-"The arc length of the outline's corner beside a control's hinge, among the nodes i0 to i1 (one side of the section): of the nodes where the outline turns by more than 3 degrees, the nearest to the station x; nothing where there is none within 0.15 and well ahead of the trailing edge, whose own data may have a kink."
-function _hinge_corner(af, s_all, i0::Int, i1::Int, x::Float64)
+"""
+The arc length of the outline's corner beside a control's hinge, among the nodes i0 to i1 (one side of the section): of the nodes where the outline turns by more
+than 3 degrees, the nearest to the station x; nothing where there is none within `near`. A caller that knows where the corner is gives its station, and only a
+node there counts, so that a corner of the section's own is not taken for it. Without that: within 0.15 of the hinge and well ahead of the trailing edge, whose
+own data may have a kink.
+"""
+function _hinge_corner(af, s_all, i0::Int, i1::Int, x::Float64; near::Float64=min(0.15, 0.6*(max(af.x[1], af.x[end]) - x)))
     turn(k) = (a = (af.x[k] - af.x[k-1], af.y[k] - af.y[k-1]); b = (af.x[k+1] - af.x[k], af.y[k+1] - af.y[k]); atand(a[1]*b[2] - a[2]*b[1], a[1]*b[1] + a[2]*b[2]))
-    near = min(0.15, 0.6*(max(af.x[1], af.x[end]) - x)); c = [k for k in max(i0, 2):min(i1, length(af.x) - 1) if abs(af.x[k] - x) < near && abs(turn(k)) > 3]
+    c = [k for k in max(i0, 2):min(i1, length(af.x) - 1) if abs(af.x[k] - x) < near && abs(turn(k)) > 3]
     isempty(c) ? nothing : s_all[c[argmin([abs(af.x[k] - x) for k in c])]]
 end
 
@@ -260,8 +265,9 @@ solver still fits. The cells are shared so that the two intervals at the nose ar
 """
 function _hinge_wall(af, hinge, n_foil::Int, b, le_ds::Float64, te_ds::Float64)
     s_all = _arclen(af.x, af.y); s_le = s_all[argmin(af.x)]; s_tot = s_all[end]; Lu = s_tot - s_le
-    ile = argmin(af.x); cl = _hinge_corner(af, s_all, 1, ile, hinge.x); cu = _hinge_corner(af, s_all, ile, length(af.x), hinge.x)
-    sl = something(cl, _station_at(af, s_all, 0.0, s_le, hinge.x)); su = something(cu, _station_at(af, s_all, s_le, s_tot, hinge.x)) - s_le
+    ile = argmin(af.x); given = haskey(hinge, :x_lower); xl, xu = given ? (hinge.x_lower, hinge.x_upper) : (hinge.x, hinge.x); near = given ? (; near=1e-4) : (;)
+    cl = _hinge_corner(af, s_all, 1, ile, xl; near...); cu = _hinge_corner(af, s_all, ile, length(af.x), xu; near...)
+    sl = something(cl, _station_at(af, s_all, 0.0, s_le, xl)); su = something(cu, _station_at(af, s_all, s_le, s_tot, xu)) - s_le
     n0 = clamp(round(Int, n_foil*s_le/s_tot), 8, n_foil - 8); n1 = n_foil - n0
     tl, tu = if te_ds > 0
         (_vinokur_te_chord(af, s_all, 0.0, s_le, n0, te_ds, le_ds > 0 ? le_ds/s_le : 1 - _cluster((n0-1)/n0, b), :lower),

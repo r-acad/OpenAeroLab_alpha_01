@@ -64,6 +64,12 @@ _radius3(f, k) = (a = hypot(f.x[k]-f.x[k-1], f.y[k]-f.y[k-1]); b = hypot(f.x[k+1
             @test length(p.x) == length(m.x) == length(f.x) && maximum(abs.([jx_gradient(u)[k] for u in v] .- (vcat(p.x, p.y) .- vcat(m.x, m.y)) ./ (2h))) < 2e-6
         end
     end
+    # a hinge all but on that surface: a nose too small for a spline is one node as well, and the panel method solves the outline
+    for off in (1e-7, 1e-5, 1e-4, 1e-3), (share, d) in ((1 - off, 2.0), (1 - off, 40.0), (off, -20.0))
+        f = deflect_flap(a4412, 0.75, d; arc = :tangent, yhinge = share, merge = 0.1); g = deflect_flap(a4412, 0.75, d; arc = :tangent, yhinge = round(share), merge = 0.1)
+        @test minimum(hypot.(diff(f.x), diff(f.y))) > 4e-8
+        @test abs(JXfoil.solve_inviscid_case(f, 2.0).cl - JXfoil.solve_inviscid_case(g, 2.0).cl) < 0.05
+    end
     @test_throws ArgumentError deflect_flap(a12, 0.75, 5.0; arc = :tangent, yhinge = 1.2)
     @test_throws ArgumentError flap_nose(a12, 1.5)
 end
