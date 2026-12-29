@@ -121,6 +121,7 @@ mutable struct TurbWork{V,FS,LF}
     kcut::V; kbq::V           # turb_k_bound: what the bound on k removed and its budget, as wcut and wbq
     a1::Any                   # the limiter's constant per cell with the separation correction (sst_separation); nothing without it
     wnx::Any; wny::Any        # with it, the direction away from the nearest wall point
+    hold::Bool                # a1 stays as it is (separation_hold in steady_march.jl)
 end
 "The SST limiter's constant of cell c."
 @inline _a1(::Nothing, c) = SST_A1
@@ -159,7 +160,7 @@ function turbwork(m::PBMesh, bc, cfg)
     cfg.wall_omega === :v1 || (cfg.wall_omega === :auto ? sst_wall_omega_auto(1.0, 1.0, 1.0) :
         throw(ArgumentError("PBConfig.wall_omega must be :v1 (W-a) or :auto (W-b, stage P2; got :$(cfg.wall_omega))")))
     nu = cfg.mu/cfg.rho_l
-    kin, win = sst_freestream(cfg.U_ref, cfg.sst_tu, cfg.sst_mut_ratio, nu)
+    kin, win = turb_freestream(cfg)
     z(n) = KernelAbstractions.zeros(be, Float64, n)
     wd = z(nc); sep = cfg.sst_separation[1] > 0; wnx, wny = sep ? (z(nc), z(nc)) : (nothing, nothing)
     bk = _host(bc.kind); wq = findall(is_wall_bc, bk)
@@ -191,7 +192,7 @@ function turbwork(m::PBMesh, bc, cfg)
              z(max(nf, 1)), z(max(nf, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)), z(max(nb, 1)),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
              line_family(m, :j; backend=be), line_family(m, :i; backend=be),
-             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc), sep ? fill!(z(nc), SST_A1) : nothing, wnx, wny)
+             z(nc), z(nc), z(nc), z(nc), 0, 0, 0.0, 0.0, Int[], 0, length(wq), wfm, count(==(0.0), wm), z(nc), z(nc), z(nc), z(nc), nothing, nothing, tr, tr === nothing ? nothing : _dev(be, laminar_field(tr, nc)), z(nc), z(nc), sep ? fill!(z(nc), SST_A1) : nothing, wnx, wny, false)
 end
 
 """
@@ -203,6 +204,7 @@ mu_t = rho_l k/omega. The start of a verification case (set the flow first, init
 """
 function init_turbulence!(st::PBState, m::PBMesh, bc, cfg; omega_start::Symbol=:freestream, work=nothing)
     omega_start in (:freestream, :wall) || throw(ArgumentError("omega_start must be :freestream or :wall"))
+    cfg.turbulence === :sa && omega_start === :wall && throw(ArgumentError("omega_start = :wall is the SST model's"))
     T = work === nothing ? turbwork(m, bc, cfg) : work.turb
     be = cfg.backend
     for L in 1:NTIME
@@ -266,6 +268,42 @@ end
         a1[c] = sst_separation_a1(lambda, crit, low, width)
     end
 end
+"Whether the correction acts in a cell, for good: its constant with the sign turned where it acts now, 0.31 elsewhere."
+@kernel function _k_sst_hold!(a1, gux, guy, gvx, gvy, F2, w)
+    c = @index(Global)
+    @inbounds begin
+        r = sqrt(2*(gux[c]^2 + gvy[c]^2) + (guy[c] + gvx[c])^2)*F2[c]
+        a1[c] = a1[c] < SST_A1 && r >= SST_A1*w[c] ? -a1[c] : SST_A1
+    end
+end
+"""
+    separation_hold!(w, mesh, cfg)
+
+Decide once and for all, from the terms that the last turb_update! left, in which cells the separation correction acts. The model jumps twice: in the constant (at the
+criterion) and in mu_t (by 11 % where the limiter starts to act, S F2 = 0.31 omega). A cell held as acting has mu_t = min(k/omega, a1 k/(S F2)), any other the plain limiter: both
+are continuous in the flow, so the march can settle. `w.turb.hold = false` gives the decision back to the flow.
+"""
+function separation_hold!(w, m::PBMesh, cfg)
+    T = w.turb; T.a1 === nothing && return false
+    _launch!(_k_sst_hold!, cfg.backend, m.nc, T.a1, w.gux, w.guy, w.gvx, w.gvy, T.F2, T.w); pb_sync(cfg.backend); T.hold = true
+end
+"""
+    separation_misfits(w, mesh, st, bc, cfg) -> (cells, over)
+
+After a march that held the decision: the cells for which the flow at level 1 asks for the other one, and those of them whose mu_t would change by more than 1 %.
+The velocity gradients in `w` are formed again; w.scr is written.
+"""
+function separation_misfits(w, m::PBMesh, st::PBState, bc, cfg)
+    T = w.turb; T.a1 === nothing && return (0, 0)
+    be = cfg.backend; velocity_gradients!(w, m, st, bc, cfg)
+    _launch!(_k_sst_a1!, be, m.nc, w.scr, T.wdist, T.wnx, T.wny, lev(st.ux, 1), lev(st.uy, 1), w.gux, w.guy, w.gvx, w.gvy, T.nu, cfg.sst_separation...); pb_sync(be)
+    a, h, gux, guy, gvx, gvy, F2, om = map(_host, (w.scr, T.a1, w.gux, w.guy, w.gvx, w.gvy, T.F2, T.w)); n = 0; over = 0
+    for c in eachindex(a)
+        r = sqrt(2*(gux[c]^2 + gvy[c]^2) + (guy[c] + gvx[c])^2)*F2[c]/om[c]; acts = r >= SST_A1 && a[c] < SST_A1; acts == (h[c] < 0) && continue; n += 1
+        free = r < SST_A1 ? 1.0 : a[c]/r; held = min(1.0, abs(h[c])/r); abs(held/free - 1) > 0.01 && (over += 1)
+    end
+    (n, over)
+end
 @kernel function _k_sst_cell!(mut, sigk, sigw, Pk, Pw, bet, cross, F1, F2, stat, k, w, wdist, r::Float64, gux, guy, gvx, gvy,
                               gkx, gky, gwx, gwy, nu::Float64, a1)
     c = @index(Global)
@@ -317,6 +355,7 @@ gradients and boundary velocities then hold that level's; the momentum assembly 
 function turb_update!(w, m::PBMesh, st::PBState, bc, cfg; level::Integer=1)
     (level == 1 || level == 2) ||
         throw(ArgumentError("turb_update!: level must be 1 (the iterate) or 2 (level n: turb_mut_base = :committed), got $level"))
+    cfg.turbulence === :sa && return sa_update!(w, m, st, bc, cfg, level)
     be = cfg.backend; T = w.turb; G = w.lsq
     _launch!(_k_turb_prim!, be, m.nc, T.k, T.w, lev(st.rk, level), lev(st.rw, level), cfg.rho_l)
     _launch!(_k_turb_bvals!, be, m.nb, T.kb, T.wb, T.k, T.w, bc.kind, m.bown, T.wwall, T.kin, T.win, lev(st.Fb, level))
@@ -327,7 +366,7 @@ function turb_update!(w, m::PBMesh, st::PBState, bc, cfg; level::Integer=1)
                  m.bdx, m.bdy, bc.kind, Int32(m.nf), LSQ_VEL, Int32(0), Int32(0))
     end
     mut = lev(st.mut, 1)
-    T.a1 === nothing || _launch!(_k_sst_a1!, be, m.nc, T.a1, T.wdist, T.wnx, T.wny, lev(st.ux, level), lev(st.uy, level), w.gux, w.guy, w.gvx, w.gvy, T.nu,
+    T.a1 === nothing || T.hold || _launch!(_k_sst_a1!, be, m.nc, T.a1, T.wdist, T.wnx, T.wny, lev(st.ux, level), lev(st.uy, level), w.gux, w.guy, w.gvx, w.gvy, T.nu,
                                  cfg.sst_separation...)
     _launch!(_k_sst_cell!, be, m.nc, mut, T.sigk, T.sigw, T.Pk, T.Pw, T.bet, T.cross, T.F1, T.F2, T.stat, T.k, T.w, T.wdist,
              cfg.rho_l, w.gux, w.guy, w.gvx, w.gvy, T.gkx, T.gky, T.gwx, T.gwy, T.nu, T.a1)
@@ -491,6 +530,7 @@ level 1, the mixture densities of levels 1 (rho^{n+1}) and 2 (rho^n), and level 
 time term (the steady residual).
 """
 function assemble_komega!(w, m::PBMesh, st::PBState, bc, cfg; time_term::Bool=true)
+    cfg.turbulence === :sa && return assemble_sa!(w, m, st, bc, cfg, time_term)
     be = cfg.backend; T = w.turb; ks = T.ksys; ws = T.wsys; mut = lev(st.mut, 1)
     _launch!(_k_kw_face!, be, m.nf, ks.upper, ks.lower, ws.upper, ws.lower, T.kfc, T.wfc, lev(st.F, 1), mut, T.sigk, T.sigw,
              T.k, T.w, T.gkx, T.gky, T.gwx, T.gwy, m.own, m.nei, m.fw, m.fa, m.kx, m.ky, cfg.rho_l, cfg.mu,
@@ -565,6 +605,8 @@ max_P |r_P| / (a_P max(x_P, x_in)) with x_in the inflow value.
 function komega_residual(w, m::PBMesh, st::PBState, bc, cfg; time_term::Bool=true, unsplit::Bool=false)
     T = w.turb; be = cfg.backend
     assemble_komega!(w, m, st, bc, cfg; time_term)
+    cfg.turbulence === :sa && return (unsplit ? _relres_unsplit(T.ksys, T.k, T.kshr, m, T.res, T.kin; backend=be) :
+                                                _relres(T.ksys, T.k, m, T.res, T.kin; backend=be), 0.0)
     unsplit && return (_relres_unsplit(T.ksys, T.k, T.kshr, m, T.res, T.kin; backend=be),
                        _relres_unsplit(T.wsys, T.w, T.wshr, m, T.res, T.win; backend=be))
     (_relres(T.ksys, T.k, m, T.res, T.kin; backend=be), _relres(T.wsys, T.w, m, T.res, T.win; backend=be))
@@ -736,7 +778,7 @@ function komega_solve!(w, m::PBMesh, st::PBState, bc, cfg; assemble::Bool=true, 
     be = cfg.backend; T = w.turb; rho = cfg.rho_l
     assemble && assemble_komega!(w, m, st, bc, cfg)
     sk, ck, rk, qk = _kw_line_solve!(T.k, T.ksys, T.fjk, T.fik, m, T, T.kin, cfg)
-    sw, cw, rw, qw = _kw_line_solve!(T.w, T.wsys, T.fjw, T.fiw, m, T, T.win, cfg)
+    sw, cw, rw, qw = cfg.turbulence === :sa ? (0, true, 0.0, 0) : _kw_line_solve!(T.w, T.wsys, T.fjw, T.fiw, m, T, T.win, cfg)
     push!(T.sweeps, sk, sw); T.retries += qk + qw
     fin = isfinite(pb_maxabs(T.k; backend=be)) && isfinite(pb_maxabs(T.w; backend=be))
     nk = 0; nw = 0
@@ -859,7 +901,7 @@ function _wall_flux_assembled(st::PBState, m::PBMesh, bc, cfg, L::Integer, work)
     end
     # the momentum's own boundary kernel (momentum_bface_terms!, shared with the free-air loads since the W1+W2 integration of
     # 22 Oct 2026; the same launch as before, bit for bit)
-    mub = cfg.turbulence === :sst ? fill!(z(max(nb, 1)), cfg.mu) : nothing
+    mub = turb_on(cfg) ? fill!(z(max(nb, 1)), cfg.mu) : nothing
     momentum_bface_terms!(bdg, bfx, bfy, m, bc, cfg, u, v, Fb, ubf, vbf, gux, guy, gvx, gvy; mub)
     _host(bfx), _host(bfy), _host(bdg)
 end

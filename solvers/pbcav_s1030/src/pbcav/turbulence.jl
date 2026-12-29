@@ -46,7 +46,7 @@ correction (`sst_separation_a1`) lowers it in places, but only where the limiter
     arg1 = min(min(max(sqk/(T(0.09)*w*d), T(500)*nu/(d*d*w)), T(4)*T(0.856)*k/(CD*d*d)), T(4))
     arg2 = min(max(T(2)*sqk/(T(0.09)*w*d), T(500)*nu/(d*d*w)), T(4))
     F1 = tanh(arg1^4); F2 = tanh(arg2^2)
-    a1 = T(0.31)*w > S*F2 ? T(0.31) : a1
+    a1 = a1 < 0 ? -a1 : T(0.31)*w > S*F2 ? T(0.31) : a1                 # below 0: held as acting (separation_hold!), whatever S F2/w does
     D = max(a1*w, S*F2); nut = a1*k/D
     P = min(fp*(nut*S2), T(10)*T(0.09)*k*w)
     sigk = F1*T(0.85) + (one(T) - F1); sigw = F1*T(0.5) + (one(T) - F1)*T(0.856)

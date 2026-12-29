@@ -76,6 +76,7 @@ end
         end
         for q in a0:a1-Int32(1)
             f = face[f0 + (q - a0)]; c = cell[q]
+            f == Int32(0) && continue       # two chained lines of free cells (mesh_hybrid.jl): no coupling
             if own[f] == c                  # c owns f: its row's coefficient on the next cell is upper[f]
                 tc[q] = up[f]; ta[q+Int32(1)] = lo[f]
             else

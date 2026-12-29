@@ -68,7 +68,7 @@ transition_reading(t::Transition) = (_interp1(t.S, t.x, t.up.r), _interp1(t.S, t
 "The laminar part of cfg on this mesh; nothing without one (sst_laminar = (0, 0) and sst_ncrit = 0)."
 function transition_work(m::PBMesh, cfg, wdist)
     xu, xl = cfg.sst_laminar; xu == 0 && xl == 0 && cfg.sst_ncrit == 0 && return nothing
-    m.family === :cmesh || throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need a C-mesh"))
+    m.family === :cmesh && !is_hybrid(m) || throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need a C-mesh of one section"))
     f = Int.(_host(m.foil)); isempty(f) && throw(ArgumentError("PBConfig.sst_laminar and sst_ncrit need an airfoil"))
     ci = _host(m.ci); own = _host(m.bown); col = Int.(ci[own[f]]); p = sortperm(col); f = f[p]; col = col[p]
     xn = _host(m.xn); yn = _host(m.yn); a = _host(m.bna)[f]; b = _host(m.bnb)[f]

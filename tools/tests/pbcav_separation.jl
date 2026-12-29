@@ -64,6 +64,13 @@ end
     f = (3e-3, 8000.0, 0.01, 1e-6, 1.0, 1.0, 300.0, -2.0, -1.0, 0.4); @test P.sst_terms(f...).nut ≈ P.sst_terms(f..., 1.0, 0.275).nut ≈ 3e-3/8000       # elsewhere it is k/omega
 end
 
+@testset "a held decision makes mu_t continuous" begin
+    k, w, d, nu = 3e-3, 80.0, 0.01, 1e-6; F2 = P.sst_terms(k, w, d, nu, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0).F2; nut(r, a1) = P.sst_terms(k, w, d, nu, 1.0, 0.0, r*w/F2, 0.0, 0.0, 0.0, 1.0, a1).nut*w/k
+    @test nut(0.3099, 0.275) - nut(0.3101, 0.275) > 0.11 && all(abs(nut(r - 1e-4, a) - nut(r + 1e-4, a)) < 1e-3 for r in 0.2:0.001:0.4, a in (-0.275, 0.31))
+    for r in (0.32, 0.5); @test nut(r, -0.275) ≈ nut(r, 0.275) ≈ 0.275/r; end; @test nut(0.25, -0.275) ≈ 1 && nut(0.29, -0.275) ≈ 0.275/0.29
+    p = P.sst_terms(k, w, d, nu, 1.0, 0.0, 0.5*w/F2, 0.0, 0.0, 0.0, 1.0, -0.275); @test p === P.sst_terms(k, w, d, nu, 1.0, 0.0, 0.5*w/F2, 0.0, 0.0, 0.0, 1.0, 0.275)      # where it acts, the same terms
+end
+
 # equation 15 of the paper: 0.31 decides whether the limiter acts, the lower value counts only where it does
 @testset "whether the limiter acts is not changed" begin
     k, w, d, nu = 3e-3, 80.0, 0.01, 1e-6; F2 = P.sst_terms(k, w, d, nu, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0).F2
@@ -115,6 +122,17 @@ end
     @test rc.outcome === :STEADY && abs(rc.loads.CL/ra.loads.CL - 1) < 0.02
     @test rd.outcome === :STEADY && re.outcome === :STEADY && rd.loads.CL < re.loads.CL && rd.loads.CD > re.loads.CD                   # near the stall less lift and more drag
     a1 = Array(high.w.turb.a1); @test extrema(a1) == (0.275, 0.31) && 0 < count(==(0.275), a1) < length(a1)
+    # the constants held once the loads stand still: never in a run that settles by itself; asked for early, the same flow, and the hold is given back
+    @test rd.steady.held == 0 && rd.steady.misfits == (0, 0) && re.steady.held == 0
+    opt(n) = P.SteadyOptions(; sep_hold=n, load_window=10); never = case(; alpha=14.0, drop=1, kw=on()); rf = steady(never; opt=opt(0)); @test rf.nstep == rd.nstep && all(isequal(x, y) for (x, y) in zip(fields(never), fields(high)))
+    early = case(; alpha=14.0, drop=1, kw=on()); seen = Bool[]; rg = steady(early; opt=opt(1), on_step=(s, r, l) -> push!(seen, early.w.turb.hold))
+    @test rg.outcome === :STEADY && 10 < rg.steady.held < rg.nstep && any(seen) && !early.w.turb.hold && isapprox(rg.loads.CL, rd.loads.CL; rtol=1e-5)
+    @test rg.steady.misfits == P.separation_misfits(early.w, early.m, early.st, early.bc, early.cfg)
+    P.turb_update!(early.w, early.m, early.st, early.bc, early.cfg); mt = Array(P.lev(early.st.mut, 1)); P.separation_hold!(early.w, early.m, early.cfg); h = Array(early.w.turb.a1); P.turb_update!(early.w, early.m, early.st, early.bc, early.cfg)
+    @test Set(h) == Set([-0.275, 0.31]) && Array(early.w.turb.a1) == h && isequal(mt, Array(P.lev(early.st.mut, 1))) && P.separation_misfits(early.w, early.m, early.st, early.bc, early.cfg) == (0, 0)      # deciding changes nothing at that flow
+    early.w.turb.a1 .= 0.31; q = P.separation_misfits(early.w, early.m, early.st, early.bc, early.cfg); @test q[1] == q[2] == count(<(0), h)
+    plain = case(; alpha=14.0, drop=1); rh = steady(plain; opt=opt(1)); @test rh.steady.held == 0 && rh.nstep == re.nstep      # the plain model has nothing to hold
+    println("held from step ", rg.steady.held, " of ", rg.nstep, ", misfits ", rg.steady.misfits, ", lift ", rg.loads.CL)
     println("lift at 4 degrees ", ra.loads.CL, " -> ", rc.loads.CL, ", at 14 degrees ", re.loads.CL, " -> ", rd.loads.CL, ", steps ", (ra.nstep, rc.nstep, re.nstep, rd.nstep))
 end
 end

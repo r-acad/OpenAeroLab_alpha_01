@@ -915,7 +915,7 @@ function coupled_outer!(st::PBState, m::PBMesh, bc, w, cfg, t_new::Real, theta0:
     # the iterate over turb_tol, joined into R under turb_coupling = :outer), the k-omega solves' sweeps and floors; W1b: the
     # step's k-omega updates and final relative residual under :step (turb_iters, turb_res), the solves continued past their
     # first budget (turb_retries); :outer takes the :step treatment while st.nstep < turb_outer_ramp (review F2)
-    sst = cfg.turbulence === :sst
+    sst = turb_on(cfg)
     outer_turb = sst && cfg.turb_coupling === :outer && st.nstep >= cfg.turb_outer_ramp; Ru = Float64[]
     titer = Ref(0); tres = Ref(NaN)
     tinfo() = sst ? (Rturb=Ru, turb_sweeps=copy(w.turb.sweeps), turb_floors=(w.turb.nfloor_k, w.turb.nfloor_w),

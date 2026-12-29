@@ -251,7 +251,7 @@ function vortex_projection_start!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::Fr
     be = cfg.backend; Ux, Uy = uinf(fs); Gf = Float64(G)
     set_farfield!(bc, m, fs, Gf; backend=be)
     init_state!(st, m, (x, y) -> (d = point_vortex_velocity(x, y, Gf, fs.xref, fs.yref); (Ux + d[1], Uy + d[2], fs.p_inf)); backend=be)
-    cfg.turbulence === :sst && init_turbulence!(st, m, bc, cfg; work)
+    turb_on(cfg) && init_turbulence!(st, m, bc, cfg; work)
     prestart === nothing || prestart(st)          # a diagnostic hook (the parity tool's one-ulp draws, W6b); none by default
     project_start!(st, m, bc, cfg; work)
 end
@@ -376,7 +376,7 @@ function airfoil_loads!(lw::LoadsWork, st::PBState, m::PBMesh, bc, w, cfg, fs::F
     loads_gradients!(lw, st, m, bc, w, cfg)
     u = lev(st.ux, 1); v = lev(st.uy, 1)
     momentum_bface_terms!(lw.bdg, lw.bfx, lw.bfy, m, bc, cfg, u, v, lw.fb0, lw.ubf, lw.vbf, lw.gux, lw.guy, lw.gvx,
-                          lw.gvy; mub=cfg.turbulence === :sst ? w.mub : nothing)      # the viscous terms (header: zero flux)
+                          lw.gvy; mub=turb_on(cfg) ? w.mub : nothing)      # the viscous terms (header: zero flux)
     if lw.nwall > 0
         _launch!(_k_wall_loads!, be, lw.nwall, lw.fpx, lw.fpy, lw.fvx, lw.fvy, lw.mp, lw.mv, lw.walls, lw.pbf, u, v, lw.bdg,
                  lw.bfx, lw.bfy, m.bown, m.bSx, m.bSy, m.bxf, m.byf, fs.xref, fs.yref)
@@ -471,7 +471,7 @@ function freeair_run!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream; wa
     vortex === nothing || (vortex.every >= 1 && 0 < vortex.relax <= 1) ||
         throw(ArgumentError("freeair_run!: the point vortex needs every >= 1 and 0 < relax <= 1"))
     vortex_tol >= 0 || throw(ArgumentError("freeair_run!: vortex_tol must be >= 0"))
-    cfg.turbulence === :sst && steady_tol > 0 && check_turb_steady_tol(cfg, turb_steady_tol)
+    turb_on(cfg) && steady_tol > 0 && check_turb_steady_tol(cfg, turb_steady_tol)
     be = cfg.backend
     w = work === nothing ? pbwork(m, bc, cfg) : work
     lw = LoadsWork(m; backend=be)
@@ -544,7 +544,7 @@ function ramp_start!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream, ram
     be = cfg.backend; f0 = scaled_freestream(fs, ramp.r0); Ux, Uy = uinf(f0)
     set_farfield!(bc, m, f0, 0.0; backend=be)
     init_state!(st, m, (x, y) -> (Ux, Uy, fs.p_inf); backend=be)
-    cfg.turbulence === :sst && init_turbulence!(st, m, bc, cfg; work)
+    turb_on(cfg) && init_turbulence!(st, m, bc, cfg; work)
     project_start!(st, m, bc, cfg; work, bernoulli_U=f0.U)
 end
 
@@ -584,8 +584,8 @@ end
 
 "The receipt of the configuration a free-air run actually used (the driver prints it as PB FREEAIR CONFIG)."
 function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
-    sst = cfg.turbulence === :sst
-    kin, win = sst ? sst_freestream(cfg.U_ref, cfg.sst_tu, cfg.sst_mut_ratio, cfg.mu/cfg.rho_l) : (NaN, NaN)
+    sst = turb_on(cfg)
+    kin, win = sst ? turb_freestream(cfg) : (NaN, NaN)
     s = @sprintf("PB FREEAIR CONFIG: turbulence=%s Re=%.6g mu=%.6g rho=%.6g U=%.6g chord=%.6g alpha=%.6g dt=%.6g coupling=%s convection=%s nonorth=%.3g n_outer_max=%d mom_tol=%.3g theta_tol=%.3g steady_tol=%.3g vortex=%s vortex_relax=%.3g vortex_every=%d",
                  cfg.turbulence, 1/cfg.mu, cfg.mu, cfg.rho_l, fs.U, fs.chord, fs.alpha, cfg.dt, cfg.coupling, cfg.convection,
                  cfg.nonorth, cfg.n_outer_max, cfg.mom_tol, cfg.theta_tol, k["PB_STEADY_TOL"], k["PB_VORTEX"],
@@ -607,7 +607,9 @@ function freeair_config_line(cfg, fs::FreeStream, k::AbstractDict)
     (cfg.speed_dev || get(k, "PB_SPEED_DEV", false) === true) &&
         (s *= " speed_dev=1(W7 PROVISIONAL settings acknowledged: a development run, not a registered reading)")
     sst || return s
-    s *= @sprintf(" sst_tu=%.6g sst_mut_ratio=%.6g k_in=%.6e omega_in=%.6e wall_omega=%s turb_coupling=%s turb_mut=%s turb_omega_nonorth=%s turb_omega_bound=%.3g turb_outer_ramp=%d turb_outer_tol=%.3g turb_nonorth=%.3g turb_nonorth_split=%s turb_tol=%.3g turb_step_tol=%.3g turb_goal_floor=%.3g turb_steady_tol=%.3g k_min=%.3g w_min=%.3g turb_lin_rtol=%.3g turb_sweeps_max=%d turb_step_maxit=%d",
+    s *= cfg.turbulence === :sa ? @sprintf(" nu_tilde_in=%.6e turb_coupling=%s turb_mut=%s turb_outer_ramp=%d turb_nonorth=%.3g turb_nonorth_split=%s turb_tol=%.3g turb_step_tol=%.3g turb_steady_tol=%.3g turb_lin_rtol=%.3g turb_sweeps_max=%d turb_step_maxit=%d",
+                 kin, cfg.turb_coupling, cfg.turb_mut, cfg.turb_outer_ramp, cfg.turb_nonorth, cfg.turb_nonorth_split, cfg.turb_tol, cfg.turb_step_tol, k["PB_TURB_STEADY_TOL"], cfg.turb_lin_rtol, cfg.turb_sweeps_max, cfg.turb_step_maxit) :
+        @sprintf(" sst_tu=%.6g sst_mut_ratio=%.6g k_in=%.6e omega_in=%.6e wall_omega=%s turb_coupling=%s turb_mut=%s turb_omega_nonorth=%s turb_omega_bound=%.3g turb_outer_ramp=%d turb_outer_tol=%.3g turb_nonorth=%.3g turb_nonorth_split=%s turb_tol=%.3g turb_step_tol=%.3g turb_goal_floor=%.3g turb_steady_tol=%.3g k_min=%.3g w_min=%.3g turb_lin_rtol=%.3g turb_sweeps_max=%d turb_step_maxit=%d",
                  cfg.sst_tu, cfg.sst_mut_ratio, kin, win, cfg.wall_omega, cfg.turb_coupling, cfg.turb_mut, cfg.turb_omega_nonorth, cfg.turb_omega_bound, cfg.turb_outer_ramp, cfg.turb_outer_tol,
                  cfg.turb_nonorth, cfg.turb_nonorth_split, cfg.turb_tol, cfg.turb_step_tol, _kw_goal_floor(cfg),
                  k["PB_TURB_STEADY_TOL"], cfg.k_min, cfg.w_min, cfg.turb_lin_rtol, cfg.turb_sweeps_max, cfg.turb_step_maxit)
@@ -650,7 +652,7 @@ end
 omega_bound_on(cfg) = cfg.turbulence === :sst && cfg.turb_omega_bound > 0 && cfg.turb_nonorth == 1 && cfg.turb_nonorth_split
 
 "Whether `turb_k_bound`, the same bound on k, can act under `cfg`."
-k_bound_on(cfg) = cfg.turbulence === :sst && cfg.turb_k_bound > 0 && cfg.turb_nonorth == 1 && cfg.turb_nonorth_split
+k_bound_on(cfg) = turb_on(cfg) && cfg.turb_k_bound > 0 && cfg.turb_nonorth == 1 && cfg.turb_nonorth_split
 
 """
     omega_bound_census(w, mesh, cfg; ncells=12) -> NamedTuple
@@ -743,7 +745,7 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU(), blocks=nothin
     fs = FreeStream(; alpha=k["PB_ALPHA"])
     bc = freeair_bcset(m, fs; backend)
     cfg = freeair_config(k; backend)
-    sst = cfg.turbulence === :sst
+    sst = turb_on(cfg)
     println(freeair_config_line(cfg, fs, k))
     st = allocate_state(m; backend); Ux, Uy = uinf(fs)
     G0 = 0.0; kut = ""; ramp = nothing
@@ -835,21 +837,21 @@ function freeair_drive!(m::PBMesh, k::AbstractDict; backend=CPU(), blocks=nothin
     tail = sst ? begin
         ws = wall_shear(st, m, bc, cfg; L=2, form=:assembled, work=w); yp = sort(ws.yplus)
         fc = floor_census(st, m, cfg)
-        @sprintf(" turbulence=sst steady_k=%.3e steady_w=%.3e mut_ratio_max=%.4g yplus_median=%.4g yplus_max=%.4g floor_k=%d floor_w=%d turb_retries=%d",
-                 isempty(h) ? NaN : h[end].steady_k, isempty(h) ? NaN : h[end].steady_w,
+        @sprintf(" turbulence=%s steady_k=%.3e steady_w=%.3e mut_ratio_max=%.4g yplus_median=%.4g yplus_max=%.4g floor_k=%d floor_w=%d turb_retries=%d",
+                 cfg.turbulence, isempty(h) ? NaN : h[end].steady_k, isempty(h) ? NaN : h[end].steady_w,
                  pb_maxabs(lev(st.mut, 2); backend)/cfg.mu, isempty(yp) ? NaN : yp[cld(length(yp), 2)],
                  isempty(yp) ? NaN : yp[end], r.ledger.turb_floor_k_cells, r.ledger.turb_floor_w_cells, r.ledger.turb_retries) *
         @sprintf(" floor_cells_final_k=%d floor_cells_final_w=%d floor_w_at=%s", fc.nk, fc.nw, fc.w_at)
     end : " turbulence=laminar"
     # the bound's census at the committed state (the review of W6b, F1 a), read after everything above (it overwrites level 1
     # with level 2 and the work's turbulence arrays: omega_bound_census!)
-    bcs = sst ? omega_bound_census!(w, m, st, bc, cfg) : nothing
-    if sst
+    bcs = cfg.turbulence === :sst ? omega_bound_census!(w, m, st, bc, cfg) : nothing
+    if cfg.turbulence === :sst
         tail *= bon ? @sprintf(" omega_bound=%.3g omega_bound_steps=%d omega_bound_last_step=%d omega_bound_final_cells=%d omega_bound_final_max_cut_over_Q=%.3e omega_bound_final_at=%s",
                                cfg.turb_omega_bound, bsteps[], blast[], bcs.n, bcs.ratio, bcs.at) :
                       (cfg.turb_omega_bound > 0 ? @sprintf(" omega_bound=unsplit(%.3g)", cfg.turb_omega_bound) : " omega_bound=0")
-        tail *= k_bound_tail(w, m, cfg)
     end
+    sst && (tail *= k_bound_tail(w, m, cfg))
     get(k, "PB_MARCH", :time) === :steady && (tail *= " march=steady")      # t and dt then count continuity pseudo-steps, no physical time
     @printf("PB FREEAIR RESULT: outcome=%s t=%.6g steps=%d wall=%.1f CL=%.6f CD=%.6f CDp=%.6f CDf=%.6f CM=%.6f Gamma=%.6f Gamma_defect=%.3e flux_net=%.3e mass_step_err_max=%.3e rejections=%s%s\n",
             r.outcome, r.t, r.nstep, r.wall, L.CL, L.CD, L.CDp, L.CDf, L.CM, pv === nothing ? 0.0 : pv.G,

@@ -152,6 +152,22 @@ struct CBlocks
 end
 
 """
+    HybridBlocks(label, c, xn, yn, cells, far)
+
+A mesh of wall blocks and free four-sided cells (mesh_hybrid.jl). `c`: the C blocks (closed trailing edges, no strip block). `xn, yn`: the nodes of
+the free cells that are not the blocks'. `cells`: the free cells, nodes counter-clockwise, numbered over the blocks' nodes first (block by block,
+(i-1)*(NJ+1) + j) and the free nodes after them. `far`: the far field's faces (two nodes each).
+"""
+struct HybridBlocks
+    label::String
+    c::Vector{CBlocks}
+    xn::Vector{Float64}; yn::Vector{Float64}
+    cells::Vector{NTuple{4,Int}}
+    far::Vector{NTuple{2,Int}}
+    hashes::NTuple{4,String}
+end
+
+"""
     cblocks(m::ChannelMesh; label="") -> CBlocks
 
 The node arrays of a generated mesh (copied: the generator's arrays are never aliased) and its coordinate hashes.
@@ -509,7 +525,7 @@ function _face_between_any(t::_Topo, u::Integer, v::Integer; periodic::Bool=fals
 end
 
 "CSR of a line family and the internal face between consecutive cells (and the closing face of a cyclic line)."
-function _lines_csr(t::_Topo, lines, cyc)
+function _lines_csr(t::_Topo, lines, cyc; gaps::Bool=false)
     ptr = Int32[1]; cells = Int32[]; fptr = Int32[1]; faces = Int32[]
     for (L, cy) in zip(lines, cyc)
         append!(cells, L); push!(ptr, Int32(length(cells) + 1))
@@ -518,7 +534,7 @@ function _lines_csr(t::_Topo, lines, cyc)
             # a cyclic line opened by a baffle (`_cut_faces!`) runs through its periodic face (only reached where the ordinary
             # search finds none, which before baffles was an error: every existing mesh's lines are unchanged)
             f > 0 || (f = _face_between_any(t, L[k], L[k+1]; periodic=true))
-            f > 0 || throw(ArgumentError("line cells $(L[k]) and $(L[k+1]) share no internal face"))
+            f > 0 || gaps || throw(ArgumentError("line cells $(L[k]) and $(L[k+1]) share no internal face"))
             push!(faces, f)
         end
         if cy
@@ -783,14 +799,16 @@ default doubles with each subdivision, so the list covers the same region (N60Rx
 """
 build_faces(m::ChannelMesh; label::AbstractString="", kw...) = build_faces(cblocks(m; label); kw...)
 
-function build_faces(b::Union{CBlocks,QuadBox}; backend=CPU(), n_outlet_rows::Union{Nothing,Integer}=nothing, baffle=nothing)
+function build_faces(b::Union{CBlocks,QuadBox,HybridBlocks}; backend=CPU(), n_outlet_rows::Union{Nothing,Integer}=nothing, baffle=nothing)
     # EVERY MESH IS BUILT ON THE CPU AND MOVED (review of W3, F6, 22 Oct 2026): on a device the geometry kernels would let FMA
     # contraction move the metrics by ulps and change the receipts; so a device `backend` gets the CPU build moved by
     # to_backend (backend.jl), bit for bit, on every path (the driver, freeair_mesh, box_mesh, any caller). CPU() unchanged.
     backend isa CPU || return to_backend(backend, build_faces(b; backend=CPU(), n_outlet_rows, baffle))
-    cm = b isa CBlocks
-    n_outlet_rows = n_outlet_rows === nothing ? 6*2^b.level : Int(n_outlet_rows)
-    t = cm ? _topo_cmesh(b) : _topo_box(b)
+    hy = b isa HybridBlocks; cm = hy || b isa CBlocks       # wall blocks and free cells (mesh_hybrid.jl): the first block stands for the C-mesh
+    c1 = hy ? b.c[1] : b
+    hy && baffle !== nothing && throw(ArgumentError("build_faces: no baffles on a mesh with free cells"))
+    n_outlet_rows = n_outlet_rows === nothing ? 6*2^c1.level : Int(n_outlet_rows)
+    t = hy ? _topo_hybrid(b) : cm ? _topo_cmesh(b) : _topo_box(b)
     # BAFFLES (24 Oct 2026; opt-in): `baffle` is nothing (the default: nothing below runs, the mesh is bit for bit the one
     # before), a vector of BaffleCut, or a BafflePlan (baffle.jl: its `cuts`, made on the plan's own blocks, so pass
     # `plan.blocks` as `b`; refused otherwise)
@@ -798,7 +816,7 @@ function build_faces(b::Union{CBlocks,QuadBox}; backend=CPU(), n_outlet_rows::Un
         baffle.blocks === b || throw(ArgumentError("build_faces: a BafflePlan is built on its own blocks (pass plan.blocks)"))
     end
     cuts = baffle === nothing ? BaffleCut[] : baffle isa AbstractVector ? collect(BaffleCut, baffle) : collect(BaffleCut, baffle.cuts)
-    bends = isempty(cuts) ? Int32[] : _cut_faces!(t, cuts, cm ? b.NI : size(b.X, 1) - 1, cm ? b.NJ : size(b.X, 2) - 1; cmesh=cm)
+    bends = isempty(cuts) ? Int32[] : _cut_faces!(t, cuts, cm ? c1.NI : size(b.X, 1) - 1, cm ? c1.NJ : size(b.X, 2) - 1; cmesh=cm)
     cm && append!(t.corner_nodes, bends)
     _fill_cface!(t)
     nc = size(t.cnode, 2); nf = length(t.own); nb = length(t.bown); nn = length(t.xn)
@@ -839,17 +857,17 @@ function build_faces(b::Union{CBlocks,QuadBox}; backend=CPU(), n_outlet_rows::Un
     nbad == 0 && nbadb == 0 ||
         throw(ArgumentError("build_faces: $nbad internal and $nbadb boundary faces with S.d <= 0 (true centroids)"))
     # lines
-    jl = _lines_csr(t, t.jlines, t.jcyc); il = _lines_csr(t, t.ilines, t.icyc)
+    jl = _lines_csr(t, t.jlines, t.jcyc; gaps=hy); il = _lines_csr(t, t.ilines, t.icyc; gaps=hy)
     # special lists
     thh = _host(theta)
     high = Int32.(findall(>(HIGH_ANGLE_DEG), thh))
     if cm
-        NI, NJ, NIW, NIF, NIs, NS = b.NI, b.NJ, b.NIW, b.NIF, b.NIs, b.NS
+        NI, NJ, NIW, NIF, NIs, NS = c1.NI, c1.NJ, c1.NIW, c1.NIF, c1.NIs, c1.NS
         cut = Int32.(findall(==(FT_CUT), t.ftag)); cut = cut[sortperm(t.fsta[cut])]
         ifl = Int32.(findall(q -> t.ftag[q] == FT_IF && t.fsta[q] > 0, eachindex(t.ftag))); ifl = ifl[sortperm(t.fsta[ifl])]
         ifu = Int32.(findall(q -> t.ftag[q] == FT_IF && t.fsta[q] < 0, eachindex(t.ftag))); ifu = ifu[sortperm(-t.fsta[ifu])]
         rowcell = falses(nc)
-        for k in 1:nc
+        for k in 1:(hy ? 0 : nc)                               # (a wall block's wake ends inside the mesh)
             i = t.ci[k]
             rowcell[k] = t.cblk[k] == 0x00 ? (i <= n_outlet_rows || i > NI - n_outlet_rows) : (i > NIs - n_outlet_rows)
         end
@@ -859,9 +877,9 @@ function build_faces(b::Union{CBlocks,QuadBox}; backend=CPU(), n_outlet_rows::Un
             any(a -> any(cn -> t.xn[a] == t.xn[cn] && t.yn[a] == t.yn[cn], t.corner_nodes), view(t.cnode, :, k)) &&
                 push!(corner, Int32(k))
         end
-        dims = (NI, NJ, NIW, NIF, NIs, NS); nblk = NS > 0 ? 2 : 1
+        dims = (NI, NJ, NIW, NIF, NIs, NS); nblk = hy ? 3 : NS > 0 ? 2 : 1
         boff = (0, NI*NJ); bni = (NI, NIs); bnj = (NJ, NS); per = (false, false); Lper = (0.0, 0.0)
-        hashes = b.hashes; fam = :cmesh; lab = b.label; lev = b.level
+        hashes = b.hashes; fam = :cmesh; lab = b.label; lev = c1.level
     else
         nx, ny = size(b.X) .- 1
         cut = Int32[]; ifl = Int32[]; ifu = Int32[]; orows = Int32[]

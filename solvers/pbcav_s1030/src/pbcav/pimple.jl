@@ -517,7 +517,7 @@ SST until that value is classified here. Each list is every value the code accep
 const SST_DENSITY_ADMITTED_VALUES = (convection=(:linear_upwind, :linear_upwind_unlimited, :linear_upwind_vanalbada, :upwind),
     conv_gradient=(:inverse_distance, :unit), relax_form=(:patankar, :inviscid, :temporal, :patankar_gen),
     mg_update=(:refresh, :build), mg_coarse=(:host, :gj), coupling=(:coupled, :segregated), rc_weight=(:linear, :coefficient),
-    rhie_chow=(:on, :off), theta_drive=(:full, :zero_mean), turbulence=(:laminar, :sst), wall_omega=(:v1, :auto),
+    rhie_chow=(:on, :off), theta_drive=(:full, :zero_mean), turbulence=(:laminar, :sst, :sa), wall_omega=(:v1, :auto),
     turb_coupling=(:step, :outer), turb_mut=(:iterate, :frozen), turb_mut_base=(:extrapolated, :committed),
     turb_omega_nonorth=(:full, :wall_off, :limited),
     cpl_visc_nonorth=(:jacobian, :deferred), W7_SPEED_VALUES...)   # W7's speed settings: linear-solver forms only, each keeps rho = rho_l
@@ -551,9 +551,10 @@ end
 
 "Check a configuration's turbulence settings (pimple_step! calls it when turbulence is not :laminar)."
 function check_turbulence_config(cfg)
-    cfg.turbulence in (:laminar, :sst) ||
-        throw(ArgumentError("PBConfig.turbulence must be :laminar or :sst (got :$(cfg.turbulence))"))
+    cfg.turbulence in (:laminar, :sst, :sa) ||
+        throw(ArgumentError("PBConfig.turbulence must be :laminar, :sst or :sa (got :$(cfg.turbulence))"))
     cfg.turbulence === :laminar && return nothing
+    cfg.turbulence === :sa && cfg.sst_separation[1] > 0 && throw(ArgumentError("PBConfig.sst_separation corrects the SST model: it has no meaning with turbulence = :sa"))
     cfg.coupling === :coupled || throw(ArgumentError("PBConfig.turbulence = :sst takes the coupled step (coupling = :coupled); " *
                                                      "the segregated loop has no k-omega solve (W1 builds it on the coupled step)"))
     cfg.turb_coupling in (:outer, :step) ||
@@ -739,9 +740,9 @@ function pbwork(m::PBMesh, bc, cfg::PBConfig)
            line_family(m, :j; backend=be), line_family(m, :i; backend=be),
            KrylovWork(nc; backend=be), nothing, minimum(_host(m.vol)), 0.0, 0, z(nc), z(nc),
            MGPolicyState(0, 0, 0, 0, z(nc), z(nc)), z(nc), z(nc), z(nc), z(nc), nothing, 0.0,
-           cfg.turbulence === :sst ? turbwork(m, bc, cfg) : nothing,
-           cfg.turbulence === :sst ? _filled(be, max(nf, 1), cfg.mu) : z(1),
-           cfg.turbulence === :sst ? _filled(be, max(nb, 1), cfg.mu) : z(1))
+           turb_on(cfg) ? turbwork(m, bc, cfg) : nothing,
+           turb_on(cfg) ? _filled(be, max(nf, 1), cfg.mu) : z(1),
+           turb_on(cfg) ? _filled(be, max(nb, 1), cfg.mu) : z(1))
 end
 "A backend vector of n entries equal to x (the SST face mu_eff start at mu: W1b, review N4, so a momentum assembly before the
 first turb_update! is laminar, not inviscid; every present path calls turb_update! first)."
@@ -814,7 +815,7 @@ function _project_start!(st::PBState, m::PBMesh, bc, cfg::PBConfig; work=nothing
     assemble_pressure!(w, m, st, bc, cfg, 0.0)
     st.dt = dts; copyto!(rhon, w.scr)
     div0 = _maxdiv(w, m, cfg)
-    h = build_schaffer_mg(w.psys, m; backend=be)
+    h = build_pressure_mg(w.psys, m; backend=be)
     fill!(w.dp, 0.0)
     r = fcg!(w.dp, w.psys, m, (z, rr) -> mg_vcycle!(z, h, rr); tol, maxit, work=w.kw, backend=be)
     r.converged || error("project_start!: the projection solve did not converge in $maxit FCG iterations (rel $(r.rel))")
@@ -914,7 +915,7 @@ function mg_update!(w::PBWork, m::PBMesh, cfg::PBConfig, first_outer::Bool)
     be = cfg.backend; s = w.mgs
     fast!(h) = mg_fast_update!(h, cfg.prec_precision === :f32 ? Float32 : Float64, cfg.line_solver)   # W7 (none by default)
     if cfg.mg_update === :build
-        w.mg = build_schaffer_mg(w.psys, m; backend=be); s.builds += 1; fast!(w.mg)
+        w.mg = build_pressure_mg(w.psys, m; backend=be); s.builds += 1; fast!(w.mg)
         return nothing
     end
     cfg.mg_update === :refresh || throw(ArgumentError("PBConfig.mg_update must be :build or :refresh (got $(cfg.mg_update))"))
@@ -922,7 +923,7 @@ function mg_update!(w::PBWork, m::PBMesh, cfg::PBConfig, first_outer::Bool)
         throw(ArgumentError("PBConfig: set at most one of mg_every_steps and mg_diag_delta"))
     cfg.mg_every_outer >= 1 || throw(ArgumentError("PBConfig.mg_every_outer must be >= 1"))
     if w.mg === nothing || w.mg.plan === nothing
-        w.mg = build_schaffer_mg(w.psys, m; backend=be, plan=true); s.builds += 1; fast!(w.mg)
+        w.mg = build_pressure_mg(w.psys, m; backend=be, plan=true); s.builds += 1; fast!(w.mg)
         s.outer_since = 0; s.steps_since = 0; copyto!(s.dref, w.psys.diag)
         return nothing
     end
@@ -1130,7 +1131,7 @@ function _pbcav_march!(st::PBState, m::PBMesh, bc, cfg::PBConfig; t_end::Real=In
                        max_halvings::Integer=10, stop=nothing, steady_ok=nothing, turb_steady_tol=nothing, pre_step=nothing,
                        control=nothing)
     be = cfg.backend
-    sst_steady = cfg.turbulence === :sst && steady_tol > 0
+    sst_steady = turb_on(cfg) && steady_tol > 0
     sst_steady && check_turb_steady_tol(cfg, turb_steady_tol)
     w = work === nothing ? pbwork(m, bc, cfg) : work
     ledger.nsteps == 0 && ledger_init!(ledger, m, st, w, cfg)
@@ -1213,7 +1214,7 @@ function pbcav_run!(st::PBState, m::PBMesh, bc, cfg::PBConfig; wall_cap::Real, t
                     on_step=nothing, max_halvings::Integer=10, clock=time, steady_ok=nothing, turb_steady_tol=nothing,
                     pre_step=nothing, control=nothing, stop_requested=nothing)
     (wall_cap > 0 && isfinite(wall_cap)) || throw(ArgumentError("pbcav_run!: a registered wall cap (> 0 s) is required"))
-    cfg.turbulence === :sst && steady_tol > 0 && check_turb_steady_tol(cfg, turb_steady_tol)
+    turb_on(cfg) && steady_tol > 0 && check_turb_steady_tol(cfg, turb_steady_tol)
     seg = min(Float64(segment), 600.0, 0.01*wall_cap)
     rej0 = ledger.last_rejection
     t0 = clock(); nextcheck = Ref(t0 + seg); capped = Ref(false); requested = Ref(false); n0 = st.nstep; last_steady = Ref(NaN)

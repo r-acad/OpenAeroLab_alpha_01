@@ -65,7 +65,7 @@ function read_freeair_checkpoint!(path::AbstractString,m::PBMesh,st::PBState,bc:
     for name in ("rk","rw","mut")
         all(>=(0),arrays[name]) || throw(ArgumentError("Checkpoint $name is negative"))
     end
-    if get(k,"PB_TURBULENCE",:laminar) === :sst
+    if get(k,"PB_TURBULENCE",:laminar) !== :laminar
         all(>(0),arrays["rw"]) || throw(ArgumentError("Checkpoint SST omega is not positive"))
     else
         all(name->all(iszero,arrays[name]),("rk","rw","mut")) ||
@@ -167,9 +167,10 @@ function write_freeair_vtu(path::AbstractString,m::PBMesh,st::PBState,cfg,fs::Fr
     ispath(path) && throw(ArgumentError("Refusing to overwrite $path"))
     x=Array(m.xn);y=Array(m.yn);cn=Array(m.cnode)
     u=Array(lev(st.ux,2));v=Array(lev(st.uy,2));p=Array(lev(st.p,2));rho=Array(lev(st.rho,2))
+    turb=cfg.turbulence===:sa ? ("nu_tilde"=>Array(lev(st.rk,2))./rho,) : ("k"=>Array(lev(st.rk,2))./rho,"omega"=>Array(lev(st.rw,2))./rho)
     q=0.5fs.rho*fs.U^2
     fields=("velocity_u"=>u,"velocity_v"=>v,"speed"=>hypot.(u,v),"pressure"=>p,"Cp"=>(p.-fs.p_inf)./q,
-        "density"=>rho,"k"=>Array(lev(st.rk,2))./rho,"omega"=>Array(lev(st.rw,2))./rho,
+        "density"=>rho,turb...,
         "eddy_viscosity_ratio"=>Array(lev(st.mut,2))./cfg.mu)
     all(pr->all(isfinite,last(pr)),fields) || throw(ArgumentError("Refusing to export nonfinite committed fields"))
     tmp=path*".partial."*string(getpid())

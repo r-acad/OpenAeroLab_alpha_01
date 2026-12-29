@@ -232,8 +232,8 @@ const PB_KNOBS = [
            "to the foil, the mesh not rotated (its outer domain at PB_FARFIELD_ANGLE)"),
     # the turbulence model (W1, plan Amendment 12, section 32; 21 Oct 2026): read by `turbulence_settings`, which gives the
     # PBConfig keywords; laminar, the default, is the path before W1 bit for bit
-    PBKnob("PB_TURBULENCE", "laminar", _parse_choice(("laminar", "sst"); name="PB_TURBULENCE"),
-           "the turbulence model: laminar (the default) or sst (SST-2003m, assemble_komega.jl)"),
+    PBKnob("PB_TURBULENCE", "laminar", _parse_choice(("laminar", "sst", "sa"); name="PB_TURBULENCE"),
+           "the turbulence model: laminar (the default), sst (SST-2003m, assemble_komega.jl) or sa (Spalart-Allmaras, spalart.jl)"),
     PBKnob("PB_SST_TU_INF", "0.001", _parse_float(1e-8, 0.199; name="PB_SST_TU_INF"),
            "SST inflow turbulence intensity (version 1's TOPO_SST_TU_INF and default)"),
     PBKnob("PB_SST_MUT_RATIO", "0.1", _parse_float(1e-8, 1e4; name="PB_SST_MUT_RATIO"),
@@ -639,10 +639,14 @@ function read_knobs(env::AbstractDict=ENV)
     src["PB_START_RAMP"] === :env && vals["PB_START"] !== :ramp &&
         throw(ArgumentError("PB_START_RAMP is read only by PB_START=ramp (got PB_START=$(vals["PB_START"])): unset it, or set " *
                             "PB_START=ramp (refused rather than announced and ignored)"))
-    vals["PB_SST_NCRIT"] > 0 && !(vals["PB_TURBULENCE"] === :sst && vals["PB_MARCH"] === :steady) && throw(ArgumentError("PB_SST_NCRIT is read only by PB_TURBULENCE=sst with PB_MARCH=steady: unset it"))
+    vals["PB_SST_NCRIT"] > 0 && !(vals["PB_TURBULENCE"] !== :laminar && vals["PB_MARCH"] === :steady) && throw(ArgumentError("PB_SST_NCRIT is read only by PB_TURBULENCE=sst or sa with PB_MARCH=steady: unset it"))
     vals["PB_SST_NCRIT"] > 0 && any(>(0), vals["PB_SST_LAMINAR"]) && throw(ArgumentError("PB_SST_NCRIT predicts the stations that PB_SST_LAMINAR gives: set one of the two"))
-    any(>(0), vals["PB_SST_LAMINAR"]) && vals["PB_TURBULENCE"] !== :sst && throw(ArgumentError("PB_SST_LAMINAR is read only by PB_TURBULENCE=sst (got $(vals["PB_TURBULENCE"])): unset it"))
+    any(>(0), vals["PB_SST_LAMINAR"]) && vals["PB_TURBULENCE"] === :laminar && throw(ArgumentError("PB_SST_LAMINAR is read only by PB_TURBULENCE=sst or sa (got $(vals["PB_TURBULENCE"])): unset it"))
     vals["PB_SST_SEPARATION"][1] > 0 && vals["PB_TURBULENCE"] !== :sst && throw(ArgumentError("PB_SST_SEPARATION is read only by PB_TURBULENCE=sst (got $(vals["PB_TURBULENCE"])): unset it"))
+    if vals["PB_TURBULENCE"] === :sa                                                  # the model reads none of the k-omega model's settings
+        set = [n for n in ("PB_SST_TU_INF", "PB_SST_MUT_RATIO", "PB_WALL_OMEGA", "PB_TURB_OMEGA_BOUND", "PB_TURB_OMEGA_NONORTH") if src[n] === :env]
+        isempty(set) || throw(ArgumentError("PB_TURBULENCE=sa reads none of $(join(set, ", ")), which belong to the k-omega model: unset them"))
+    end
     # the steady mode follows no physical time (23 Dec 2026): a start in time has no meaning there
     if vals["PB_MARCH"] === :steady
         vals["PB_START"] === :ramp && throw(ArgumentError("PB_MARCH=steady takes no PB_START=ramp (a start in physical time): set projection or kutta"))

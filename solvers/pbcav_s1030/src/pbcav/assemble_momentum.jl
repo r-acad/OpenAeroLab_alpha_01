@@ -244,7 +244,7 @@ before W1; SST: the _t kernels with w.muf, w.mub), launched on the given velocit
 outputs: the assembly (assemble_momentum!) and the coupled step's matrix-free J (cpl_apply!) call the same function."""
 function _mom_face_kernels!(be, m::PBMesh, cfg, w, up, lo, fcx, fcy, F, gux, guy, gvx, gvy, cg, u, v, bdg, bfx, bfy, Fb, bkind,
                             ubf, vbf, lu::Int32; lamn::Float64=Float64(cfg.nonorth))
-    if cfg.turbulence === :sst
+    if turb_on(cfg)
         _launch!(_k_mom_face_t!, be, m.nf, up, lo, fcx, fcy, F, gux, guy, gvx, gvy, m.own, m.nei, m.fa, m.fw, m.kx, m.ky, m.xf,
                  m.yf, m.ftx, m.fty, m.xc, m.yc, cfg.rho_l, w.muf, lu, lamn, u, v, cg..., m.Sx, m.Sy)
         _launch!(_k_mom_bface_t!, be, m.nb, bdg, bfx, bfy, Fb, bkind, ubf, vbf, u, v, gux, guy, gvx, gvy, m.bown, m.ba, m.bkx,
@@ -274,7 +274,7 @@ function momentum_bface_terms!(bdg, bfx, bfy, m::PBMesh, bc, cfg, u, v, Fb, ubf,
     be = cfg.backend
     lu = Int32(cfg.convection === :linear_upwind ? 1 : cfg.convection === :linear_upwind_unlimited ? 2 :
                cfg.convection === :linear_upwind_vanalbada ? 3 : 0)
-    if cfg.turbulence === :sst
+    if turb_on(cfg)
         (mub !== nothing && length(mub) >= m.nb) || throw(ArgumentError("momentum_bface_terms!: PBConfig.turbulence = :sst " *
             "needs the boundary faces' mu_eff (mub: the momentum's w.mub, of length nb)"))
         _launch!(_k_mom_bface_t!, be, m.nb, bdg, bfx, bfy, Fb, bc.kind, ubf, vbf, u, v, gux, guy, gvx, gvy, m.bown, m.ba, m.bkx,
@@ -470,7 +470,7 @@ function assemble_momentum!(w, m::PBMesh, st::PBState, bc, cfg, t_new::Real)
                  m.xc, m.yc, st.dt, cfg.mms, Float64(t_new))
     end
     if cfg.relax_form !== :patankar
-        cfg.turbulence === :sst && throw(ArgumentError("the diagnostic relaxation forms (relax_form :$(cfg.relax_form)) form " *
+        turb_on(cfg) && throw(ArgumentError("the diagnostic relaxation forms (relax_form :$(cfg.relax_form)) form " *
             "the laminar viscous diagonal; PBConfig.turbulence = :sst takes relax_form = :patankar only"))
         cfg.relax_form in (:inviscid, :temporal, :patankar_gen) ||
             throw(ArgumentError("relax_form must be :patankar, :inviscid, :temporal or :patankar_gen (got :$(cfg.relax_form))"))
@@ -526,7 +526,7 @@ divided by dt. Overwrites the momentum work arrays.
 """
 function steady_residual(st::PBState, m::PBMesh, bc, w, cfg)
     # SST (W1): that state's mu_eff first; the laminar path is unchanged
-    cfg.turbulence === :sst && !turb_update!(w, m, st, bc, cfg) && return NaN
+    turb_on(cfg) && !turb_update!(w, m, st, bc, cfg) && return NaN
     assemble_momentum!(w, m, st, bc, cfg, st.t)
     momentum_residual!(w, m, st, cfg; time_term=false)
 end

@@ -206,6 +206,9 @@ _parity_cfg(cfg; kw...) = PBConfig(; (k => getfield(cfg, k) for k in fieldnames(
 "A copy of a condition set on its own backend (an operation that sets far-field values must not change the caller's)."
 _bccopy(bc::BCSet) = BCSet(copy(bc.kind), copy(bc.ub), copy(bc.vb), copy(bc.pb), bc.npdir)
 
+"The comparison knows the k-omega model on meshes of rows: anything else would pass untested."
+_parity_covers(m, cfg) = cfg.turbulence !== :sa && !is_hybrid(m) || throw(ArgumentError("the parity checks do not cover the Spalart-Allmaras model or meshes of several elements"))
+
 """
     parity_prepare(m, bc, st, cfg) -> (w, st, snapw, snaps)
 
@@ -216,6 +219,7 @@ assembled, one coupled freeze (first outer iteration) and, under SST, the k-omeg
 work array holds the values of a real outer iteration; returned with deep copies of the work and the state.
 """
 function parity_prepare(m::PBMesh, bc, st0::PBState, cfg::PBConfig)
+    _parity_covers(m, cfg)
     cfg.backend isa CPU || throw(ArgumentError("parity_prepare runs on the CPU reference"))
     c = _parity_cfg(cfg); st = deepcopy(st0); restore_level!(st)
     for (fld, k) in ((:ux, 1), (:uy, 2), (:p, 3))
@@ -1002,6 +1006,7 @@ parity_step!(st::PBState, m::PBMesh, bc, w, cfg::PBConfig; kw...) =
     with_speed_modes(() -> _parity_step!(st, m, bc, w, cfg; kw...), cfg)
 function _parity_step!(st::PBState, m::PBMesh, bc, w, cfg::PBConfig; solves::Integer, iters::Integer,
                        turb_sweeps::Integer=PARITY_RULES_V2.mode_turb_sweeps)
+    _parity_covers(m, cfg)
     (cfg.cpl_maxit == iters && cfg.cpl_abs == 0 && cfg.cpl_restart >= iters && cfg.mg_diag_delta == 0 && cfg.mg_every_outer == 1) ||
         throw(ArgumentError("parity_step!: the configuration is not the parity mode's (see parity_mode)"))
     be = cfg.backend; nc = m.nc; t_new = st.t + st.dt
@@ -1077,6 +1082,7 @@ function _parity_mode(m::PBMesh, bc, st0::PBState, cfg::PBConfig, dev; steps::In
                       solves::Integer=PARITY_RULES.mode_solves, iters::Integer=PARITY_RULES.mode_iters,
                       turb_sweeps::Integer=PARITY_RULES_V2.mode_turb_sweeps, mdev=to_backend(dev, m),
                       bcdev=to_backend(dev, bc), devcfg=nothing, metric::Symbol=:pl1, fs=nothing, vortex=nothing)
+    _parity_covers(m, cfg)
     metric in (:w3, :pl1) || throw(ArgumentError("parity_mode: metric must be :w3 or :pl1 (got :$metric)"))
     kw = (cpl_maxit=iters, cpl_restart=max(cfg.cpl_restart, iters), cpl_eta=1e-300, cpl_abs=0.0)
     cc = _parity_cfg(cfg; kw...); cd = devcfg === nothing ? _parity_cfg(cfg; kw..., backend=dev) : devcfg
@@ -1164,6 +1170,7 @@ parity_production(m::PBMesh, bc, st0::PBState, cfg::PBConfig, dev; kw...) =
 function _parity_production(m::PBMesh, bc, st0::PBState, cfg::PBConfig, dev; steps::Integer, mdev=to_backend(dev, m),
                             bcdev=to_backend(dev, bc), devcfg=nothing, corrupt::Real=0.0, corrupt_k::Real=0.0, fs=nothing,
                             vortex=nothing, ramp=nothing)
+    _parity_covers(m, cfg)
     # THE RAMP START (27 Oct 2026, the baffle review's F1): with `ramp` (T, r0; needs fs), before every CPU attempt the far field
     # is set at the attempt's time t + dt as freeair_run!'s pre_step sets it (U r(t), the vortex's G), and the device step gets
     # those values with the rest of the conditions; the point vortex is not updated while t < T. `nothing`: the march as before

@@ -888,7 +888,7 @@ function _mg_smooth_fast!(h, L::MGLevel, FL::MGFastLevel, solver, x, b, order, z
     for ci in order
         set = L.colours[ci]
         _mg_resid_fast!(h, L, FL, b, x, first)
-        line_solve_set!(x, FL.z, FL.r, set, FL.fam, Int32(0); backend=h.backend, solver, fam64=FL.fam64); h.launches += 1
+        line_solve_set!(x, FL.z, FL.r, set, FL.fam, Int32(0); backend=h.backend, solver=FL.fam.maxlen == 1 ? :thomas : solver, fam64=FL.fam64); h.launches += 1
         first = false
     end
     first
@@ -1140,7 +1140,7 @@ function _mg_device_plan(backend, h::MGHierarchy, precs, gather)
     for (k, p) in enumerate(precs)
         L = h.levels[k]
         base = (ib=d(p.ib), ia=d(p.ia), ic=d(p.ic), dptr=d(p.dptr), dsrc=d(p.dsrc), dbuf=zf(length(p.ib)),
-                check=Int32(p.check), loff=Int32(loff), nlines=p.nlines)
+                check=Int32(p.check), loff=Int32(loff), nlines=p.nlines, l1=haskey(p, :l1))
         loff += p.nlines
         if L.coarse === :none
             q = (sline=d(p.sline), wofs=d(p.wofs), gptr=d(p.gptr), gq=d(p.gq), ge=d(p.ge), nsolve=length(p.sline),
@@ -1376,6 +1376,7 @@ function mg_refresh!(h::MGHierarchy, sys::FaceSystem; coarse::Symbol=:host, time
         L = h.levels[k]; p = pl.levels[k]
         go(:linefac, _k_rf_linefac!, p.nlines, L.la, L.lden, L.lcp, p.dbuf, L.val, L.lptr, p.ib, p.ia, p.ic, p.dptr,
            p.dsrc, pl.piv, p.loff, p.check)
+        p.l1 && go(:linefac, _k_rf_l1!, p.nlines, L.lden, L.val, p.dptr, p.dsrc)                       # (linsolve_amg.jl)
         if L.coarse === :none
             Ln = h.levels[k+1]
             go(:psolve, _k_rf_psolve!, p.nsolve, p.wbuf, p.cpbuf, p.ubuf, L.val, p.dbuf, p.ia, p.ic, L.lptr, p.sline,
