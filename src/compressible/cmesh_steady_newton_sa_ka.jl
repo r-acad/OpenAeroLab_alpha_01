@@ -86,7 +86,7 @@ newton_sa_comp_default(mach::Real) = SA_COMP_ENV_SET ? SA_COMP_C5 : (mach >= SA_
         # first wall cells alternate between two values from step to step, frozen flow or not (measured 19 Nov 2026).
         cv13=R(_SA_CV1)^3
         dfv1=3*chi*chi*cv13/(chi*chi*chi+cv13)^2/nu                        # d fv1 / d nt
-        dfv2=-(1/nu-chi*dfv1)/(1+chi*fv1)^2                                 # d fv2 / d nt
+        dfv2=-(1/nu-chi*chi*dfv1)/(1+chi*fv1)^2                               # d fv2 / d nt
         dSb=(fv2+n0*dfv2)/kd2
         dSt=Sb>=-cv2*Om ? dSb : Om*(cv3*((cv3-2*cv2)*Om-Sb)+(cv2*cv2*Om+cv3*Sb))/((cv3-2*cv2)*Om-Sb)^2*dSb
         dr=(St>z&&n0/(St*kd2)<R(10)) ? (1-n0*dSt/St)/(St*kd2) : z

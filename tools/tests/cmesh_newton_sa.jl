@@ -128,6 +128,33 @@ end
     @test nneg == 0
 end
 
+# The implicit diagonal is the exact derivative of destruction minus production with respect to nt, as far as it stays
+# positive: max(dD/dnt, D/nt) + max(-dP/dnt, 0), and max(-dP/dnt, 0) alone where the destruction coefficient is not
+# positive. Against differences of the independent evaluation in 256-bit numbers, at every cell. (Until 30 Dec 2026 a
+# factor chi was missing in d fv2 / d nt. The converged flow does not depend on the diagonal, so nothing else saw it.)
+@testset "SA implicit diagonal against differences of the independent evaluation" begin
+    s = SA4; st = M._NEWTON_SA[s]; c = st.coef; q = st.geo; g = s.g
+    M._newton_sst_bc!(s); M._newton_sa_coeffs!(s, c, q)
+    worst = 0.0; ndest = 0; nprod = 0
+    for j in 1:s.NJ, i in 1:s.NI
+        ia, ja = i + g, j + g
+        J = q.xxi[i, j] * q.yet[i, j] - q.xet[i, j] * q.yxi[i, j]
+        grad(f) = (a = (f[ia+1, ja] - f[ia-1, ja]) / 2; b = (f[ia, ja+1] - f[ia, ja-1]) / 2;
+                   ((a * q.yet[i, j] - b * q.yxi[i, j]) / J, (-a * q.xet[i, j] + b * q.xxi[i, j]) / J))
+        (_, dudy), (dvdx, _) = grad(s.ux), grad(s.uy)
+        n0 = big(s.tk[ia, ja]); nu = big(c.sf2[i, j]); d = big(s.wdist[i, j]); Om = big(abs(dudy - dvdx)); e = n0 * big(1e-20)
+        P0, D0 = sa_terms(n0, nu, d, Om); Pp, Dp = sa_terms(n0 + e, nu, d, Om); Pm, Dm = sa_terms(n0 - e, nu, d, Om)
+        dP = (Pp - Pm) / 2e * s.gammat[i, j]; dD = (Dp - Dm) / 2e
+        ref = max(-dP, 0) + (D0 > 0 ? max(dD, D0 / n0) : 0)
+        ndest += D0 > 0 && dD > D0 / n0; nprod += dP < 0
+        worst = max(worst, Float64(abs(c.dk[i, j] - ref) / (abs(dP) + abs(dD) + abs(D0 / n0))))
+    end
+    println("SA implicit diagonal: largest relative difference ", worst, "; cells ", s.NI * s.NJ, ", with the exact derivative of the destruction ",
+            ndest, ", with a falling production ", nprod)
+    @test ndest > 0 && nprod > 0
+    @test worst < 1e-9
+end
+
 @testset "cb2 split form (CFL3D/FUN3D)" begin
     s = M.set_newton_sa!(base(4.0); cb2=:split); @test M._NEWTON_SA[s].cb2 === :split
     @test_throws ArgumentError M.set_newton_sa!(base(4.0); cb2=:other)
