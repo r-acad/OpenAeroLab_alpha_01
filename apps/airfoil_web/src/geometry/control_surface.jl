@@ -3,8 +3,8 @@
 # distance from that surface: turning carries the nose along itself, and the part of it that comes into view closes that side without a corner. On the
 # other side the control's surface moves into the fixed part, and the outline follows whichever lies outside: one corner. With the hinge midway the nose
 # is one circle for both directions. Off the middle the two radii differ, and when the surface nearer the hinge is the one that opens, the larger nose of
-# the other side comes out through that surface once the control is turned far enough, and has to be cut back; about a hinge on that surface itself the
-# outline has a corner there.
+# the other side comes out through that surface once the control is turned far enough, and has to be cut back. The nose in view is always round: a hinge on the
+# surface that opens, or nearer to it than ROUND, would leave a corner there and is refused.
 # The request names the section and `control` = {hinge, angle_deg, height}; the server builds the deflected outline once, so every solver runs the same
 # shape, and keeps the section itself as `base`, so that a saved study opens with the section and the control as they were entered.
 module ControlSurface
@@ -14,6 +14,8 @@ const JX = AirfoilJXBackend.JXfoil
 "The control is offered with these solvers; the others have not been tried on a section with corners at a hinge."
 const BACKENDS = ("lowspeed", "jxfoil", "xfoil")
 const HINGE = (0.4, 0.95); const ANGLE = 60.0
+"The least distance of the hinge from the surface that opens, as a share of its distances from both: the nose in view is a circle of that radius, and a hinge on the surface has none."
+const ROUND = 0.1
 "Nodes that the outline has at least before the control is turned, and intervals on the arc that closes the opening side (fewer on a tiny nose: none shorter than 2e-5 chords, but for the last four)."
 const NODES = 401; const ARC = 24
 
@@ -27,6 +29,8 @@ function settings(control)
     HINGE[1] <= hinge <= HINGE[2] || throw(ArgumentError("The control's hinge must lie between $(HINGE[1]) and $(HINGE[2]) chord"))
     abs(angle) <= ANGLE || throw(ArgumentError("The control's angle must lie within ±$(round(Int, ANGLE)) degrees"))
     0 <= height <= 1 || throw(ArgumentError("The hinge height must lie between 0 (lower surface) and 1 (upper surface)"))
+    angle == 0 || (angle > 0 ? 1 - height : height) >= ROUND - 1e-9 || throw(ArgumentError("The control would have no round nose: its hinge lies on the $(angle > 0 ? "upper" : "lower") surface, or too close to it, and that side opens. " *
+        (angle > 0 ? "With the trailing edge down the hinge height must be at most $(1 - ROUND)" : "With the trailing edge up the hinge height must be at least $ROUND")))
     Dict{String,Any}("hinge"=>hinge, "angle_deg"=>angle, "height"=>height)
 end
 
@@ -161,7 +165,8 @@ opening_radius(q) = q["angle_deg"] < 0 ? q["radius_lower"] : q["radius_upper"]
 function words(q)
     up, low = q["radius_upper"], q["radius_lower"]; side = q["angle_deg"] < 0 ? "lower" : "upper"; r = opening_radius(q)
     abs(up - low) <= 1e-3*max(up, low) && return @sprintf("nose round about the hinge, radius %.3f %% c", 100up)
-    text = r <= 1e-6 ? "the hinge lies on the $side surface, which opens: a corner there" : @sprintf("nose round about the hinge, radius %.3f %% c on the %s side, which opens", 100r, side)
+    q["angle_deg"] == 0 && return @sprintf("nose round about the hinge, radius %.3f %% c on the upper side, %.3f %% c on the lower", 100up, 100low)
+    text = @sprintf("nose round about the hinge, radius %.3f %% c on the %s side, which opens", 100r, side)
     q["cut_back"] ? text * "; this turn needs the nose cut back on the other side" : text
 end
 end

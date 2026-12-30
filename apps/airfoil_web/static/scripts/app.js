@@ -219,7 +219,7 @@ function selectedBackends(value) {
 }
 // ---- Control surface: the rear part of the section turned about a hinge, the gap sealed. The page sends the section as it is
 // and the control beside it; the server makes the one outline that every solver uses (geometry/control_surface.jl).
-const controlRules={hinge:[.4,.95],angle:60,meshAngle:40,backends:["lowspeed","jxfoil","xfoil"]};
+const controlRules={hinge:[.4,.95],angle:60,round:.1,meshAngle:40,backends:["lowspeed","jxfoil","xfoil"]};
 function controlEnabled(){return !!el["control-enabled"]?.checked;}
 // The control's settings, or null when it is off. strict: refuse invalid inputs with a message; otherwise return undefined.
 function controlSettings(strict=true){
@@ -229,6 +229,7 @@ function controlSettings(strict=true){
   if(!(hinge>=lo&&hinge<=hi))return fail(`Enter a hinge station between ${lo} and ${hi} chord.`);
   if(!(Math.abs(angle)<=controlRules.angle))return fail(`Enter a control angle between −${controlRules.angle} and ${controlRules.angle} degrees.`);
   if(!(height>=0&&height<=1))return fail("Select where the hinge lies in the thickness.");
+  if(angle&&(angle>0?1-height:height)<controlRules.round-1e-9)return fail(`The hinge lies on the ${angle>0?"upper":"lower"} surface, which opens: the control would have no round nose there. Select another place under Hinge at.`);
   return {hinge,angle_deg:angle,height};
 }
 // The section record with its control; undefined when the control's inputs are not valid (strict: a message instead).
@@ -252,7 +253,7 @@ function controlNoseText(control){
   const [up,low]=[q.radius_upper,q.radius_lower].map(r=>(100*Number(r)).toFixed(2)),down=control.angle_deg>=0,open=down?up:low,side=down?"upper":"lower";
   if(up===low)return ` The nose of the control is round about the hinge, radius ${up} % chord.`;
   if(!control.angle_deg)return ` The nose of the control is round about the hinge on the side that opens: radius ${up} % chord on the upper side (trailing edge down), ${low} % on the lower side (up).`;
-  return (Number(open)?` The nose of the control is round about the hinge, radius ${open} % chord on the ${side} side, which opens.`:` The hinge lies on the ${side} surface, which opens: the outline has a corner there.`)+
+  return ` The nose of the control is round about the hinge, radius ${open} % chord on the ${side} side, which opens.`+
     (q.cut_back?" This turn needs the nose cut back on the other side.":"");
 }
 function updateControlSetup(backends){

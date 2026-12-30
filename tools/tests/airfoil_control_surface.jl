@@ -43,7 +43,7 @@ end
         @test maximum(near)<abs(angle)/C.ARC+.3 && count(<(-1.5),near)==1 && abs(minimum(near)+abs(angle))<1.5                # without a corner; the one corner is where the control enters the fixed part
         @test y[1]-y0[1]≈(-(x0[1]-hinge)*s+(y0[1]-middle)*(c-1)) atol=1e-6                                                   # positive: trailing edge down
     end
-    low,high=points(case(turned(NACA,20.0;height=0.0))),points(case(turned(NACA,20.0;height=1.0)))
+    low,high=points(case(turned(NACA,20.0;height=0.0))),points(case(turned(NACA,20.0;height=0.9)))
     @test low!=high && low[2][1]<high[2][1]+.05 && !isapprox(low[1][1],high[1][1];atol=1e-4)                                # the height of the hinge matters
 end
 
@@ -53,27 +53,30 @@ inside(x,y,p)=isodd(count(k->(j=k==length(x) ? 1 : k+1;(y[k]>p[2])!=(y[j]>p[2]) 
 
 @testset "The control's nose" begin
     x0,y0=points(case(turned(NACA,0.0)))
-    for h in (0.0,.25,.4,.5,.8,1.0), angle in (20.0,-20.0,-30.0)
+    for h in (0.0,.1,.25,.4,.5,.8,.9,1.0), angle in (20.0,-20.0,-30.0)
+        (angle>0 ? 1-h : h)<C.ROUND-1e-9 && continue                                                                           # refused (below)
         a=case(turned(NACA,angle;height=h))["airfoil"];q=C.nose(a);x,y=points(case(turned(NACA,angle;height=h)));H=q["hinge"];up,low=q["radius_upper"],q["radius_lower"]
         @test low*(1-h)≈up*h atol=1e-9
         @test C.opening_radius(q)==(angle>0 ? up : low)
         R=angle>0 ? low : up;foot=argmin(hypot.(x0.-H[1],y0.-H[2]).+1e3*((y0.>H[2]).==(angle>0)));b=atan(y0[foot]-H[2],x0[foot]-H[1])   # the larger nose, from its foot on the undeflected section to its foremost point, turned
         out=maximum(away(x,y,p)*!inside(x,y,p) for p in ((H[1]+R*cos(t),H[2]+R*sin(t)) for t in range(b,angle>0 ? -pi : pi;length=100).-deg2rad(angle)))
         @test q["cut_back"]==(R>C.opening_radius(q) && out>1e-4) && (out<1e-5 || out>1e-3)                                  # it is cut back when it would come out of the section, and only then
-        @test q["cut_back"] || !((h,angle) in ((0.,-20.),(.25,-30.),(1.,20.)));@test !q["cut_back"] || !((h,angle) in ((.4,-30.),(.25,-20.),(.5,20.)))
+        @test q["cut_back"] || !((h,angle) in ((.1,-20.),(.25,-30.),(.9,20.)));@test !q["cut_back"] || !((h,angle) in ((.4,-30.),(.25,-20.),(.5,20.)))
         for (side,r,opens) in (("nose_upper",up,angle>0),("nose_lower",low,angle<0))
             p=q[side];(r<1e-6 || q["cut_back"] && !opens) && (@test isempty(p["x"]);continue)                              # a nose that is cut back is not drawn
             @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
             @test all(inside(x,y,v) || away(x,y,v)<1e-5 for v in zip(p["x"],p["y"]))                                       # it never comes out of the turned section
             opens && @test away(x,y,(p["x"][1],p["y"][1]))<5e-6                                                              # and ends on the control's surface on the side that opens
         end
-        r=C.opening_radius(q);@test r<1e-6 ? count(<(1e-6),hypot.(x.-H[1],y.-H[2]))==1 : arc(x,y,H,r,angle)==C.ARC           # the outline shows that nose, or one node for the corner of a hinge on that surface
+        r=C.opening_radius(q);@test r>.005 && arc(x,y,H,r,angle)==C.ARC                                                      # the outline shows that nose, whatever the height of the hinge
+        bend=[atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])) for i in 2:length(x)-1 if abs(x[i]-H[1])<.12]
+        @test maximum(bend)<abs(angle)/C.ARC+.3                                                                              # and has no corner that sticks out
     end
     @test C.nose(NACA)===nothing
     said(angle,h)=C.words(C.nose(case(turned(NACA,angle;height=h))["airfoil"]))
     @test said(20.0,.5)=="nose round about the hinge, radius 3.143 % c"
     @test occursin("on the upper side, which opens",said(20.0,.25)) && !occursin("cut back",said(20.0,.25)) && endswith(said(-20.0,.25),"on the lower side, which opens") && endswith(said(-30.0,.25),"which opens; this turn needs the nose cut back on the other side")
-    @test startswith(said(20.0,1.0),"the hinge lies on the upper surface, which opens: a corner there")
+    @test occursin("% c on the upper side, ",said(0.0,.25)) && endswith(said(0.0,1.0),"on the lower")
 end
 
 module Mesher; include(joinpath(Main.REPOSITORY,"solvers","pbcav_s1030","src","cmesh","cmesh_gen.jl")); end
@@ -88,7 +91,7 @@ module Mesher; include(joinpath(Main.REPOSITORY,"solvers","pbcav_s1030","src","c
         @test off<1e-5                                                                                                      # both within a thousandth of a percent of the chord, the corner included
         @test minimum(hypot.(diff(x),diff(y)))>2e-6                                                                         # and no node on its neighbour
     end
-    for (id,h,angle,height) in ((2412,.75,20.,.5),(12,.75,-30.,.5),(4415,.9,40.,.5),(2412,.75,-20.,0.),(9,.4,-40.,1.),(2412,.75,1.5,.5),(2412,.75,20.,1.),
+    for (id,h,angle,height) in ((2412,.75,20.,.5),(12,.75,-30.,.5),(4415,.9,40.,.5),(2412,.75,-20.,.1),(9,.4,-40.,1.),(2412,.75,1.5,.5),(2412,.75,20.,.9),
             (2412,.75,-20.,.0005),(2412,.75,20.,.9995),(9,.8,-30.,.01),(4415,.75,40.,.95),(2412,.75,-60.,.05))              # with noses down to a few hundred-thousandths of the chord
         check(JX.naca4_airfoil(id;n=C.NODES),JX.naca4_airfoil(id;n=16001),h,angle,height)
     end
@@ -152,7 +155,7 @@ end
 
 @testset "What is refused" begin
     for (control,text) in ((Dict("hinge"=>.3,"angle_deg"=>5),"hinge must lie"),(Dict("hinge"=>.75,"angle_deg"=>70),"angle must lie"),(Dict("hinge"=>.75),"angle_deg must be a number"),
-            (Dict("angle_deg"=>5,"height"=>2),"hinge height"),(Dict("angle_deg"=>5,"gap"=>.01),"hinge, angle_deg and height only"),(Dict("angle_deg"=>true),"must be a number"),("20","must be a map"))
+            (Dict("angle_deg"=>5,"height"=>2),"hinge height"),(Dict("angle_deg"=>5,"height"=>1),"no round nose: its hinge lies on the upper"),(Dict("angle_deg"=>-5,"height"=>0),"no round nose: its hinge lies on the lower"),(Dict("angle_deg"=>.5,"height"=>.95),"must be at most 0.9"),(Dict("angle_deg"=>5,"gap"=>.01),"hinge, angle_deg and height only"),(Dict("angle_deg"=>true),"must be a number"),("20","must be a map"))
         @test occursin(text,message(()->case(merge(NACA,Dict("control"=>control)))))
     end
     for backends in (["transonic"],["lbm"],["jxfoil","transonic"]);@test occursin("available with the low-speed CFD",message(()->case(turned(NACA,5.0);backends,flow=Dict("mach"=>.2))));end

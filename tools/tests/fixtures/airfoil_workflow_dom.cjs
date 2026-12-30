@@ -355,17 +355,19 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   $('rans-method').value='standard';vm.runInContext('updateSetup()',context);refresh();
   ok(!$('cfd-gpu').closest('label').classList.contains('hidden')&&!$('streamline-align').closest('label').hidden,'Another method shows the GPU switch and the alignment again');
   // A section with a control: the form takes the section itself and the control beside it, and sends both back as they were.
-  context.savedControl={airfoil:{kind:'dat',id:'NACA 2412 control +20 deg at 0.7c.dat',coordinates:{x:[1,0,1],y:[0,0,0]},control:{hinge:.7,angle_deg:20,height:1},base:{kind:'naca4',id:'2412'}},backends:['jxfoil'],flow:{reynolds:3e6,mach:0,alpha_deg:2,ncrit:9}};
+  context.savedControl={airfoil:{kind:'dat',id:'NACA 2412 control +20 deg at 0.7c.dat',coordinates:{x:[1,0,1],y:[0,0,0]},control:{hinge:.7,angle_deg:20,height:.9},base:{kind:'naca4',id:'2412'}},backends:['jxfoil'],flow:{reynolds:3e6,mach:0,alpha_deg:2,ncrit:9}};
   ok(vm.runInContext('applySavedRequestToForm(savedControl)',context),'A saved section with a control is applied to the form');
-  ok($('control-enabled').checked&&$('source-kind').value==='naca4'&&$('naca-code').value==='2412'&&$('control-hinge').value==='0.7'&&$('control-angle').value==='20'&&$('control-height').value==='1','The form shows the section itself and the control');
+  ok($('control-enabled').checked&&$('source-kind').value==='naca4'&&$('naca-code').value==='2412'&&$('control-hinge').value==='0.7'&&$('control-angle').value==='20'&&$('control-height').value==='0.9','The form shows the section itself and the control');
   const turned=vm.runInContext('collectCase()',context).airfoil;
-  ok(turned.kind==='naca4'&&turned.id==='2412'&&turned.control.hinge===.7&&turned.control.angle_deg===20&&turned.control.height===1,'The request sends the section with its control');
+  ok(turned.kind==='naca4'&&turned.id==='2412'&&turned.control.hinge===.7&&turned.control.angle_deg===20&&turned.control.height===.9,'The request sends the section with its control');
   // The note about the control's nose, from the radii that the server returns with the outline.
   const shown=context.state.preview,noseNote=(angle,height,up,low,cut)=>{context.state.preview={geometry:{x:[1,0,1],y:[0,0,0],control:{station:.7,angle_deg:angle,height,radius_upper:up,radius_lower:low,cut_back:cut}}};
     context.noseOf={hinge:.7,angle_deg:angle,height};return vm.runInContext('controlNoseText(noseOf)',context);};
   ok(noseNote(20,.5,.03143,.03143,false)===' The nose of the control is round about the hinge, radius 3.14 % chord.','A hinge midway: one radius');
   ok(/radius 4\.70 % chord on the upper side, which opens\.$/.test(noseNote(20,.25,.047,.0157,false))&&/radius 1\.57 % chord on the lower side, which opens\. This turn needs the nose cut back on the other side\.$/.test(noseNote(-20,.25,.047,.0157,true)),'Off the middle: the radius of the side that opens, and whether the other nose is cut back');
-  ok(/^ The hinge lies on the upper surface, which opens: the outline has a corner there\./.test(noseNote(20,1,0,.0631,true))&&/4\.70 % chord on the upper side \(trailing edge down\), 1\.57 % on the lower side \(up\)/.test(noseNote(0,.25,.047,.0157,false)),'A hinge on the surface that opens, and a control that is not turned');
+  ok(/4\.70 % chord on the upper side \(trailing edge down\), 1\.57 % on the lower side \(up\)/.test(noseNote(0,.25,.047,.0157,false)),'A control that is not turned: both radii');
+  const roundNose=(height,angle)=>{context.placed=[height,angle];vm.runInContext('restoreControlSurface({hinge:.7,angle_deg:placed[1],height:placed[0]})',context);try{vm.runInContext('collectCase()',context);return '';}catch(error){return error.message;}};
+  ok(/lies on the upper surface.*no round nose/.test(roundNose(1,20))&&/lies on the lower surface.*no round nose/.test(roundNose(0,-20))&&[[.9,20],[.1,-20],[0,20],[1,-20],[1,0]].every(place=>roundNose(...place)===''),'A hinge on the surface that opens is refused: the nose of the control is always round');
   context.noseOf={hinge:.8,angle_deg:20,height:.5};ok(vm.runInContext('controlNoseText(noseOf)',context)==='','No radius from the outline of another control');context.state.preview=shown;
   $('control-angle').value='80';let refusedAngle='';try{vm.runInContext('collectCase()',context);}catch(error){refusedAngle=error.message;}
   ok(/control angle between/.test(refusedAngle),'An angle beyond the limit is refused with its limits');

@@ -213,7 +213,7 @@ by the server. In a request it is `airfoil.control` with
 | --- | --- | --- |
 | `hinge` | station of the hinge, in chords | 0.4 to 0.95, 0.75 if left out |
 | `angle_deg` | deflection, trailing edge down positive | within 60 degrees |
-| `height` | where the hinge lies between the lower (0) and the upper surface (1) | 0.5 if left out |
+| `height` | where the hinge lies between the lower (0) and the upper surface (1) | 0.5 if left out; at most 0.9 with the trailing edge down, at least 0.1 with it up |
 
 The control turns as a rigid body. On the side that opens, its nose is a circle about the
 hinge that touches the surface where the perpendicular from the hinge meets it. Its radius
@@ -226,9 +226,13 @@ under the settings gives the radius, and the run's log records both.
 
 With the hinge off the middle the two radii differ. When the surface nearer the hinge is
 the one that opens, the larger nose of the other side can come out through that surface at
-larger angles and then has to be cut back; the note says so when it does. A hinge on the
-surface that opens (`height` 1 with the trailing edge down, 0 with it up) leaves a corner
-there.
+larger angles and then has to be cut back; the note says so when it does.
+
+The nose that comes into view is always round. A hinge on the surface that opens would leave
+a corner there instead, so a hinge nearer to that surface than a tenth of its distances from
+both is refused. `Lower side` and `Upper side` on the page put it at 0.1 and 0.9, where the
+nose is round both ways. A hinge on the surface that closes (`height` 0 with the trailing
+edge down, 1 with it up) is accepted.
 
 The outline has close points on both sides of its corner, so that the smooth curve which
 the solvers draw through it stays within 0.001 % of the chord of the exact shape. A corner
