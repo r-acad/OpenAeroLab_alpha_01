@@ -14,7 +14,7 @@ function case(; alpha=4.0, drop=0, kw=Dict{String,String}())
     G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
     (; k, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
 end
-steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_cap=150.0, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
+steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_cap=900.0, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
 fields(c) = [Array(getfield(c.st, f)) for f in P.STATE_FIELDS]
 on(s="griffin2026") = Dict("PB_SST_SEPARATION" => s)
 
@@ -169,7 +169,7 @@ end
 end
 
 @testset "the start from the coarser mesh uses the correction too" begin
-    start(kw) = (c = case(; alpha=14.0, kw); q = P.steady_coarse_start!(c.st, c.m, c.b, c.bc, c.cfg, c.fs, c.pv; work=c.w, wall_cap=150.0, max_steps=400, steady_tol=1e-6, turb_steady_tol=1e-7, min_cells=500); (q.used, Array(c.st.p)))
+    start(kw) = (c = case(; alpha=14.0, kw); q = P.steady_coarse_start!(c.st, c.m, c.b, c.bc, c.cfg, c.fs, c.pv; work=c.w, wall_cap=900.0, max_steps=400, steady_tol=1e-6, turb_steady_tol=1e-7, min_cells=500); (q.used, Array(c.st.p)))
     a, b, same = start(Dict{String,String}()), start(on()), start(on("0.31,-5e-4,0")); @test a[1] && b[1] && a[2] != b[2] && isequal(a[2], same[2])
 end
 

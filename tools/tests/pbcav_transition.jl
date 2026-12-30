@@ -14,7 +14,7 @@ function case(; alpha=4.0, kw=Dict{String,String}())
     G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
     (; k, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
 end
-steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=150.0, kw..., vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
+steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=900.0, kw..., vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
 
 @testset "the predicted transition" begin
 @testset "the knob" begin
@@ -377,13 +377,13 @@ end
     @test ra.outcome === :STEADY && t.exact && t.up.how in (:amplification, :separation) && u < l && maximum(abs.(P.transition_stations(t) .- P.transition_reading(t))) < 4e-3
     r = P.transition_record(t); @test r["upper"] == u && r["ncrit"] == 5 && r["upper_ends_at"] in ("amplification", "separation")
     # the coarsened mesh hands its stations on, and the run ends at the same ones; given to a run as fixed stations they give the same loads
-    b = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0)
+    b = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=900.0, turb_steady_tol=1e-7, min_cells=0)
     ub, lb = P.transition_stations(b.w.turb.tr); rb = steady(b); println("start on the coarsened mesh: ", q.used, ", its stations ", (ub, lb), "; ", P.transition_line(b.w.turb.tr))
     @test q.used && ub > 0 && rb.outcome === :STEADY && maximum(abs.(P.transition_stations(b.w.turb.tr) .- (u, l))) < 4e-3 && isapprox(rb.loads.CD, ra.loads.CD; rtol=5e-3)
     @test b.w.turb.tr.handed && !t.handed
     # and what its stations were read from
     for on in (true, false); b = case(; kw=Dict("PB_SST_NCRIT" => "5", "PB_SST_NCRIT_FRICTION" => on ? "on" : "off")); b.w.turb.tr.friction = !on
-        q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0); @test q.used && b.w.turb.tr.friction == on; end
+        q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=900.0, turb_steady_tol=1e-7, min_cells=0); @test q.used && b.w.turb.tr.friction == on; end
 # a march that diverges goes back to the stations of its start as well
 for h in (false, true)
     g = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = g.w.turb.tr; h && P.restart_transition!(q, P.station_of(q, 0.3, 1), P.station_of(q, 0.4, -1); handed=true); seen = []

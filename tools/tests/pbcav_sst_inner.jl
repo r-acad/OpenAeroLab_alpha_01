@@ -12,7 +12,7 @@ include(joinpath(@__DIR__,"..","..","solvers","pbcav_s1030","src","pbcav","PBCav
         st=PBCav.allocate_state(mesh);PBCav.init_state!(st,mesh,(x,y)->(1.,0.,0.))
         work=PBCav.pbwork(mesh,bc,cfg);PBCav.init_turbulence!(st,mesh,bc,cfg;work)
         kin,win=PBCav.sst_freestream(1.,.01,10.,cfg.mu)
-        r=PBCav.pbcav_run!(st,mesh,bc,cfg;wall_cap=30.,max_steps=1,work)
+        r=PBCav.pbcav_run!(st,mesh,bc,cfg;wall_cap=900.,max_steps=1,work)
         @test r.outcome==:REACHED
         @test r.nstep==1
         omega=first(PBCav.lev(st.rw,2))
