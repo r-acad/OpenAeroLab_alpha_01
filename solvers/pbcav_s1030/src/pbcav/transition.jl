@@ -59,7 +59,7 @@ mutable struct Transition
     handed::Bool                     # the stations come from the coarsened mesh
     friction::Bool                   # a layer has also separated where the wall friction turns (sst_ncrit_friction)
     auto::Bool                       # that is taken up only when the stations find no rest without it
-    back::Int                        # the steps or the time ran out while the stations were to move on: the step of the converged flow that the end rests on (SteadyOptions.tr_rest); 0: no such end
+    back::Int                        # the march came to no rest after the stations had moved on (out of steps or time, or no progress): the step of the converged flow that the end rests on (SteadyOptions.tr_rest, tr_wait); 0: no such end
 end
 
 "Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
@@ -269,15 +269,15 @@ end
 After a converged flow the reading is the station's own: 0 when it is near enough, or when it jumps between two stations close to each other, as it does
 where the layer nearly separates. Else the way to the next try: the reading itself first, then the crossing of the straight line through the last two tries
 and, every other time between a station that is too far forward and one too far back, the middle of the two, so that the search ends. `other`: the other
-side's station at this reading; a limit taken before it moved no longer holds when the two limits meet, unless the reading is itself no farther than such a jump:
-another round would move the station by less than that. The next tries then start short and double, since a long one would move the other side again. Tries stay between `lo` and `hi`.
+side's station at this reading; a limit taken before it moved no longer holds when the two limits meet, unless they do so within such a jump and the reading is itself no
+farther: another round would move the station by less than that. The next tries then start short and double, since a long one would move the other side again. Tries stay between `lo` and `hi`.
 """
 function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     gap = q.r - q.s; abs(gap) <= TRANSITION_NEAR && return 0.0
     p, gp = gap > 0 ? (q.a, q.ga) : (q.b, q.gb)                                     # the last try on the same side
     gap > 0 ? (q.a = q.s; q.ga = gap; q.oa = other) : (q.b = q.s; q.gb = gap; q.ob = other)
     if q.b - q.a < TRANSITION_JUMP
-        (abs(q.oa - q.ob) <= TRANSITION_NEAR || abs(gap) <= TRANSITION_JUMP) && return 0.0
+        (abs(q.oa - q.ob) <= TRANSITION_NEAR || q.b - q.a > -TRANSITION_JUMP && abs(gap) <= TRANSITION_JUMP) && return 0.0
         gap > 0 ? (q.b = Inf) : (q.a = -Inf); q.longest = TRANSITION_JUMP
     end
     q.tries += 1; q.tries > TRANSITION_TRIES && return 0.0

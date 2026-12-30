@@ -63,7 +63,7 @@ function lowspeed_turbulence_note(ls, laminar=nothing)
     @sprintf("k-omega SST (SST-2003m), laminar up to x/c %.4f on the upper side (%s) and %.4f on the lower side (%s), predicted from the CFD's own %s at Ncrit %.3g: %s",
         laminar["upper"], laminar["upper_ends_at"], laminar["lower"], laminar["lower_ends_at"], get(laminar, "read_from", "surface pressure"), laminar["ncrit"], far) *
         (off > 0.01 ? @sprintf(" The final pressure asks for %.4f and %.4f instead: no settled pair was found, so the drag depends on the points by that much.", laminar["upper_reading"], laminar["lower_reading"]) : "") *
-        (haskey(laminar, "returned_to_step") ? @sprintf(" The steps or the time ran out while these points were still being settled: the result rests on the converged flow of step %d, whose points stand within %.4f chord of where its own flow puts them.", laminar["returned_to_step"], off) : "") *
+        (haskey(laminar, "returned_to_step") ? @sprintf(" No flow was found in which these points are fully settled: the result rests on the converged flow of step %d, whose points stand within %.4f chord of where its own flow puts them.", laminar["returned_to_step"], off) : "") *
         lowspeed_transition_caution(ls)
 end
 "The laminar layer of slower flows leaves the wall over a large part of the chord. At Re 2e5 the NACA 0012 did not settle in 900 steps, at 5e5 it did."

@@ -219,6 +219,11 @@ end
         P.restart_transition!(t, at(0.1085), P.station_of(t, 0.6986, -1); handed=true); t.up.r = at(0.1028); t.lo.r = P.station_of(t, 0.6949, -1); @test P.follow_transition!(t, true) > 0 && isapprox(P.transition_stations(t)[2], 0.6949; atol=1e-9)
         t.up.r = at(0.1041); t.lo.r = P.station_of(t, r, -1); @test (P.follow_transition!(t, true) == 0) == ends && isapprox(P.transition_stations(t)[1], 0.1028; atol=1e-9)
     end
+    # limits that have crossed by more than a jump say nothing about one: the search goes on, however near the reading is (`b` below `a` by `cross`, the other side has moved in between)
+    for (cross, gap, ends) in ((0.06, 0.0047, false), (0.004, 0.0047, true), (0.004, 0.006, false), (-0.004, 0.0047, true)), side in (1, -1)
+        q = P.Station(0.5); q.longest = 1.0; q.tries = 1; q.r = q.s + side*gap; side > 0 ? (q.b = q.s - cross; q.gb = -0.01; q.ob = 1.0) : (q.a = q.s + cross; q.ga = 0.01; q.oa = 1.0)
+        @test (P.settle_station!(q, 1.02, 0.0, 2.0) == 0) == ends
+    end
     # stations handed on by the coarsened mesh: a poor first reading moves them by no more than 0.1
     P.restart_transition!(t, at(0.6), P.station_of(t, 0.5, -1); handed=true); t.lo.r = t.lo.s; t.up.r = at(0.004); P.follow_transition!(t, false); @test isapprox(up(), 0.5; atol=0.002)
 end
@@ -364,10 +369,11 @@ end
     jolt(st, i) = foreach(L -> P.lev(st.ux, L) .*= 1 + 1e-3*(-1)^i, 1:P.NTIME)                                                                                # every time level: the march goes on from the last one
     shake = (i, st, t, at) -> i > k && t.back == 0 && jolt(st, i)
     q = march(3.0, "off"; n=k + 120, wait=30, hit=shake); @test back(q) && q.t.back == k && k + 30 < length(q.r.hist) < k + 110 && q.t.moves == a.t.moves; m = length(q.r.hist)
-    q = march(3.0, "off"; n=k + 60, wait=0, rest=0, hit=shake); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 60 && q.t.back == 0          # switched off
+    q = march(3.0, "off"; n=k + 60, wait=0, rest=1, hit=shake); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 61 && q.t.back == k          # switched off: back only when the steps are used up
+    r = march(3.0, "off"; n=k + 34, wait=30, hit=shake); @test back(r) && r.t.back == k && r.x == a.x && k + 34 < length(r.r.hist) < k + 110          # shortly before the limit: it gets the steps to close all the same
     q = march(3.0, "off"; n=k - 5, wait=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k - 5 && q.t.back == 0                               # no rest yet: it goes on
-    # shaken on, it needs more steps to close there than are left: the end of the steps is the end, and none are added to them
-    q = march(3.0, "off"; n=m + 2, wait=30, hit=(i, st, t, at) -> i > k && jolt(st, i)); @test q.r.outcome === :REACHED && length(q.r.hist) == m + 2 && q.t.back == k
+    # shaken on, it needs more steps to close there than it is given: the end of the steps is the end, whatever the limit was
+    q = march(3.0, "off"; n=k + 34, wait=30, rest=1, hit=(i, st, t, at) -> i > k && jolt(st, i)); @test q.r.outcome === :REACHED && k + 31 < length(q.r.hist) <= k + 36 && q.t.back == k
     # two rests on the way, the second one nearer: back to the second (a station moved by hand at each makes them, so that the flow has more than the closing steps to do there)
     at2 = Int[]; s2 = Float64[]; two = (i, r, c) -> met(r) && length(at2) < 2 && (c.w.turb.tr.up.s += (0.004, 0.0045)[length(at2)+1]; push!(at2, i); push!(s2, c.w.turb.tr.up.s))
     march(3.0, "off"; look=two, stop_requested=_ -> length(at2) == 2); @test length(at2) == 2; n = at2[2] + 5; first2 = copy(at2); empty!(at2); empty!(s2)
