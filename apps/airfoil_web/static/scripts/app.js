@@ -1084,9 +1084,14 @@ function geometryDisplayChanged() {
 }
 // A control that is refused has no outline: the section shown before it would be taken for it.
 function clearRefusedOutline(){
-  state.outlineRefusal="";try{controlSettings(true);}catch(error){state.outlineRefusal=error.message;}
-  if(!state.outlineRefusal)return;
-  state.preview=null;spatialMemory.geometry=null;spatialMemory.curvature=null;renderSelectedGeometry();
+  if(controlEnabled()&&["control-hinge","control-angle"].some(id=>el[id].value.trim()===""))return;      // a number is being typed
+  const before=state.outlineRefusal;state.outlineRefusal="";try{controlSettings(true);}catch(error){state.outlineRefusal=error.message;}
+  if(state.outlineRefusal){state.preview=null;spatialMemory.geometry=null;spatialMemory.curvature=null;renderSelectedGeometry();}
+  else if(before)emptyOutline("Airfoil geometry","","The outline appears when the section is complete.");
+}
+function emptyOutline(title,status,text){
+  for(const view of ["geometry","curvature"]){spatialViews[view]?.destroy();spatialViews[view]=null;putChart(`${view}-chart`,null,text);}
+  el["geometry-title"].textContent=title;el["geometry-status"].textContent=el["geometry-status"].title=status;
 }
 async function loadGeometryPreview(mesh = false, generation = ++state.previewGeneration) {
   clearTimeout(state.previewTimer);
@@ -1095,7 +1100,8 @@ async function loadGeometryPreview(mesh = false, generation = ++state.previewGen
   const value = previewCase(mesh);
   if (!value) {clearRefusedOutline();if(mesh)displayError("Check the selected airfoil, transition and flow settings before creating the mesh. Nonlinear free surface also requires valid dimensions, duration and step limit.");return;}
   if (mesh) {const refusal=controlRefusal(value.airfoil,value.flow,value.backends)||gurneyBackendRefusal(value.flow,value.backends)||streamlineRefusal(value.flow,value.backends);if(refusal){displayError(refusal);return;}}
-  state.outlineRefusal="";state.previewAbort?.abort();
+  if(state.outlineRefusal){state.outlineRefusal="";el["geometry-title"].textContent="Airfoil geometry";}
+  state.previewAbort?.abort();
   const controller = new AbortController(); state.previewAbort = controller;
   const done = beginOperation("preview", lowspeedMesh ? "Creating the low-speed CFD mesh…" : mesh ? "Creating mesh…" : "Loading selected airfoil…", mesh ? [[el["create-mesh"], "Creating…"]] : []);
   const sourceKey = geometrySourceKey(value.airfoil, value.flow);
@@ -1159,8 +1165,8 @@ function renderSelectedGeometry() {
   el["geometry-chart"].classList.toggle("hidden", curvature);
   el["curvature-chart"].classList.toggle("hidden", !curvature);
   if(state.outlineRefusal&&mode!=="native"){
-    for(const view of ["geometry","curvature"]){spatialViews[view]?.destroy();spatialViews[view]=null;putChart(`${view}-chart`,null,state.outlineRefusal);}
-    el["geometry-title"].textContent="No outline";el["geometry-status"].textContent=el["geometry-status"].title=state.outlineRefusal;return;
+    if(!geometry){emptyOutline("No outline",state.outlineRefusal,state.outlineRefusal);return;}
+    el["geometry-title"].textContent=`${plainName(geometry.name||"Airfoil")} · section of the shown run`;el["geometry-status"].textContent=el["geometry-status"].title=state.outlineRefusal;
   }
   if (!geometry) return;
   if (curvature) {
@@ -3122,10 +3128,11 @@ async function loadRecentResults() {
   }
 }
 function restoreControlSurface(control){
+  const list=el["control-height"],own=[...list.options].filter(option=>option.dataset.saved);        // the height of the case opened before leaves the list
+  if(own.some(option=>option.value===list.value))list.value="0.5";own.forEach(option=>option.remove());
   el["control-enabled"].checked=Boolean(control);if(!control)return;
   el["control-hinge"].value=String(control.hinge);el["control-angle"].value=String(control.angle_deg);
-  const height=String(control.height??.5),list=el["control-height"];
-  for(const option of [...list.options])if(option.dataset.saved)option.remove();                    // the height of the case opened before
+  const height=String(control.height??.5);
   if(![...list.options].some(option=>option.value===height)){
     const option=new Option({0:"On the lower surface",1:"On the upper surface"}[height]||`${height} of the thickness`,height);option.dataset.saved="1";list.add(option);
   }

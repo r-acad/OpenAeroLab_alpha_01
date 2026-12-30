@@ -298,8 +298,11 @@ the app offers Save, Discard or Cancel before replacing the current setup.
 A study stores the request the page built and a snapshot of its controls. On
 opening, a saved value that a selector no longer offers leaves that selector at
 its default; the page adds no option for it and sends no key that it has no
-control for. A control surface whose hinge lay on the surface that opens, or too
-close to it, is moved to the nearest height that gives a round nose; a note says so.
+control for. The hinge of a control surface is the exception: its height is kept, and
+**Hinge at** lists it while the case is open. Where it lay on the surface that opens,
+or too close to it, a study opens with it moved to the nearest height that gives a
+round nose, and a note says so. The outline with the control turned is made again
+from the section and the control; coordinates of another shape are refused.
 
 ## NURBS section designer
 

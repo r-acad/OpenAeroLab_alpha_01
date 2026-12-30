@@ -101,8 +101,9 @@ function _study_validate_document(document; notes=nothing)      # notes: a vecto
     geometry = get(document,"geometry",nothing)
     geometry isa AbstractDict || throw(ArgumentError("Study has no embedded source geometry"))
     coordinates = AirfoilJXBackend.study_coordinates(geometry)
-    foil = get(request,"airfoil",Dict()); turned = foil isa AbstractDict && get(foil,"control",nothing) isa AbstractDict; moved = nothing
-    if notes !== nothing && turned                               # saved before the control's nose in view had to be round
+    foil = get(request,"airfoil",Dict()); turned = notes !== nothing && foil isa AbstractDict && get(foil,"control",nothing) isa AbstractDict; moved = nothing
+    if turned                                                    # it may have been saved before the control's nose in view had to be round
+        get(foil,"kind","") in ("uiuc","dat") && !haskey(foil,"base") && throw(ArgumentError("The study has a control surface, but not the section that it belongs to"))
         control,moved = ControlSurface.made_round(foil["control"])
         moved === nothing || (foil = merge(foil,Dict("control"=>control)); request = merge(request,Dict("airfoil"=>foil)))
         moved === nothing || push!(notes,"The control's hinge lay on the surface that opens, or too close to it (height $moved), where the control has no round nose: it now lies at $(control["height"]) of the thickness. Linked results belong to the earlier shape.")
@@ -117,10 +118,13 @@ function _study_validate_document(document; notes=nothing)      # notes: a vecto
     same = length(coordinates["x"]) == length(resolved.airfoil.x) &&
         all(isapprox.(coordinates["x"],resolved.airfoil.x;atol=1e-12,rtol=1e-12)) &&
         all(isapprox.(coordinates["y"],resolved.airfoil.y;atol=1e-12,rtol=1e-12))
-    # The outline of a section with a control is always made from the section and the control: an older study may hold another one.
-    same || notes !== nothing && turned || throw(ArgumentError("Embedded coordinates do not match the named airfoil"))
     if !same
-        coordinates = Dict("x"=>Float64.(resolved.airfoil.x),"y"=>Float64.(resolved.airfoil.y))
+        # The outline with a control turned is always made from the section and the control. The one that an earlier version made may lie beside it, but not be another shape.
+        today = Dict("x"=>Float64.(resolved.airfoil.x),"y"=>Float64.(resolved.airfoil.y)); points(c) = (c["x"],c["y"])
+        turned && ControlSurface.gap(points(coordinates),points(moved === nothing ? today :
+            ControlSurface.source(case["airfoil"]["base"],merge(case["airfoil"]["control"],Dict("height"=>Float64(moved))))["coordinates"])) <= ControlSurface.SAME_SHAPE ||
+            throw(ArgumentError("Embedded coordinates do not match the named airfoil"))
+        coordinates = today
         moved === nothing && push!(notes,"The outline with the control turned was made again from the section and the control, and differs from the one in this study. Linked results belong to the earlier outline.")
     end
     controls = get(document,"controls",Dict{String,Any}())

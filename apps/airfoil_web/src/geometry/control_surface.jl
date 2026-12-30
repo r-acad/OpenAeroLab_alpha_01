@@ -37,8 +37,21 @@ end
 "The control of an older study, with a hinge too close to the surface that opens moved to the nearest height that gives a round nose; and the height it had, or nothing when it stays as it is."
 function made_round(control)
     angle = get(control, "angle_deg", nothing); height = get(control, "height", 0.5)
-    angle isa Real && height isa Real && angle != 0 && 0 <= height <= 1 && (angle > 0 ? 1 - height : height) < ROUND - 1e-9 || return control, nothing
+    angle isa Real && height isa Real && !(height isa Bool) && angle != 0 && 0 <= height <= 1 && (angle > 0 ? 1 - height : height) < ROUND - 1e-9 || return control, nothing
     merge(control, Dict("height"=>angle > 0 ? 1 - ROUND : ROUND)), height
+end
+
+"The outline that an earlier version made of the same section and control may lie this far from today's, in chords (the first version of the control: 6.5e-4; another section: some 3e-2)."
+const SAME_SHAPE = 2e-3
+"The greatest distance of a node of one closed outline from the line of the other, both ways."
+function gap(a, b)
+    away(p, q) = maximum(zip(p...)) do (u, v)
+        minimum(eachindex(q[1])) do k
+            j = mod1(k + 1, length(q[1])); x, y = q[1][k], q[2][k]; dx, dy = q[1][j] - x, q[2][j] - y; l = dx^2 + dy^2
+            t = l > 0 ? clamp(((u - x)*dx + (v - y)*dy)/l, 0, 1) : 0.0; hypot(u - x - t*dx, v - y - t*dy)
+        end
+    end
+    max(away(a, b), away(b, a))
 end
 
 "The outline with nodes added on its own spline between the given ones (which all stay), so that the corner at the hinge stays local."

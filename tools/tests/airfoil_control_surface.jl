@@ -182,7 +182,13 @@ end
         @test foil["control"]["height"]==now && (foil["coordinates"]["x"],foil["coordinates"]["y"])==again && (o["study"]["geometry"]["x"],o["study"]["geometry"]["y"])==again
         @test length(o["notes"])==1 && occursin("no round nose: it now lies at $now",o["message"])
     end
-    o=older(20.0,.5,before(20.0,.4));@test (o["study"]["geometry"]["x"],o["study"]["geometry"]["y"])==points(c) && occursin("made again",only(o["notes"]))      # an outline made by an earlier version
+    beside=deepcopy.(points(c));beside[2][100]+=1e-3
+    o=older(20.0,.5,beside);@test (o["study"]["geometry"]["x"],o["study"]["geometry"]["y"])==points(c) && occursin("made again",only(o["notes"]))                 # an outline made by an earlier version
+    # but not another shape: another height, another section, the other direction, another section with a hinge that moves; nor a control without its section
+    other=let s=C.section(Dict("kind"=>"naca4","id"=>"0012"));C.outline(s,Dict("hinge"=>.75,"angle_deg"=>20.0,"height"=>.5));end
+    for (angle,height,shape) in ((20.0,.5,before(20.0,.4)),(20.0,.5,other),(-20.0,.5,points(c)),(20.0,1.0,other));@test_throws ArgumentError older(angle,height,shape);end
+    alone=deepcopy(saved);delete!(alone["request"]["airfoil"],"base");write(path,A.JSON3.write(alone));@test_throws ArgumentError A._study_load(path)
+    @test C.gap(points(c),points(c))<1e-15 && isapprox(C.gap(points(c),points(c).|>v->v.+1e-3),sqrt(2)*1e-3;rtol=.5)
     @test isempty(older(20.0,.5,points(c))["notes"]) && isempty(older(-20.0,1.0,before(-20.0,1.0))["notes"])
     @test_throws ArgumentError older(20.0,2.0,points(c))
     plain=deepcopy(saved);plain["request"]["airfoil"]=deepcopy(NACA);write(path,A.JSON3.write(plain));@test_throws ArgumentError A._study_load(path)                # a section without a control still has to match
