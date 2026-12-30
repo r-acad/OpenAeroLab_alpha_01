@@ -252,9 +252,10 @@ Fine mesh that fails one is not run, whatever the trailing edge.
 
 Chord, incidence and moment reference stay those of the section itself. Beyond about 15
 degrees the flow often leaves the control; on two sections tested in wind tunnels the
-computed largest lift was then about a quarter or more too high, while the lift that the
-control adds was within 13 % on the one where it was measured the same way. Read a control
-sweep as a comparison between shapes, not as a prediction of the largest lift.
+computed largest lift was then about a quarter or more too high. The gain in largest lift
+from the control was too high as well on the one where it was measured the same way: by 13 %
+at 20 degrees and by 47 % at 10 degrees. Read a control sweep as a comparison between
+shapes, not as a prediction of the largest lift.
 
 ## Studies
 
