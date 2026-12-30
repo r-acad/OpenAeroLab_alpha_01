@@ -105,6 +105,7 @@ sst_coefficients(args...) = throw(ArgumentError("sst_coefficients(k, w, d, nu, r
 from the wall face to the first cell's centre (bitwise with Float32 arguments)."
 @inline sst_wall_omega_v1(nu::T, d1::T) where {T<:Real} = T(60)*nu/(T(0.075)*d1*d1)
 sst_wall_omega_v1(nu, d1) = sst_wall_omega_v1(promote(float(nu), float(d1))...)
+sst_wall_omega_v1(nu::T, d1::T) where {T<:Integer} = sst_wall_omega_v1(float(nu), float(d1))
 
 "The inflow k of version 1's `set_sst_ka!` (src/cmesh/cmesh_solver_ka.jl), in Float64: 1.5 (tu U)^2."
 sst_freestream_k(U::Real, tu::Real) = 1.5*(Float64(tu)*Float64(U))^2

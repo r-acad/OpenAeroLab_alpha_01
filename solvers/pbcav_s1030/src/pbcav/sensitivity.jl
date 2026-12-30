@@ -3,7 +3,8 @@
 #
 # How lift, drag and pitching moment change with the angle of attack, with the transition stations and with the shape of
 # the section, from ONE flow: the derivative of the discrete equations themselves and one transposed solve per quantity
-# (the discrete adjoint), as in the density-based solvers of this project. No second flow and no step to choose.
+# (the discrete adjoint), as in the density-based solvers of this project. No second flow. The angle and the stations have no
+# step to choose; a change of the section goes through two meshes a small step apart (shape_derivative), with one flow.
 #
 # NOT included by PBCav.jl: `include("PBCav.jl"); include("sensitivity.jl")`. It needs ForwardDiff and runs on the processor.
 #
@@ -19,11 +20,13 @@
 # THE MATRIX. Cells within 4 faces of each other are read by one row; cells more than 8 apart share a colour, about 60 of
 # them. 12 directions go through the kernels at once. LU by UMFPACK with its symmetric strategy and nested dissection: the
 # mass rows get the flux rows of their faces added, which gives them the pressure's own coefficient on the diagonal, and
-# the circulation, whose row and column are dense, is a border. 74,000 cells: about 1.2e9 entries, 18 GB, 2 to 4 minutes.
+# the circulation, whose row and column are dense, is a border. 74,000 cells: about 1.2e9 entries, 18 GB, 2 to 5 minutes. The
+# factors are made once: the later matrices of the same flow differ little, and GMRES with the first factors solves them.
 #
 # LIMITS. SST model, free air, one processor. The derivative is the one on the side of every switch (upwind side, limiter)
-# where the flow lies. Where a transition station follows the flow, it is held at its place: the derivatives by the two
-# stations are given beside the others.
+# where the flow lies. A transition station that follows the flow is HELD at its place: the derivatives by the two stations are
+# given beside the others. Where a march held the cells of the separation correction (steady.misfits not zero), the flow decides
+# them anew here: `moved` says by how much the loads changed.
 # =====================================================================================================================
 module PBCavSensitivity
 using ..PBCav, SparseArrays, LinearAlgebra, Printf
@@ -48,17 +51,25 @@ P.sst_separation_sensor(x::Vararg{Real}) = P.sst_separation_sensor(promote(x...)
 P.sst_separation_a1(x::Vararg{Real}) = P.sst_separation_a1(promote(x...)...)
 
 # ---- the case, and the solver's containers with entries of another type ----------------------------------------------
-"The settled flow's surroundings: mesh, conditions, settings without the pseudo-time terms, free stream, work arrays. `w` must come from `pbwork(m, bc, cfg)`, its transition stations set."
+"""
+    SteadyCase(m, bc, cfg, fs, w; vortex)
+
+The settled flow's surroundings: mesh, conditions, settings without the pseudo-time terms, free stream, work arrays. `w` must
+come from `pbwork(m, bc, cfg)`, its transition stations set. `vortex`: whether the march carried the far field's vortex
+(PB_VORTEX=point, as in the app); it has to be said, because the two are different flows.
+"""
 struct SteadyCase{TM,TB,TC,TF,TW,TL}
     m::TM; bc::TB; cfg::TC; fs::TF; w::TW; lw::TL
-    nc::Int; nf::Int; nb::Int; n::Int; walls::Vector{Int}
+    nc::Int; nf::Int; nb::Int; n::Int; walls::Vector{Int}; vortex::Bool
 end
-function SteadyCase(m, bc, cfg, fs, w)
+function SteadyCase(m, bc, cfg, fs, w; vortex::Bool)
     cfg.turbulence === :sst || throw(ArgumentError("sensitivities: the SST model only (this flow has $(cfg.turbulence))"))
     m.vol isa Vector || throw(ArgumentError("sensitivities: the mesh and the flow must be on the processor (to_host)"))
+    cfg.domain === :freeair && fs.rho == cfg.rho_l || throw(ArgumentError("sensitivities: a section in free air only (freeair_config), with one density"))
     c = P.with_config(cfg; pseudo_dtmax=1e30, pseudo_ec=1e30, pseudo_ev=1e30, pseudo_dtmin=0.0); lw = P.LoadsWork(m)
-    SteadyCase(m, bc, c, fs, w, lw, m.nc, m.nf, m.nb, 5m.nc + m.nf + m.nb + 1, Int.(lw.walls))
+    SteadyCase(m, bc, c, fs, w, lw, m.nc, m.nf, m.nb, 5m.nc + m.nf + m.nb + 1, Int.(lw.walls), vortex)
 end
+lever(C) = C.vortex ? 0.5*C.fs.U*C.fs.chord : 0.0                 # the circulation for each unit of lift coefficient; 0 without a vortex
 cell(c, s) = 5(c - 1) + s
 face(C, f) = 5C.nc + f
 bface(C, b) = 5C.nc + C.nf + b
@@ -84,8 +95,9 @@ end
 
 # ---- the balances ----------------------------------------------------------------------------------------------------
 const CELL_FIELDS = (:ux, :uy, :p, :rk, :rw)
-"The unknowns of the state `st` with circulation G as one vector."
+"The unknowns of the state `st` with circulation G (0 without a vortex) as one vector."
 function flow_vector(C::SteadyCase, st, G)
+    C.vortex || G == 0 || throw(ArgumentError("sensitivities: a circulation of $G in a case without a vortex"))
     q = zeros(C.n)
     for (s, f) in enumerate(CELL_FIELDS); a = getfield(st, f); for c in 1:C.nc; q[cell(c, s)] = a[c, 1, 2]; end; end
     for f in 1:C.nf; q[face(C, f)] = st.F[f, 1, 2]; end
@@ -161,7 +173,7 @@ Every balance of the flow `q` at the angle `a`, on ordinary numbers (S = Store(F
 """
 function balances(C, S, q, a=C.fs.alpha)
     r = zeros(C.n); unpack!(S.st, C, q); set_far!(S, farfield(C, a, q[end])[1]); balances!(r, S, C); l = coeffs(C, map(sum, wall_loads!(S, C))..., a)
-    r[end] = q[end] - 0.5*l[1]*C.fs.U*C.fs.chord; r, l
+    r[end] = q[end] - lever(C)*l[1]; r, l
 end
 
 # ---- the exact matrix ------------------------------------------------------------------------------------------------
@@ -185,12 +197,12 @@ function Pattern(C::SteadyCase; R=4)
     for (c, near) in enumerate(balls(m, 2R)); used = Set(colour[n] for n in near); k = 1; while k in used; k += 1; end; colour[c] = k; end
     Pattern(balls(m, R), colour, slots, maximum(length, slots), maximum(colour))
 end
-"The derivative of the turbulent share of the cells by the upper and the lower station (per chord length along x); nothing without stations."
+"The derivative of the turbulent share of the cells by the upper and the lower station (per chord length along x), inside the column that holds the station, or the next one away from the nose where it stands on an edge; nothing without stations."
 function station_shares(C)
     tr = C.w.turb.tr; tr === nothing && return nothing
     map((:up, :lo)) do f
         g = getfield(tr, f); d = zeros(C.nc); s = g.s; h = 1e-6*(tr.S[end] - tr.S[1]); x(s) = P._interp1(tr.S, tr.x, s)
-        k = clamp(searchsortedlast(tr.S, s), 1, length(tr.S) - 1); a, b = max(tr.S[k], s - h), min(tr.S[k+1], s + h)                  # inside the column that holds it
+        k = clamp(f === :up ? searchsortedlast(tr.S, s) : searchsortedfirst(tr.S, s) - 1, 1, length(tr.S) - 1); a, b = max(tr.S[k], s - h), min(tr.S[k+1], s + h)
         g.s = b; vb = P.laminar_field(tr, C.nc); g.s = a; va = P.laminar_field(tr, C.nc); g.s = s; d .= (vb .- va)./(x(b) - x(a)); d
     end
 end
@@ -233,7 +245,7 @@ function linearise(C, S, pat, q, a=C.fs.alpha)
     qd .= q; unpack!(S.st, C, qd); set_far!(S, map((v, g, a) -> [dual(v[b], (g[b], a[b])) for b in eachindex(v)], vals, dg, da)); balances!(r, S, C); L = wall_loads!(S, C)
     lam === nothing || (T.lam .= lam)
     by(t) = ([i < n ? part(r[i], t) : 0.0 for i in 1:n], collect(coeffs(C, map(x -> sum(y -> part(y, t), x), L)..., a)))
-    loads = coeffs(C, F0..., a); h = 0.5*C.fs.U*C.fs.chord; rg, lg = by(1); dq[end, :] .= lg; angle = by(2)
+    loads = coeffs(C, F0..., a); h = lever(C); rg, lg = by(1); dq[end, :] .= lg; angle = by(2)
     angle[2] .+= deg2rad(1).*(-loads[2], loads[1], 0.0)                        # the axes of lift and drag turn with the angle
     outer = sh === nothing ? [angle] : [angle, by(3), by(4)]; for (ro, lo) in outer; ro[end] = -h*lo[1]; end
     i1 = reduce(vcat, I); j1 = reduce(vcat, J); v1 = reduce(vcat, V)
@@ -244,7 +256,7 @@ function linearise(C, S, pat, q, a=C.fs.alpha)
 end
 
 # ---- its factors -----------------------------------------------------------------------------------------------------
-struct Factors; lu; T; d; c; b; r; e; w; wt; scale; end
+struct Factors; lu; T; d; c; b; r; e; w; wt; end
 "The mass row of every cell plus the flux rows of its faces: the pressure's own coefficient then stands on the diagonal."
 function mass_rows(C)
     m = C.m; I = collect(1:C.n); J = collect(1:C.n); V = ones(C.n); add(c, j, v) = (push!(I, cell(c, 3)); push!(J, j); push!(V, v))
@@ -252,12 +264,13 @@ function mass_rows(C)
     sparse(I, J, V, C.n, C.n)
 end
 rowmax(A) = (s = zeros(size(A, 1)); for (i, v) in zip(rowvals(A), nonzeros(A)); s[i] = max(s[i], abs(v)); end; s)
+"The size of every unknown: k and omega by their own, the others 1."
+sizes(C, q) = (c = ones(C.n); for i in 1:C.nc, s in 4:5; c[cell(i, s)] = max(q[cell(i, s)], 1e-12); end; c)
 function Factors(C, A, q)
-    c = ones(C.n); for i in 1:C.nc, s in 4:5; c[cell(i, s)] = max(q[cell(i, s)], 1e-12); end                  # k and omega by their own size
-    T = mass_rows(C); B = T*A*Diagonal(c); d = 1 ./ rowmax(B); B = Diagonal(d)*B; n = C.n; k = 1:n-1
+    c = sizes(C, q); T = mass_rows(C); B = T*A*Diagonal(c); d = 1 ./ rowmax(B); B = Diagonal(d)*B; n = C.n; k = 1:n-1
     set = SparseArrays.UMFPACK.get_umfpack_control(Float64, Int); set[SparseArrays.UMFPACK.JL_UMFPACK_ORDERING] = 3; set[6] = 3     # METIS; the symmetric strategy
     threads = BLAS.get_num_threads(); BLAS.set_num_threads(min(4, Threads.nthreads())); F = lu(B[k, k]; control=set); BLAS.set_num_threads(threads)
-    b = Vector(B[k, n]); r = Vector(B[n, k]); Factors(F, T, d, c, b, r, B[n, n], F \ b, transpose(F) \ r, 1 ./ rowmax(A*Diagonal(c)))
+    b = Vector(B[k, n]); r = Vector(B[n, k]); Factors(F, T, d, c, b, r, B[n, n], F \ b, transpose(F) \ r)
 end
 function solve(L::Factors, g)
     h = L.d .* (L.T*g); z = L.lu \ h[1:end-1]; x = (h[end] - dot(L.r, z))/(L.e - dot(L.r, L.w)); L.c .* vcat(z .- x .* L.w, x)
@@ -265,21 +278,54 @@ end
 function solve_transposed(L::Factors, g)
     h = L.c .* g; z = transpose(L.lu) \ h[1:end-1]; x = (h[end] - dot(L.b, z))/(L.e - dot(L.b, L.wt)); transpose(L.T)*(L.d .* vcat(z .- x .* L.wt, x))
 end
+"""
+    krylov(apply, near, g, s; tol, most=30) -> (x, left)
+
+x with apply(x) = g by GMRES, `near` the solve with the factors of a matrix close to it; the equations are weighed by s. left: what remains, relative to g.
+"""
+function krylov(apply, near, g, s; tol, most=30)
+    r = s .* g; b = norm(r); b == 0 && return zero(g), 0.0
+    V = [r ./ b]; Z = Vector{Float64}[]; H = zeros(most + 1, most)
+    for k in 1:most
+        push!(Z, near(V[k] ./ s)); w = s .* apply(Z[k])
+        for _ in 1:2, i in 1:k; h = dot(V[i], w); H[i, k] += h; w .-= h .* V[i]; end
+        H[k+1, k] = norm(w); M = H[1:k+1, 1:k]; e = [b; zeros(k)]; y = M \ e
+        if norm(M*y - e) <= tol*b || k == most || H[k+1, k] <= eps()*b
+            x = reduce(.+, y .* Z); return x, norm(s .* (apply(x) .- g))/b
+        end
+        push!(V, w ./ H[k+1, k])
+    end
+end
+"The factors at hand, and how many were made."
+mutable struct Kept; L; count::Int; end
+"x with A x = g, or with its transpose: by the factors at hand, and by A's own where GMRES gets no further than `ok` with those."
+function solve!(K::Kept, C, A, q, g, s; transposed=false, tol, ok)
+    while true
+        own = K.L === nothing; own && (K.L = Factors(C, A, q); K.count += 1); L = K.L
+        x, left = transposed ? krylov(y -> transpose(A)*y, y -> solve_transposed(L, y), g, s; tol) : krylov(y -> A*y, y -> solve(L, y), g, s; tol)
+        (left <= ok || own) && return x, left
+        L = K.L = nothing; GC.gc()                                              # two sets of factors would not fit
+    end
+end
 
 # ---- Newton steps and the sensitivities ------------------------------------------------------------------------------
 """
-    settle(C, S, pat, q, a; steps=8, goal=1e-11) -> (q, E, L, record)
+    settle(C, S, pat, q, a; steps=8, goal=1e-11) -> (q, E, K, record, moved)
 
-Newton steps with the exact matrix from the march's flow `q`: the flow itself, the last linearisation and its factors.
-`record` holds the largest balance (each over the largest term of its row) before every step. A march's settled flow needs one step.
+Newton steps with the exact matrix from the march's flow `q`: the flow itself, the last linearisation and the factors at hand.
+`record` holds the largest balance (each over the largest term of its row) before every step, `moved` the change of the loads.
+A march's settled flow needs one step to five. An error if the balances are not below `goal` after `steps` steps.
 """
 function settle(C, S, pat, q, a=C.fs.alpha; steps=8, goal=1e-11, log=nothing)
-    q = copy(q); record = Float64[]
+    q = copy(q); record = Float64[]; K = Kept(nothing, 0); start = nothing
+    fail(why) = error("sensitivities: $why; the largest balance before each step: ", join((@sprintf("%.1e", x) for x in record), ", "), ". The flow must come from a march that has settled.")
     while true
-        E = linearise(C, S, pat, q, a); L = Factors(C, E.A, q); push!(record, maximum(abs, L.scale .* E.r))
+        E = linearise(C, S, pat, q, a); s = 1 ./ rowmax(E.A*Diagonal(sizes(C, q))); push!(record, maximum(abs, s .* E.r)); start === nothing && (start = E.loads)
         log === nothing || (@printf(log, "PB SENSITIVITY: Newton %d, largest balance %.2e, CL %.8f CD %.8f CM %.8f\n", length(record) - 1, record[end], E.loads...); flush(log))
-        (record[end] <= goal || length(record) > steps) && return (q=q, E=E, L=L, record=record)
-        d = solve(L, -E.r); for i in 1:C.nc, s in 4:5; j = cell(i, s); d[j] = max(d[j], -0.9q[j]); end                    # k and omega stay positive, cell by cell
+        isfinite(record[end]) && all(isfinite, E.loads) || fail("the balances are not finite")
+        record[end] <= goal && return (q=q, E=E, K=K, record=record, moved=E.loads .- start)
+        length(record) > steps && fail("the flow does not settle in $steps steps")
+        d, _ = solve!(K, C, E.A, q, -E.r, s; tol=1e-8, ok=1e-6); for i in 1:C.nc, s in 4:5; j = cell(i, s); d[j] = max(d[j], -0.9q[j]); end                    # k and omega stay positive, cell by cell
         q .+= d
     end
 end
@@ -287,14 +333,27 @@ end
 """
     sensitivities(C, q, a; kw...) -> NamedTuple
 
-From the march's flow `q`: loads = (C_L, C_D, C_M) with the balances closed; by_angle, their derivatives per degree;
-by_station, those by the upper and the lower transition station per chord (empty without stations); adjoint (n x 3), for
-`shape_derivative`; record, the balances before each Newton step.
+From the march's flow `q`: loads = (C_L, C_D, C_M) with the balances closed, and `moved`, by how much that changed them;
+by_angle, their derivatives per degree WITH THE TRANSITION STATIONS HELD; by_station, those by the upper and the lower station
+per chord (empty without stations); stations, where they are held; adjoint (n x 3), for `shape_derivative`; record, the balances
+before each Newton step. An error if the flow does not settle.
 """
 function sensitivities(C::SteadyCase, q, a=C.fs.alpha; kw...)
-    N = settle(C, Store(Dual, C), Pattern(C), q, a; kw...); Y = reduce(hcat, [solve_transposed(N.L, N.E.dq[:, i]) for i in 1:3])
+    N = settle(C, Store(Dual, C), Pattern(C), q, a; kw...); Y = zeros(C.n, 3)
+    for i in 1:3
+        y, left = solve!(N.K, C, N.E.A, N.q, N.E.dq[:, i], sizes(C, N.q); transposed=true, tol=1e-12, ok=1e-10)
+        left <= 1e-8 || error(@sprintf("sensitivities: the adjoint equations are solved to %.1e only", left)); Y[:, i] .= y
+    end
     total((r, l)) = Tuple(l[i] - dot(view(Y, :, i), r) for i in 1:3)
-    (loads=N.E.loads, by_angle=total(N.E.by_angle), by_station=map(total, N.E.by_station), adjoint=Y, q=N.q, record=N.record)
+    (loads=N.E.loads, by_angle=total(N.E.by_angle), by_station=map(total, N.E.by_station), adjoint=Y, q=N.q, record=N.record, moved=N.moved, stations=stations(C), vortex=C.vortex, factorisations=N.K.count)
+end
+"Where the transition stations stand, upper and lower, chords behind the nose; () without them."
+stations(C) = C.w.turb.tr === nothing ? () : P.transition_stations(C.w.turb.tr)
+"f(C) with the stations of C at x, then C as it was."
+function at_stations(f, C, x)
+    T = C.w.turb; tr = T.tr; (tr === nothing) == isempty(x) || throw(ArgumentError("shape_derivative: transition stations in one of the cases only")); tr === nothing && return f(C)
+    was = (tr.up.s, tr.lo.s); put!(s) = ((tr.up.s, tr.lo.s) = s; P.set_laminar!(T, C.m, P.CPU()))
+    put!((P.station_of(tr, x[1], 1), P.station_of(tr, x[2], -1))); try; return f(C); finally; put!(was); end
 end
 
 """
@@ -302,11 +361,13 @@ end
 
 The derivatives by a change of the section, from the result R of `sensitivities` and the two cases with the section changed
 by +h and -h (meshes of the same size, made by the same settings). No flow is solved: the balances of the SAME flow on the two meshes give what
-the mesh does, the adjoint what the flow answers.
+the mesh does, the adjoint what the flow answers. The two cases get the stations of R for it. Take h near 1e-7 chords: at 1e-5
+the grid lines at the wall cross enough switches of the scheme to spoil a small derivative by 1e-3 to 1e-2.
 """
 function shape_derivative(R, plus::SteadyCase, minus::SteadyCase, h, a=plus.fs.alpha)
     plus.n == minus.n == length(R.q) || throw(ArgumentError("shape_derivative: the changed meshes must have the size of the first ($(length(R.q)), $(plus.n), $(minus.n) unknowns)"))
-    (rp, lp), (rm, lm) = map(C -> balances(C, Store(Float64, C), R.q, a), (plus, minus)); dr = (rp .- rm)./2h
+    plus.vortex == minus.vortex == R.vortex || throw(ArgumentError("shape_derivative: the vortex in one of the cases only"))
+    (rp, lp), (rm, lm) = map(C -> at_stations(C -> balances(C, Store(Float64, C), R.q, a), C, R.stations), (plus, minus)); dr = (rp .- rm)./2h
     Tuple((lp[i] - lm[i])/2h - dot(view(R.adjoint, :, i), dr) for i in 1:3)
 end
 end
