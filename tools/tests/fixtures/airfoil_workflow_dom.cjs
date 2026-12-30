@@ -212,7 +212,7 @@ Object.assign(context,{finite:value=>typeof value==='number'&&Number.isFinite(va
   gurneyRules:{}});
 Object.assign(state,{fullMeshes:new Map(),meshLoading:new Map(),fullFields:new Map(),fieldLoading:new Map(),fieldErrors:new Map(),pollGeneration:0,previewGeneration:0,cavitationReferenceSelection:0,serviceRevision:29,presetFlow:{}});
 window.AirfoilBenchmarks.restore=async()=>{};
-for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','controlEnabled','controlSettings','withControl','controlRefusal','controlNoseText','updateControlSetup','restoreControlSurface','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
+for(const name of ['selectedBackends','selectedCavitationReference','selectedSourceId','portableAirfoil','inputNumber','applyReferenceTripControls','finiteTrailingEdge','usesCoupledCh','coupledChForControls','updateSetup','updateLowspeedSetup','lowspeedPredictsTransition','matchLowspeedTransition','restoreLowspeedMethod','matchXfoilTransition','lowspeedChoiceChanged','controlEnabled','controlSettings','withControl','controlRefusal','controlNoseText','updateControlSetup','restoreControlSurface','clearRefusedOutline','collectCase','previewCase','applySavedRequestToForm'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const controlRules=')).replace('const ','var '),context,{filename:'app.js:controlRules'});
 vm.runInContext(appSource.split('\n').find(line=>line.startsWith('const speciesFiniteEdgeRefusal=')).replace('const ','var '),context,{filename:'app.js:speciesFiniteEdgeRefusal'});
 vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/studies.js'),'utf8'),context,{filename:'studies.js'});
@@ -367,7 +367,21 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   ok(/radius 4\.70 % chord on the upper side, which opens\.$/.test(noseNote(20,.25,.047,.0157,false))&&/radius 1\.57 % chord on the lower side, which opens\. This turn needs the nose cut back on the other side\.$/.test(noseNote(-20,.25,.047,.0157,true)),'Off the middle: the radius of the side that opens, and whether the other nose is cut back');
   ok(/4\.70 % chord on the upper side \(trailing edge down\), 1\.57 % on the lower side \(up\)/.test(noseNote(0,.25,.047,.0157,false)),'A control that is not turned: both radii');
   const roundNose=(height,angle)=>{context.placed=[height,angle];vm.runInContext('restoreControlSurface({hinge:.7,angle_deg:placed[1],height:placed[0]})',context);try{vm.runInContext('collectCase()',context);return '';}catch(error){return error.message;}};
-  ok(/lies on the upper surface.*no round nose/.test(roundNose(1,20))&&/lies on the lower surface.*no round nose/.test(roundNose(0,-20))&&[[.9,20],[.1,-20],[0,20],[1,-20],[1,0]].every(place=>roundNose(...place)===''),'A hinge on the surface that opens is refused: the nose of the control is always round');
+  ok(/lies on the upper surface.*no round nose/.test(roundNose(1,20))&&/lies on the lower surface.*no round nose/.test(roundNose(0,-20))&&/too close/.test(roundNose(.95,20))&&/too close/.test(roundNose(.05,-20))&&[[.9,20],[.1,-20],[0,20],[1,-20],[1,0]].every(place=>roundNose(...place)===''),'A hinge on the surface that opens is refused: the nose of the control is always round');
+  // An old run or study with the hinge on the surface that opens: the note says why, the outline shown before it goes, and its place leaves the list with it.
+  context.Option=function(text,value){const option=document.createElement('option');option.textContent=text;option.value=value;return option;};
+  roundNose(1,20);vm.runInContext('updateSetup()',context);
+  ok(/lies on the upper surface.*no round nose/.test($('control-note').textContent)&&vm.runInContext('previewCase(false)',context)===null&&/On the upper surface/.test($('control-height').options.map(node=>node.textContent).join()),'The note gives the reason of the refusal');
+  let drawn=0;context.renderSelectedGeometry=()=>{drawn++;};context.state.preview={geometry:{x:[1,0,1],y:[0,0,0]}};vm.runInContext('clearRefusedOutline()',context);
+  ok(context.state.preview===null&&drawn===1&&/no round nose/.test(context.state.outlineRefusal),'A refused control leaves no other section in view');
+  roundNose(.5,20);context.state.preview=shown;vm.runInContext('clearRefusedOutline()',context);ok(context.state.preview===shown&&drawn===1&&context.state.outlineRefusal==='','A control that is accepted keeps its outline');
+  ok(values('control-height')==='0.5,0.1,0.9','The page offers three places of the hinge, all with a round nose on either side');
+  opened={request:{airfoil:{kind:'dat',id:'turned.dat',coordinates:closed,control:{hinge:.7,angle_deg:20,height:.9},base:{kind:'naca4',id:'2412'}},backends:['jxfoil'],flow:{reynolds:3e6,mach:0,alpha_deg:2,ncrit:9}},
+    controls:{'control-enabled':true,'control-hinge':'0.7','control-angle':'20','control-height':'1'},geometry:closed,results:null,view:{}};
+  context.fetch=studyService;const errorsBefore=context.displayError;context.displayError=error=>{throw error;};
+  if(studies.dirty)await studies.save();
+  ok(await studies.openPath('C:\\studies\\turned.ludwig-study')&&$('control-height').value==='0.9'&&vm.runInContext('collectCase()',context).airfoil.control.height===.9,'An older study opens with the place of the hinge that the server gives, not the one its controls hold');
+  context.displayError=errorsBefore;while(frames.length)frames.shift()();
   context.noseOf={hinge:.8,angle_deg:20,height:.5};ok(vm.runInContext('controlNoseText(noseOf)',context)==='','No radius from the outline of another control');context.state.preview=shown;
   $('control-angle').value='80';let refusedAngle='';try{vm.runInContext('collectCase()',context);}catch(error){refusedAngle=error.message;}
   ok(/control angle between/.test(refusedAngle),'An angle beyond the limit is refused with its limits');

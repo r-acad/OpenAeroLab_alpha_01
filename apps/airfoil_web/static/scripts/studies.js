@@ -80,7 +80,7 @@ window.AirfoilStudies = (() => {
       // Source selectors must contain the embedded UIUC/cavitation option before
       // applying the snapshot. No network fetch is needed for UIUC geometry.
       applySavedRequestToForm(study.request);
-      restoreControls(study.controls);restoreLowspeedMethod(study.request);      // the opened request decides, not the controls of an earlier version
+      restoreControls(study.controls);restoreLowspeedMethod(study.request);restoreControlSurface(study.request.airfoil.control);      // the opened request decides, not the controls of an earlier version
       const turned=study.request.airfoil,foil=turned.control&&turned.base||turned;      // a section with a control: its base is the source
       window.SectionEngineering?.restore(study.view?.engineering);
       state.embeddedAirfoil=['uiuc','dat'].includes(foil.kind)?{kind:foil.kind,id:foil.id,coordinates:foil===turned?{x:study.geometry.x,y:study.geometry.y}:foil.coordinates}:null;

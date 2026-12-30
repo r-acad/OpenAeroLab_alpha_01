@@ -298,7 +298,8 @@ the app offers Save, Discard or Cancel before replacing the current setup.
 A study stores the request the page built and a snapshot of its controls. On
 opening, a saved value that a selector no longer offers leaves that selector at
 its default; the page adds no option for it and sends no key that it has no
-control for.
+control for. A control surface whose hinge lay on the surface that opens, or too
+close to it, is moved to the nearest height that gives a round nose; a note says so.
 
 ## NURBS section designer
 

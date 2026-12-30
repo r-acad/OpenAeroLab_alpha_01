@@ -229,7 +229,7 @@ function controlSettings(strict=true){
   if(!(hinge>=lo&&hinge<=hi))return fail(`Enter a hinge station between ${lo} and ${hi} chord.`);
   if(!(Math.abs(angle)<=controlRules.angle))return fail(`Enter a control angle between −${controlRules.angle} and ${controlRules.angle} degrees.`);
   if(!(height>=0&&height<=1))return fail("Select where the hinge lies in the thickness.");
-  if(angle&&(angle>0?1-height:height)<controlRules.round-1e-9)return fail(`The hinge lies on the ${angle>0?"upper":"lower"} surface, which opens: the control would have no round nose there. Select another place under Hinge at.`);
+  if(angle&&(angle>0?1-height:height)<controlRules.round-1e-9)return fail(`The hinge lies on the ${angle>0?"upper":"lower"} surface, or too close to it, and that side opens: the control would have no round nose there. Select another place under Hinge at.`);
   return {hinge,angle_deg:angle,height};
 }
 // The section record with its control; undefined when the control's inputs are not valid (strict: a message instead).
@@ -260,9 +260,8 @@ function updateControlSetup(backends){
   const on=controlEnabled(),note=el["control-note"];
   el["control-controls"].classList.toggle("hidden",!on);note.classList.toggle("hidden",!on);
   if(!on)return;
-  const control=controlSettings(false),low=backends.includes("lowspeed");
-  const refusal=control?controlRefusal({kind:el["source-kind"].value,control},{...(gurneyFlow(false)||{}),...streamlineFlow()},backends):
-    `The hinge lies between ${controlRules.hinge.join(" and ")} chord and the angle within ±${controlRules.angle}°.`;
+  const low=backends.includes("lowspeed");let control,wrong="";try{control=controlSettings(true);}catch(error){wrong=error.message;}
+  const refusal=wrong||controlRefusal({kind:el["source-kind"].value,control},{...(gurneyFlow(false)||{}),...streamlineFlow()},backends);
   const steep=low&&control&&Math.abs(control.angle_deg)>controlRules.meshAngle?` The low-speed mesh takes controls up to about ${controlRules.meshAngle}°.`:"";
   note.textContent=refusal||"Positive angles turn the trailing edge down; the gap is sealed. Angle of attack and forces stay referred to the chord of the section itself."+controlNoseText(control)+steep;
   note.classList.toggle("warning-text",Boolean(refusal||steep));
@@ -1083,14 +1082,20 @@ function geometryDisplayChanged() {
   if (el["geometry-display"].value === "mesh" && !state.preview?.mesh && !matchingRunMesh()) loadGeometryPreview(true);
   renderSelectedGeometry();
 }
+// A control that is refused has no outline: the section shown before it would be taken for it.
+function clearRefusedOutline(){
+  state.outlineRefusal="";try{controlSettings(true);}catch(error){state.outlineRefusal=error.message;}
+  if(!state.outlineRefusal)return;
+  state.preview=null;spatialMemory.geometry=null;spatialMemory.curvature=null;renderSelectedGeometry();
+}
 async function loadGeometryPreview(mesh = false, generation = ++state.previewGeneration) {
   clearTimeout(state.previewTimer);
   const lowspeedMesh = mesh && selectedBackends(el.backend.value).includes("lowspeed");
   if (mesh) {try{controlSettings(true);if(gurneyEnabled())gurneyFlow(true);}catch(err){displayError(err);return;}}
   const value = previewCase(mesh);
-  if (!value) {if(mesh)displayError("Check the selected airfoil, transition and flow settings before creating the mesh. Nonlinear free surface also requires valid dimensions, duration and step limit.");return;}
+  if (!value) {clearRefusedOutline();if(mesh)displayError("Check the selected airfoil, transition and flow settings before creating the mesh. Nonlinear free surface also requires valid dimensions, duration and step limit.");return;}
   if (mesh) {const refusal=controlRefusal(value.airfoil,value.flow,value.backends)||gurneyBackendRefusal(value.flow,value.backends)||streamlineRefusal(value.flow,value.backends);if(refusal){displayError(refusal);return;}}
-  state.previewAbort?.abort();
+  state.outlineRefusal="";state.previewAbort?.abort();
   const controller = new AbortController(); state.previewAbort = controller;
   const done = beginOperation("preview", lowspeedMesh ? "Creating the low-speed CFD mesh…" : mesh ? "Creating mesh…" : "Loading selected airfoil…", mesh ? [[el["create-mesh"], "Creating…"]] : []);
   const sourceKey = geometrySourceKey(value.airfoil, value.flow);
@@ -1153,6 +1158,10 @@ function renderSelectedGeometry() {
   el["curvature-mapping-field"].classList.toggle("hidden", !curvature);
   el["geometry-chart"].classList.toggle("hidden", curvature);
   el["curvature-chart"].classList.toggle("hidden", !curvature);
+  if(state.outlineRefusal&&mode!=="native"){
+    for(const view of ["geometry","curvature"]){spatialViews[view]?.destroy();spatialViews[view]=null;putChart(`${view}-chart`,null,state.outlineRefusal);}
+    el["geometry-title"].textContent="No outline";el["geometry-status"].textContent=el["geometry-status"].title=state.outlineRefusal;return;
+  }
   if (!geometry) return;
   if (curvature) {
     renderPorcupine(geometry);
@@ -3116,7 +3125,10 @@ function restoreControlSurface(control){
   el["control-enabled"].checked=Boolean(control);if(!control)return;
   el["control-hinge"].value=String(control.hinge);el["control-angle"].value=String(control.angle_deg);
   const height=String(control.height??.5),list=el["control-height"];
-  if(![...list.options].some(option=>option.value===height))list.add(new Option(`${height} of the thickness`,height));
+  for(const option of [...list.options])if(option.dataset.saved)option.remove();                    // the height of the case opened before
+  if(![...list.options].some(option=>option.value===height)){
+    const option=new Option({0:"On the lower surface",1:"On the upper surface"}[height]||`${height} of the thickness`,height);option.dataset.saved="1";list.add(option);
+  }
   list.value=height;
 }
 // Put a reopened job's own inputs back in the form (NACA, RAE 2822 and OAT15A sources), so the sidebar describes the shown

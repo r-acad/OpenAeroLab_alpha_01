@@ -170,4 +170,20 @@ end
     A._study_save(Dict("path"=>path,"request"=>Dict("airfoil"=>turned(NACA,20.0),"backends"=>["lowspeed"],"flow"=>Dict("reynolds"=>3e6,"alpha_deg"=>2.0))))
     s=A._study_load(path)["study"]["request"]["airfoil"]
     @test s["base"]==NACA && s["control"]["angle_deg"]==20 && (s["coordinates"]["x"],s["coordinates"]["y"])==points(c)
+    # A study from before the nose in view had to be round opens with the hinge moved, its outline made again, and a note; only a run is refused.
+    saved=A.JSON3.read(read(path,String),Dict{String,Any});saved["request"]["flow"]["lowspeed_march"]="steady"      # (a study without it gets a note of its own)
+    function older(angle,height,shape)
+        study=deepcopy(saved);study["request"]["airfoil"]["control"]=Dict("hinge"=>.75,"angle_deg"=>angle,"height"=>height)
+        study["geometry"]["x"],study["geometry"]["y"]=shape;write(path,A.JSON3.write(study));A._study_load(path)
+    end
+    before(angle,height)=C.outline(C.section(NACA),Dict("hinge"=>.75,"angle_deg"=>angle,"height"=>height))
+    for (angle,height,now) in ((20.0,1.0,.9),(20.0,.95,.9),(-20.0,0.0,.1))
+        o=older(angle,height,before(angle,height));foil=o["study"]["request"]["airfoil"];again=points(case(turned(NACA,angle;height=now)))
+        @test foil["control"]["height"]==now && (foil["coordinates"]["x"],foil["coordinates"]["y"])==again && (o["study"]["geometry"]["x"],o["study"]["geometry"]["y"])==again
+        @test length(o["notes"])==1 && occursin("no round nose: it now lies at $now",o["message"])
+    end
+    o=older(20.0,.5,before(20.0,.4));@test (o["study"]["geometry"]["x"],o["study"]["geometry"]["y"])==points(c) && occursin("made again",only(o["notes"]))      # an outline made by an earlier version
+    @test isempty(older(20.0,.5,points(c))["notes"]) && isempty(older(-20.0,1.0,before(-20.0,1.0))["notes"])
+    @test_throws ArgumentError older(20.0,2.0,points(c))
+    plain=deepcopy(saved);plain["request"]["airfoil"]=deepcopy(NACA);write(path,A.JSON3.write(plain));@test_throws ArgumentError A._study_load(path)                # a section without a control still has to match
 end

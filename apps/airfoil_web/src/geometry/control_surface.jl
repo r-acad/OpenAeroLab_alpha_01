@@ -34,6 +34,13 @@ function settings(control)
     Dict{String,Any}("hinge"=>hinge, "angle_deg"=>angle, "height"=>height)
 end
 
+"The control of an older study, with a hinge too close to the surface that opens moved to the nearest height that gives a round nose; and the height it had, or nothing when it stays as it is."
+function made_round(control)
+    angle = get(control, "angle_deg", nothing); height = get(control, "height", 0.5)
+    angle isa Real && height isa Real && angle != 0 && 0 <= height <= 1 && (angle > 0 ? 1 - height : height) < ROUND - 1e-9 || return control, nothing
+    merge(control, Dict("height"=>angle > 0 ? 1 - ROUND : ROUND)), height
+end
+
 "The outline with nodes added on its own spline between the given ones (which all stay), so that the corner at the hinge stays local."
 function refined(x, y; nodes=NODES)
     m = cld(nodes - 1, length(x) - 1); m == 1 && return collect(Float64, x), collect(Float64, y)
