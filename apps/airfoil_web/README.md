@@ -382,8 +382,10 @@ cells still differ by less than the mesh check's 20 %.
 - **Laminar up to predicted transition** (`predicted`, the default): on each side
   the layer is laminar up to a point that the solver finds from its own surface
   pressure while it converges, with XFOIL's laminar boundary layer and e^N
-  method. If the solution stops converging with that, the solver also reads
-  where its own wall friction turns backwards, and the result says so. It is transition at the given Ncrit (`ncrit`, 9 by default), or 0.9 of
+  method. If the solution stops converging with that, or its start on the
+  coarsened mesh ends with a transition point that does not agree with the flow,
+  the solver also reads where its own wall friction turns backwards, and the
+  result says so. It is transition at the given Ncrit (`ncrit`, 9 by default), or 0.9 of
   the chord if that comes first. Where the laminar layer separates before, it
   stays laminar for a short way in which the disturbances grow on, and the result
   names both points. The points are in the result's notes and diagnostics. Gurney

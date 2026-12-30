@@ -13,7 +13,8 @@
 #     The pressure alone does not show every separation: over a long bubble it is nearly constant, and a layer marched on it stays attached to the bubble's
 #     end; a station can then stand inside the bubble and the flow finds no rest. With sst_ncrit_friction the layer has also separated where the flow's own wall
 #     friction turns backwards ahead of the station: from the start (:on), or once the stations have used up their moves far from their readings and the march no
-#     longer gets on (:auto, the default; a run with fewer moves, or one that gets on, is the same to the last bit) (29 Dec 2026).
+#     longer gets on (:auto, the default). A coarse start that ends with a station so far off tries the same and keeps it only where it ends better (tr_trial). A run
+#     that does not come to either is the same to the last bit (30 Dec 2026).
 # sst_ncrit stands for the disturbances of the stream: 9 is XFOIL's default; measured transition of the NLF(1)-0416 (NASA TP-1861, Re 1e6 to 4e6) and of
 # the NACA 0012 (ARC R&M 3726) is matched to about 0.01 chord by 5 to 6.
 #
@@ -288,10 +289,10 @@ function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     way = abs(x - q.s); q.s = x
     way
 end
-"The stations that have used up their moves far from their readings; none while there are moves left."
-left_far(t::Transition) = t.moves >= TRANSITION_MOVES ? [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR] : Station[]
+"The stations left far from their readings; none while the flow still forms and there are moves left."
+left_far(t::Transition) = t.exact || t.moves >= TRANSITION_MOVES ? [q for q in (t.up, t.lo) if abs(q.r - q.s) > TRANSITION_FAR] : Station[]
 """
-With sst_ncrit_friction = :auto, a station left far from its reading and a march that is stuck, or whose loads have settled (SteadyOptions.load_tol): the wall friction is read
+With sst_ncrit_friction = :auto, a station left far from its reading and a march that is stuck, or a coarse start's that ends so (SteadyOptions.tr_trial): the wall friction is read
 from here on, and the stations begin anew from where they stand, with short moves first, since the march is accelerated by now. True when it has been taken up.
 """
 function take_up!(t::Transition)
@@ -300,11 +301,12 @@ function take_up!(t::Transition)
 end
 """
 Stations left far from their readings in a march that no longer gets on (`stuck`): a station left inside a bubble can be the reason (reviews of 29 Dec 2026). With the
-friction read as well they go half the way to their readings; without it nothing moves them (:auto: take_up!). While the march gets on, nothing happens here.
+friction read as well they go half the way to their readings, and what converged readings have bracketed holds no longer; without it nothing moves them (:auto: take_up!).
+While the march gets on, nothing happens here.
 """
 function go_on!(t::Transition, stuck::Bool)
     stuck || return false; far = left_far(t); isempty(far) && return false
-    if t.friction; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; end; return true; end
+    if t.friction; for q in far; q.rest = false; q.longest = abs(q.r - q.s)/2; q.last = 0.0; q.same = 0; q.a = -Inf; q.b = Inf; end; return true; end
     take_up!(t); false
 end
 """

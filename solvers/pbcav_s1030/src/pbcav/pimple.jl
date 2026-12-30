@@ -163,7 +163,7 @@ Base.@kwdef struct PBConfig{M<:MMSField,B}
     sst_mut_ratio::Float64 = 0.1
     sst_laminar::NTuple{2,Float64} = (0.0, 0.0)   # laminar up to these stations, chords behind the nose on the upper and lower side (transition.jl; 0: turbulent everywhere)
     sst_ncrit::Float64 = 0.0                      # > 0: the steady mode predicts the stations from its own surface pressure (e^N, transition.jl)
-    sst_ncrit_friction::Symbol = :auto            # that prediction also takes the layer as separated where the flow's own wall friction turns backwards: :on, :off, or :auto, once the march no longer gets on without it (transition.jl)
+    sst_ncrit_friction::Symbol = :auto            # that prediction also takes the layer as separated where the flow's own wall friction turns backwards: :on, :off, or :auto, once the march no longer gets on or a coarse start ends with a station far from its reading (transition.jl)
     sst_separation::NTuple{3,Float64} = (0.0, 0.0, 0.0)   # the separation correction (turbulence.jl): the limiter's a1 where it acts, its criterion's G, the width of the change-over; a1 = 0: none
     wall_omega::Symbol = :v1
     turb_coupling::Symbol = :step

@@ -126,7 +126,7 @@ end
     sm = 0.5 .* (t.S[1:end-1] .+ t.S[2:end]); up = sm .> t.S[argmin(t.x)]; xm = 0.5 .* (t.x[1:end-1] .+ t.x[2:end]); on = xm .> 0.1
     @test all(>(0.9), cf[up .& on]) && all(<(-0.9), cf[.!up .& on .& .!(0.39 .< xm .< 0.71)]) && all(>(0.9), cf[.!up .& (0.41 .< xm .< 0.69)]) && count(.!up .& (0.41 .< xm .< 0.69)) >= 3
     cp = [x < 0.02 ? 1 - x/0.02 : 0.0 for x in xm]; cp[argmax(cp)] = 1.0
-    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false, true, false, 0)
+    q = P.Transition(9.0, t.faces, t.S, t.x, t.cells, t.col, t.at, t.tx, t.ty, P.Station(P.station_of(t, 0.3, 1)), P.Station(P.station_of(t, 0.8, -1)), 0, false, false, true, false)
     P.read_transition!(q, cp, 1e6); a = P.transition_reading(q); P.read_transition!(q, cp, 1e6, cf); b = P.transition_reading(q); println("a made bubble from 0.4: the reading goes from ", a, " to ", b)
     @test a[1] == b[1] && a[2] > 0.8 && 0.38 < b[2] < 0.55 && q.lo.how === :separation
     q.lo.s = P.station_of(t, 0.35, -1); P.read_transition!(q, cp, 1e6, cf); @test P.transition_reading(q) == a
@@ -159,7 +159,11 @@ end
     # either side alone is enough; near its readings (0.009 chord) or with a move left a run never takes it up
     left!(false, true); t.lo.r = t.lo.s; t.up.r = up(0.3); go(true); @test t.friction
     left!(false, true); t.lo.r = at(0.733); go(true); @test !t.friction && t.lo.s == at(0.742)
-    for ex in (false, true); left!(false, true); t.moves = P.TRANSITION_MOVES - 1; t.exact = ex; t.lo.rest = !ex; go(true); @test !t.friction; end
+    left!(false, true); t.moves = P.TRANSITION_MOVES - 1; t.lo.rest = false; go(true); @test !t.friction
+    # once the flow was at rest only converged readings move a station: a march that is stuck then has none to come, whatever moves are left
+    left!(false, true); t.moves = 3; t.exact = true; @test go(false) == 0 && !t.friction; go(true); @test t.friction
+    # what converged readings have bracketed no longer holds once a station has been sent on: it is not accepted 0.06 chord off for a bracket turned inside out
+    left!(true); t.exact = true; t.lo.a, t.lo.b = at(0.80), at(0.70); t.lo.ga = 0.01; t.lo.gb = -0.01; go(true); t.lo.r = at(0.56); @test t.lo.a == -Inf && t.lo.b == Inf && go(false; met=true) > 0.01
     # a new start of the same run keeps it, the finer mesh takes it over with the stations; a run without it hands nothing on
     left!(false, true); go(true); P.restart_transition!(t, t.up.s, t.lo.s); @test t.friction
     b = case(; kw=Dict("PB_SST_NCRIT" => "9", "PB_MESH" => "96,40,1e-3,1.30,60,16")).w.turb.tr; P.hand_on!(b, t); @test b.friction && b.handed && all(isapprox.(P.transition_stations(b), P.transition_stations(t); atol=1e-9))
@@ -274,23 +278,41 @@ end
     up = read("auto"; friction=true); @test up.t.friction && all(isapprox.(up.now, on.now; atol=1e-9)) && !read("auto").t.friction
 end
 
+# a march with the predicted transition, watched and touched step by step
+state(c) = reduce(vcat, vec(Array(x)) for x in P._steady_snapshot(c.st, 0.0)[1])
+# `used`: from the first step on the moves are used up, until the friction is taken up at step `at`
+# `hit(k, state, t, at)`: what is done to the run after its step k; `trial`: the steps that a coarse start's trial has
+function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, hit=nothing); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
+    r = steady(c; max_steps=n, opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol, tr_trial=trial), on_step=(st, _...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES); hit === nothing || hit(k, st, t, at)))
+    println("auto, ", alpha, " deg, ", mode, ": ", r.outcome, " ", length(r.hist), " taken up ", at, " ", P.transition_line(t)); (; r, t, at, c, x=state(c)); end
 @testset "auto, from start to rest" begin
-    state(c) = reduce(vcat, vec(Array(x)) for x in P._steady_snapshot(c.st, 0.0)[1])
-    # `used`: from the first step on the moves are used up, until the friction is taken up at step `at`
-    function go(alpha, mode; hold=200, used=false, n=400, tol=0.0); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
-        r = steady(c; max_steps=n, opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol), on_step=(_...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES)))
-        println("auto, ", alpha, " deg, ", mode, ": ", r.outcome, " ", length(r.hist), " taken up ", at, " ", P.transition_line(t)); (; r, t, at, c, x=state(c)); end
     # a run that settles on the pressure is the same with auto to the last bit; at 2 deg the friction would have changed it
-    a = go(2.0, "off"); b = go(2.0, "auto"); @test a.r.outcome === b.r.outcome === :STEADY && !b.t.friction && a.x == b.x && [q.steady for q in a.r.hist] == [q.steady for q in b.r.hist]
+    a = march(2.0, "off"); b = march(2.0, "auto"); @test a.r.outcome === b.r.outcome === :STEADY && !b.t.friction && a.x == b.x && [q.steady for q in a.r.hist] == [q.steady for q in b.r.hist]
     z = deepcopy(b.t); P.read_transition!(z, P.surface_distribution(b.r.lw, b.c.m, b.c.fs).Cp[z.at], 5e5); @test all(isapprox.(P.transition_reading(z), P.transition_reading(b.t); atol=1e-9))      # to the end of the pressure alone
     # the friction taken up on the way: the run comes to rest with its stations at their readings
-    d = go(4.0, "auto"; hold=1, used=true); @test d.r.outcome === :STEADY && d.t.friction && 5 < d.at < 60 && P.settled(d.t) && maximum(abs.(P.transition_stations(d.t) .- P.transition_reading(d.t))) < 4e-3
+    d = march(4.0, "auto"; hold=1, used=true); @test d.r.outcome === :STEADY && d.t.friction && 5 < d.at < 60 && P.settled(d.t) && maximum(abs.(P.transition_stations(d.t) .- P.transition_reading(d.t))) < 4e-3
     # steps without progress count from the last halving of the residual: 20 of them are not yet reached at step 20; 0: never
-    e = go(0.0, "auto"; hold=20, used=true, n=45); @test 21 < e.at < 45; @test go(0.0, "auto"; hold=0, used=true, n=45).at == 0
-    # loads that settle (a coarse start's end) with a station left far off: not the end, the friction is taken up; the pressure alone ends there
-    g = go(4.0, "auto"; used=true, tol=1e-2); h = go(4.0, "off"; used=true, tol=1e-2)
+    e = march(0.0, "auto"; hold=20, used=true, n=45); @test 21 < e.at < 45; @test march(0.0, "auto"; hold=0, used=true, n=45).at == 0
+    # and they count anew from a move (let at step 20) and from a return to the start (a broken flow at step 15, the return at 21): else the friction comes at step 31 as above
+    hit = (k, st, t, at) -> k == 20 && (t.moves = P.TRANSITION_MOVES - 1; t.up.rest = t.lo.rest = false); e = march(0.0, "auto"; hold=20, used=true, n=60, hit); @test e.at == 0 || e.at > 40
+    e = march(0.0, "auto"; hold=20, used=true, n=45, hit=(k, st, t, at) -> k == 15 && (P.lev(st.ux, 2) .*= 10.0)); @test e.r.steady.restarts == 1 && (e.at == 0 || e.at > 41)
+    @test march(0.0, "auto"; hold=60, used=true, n=110).at == 0                                              # more than 60 steps without a halving in all, never 40 in a row
+end
+
+@testset "a coarse start that tries the friction" begin
+    # a coarse start's end (settled loads) with a station left far off: the friction is tried from there, and kept where it ends with its stations near; the pressure alone ends there
+    g = march(4.0, "auto"; used=true, tol=1e-2); h = march(4.0, "off"; used=true, tol=1e-2)
     @test g.r.outcome === h.r.outcome === :SETTLED && g.t.friction && g.at == length(h.r.hist) + 1 && length(g.r.hist) >= length(h.r.hist) + 50 && !P.settled(h.t) && P.settled(g.t)
-    @test go(0.0, "auto"; hold=60, used=true, n=110).at == 0                                              # more than 60 steps without a halving in all, never 40 in a row
+    # a trial that comes to no such end is as if it had not been: flow, circulation, loads and stations are those of the pressure alone. Out of steps, its flow broken, or its loads at
+    # rest with the stations still far off (no move is let)
+    same(a, b) = a.x == b.x && a.c.pv.G == b.c.pv.G && a.r.loads == b.r.loads && a.r.outcome === b.r.outcome && !a.t.friction && Array(a.c.w.turb.lam) == Array(b.c.w.turb.lam) && (a.t.up.s, a.t.lo.s, a.t.up.r, a.t.lo.r) == (b.t.up.s, b.t.lo.s, b.t.up.r, b.t.lo.r)
+    s = march(4.0, "auto"; used=true, tol=1e-2, trial=20); @test same(s, h) && s.at > 0 && length(s.r.hist) == length(h.r.hist) + 20
+    s = march(4.0, "auto"; used=true, tol=1e-2, hit=(k, st, t, at) -> at > 0 && k == at + 5 && (P.lev(st.ux, 2) .*= 3.0)); @test same(s, h) && s.at > 0 && length(s.r.hist) < length(h.r.hist) + 20 && s.r.refusal == ""
+    s = march(4.0, "auto"; used=true, tol=1e-2, trial=90, hit=(k, st, t, at) -> at > 0 && (t.moves = P.TRANSITION_MOVES)); @test same(s, h) && s.at > 0 && length(s.r.hist) == length(h.r.hist) + 90
+    s = march(4.0, "auto"; used=true, tol=1e-2, trial=0); @test same(s, h) && s.at == 0
+    # the same for an end at the tolerances, where no converged reading is left that would move a station; a run that is no coarse start (load_tol = 0) ends there without a trial
+    hit = (k, st, t, at) -> t.friction || (t.exact = true; t.up.tries = t.lo.tries = 99); h = march(4.0, "off"; used=true, tol=1e-12, hit); s = march(4.0, "auto"; used=true, tol=1e-12, hit, trial=20)
+    @test h.r.outcome === :STEADY && !P.settled(h.t) && same(s, h) && s.at == length(h.r.hist) + 1; s = march(4.0, "auto"; used=true, hit); @test same(s, h) && s.at == 0
 end
 
 @testset "a run" begin
@@ -302,6 +324,9 @@ end
     ub, lb = P.transition_stations(b.w.turb.tr); rb = steady(b); println("start on the coarsened mesh: ", q.used, ", its stations ", (ub, lb), "; ", P.transition_line(b.w.turb.tr))
     @test q.used && ub > 0 && rb.outcome === :STEADY && maximum(abs.(P.transition_stations(b.w.turb.tr) .- (u, l))) < 4e-3 && isapprox(rb.loads.CD, ra.loads.CD; rtol=5e-3)
     @test b.w.turb.tr.handed && !t.handed
+    # and what its stations were read from
+    for on in (true, false); b = case(; kw=Dict("PB_SST_NCRIT" => "5", "PB_SST_NCRIT_FRICTION" => on ? "on" : "off")); b.w.turb.tr.friction = !on
+        q = P.steady_coarse_start!(b.st, b.m, b.b, b.bc, b.cfg, b.fs, b.pv; work=b.w, wall_cap=120.0, turb_steady_tol=1e-7, min_cells=0); @test q.used && b.w.turb.tr.friction == on; end
 # a march that diverges goes back to the stations of its start as well
 for h in (false, true)
     g = case(; kw=Dict("PB_SST_NCRIT" => "5")); q = g.w.turb.tr; h && P.restart_transition!(q, P.station_of(q, 0.3, 1), P.station_of(q, 0.4, -1); handed=true); seen = []
