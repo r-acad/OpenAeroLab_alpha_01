@@ -120,7 +120,7 @@ mutable struct TurbWork{V,FS,LF}
     lam::Any                  # per cell its turbulent share, 0.0 in the laminar part and 1.0 outside it; nothing without one
     kcut::V; kbq::V           # turb_k_bound: what the bound on k removed and its budget, as wcut and wbq
     a1::Any                   # the limiter's constant per cell with the separation correction (sst_separation); nothing without it
-    wnx::Any; wny::Any        # with it, the direction away from the nearest wall point
+    wnx::Any; wny::Any        # with it, the direction away from the nearest wall point; zero where the cell does not lie over a wall
     hold::Bool                # a1 stays as it is (separation_hold in steady_march.jl)
     cut::Float64              # the steady mode's: the part of cfg.dt_turb that the last k-omega update took (_komega_cut_update!)
 end
@@ -171,8 +171,11 @@ function turbwork(m::PBMesh, bc, cfg)
         bna = _host(m.bna)[wq]; bnb = _host(m.bnb)[wq]; xn = _host(m.xn); yn = _host(m.yn)
         _launch!(_k_wdist!, be, nc, wd, m.xc, m.yc, _dev(be, xn[bna]), _dev(be, yn[bna]), _dev(be, xn[bnb]), _dev(be, yn[bnb]),
                  Int32(length(wq)))
-        sep && _launch!(_k_wall_direction!, be, nc, wnx, wny, m.xc, m.yc, _dev(be, xn[bna]), _dev(be, yn[bna]), _dev(be, xn[bnb]), _dev(be, yn[bnb]),
-                        Int32(length(wq)))
+        if sep                                                                         # the walls' unit normals into the flow; none where they stand across it
+            a = [t in (BT_BASE, BT_BAFFLE_FRONT, BT_BAFFLE_BACK) ? 0.0 : -1.0 for t in _host(m.btag)[wq]] ./ _host(m.bSmag)[wq]
+            _launch!(_k_wall_direction!, be, nc, wnx, wny, m.xc, m.yc, _dev(be, xn[bna]), _dev(be, yn[bna]), _dev(be, xn[bnb]), _dev(be, yn[bnb]),
+                     _dev(be, a .* _host(m.bSx)[wq]), _dev(be, a .* _host(m.bSy)[wq]), Int32(length(wq)))
+        end
         pb_sync(be)
     end
     wwall = z(max(nb, 1)); d1b = z(max(nb, 1))
@@ -247,8 +250,13 @@ took the inflow values, outflow parts of a far field included)."
         end
     end
 end
-"The unit vector from the nearest point of the walls to each cell's centre (the separation correction's n); the search is _k_wdist!'s."
-@kernel function _k_wall_direction!(nx, ny, xc, yc, wax, way, wbx, wby, nw::Int32)
+"""
+The unit vector from the nearest point of the walls to each cell's centre (the separation correction's n); the search is _k_wdist!'s. Zero, with which the correction
+does not act, where the cell does not lie over a wall: where the nearest point is on a blunt base or a flap's plate (their normal (wnx, wny) is given as zero) or on a corner so sharp that
+the direction stands more than 30 degrees off the walls that meet there (a trailing edge; a wall that turns by less than 60 degrees has no such cells). Behind an edge
+the direction is the stream's: what the sensor reads there is the wake's own speeding up, and in the thin cells behind a thick edge it changed from step to step (30 Dec 2026).
+"""
+@kernel function _k_wall_direction!(nx, ny, xc, yc, wax, way, wbx, wby, wnx, wny, nw::Int32)
     c = @index(Global)
     @inbounds begin
         px = xc[c]; py = yc[c]; dmin = Inf; ux = 0.0; uy = 0.0
@@ -258,10 +266,16 @@ end
             rx = px - (ax + tt*ex); ry = py - (ay + tt*ey); d = sqrt(rx^2 + ry^2)
             d < dmin && (dmin = d; ux = rx; uy = ry)
         end
-        nx[c] = ux/dmin; ny[c] = uy/dmin
+        over = false
+        for q in 1:nw                                                                  # every wall face that this point belongs to
+            ax = wax[q]; ay = way[q]; ex = wbx[q] - ax; ey = wby[q] - ay
+            tt = clamp(((px - ax)*ex + (py - ay)*ey)/max(ex*ex + ey*ey, 1e-300), 0.0, 1.0)
+            sqrt((px - (ax + tt*ex))^2 + (py - (ay + tt*ey))^2) <= dmin + 1e-12 && (over |= ux*wnx[q] + uy*wny[q] >= OVER_WALL*dmin)
+        end
+        nx[c] = over ? ux/dmin : 0.0; ny[c] = over ? uy/dmin : 0.0
     end
 end
-"The limiter's constant of every cell with the separation correction (turbulence.jl)."
+"The limiter's constant of every cell with the separation correction (turbulence.jl); a direction of zero gives the sensor its value without a pressure gradient: 0.31."
 @kernel function _k_sst_a1!(a1, wdist, nx, ny, u, v, gux, guy, gvx, gvy, nu::Float64, low::Float64, G::Float64, width::Float64)
     c = @index(Global)
     @inbounds begin

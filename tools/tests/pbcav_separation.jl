@@ -55,6 +55,8 @@ end
     @test P.sst_separation_a1(-0.1, 0.0, 0.275, 0.0) == 0.275 && P.sst_separation_a1(0.0128, 0.0, 0.275, 0.4) == 0.31      # a point at rest
     @test P.sst_separation_a1(-0.1, 0.0, 0.275, 0.4) == 0.275
     for width in (0.0, 0.4); @test P.sst_separation_a1(NaN, -Inf, 0.275, width) == 0.31; end                      # no wall in the domain
+    # without a direction (a cell behind an edge) it never acts, whatever the flow
+    for d in (1e-5, 1e-3, 0.02), g in (-1e3, 0.0, 5.0, 1e4), width in (0.0, 0.4, 2.0); q = P.sst_separation_sensor(d, nu, 0.3, -0.1, -g, 40.0, 7.0, g, 0.0, 0.0, G); @test q[1] == 0.0128 && P.sst_separation_a1(q..., 0.275, width) == 0.31; end
 end
 
 @testset "the limiter's constant" begin
@@ -101,13 +103,38 @@ end
     end
 end
 
-@testset "the direction away from the wall" begin
-    c = case(; kw=on()); T = c.w.turb; m = c.m; nx, ny = Array(T.wnx), Array(T.wny); d = Array(T.wdist); xc, yc = Array(m.xc), Array(m.yc)
-    @test all(isapprox.(hypot.(nx, ny), 1; atol=1e-12))
-    bk = Array(c.bc.kind); wq = findall(P.is_wall_bc, bk); xn, yn = Array(m.xn), Array(m.yn); A = Array(m.bna)[wq]; B = Array(m.bnb)[wq]
-    dist(x, y) = minimum(begin ex = xn[b] - xn[a]; ey = yn[b] - yn[a]; t = clamp(((x - xn[a])*ex + (y - yn[a])*ey)/(ex^2 + ey^2), 0, 1); hypot(x - xn[a] - t*ex, y - yn[a] - t*ey) end for (a, b) in zip(A, B))
-    pick = 1:m.nc; @test all(c -> isapprox(dist(xc[c] - d[c]*nx[c], yc[c] - d[c]*ny[c]), 0; atol=1e-9*max(1, d[c])), pick)            # going back by d ends on the wall
+"The opened NACA 0012 with a base of about 0.01 c on a C+H mesh, clean or with a flap: the mesh and the work space only."
+function blunt(; baffle="")
+    foil = joinpath(mktempdir(), "blunt.dat"); xs = [0.5*(1 - cospi(i/200)) for i in 0:200]; y(x) = 0.6*(0.2969*sqrt(x) - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4) + 0.005x
+    open(io -> (println(io, "opened NACA 0012"); foreach(x -> println(io, x, " ", y(x)), reverse(xs)); foreach(x -> println(io, x, " ", -y(x)), xs[2:end])), foil, "w")
+    kw = merge(BASE, on(), Dict("PB_FOIL" => foil, "PB_MESH" => "96,64,1.5e-4,1.20,40,32", "PB_MESH_LE_DS" => "0", "PB_MESH_TE_BASE" => "16", "PB_MESH_TE_DS" => "3.2e-4", "PB_MESH_TE_TOPOLOGY" => "strip",
+        "PB_MESH_REMAP" => "common", "PB_MESH_REMAP_STRIP" => "graded")); isempty(baffle) || (kw["PB_BAFFLE"] = baffle)
+    k, src = P.read_knobs(kw); b, plan = P.apply_baffle(P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="blunt")), k)
+    m = P.build_faces(b; baffle=plan); bc = P.freeair_bcset(m, P.FreeStream(; alpha=0.0)); (; m, bc, w=P.pbwork(m, bc, P.freeair_config(k)))
+end
+@testset "the direction away from the wall, over a wall only" begin
+    for (name, c) in (("sharp", case(; kw=on())), ("blunt", blunt()), ("flap", blunt(; baffle="gurney:side=lower,h=0.02")))
+        T = c.w.turb; m = c.m; nx, ny = Array(T.wnx), Array(T.wny); d = Array(T.wdist); xc, yc = Array(m.xc), Array(m.yc); z = hypot.(nx, ny); off = z .== 0
+        @test all(off .| isapprox.(z, 1; atol=1e-12)) && 0 < count(off) < 0.5m.nc
+        wq = findall(P.is_wall_bc, Array(c.bc.kind)); xn, yn = Array(m.xn), Array(m.yn); A = Array(m.bna)[wq]; B = Array(m.bnb)[wq]; base = [t in (P.BT_BASE, P.BT_BAFFLE_FRONT, P.BT_BAFFLE_BACK) for t in Array(m.btag)[wq]]
+        near(x, y) = map(A, B) do a, b; ex = xn[b] - xn[a]; ey = yn[b] - yn[a]; t = clamp(((x - xn[a])*ex + (y - yn[a])*ey)/(ex^2 + ey^2), 0, 1); (hypot(x - xn[a] - t*ex, y - yn[a] - t*ey), t); end
+        @test all(c -> off[c] || isapprox(minimum(first, near(xc[c] - d[c]*nx[c], yc[c] - d[c]*ny[c])), 0; atol=1e-9*max(1, d[c])), 1:m.nc)      # going back by d ends on the wall
+        # by hand: the faces at the nearest point, those of the base and of the flap not counted; over the wall where that point lies within one of them, or within 30 degrees of the normal of one
+        over(c) = (q = near(xc[c], yc[c]); r = minimum(first, q); any(i -> !base[i] && q[i][1] <= r + 1e-12 && begin
+            ex = xn[B[i]] - xn[A[i]]; ey = yn[B[i]] - yn[A[i]]; t = clamp(q[i][2], 0, 1); s = abs((xc[c] - xn[A[i]] - t*ex)*ex + (yc[c] - yn[A[i]] - t*ey)*ey)/(hypot(ex, ey)*r); s <= 0.5 end, eachindex(q)))
+        some = 1:(m.nc > 5000 ? 7 : 1):m.nc; @test all(c -> over(c) == !off[c], some)
+        # none of the section's own cells (its nose, its surfaces up to the last face), all of the wake far behind it
+        edge = maximum(xn[A[.!base]]); own = [i for i in 1:m.nc if m.cblk[i] == 0 && m.NIW < m.ci[i] <= m.NIW + m.NIF && Array(m.cj)[i] <= 3]; name == "flap" || @test !any(off[own])
+        @test all(c -> off[c], [i for i in 1:m.nc if xc[i] > edge + 0.5 && abs(yc[i]) < 0.5]) && (name == "flap" || minimum(xc[off]) > edge - 0.01)
+    end
+    # a flap's plate stands across the stream, as a base does: next to its middle there is no direction on either side
+    c = blunt(; baffle="gurney:side=lower,h=0.02"); m = c.m; f = Array(m.baffle); y = Array(m.byf)[f]; f = f[abs.(y .- (minimum(y) + maximum(y))/2) .< 0.003]; o = Array(m.bown)[f]
+    @test length(f) > 6 && Set(sign.(Array(m.bSx)[f])) == Set([-1.0, 1.0]) && all(iszero, Array(c.w.turb.wnx)[o]) && all(iszero, Array(c.w.turb.wny)[o])
     n = case(); @test n.w.turb.a1 === nothing && n.w.turb.wnx === nothing
+end
+@testset "behind the edge the plain model" begin
+    c = case(; alpha=14.0, drop=1, kw=on()); steady(c); P.turb_update!(c.w, c.m, c.st, c.bc, c.cfg); T = c.w.turb; a1 = Array(T.a1); off = hypot.(Array(T.wnx), Array(T.wny)) .== 0
+    @test all(==(0.31), a1[off]) && any(<(0.31), a1[.!off])
 end
 
 @testset "the start from the coarser mesh uses the correction too" begin
