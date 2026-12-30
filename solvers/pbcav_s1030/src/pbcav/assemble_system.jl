@@ -13,7 +13,7 @@
 
 `diag` (nc), `upper` and `lower` (nf), `rhs` (nc), on the mesh's backend.
 """
-struct FaceSystem{V<:AbstractVector{<:AbstractFloat}}   # (Float64; W7 also makes Float32 copies of the coupled preconditioner's)
+struct FaceSystem{V<:AbstractVector{<:Real}}   # (Float64, dual numbers in sensitivity.jl; W7 also makes Float32 copies of the coupled preconditioner's)
     diag::V; upper::V; lower::V; rhs::V
 end
 
@@ -81,7 +81,7 @@ stencil (`p*`) and of the internal stencil (`i*`: internal faces only), all with
 15 Oct 2026, plan 26) the velocity stencil with UNIT weights, the gradient of the convection increment under
 `PBConfig.conv_gradient = :unit` (assemble_momentum.jl).
 """
-struct LSQGeom{V<:AbstractVector{Float64}}
+struct LSQGeom{V<:AbstractVector{<:Real}}
     u11::V; u12::V; u22::V
     p11::V; p12::V; p22::V
     i11::V; i12::V; i22::V
