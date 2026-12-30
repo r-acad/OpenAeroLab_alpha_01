@@ -39,7 +39,7 @@ operation order (src/cmesh/cmesh_species_sst.jl, `_sst_coefficients`), so the sh
 correction (`sst_separation_a1`) lowers it in places, but only where the limiter acts: whether it acts is decided with 0.31 (equation 15 of the paper).
 """
 @inline function sst_terms(k::T, w::T, d::T, nu::T, rho::T, dudx::T, dudy::T, dvdx::T, dvdy::T, gkw::T,
-                           fp::T=one(T), a1::T=T(0.31)) where {T<:AbstractFloat}
+                           fp::T=one(T), a1::T=T(0.31)) where {T<:Real}
     Sxy = T(0.5)*(dudy + dvdx)
     S2 = T(2)*(dudx*dudx + dvdy*dvdy + T(2)*Sxy*Sxy); S = sqrt(S2)
     CD = max(T(2)*T(0.856)/w*gkw, T(1e-10)/rho); sqk = sqrt(k)
@@ -71,14 +71,14 @@ const OVER_WALL = 0.5*sqrt(3.0)
 "The correction's numbers as published: a1 where it acts, G, and the width of the change-over."
 const SST_SEPARATION_2026 = (0.275, -5e-4, 0.0)
 "The pressure-gradient number lambda of the separation correction, and the criterion G Re_d^(3/4) that it is compared with."
-@inline function sst_separation_sensor(d::T, nu::T, u::T, v::T, dudx::T, dudy::T, dvdx::T, dvdy::T, nx::T, ny::T, G::T) where {T<:AbstractFloat}
+@inline function sst_separation_sensor(d::T, nu::T, u::T, v::T, dudx::T, dudy::T, dvdx::T, dvdy::T, nx::T, ny::T, G::T) where {T<:Real}
     un = u*nx + v*ny; us = sqrt((u - un*nx)^2 + (v - un*ny)^2)
     dun = nx*(dudx*nx + dudy*ny) + ny*(dvdx*nx + dvdy*ny)              # d(u.n)/dn: n does not turn along its own direction
     q = sqrt(d*us/nu)
     (clamp(T(-7.57e-3)*dun*(d*d/nu) + T(0.0128), -one(T), one(T)), G*(q*sqrt(q)))
 end
 "The limiter's constant with the correction (low, G, width) at lambda and its criterion: 0.31, or low where lambda lies below."
-@inline function sst_separation_a1(lambda::T, crit::T, low::T, width::T) where {T<:AbstractFloat}
+@inline function sst_separation_a1(lambda::T, crit::T, low::T, width::T) where {T<:Real}
     isfinite(lambda) && isfinite(crit) || return T(0.31)               # no wall in the domain
     s = width*abs(crit); x = crit - lambda
     share = s > 0 ? clamp(x/s + T(0.5), zero(T), one(T)) : (x > 0 ? one(T) : zero(T))
@@ -92,7 +92,7 @@ Version 1's `_sst_coefficients` (src/cmesh/cmesh_species_sst.jl): `sst_terms` an
 sw = Pw - beta w^2 + cross and version 1's clock rate, in its operation order (bitwise with Float32 arguments).
 """
 @inline function sst_coefficients(k::T, w::T, d::T, nu::T, rho::T, dudx::T, dudy::T, dvdx::T, dvdy::T, gkw::T,
-                                  fp::T=one(T)) where {T<:AbstractFloat}
+                                  fp::T=one(T)) where {T<:Real}
     t = sst_terms(k, w, d, nu, rho, dudx, dudy, dvdx, dvdy, gkw, fp)
     sk = t.P - T(0.09)*w*k; sw = t.Pw - t.beta*w*w + t.cross
     rate = max(t.P/k + T(0.09)*w, (t.Pw + abs(t.cross))/w + t.beta*w)
@@ -103,8 +103,9 @@ sst_coefficients(args...) = throw(ArgumentError("sst_coefficients(k, w, d, nu, r
 
 "Wall omega, option W-a (PBConfig.wall_omega = :v1): version 1's `_sst_wall_omega`, 60 nu/(beta1 d1^2), d1 the distance
 from the wall face to the first cell's centre (bitwise with Float32 arguments)."
-@inline sst_wall_omega_v1(nu::T, d1::T) where {T<:AbstractFloat} = T(60)*nu/(T(0.075)*d1*d1)
+@inline sst_wall_omega_v1(nu::T, d1::T) where {T<:Real} = T(60)*nu/(T(0.075)*d1*d1)
 sst_wall_omega_v1(nu, d1) = sst_wall_omega_v1(promote(float(nu), float(d1))...)
+sst_wall_omega_v1(nu::T, d1::T) where {T<:Integer} = sst_wall_omega_v1(float(nu), float(d1))
 
 "The inflow k of version 1's `set_sst_ka!` (src/cmesh/cmesh_solver_ka.jl), in Float64: 1.5 (tu U)^2."
 sst_freestream_k(U::Real, tu::Real) = 1.5*(Float64(tu)*Float64(U))^2

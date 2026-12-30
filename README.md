@@ -174,6 +174,21 @@ fixed fraction of the freestream magnitudes instead of the local cell size
 `tools/tests/cmesh_steady_newton.jl` and `cmesh_steady_newton_pair.jl` check
 it on small meshes; results on full airfoils are development results, not
 validation.
+
+The low-speed solver has exact sensitivities of a settled flow
+(`solvers/pbcav_s1030/src/pbcav/sensitivity.jl`): how the lift, drag and moment
+change with the angle, with fixed transition stations and with the section's shape.
+They come from one solve of the solver's own equations, whose derivatives are taken
+through its own code; a change of the shape needs two more meshes, but no second flow.
+`sensitivities` first drives the settled flow to the last digits, reports by how much
+the loads moved, and stops with an error if the flow was not settled. Predicted
+transition stations are held in place; their own influence is given beside.
+It covers the k-omega model with its laminar part and separation correction, on
+meshes made for the processor. On a C+H mesh of 74,000 cells it takes about six
+minutes on eight threads and 20 GB of memory. The app does not use it yet.
+`tools/tests/pbcav_sensitivity.jl` compares every derivative with flows settled
+again beside it.
+
 ## Tests
 
 [![Tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)

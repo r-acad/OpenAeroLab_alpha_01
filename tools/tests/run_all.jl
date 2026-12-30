@@ -18,7 +18,7 @@ const TESTS = vcat(
         "section_design", "section_evidence", "solver_fidelity", "telegram_client", "timed_snapshots", "wall_sample_plot", "web_markup"),
     list("lowspeed", APP, "lowspeed_auto_geometry", "lowspeed_initial_flow", "lowspeed_native_cache", "lowspeed_steady_mode", "lowspeed_sweep", "lowspeed_transition"; minutes=60),
     list("lowspeed", LOWSPEED, "pbcav_airfoil_geometry", "pbcav_coupled_fgmres", "pbcav_elements", "pbcav_farfield_outflow", "pbcav_hinge", "pbcav_line_split", "pbcav_mesh_refine", "pbcav_native_outputs",
-        "pbcav_rans_controls", "pbcav_separation", "pbcav_spalart", "pbcav_sst_inner"; threads=4, minutes=90),
+        "pbcav_rans_controls", "pbcav_sensitivity", "pbcav_separation", "pbcav_spalart", "pbcav_sst_inner"; threads=4, minutes=90),
     list("march", LOWSPEED, "pbcav_steady_march"; threads=4, minutes=150),
     list("transition", LOWSPEED, "pbcav_transition"; threads=4, minutes=240),
     list("transonic", SOLVERS, "ch_transonic_features", "cmesh_geometric_muscl", "cmesh_kinetic_entropy_floor", "cmesh_kinetic_flux_variants", "cmesh_marched_mesh", "cmesh_metrics_precision", "cmesh_newton_cfl_adapt",

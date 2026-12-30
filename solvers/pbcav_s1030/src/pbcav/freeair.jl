@@ -296,7 +296,7 @@ the momentum's boundary terms of every boundary face (bdg, bfx, bfy: `momentum_b
 never written), and per wall face (the foil list, then the base list) its pressure and viscous force on the body and their
 moments.
 """
-struct LoadsWork{V<:AbstractVector{Float64},VI<:AbstractVector{Int32}}
+struct LoadsWork{V<:AbstractVector{<:Real},VI<:AbstractVector{Int32}}
     gux::V; guy::V; gvx::V; gvy::V; ubf::V; vbf::V; gpx::V; gpy::V; ggx::V; ggy::V; pbf::V
     walls::VI; nwall::Int
     fpx::V; fpy::V; fvx::V; fvy::V; mp::V; mv::V

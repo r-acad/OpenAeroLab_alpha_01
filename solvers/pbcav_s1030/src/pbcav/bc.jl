@@ -54,7 +54,7 @@ end
 Per boundary face, on the backend: `kind` (UInt8 of BCKind), `ub, vb` (velocity values), `pb` (pressure value).
 `npdir` counts the pressure-Dirichlet faces (none: the pressure is fixed by a reference cell, see assemble_pressure.jl).
 """
-struct BCSet{VU<:AbstractVector{UInt8},VF<:AbstractVector{Float64}}
+struct BCSet{VU<:AbstractVector{UInt8},VF<:AbstractVector{<:Real}}
     kind::VU; ub::VF; vb::VF; pb::VF
     npdir::Int
 end

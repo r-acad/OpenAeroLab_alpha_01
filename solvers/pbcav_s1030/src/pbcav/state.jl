@@ -24,7 +24,7 @@ THE TURBULENCE FIELDS (W1, plan 32): rk and rw are transported only under PBConf
 mut is level 1's mu_t, recomputed from the iterate at every outer iteration (turb_update!) and committed and restored with
 the other fields. On the laminar path (the default) all three stay zero and nothing reads them.
 """
-mutable struct PBState{A3<:AbstractArray{Float64,3}}
+mutable struct PBState{A3<:AbstractArray{<:Real,3}}
     NK::Int
     rho::A3; q::A3; ux::A3; uy::A3; rk::A3; rw::A3
     p::A3
@@ -50,7 +50,7 @@ function allocate_state(m::PBMesh; backend=CPU(), NK::Integer=1)
 end
 
 "The k = 1 slice of a field at time level L (1 current, 2 n, 3 n-1): a contiguous view, valid on any backend."
-lev(A::AbstractArray{Float64,3}, L::Integer) = view(A, :, 1, L)
+lev(A::AbstractArray{<:Real,3}, L::Integer) = view(A, :, 1, L)
 
 "Copy time level `src` of every field into level `dst` (bitwise)."
 function copy_level!(st::PBState, dst::Integer, src::Integer)
