@@ -187,7 +187,7 @@ lowspeed_capabilities() = Dict{String,Any}("label"=>"Low-speed CFD (pressure-bas
     "march_option"=>Dict{String,Any}("request_key"=>"lowspeed_march", "choices"=>["steady","time"], "default"=>"steady",
         "knobs"=>Dict(LOWSPEED_STEADY_KNOBS), "note"=>"steady: the same equations, mesh and steady stop as the time march, reached by pseudo-steps"),
     "transition_option"=>Dict{String,Any}("request_key"=>"lowspeed_transition", "choices"=>collect(LOWSPEED_TRANSITIONS), "default"=>"predicted", "needs"=>"lowspeed_march = steady; a time march is turbulent from the nose"),
-    "separation_option"=>Dict{String,Any}("request_key"=>"lowspeed_separation", "choices"=>collect(LOWSPEED_SEPARATIONS), "default"=>"standard", "note"=>"corrected: SST with the change of Griffin et al. 2026 near stall"),
+    "separation_option"=>Dict{String,Any}("request_key"=>"lowspeed_separation", "choices"=>collect(LOWSPEED_SEPARATIONS), "default"=>"standard", "note"=>"corrected: SST with the change of Griffin et al. 2026 near stall, over the section only and not behind its trailing edge"),
     "mach"=>"ignored (incompressible)", "resolutions"=>Dict(k=>v.label for (k, v) in LOWSPEED_MESHES),
     "krylov"=>Dict{String,Any}("request_keys"=>["lowspeed_cpl_restart","lowspeed_cpl_maxit"],
         "restart_bounds"=>[1,120], "maxit_bounds"=>[1,10000], "true_residual_required"=>true,

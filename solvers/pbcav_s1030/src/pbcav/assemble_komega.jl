@@ -255,6 +255,8 @@ The unit vector from the nearest point of the walls to each cell's centre (the s
 does not act, where the cell does not lie over a wall: where the nearest point is on a blunt base or a flap's plate (their normal (wnx, wny) is given as zero) or on a corner so sharp that
 the direction stands more than 30 degrees off the walls that meet there (a trailing edge; a wall that turns by less than 60 degrees has no such cells). Behind an edge
 the direction is the stream's: what the sensor reads there is the wake's own speeding up, and in the thin cells behind a thick edge it changed from step to step (30 Dec 2026).
+The limit is ours: the paper does not speak of cells behind an edge. A base is known by its tag (BT_BASE); the A-plus mesh gives it none and is refused (knobs.jl). A face across
+the stream that is tagged as the section's surface (the back of a cove) still counts as a wall.
 """
 @kernel function _k_wall_direction!(nx, ny, xc, yc, wax, way, wbx, wby, wnx, wny, nw::Int32)
     c = @index(Global)
@@ -275,7 +277,7 @@ the direction is the stream's: what the sensor reads there is the wake's own spe
         nx[c] = over ? ux/dmin : 0.0; ny[c] = over ? uy/dmin : 0.0
     end
 end
-"The limiter's constant of every cell with the separation correction (turbulence.jl); a direction of zero gives the sensor its value without a pressure gradient: 0.31."
+"The limiter's constant of every cell with the separation correction (turbulence.jl): 0.31 where the direction is zero, since the sensor then reads no pressure gradient."
 @kernel function _k_sst_a1!(a1, wdist, nx, ny, u, v, gux, guy, gvx, gvy, nu::Float64, low::Float64, G::Float64, width::Float64)
     c = @index(Global)
     @inbounds begin

@@ -65,7 +65,7 @@ end
 # so mu_t drops by 11 % at that place; a layer in balance (S/w = 0.30) keeps its mu_t. The cut at -1 is theirs: beyond
 # Re_d = 2000^(4/3) = 25,200 the correction cannot act. Their change of a1 is abrupt (width 0). A width > 0 spreads it in proportion over lambda/(G Re_d^(3/4)) =
 # 1 - width/2 to 1 + width/2. It does not make mu_t smooth: the drop where the limiter starts to act stays.
-# The sensor is one of a layer on a wall, so the correction acts only in cells that lie over one, not behind a trailing edge (_k_wall_direction!, assemble_komega.jl).
+# The sensor is one of a layer on a wall, so the correction acts only in cells that lie over one, not behind a trailing edge (_k_wall_direction!, assemble_komega.jl). This limit is ours, not the paper's.
 "Cosine of the largest angle between the direction away from the nearest wall point and that wall's normal, for a cell that lies over the wall: 30 degrees."
 const OVER_WALL = 0.5*sqrt(3.0)
 "The correction's numbers as published: a1 where it acts, G, and the width of the change-over."

@@ -429,8 +429,10 @@ Limits of the predicted transition:
 the stall the lift is too high: by 9 to 22 % at the largest lift of six sections
 measured in wind tunnels. The request key `lowspeed_separation` = `corrected` (API
 only; `standard` is the default) switches on the change that Griffin et al. (2026,
-arXiv 2610.33268) make to the model. Largest settled lift, smooth surface, predicted
-transition (NACA 0012: grit strips at 5 % of the chord), Standard mesh:
+arXiv 2610.33268) make to the model. Here it acts only over the section, not behind its
+trailing edge, where it kept a section with a thick edge from settling; the paper
+has no such limit. Largest settled lift, smooth surface, predicted transition (NACA
+0012: grit strips at 5 % of the chord), Standard mesh, computed before that limit:
 
 | | Measured | `standard` | `corrected` |
 |---|---|---|---|

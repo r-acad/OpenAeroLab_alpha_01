@@ -25,7 +25,7 @@ const LOWSPEED_SEPARATIONS = ("standard", "corrected")
 """
 The turbulence model near stall (request key lowspeed_separation). "standard", the default: SST as published in 2003. "corrected": the change that Griffin et al. (2026,
 arXiv 2610.33268) make to it where the pressure rises strongly for the layer at the wall (PB_SST_SEPARATION, turbulence.jl): the flow leaves the wall earlier and the largest lift is
-smaller. An abrupt switch: near the stall the answer can depend on the flow a run starts from.
+smaller. Unlike theirs it acts only over the section, not behind its trailing edge. An abrupt switch: near the stall the answer can depend on the flow a run starts from.
 """
 function lowspeed_separation!(settings::AbstractDict, flow::AbstractDict)
     choice = get(flow, "lowspeed_separation", "standard")

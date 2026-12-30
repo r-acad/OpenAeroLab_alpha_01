@@ -29,6 +29,9 @@ on(s="griffin2026") = Dict("PB_SST_SEPARATION" => s)
     for bad in ("", "on", "0.275", "0.275,-5e-4", "0.4,-5e-4,0", "0,-5e-4,0", "0.275,5e-4,0", "0.275,0,0", "0.275,-5e-4,-1", "0.275,-5e-4,NaN", "a,b,c"); @test_throws ArgumentError P.read_knobs(merge(base, on(bad))); end
     @test_throws ArgumentError P.read_knobs(merge(yes, Dict("PB_TURBULENCE" => "laminar")))
     @test_throws ArgumentError P.read_knobs(Dict("PB_DOMAIN" => "tunnel", "PB_SST_SEPARATION" => "griffin2026"))
+    # the A-plus mesh does not tell a base from the surface: refused with a base, not without one, nor the strip mesh
+    te(n, t, more=on()) = P.read_knobs(merge(base, more, Dict("PB_MESH_TE_BASE" => n, "PB_MESH_TE_DS" => "5e-4", "PB_MESH_TE_TOPOLOGY" => t))); @test_throws "A-plus" te("6", "aplus")
+    @test te("6", "strip")[1]["PB_SST_SEPARATION"][1] == te("0", "aplus")[1]["PB_SST_SEPARATION"][1] == 0.275 && te("6", "aplus", Dict{String,String}())[1]["PB_SST_SEPARATION"][1] == 0
 end
 
 @testset "the sensor on known flows" begin
@@ -104,13 +107,14 @@ end
 end
 
 "The opened NACA 0012 with a base of about 0.01 c on a C+H mesh, clean or with a flap: the mesh and the work space only."
-function blunt(; baffle="")
+function blunt(; baffle="", kw=on(), alpha=0.0, march=false)
     foil = joinpath(mktempdir(), "blunt.dat"); xs = [0.5*(1 - cospi(i/200)) for i in 0:200]; y(x) = 0.6*(0.2969*sqrt(x) - 0.1260x - 0.3516x^2 + 0.2843x^3 - 0.1036x^4) + 0.005x
     open(io -> (println(io, "opened NACA 0012"); foreach(x -> println(io, x, " ", y(x)), reverse(xs)); foreach(x -> println(io, x, " ", -y(x)), xs[2:end])), foil, "w")
-    kw = merge(BASE, on(), Dict("PB_FOIL" => foil, "PB_MESH" => "96,64,1.5e-4,1.20,40,32", "PB_MESH_LE_DS" => "0", "PB_MESH_TE_BASE" => "16", "PB_MESH_TE_DS" => "3.2e-4", "PB_MESH_TE_TOPOLOGY" => "strip",
+    kw = merge(BASE, kw, Dict("PB_ALPHA" => string(alpha), "PB_FOIL" => foil, "PB_MESH" => "96,64,1.5e-4,1.20,40,32", "PB_MESH_LE_DS" => "0", "PB_MESH_TE_BASE" => "16", "PB_MESH_TE_DS" => "3.2e-4", "PB_MESH_TE_TOPOLOGY" => "strip",
         "PB_MESH_REMAP" => "common", "PB_MESH_REMAP_STRIP" => "graded")); isempty(baffle) || (kw["PB_BAFFLE"] = baffle)
     k, src = P.read_knobs(kw); b, plan = P.apply_baffle(P.freeair_blocks(P.cblocks(P.generate_v1(P.mesh_call(k, src)); label="blunt")), k)
-    m = P.build_faces(b; baffle=plan); bc = P.freeair_bcset(m, P.FreeStream(; alpha=0.0)); (; m, bc, w=P.pbwork(m, bc, P.freeair_config(k)))
+    march && (b = P.coarsen_blocks(P.coarsen_blocks(b)[1])[1]); fs = P.FreeStream(; alpha); m = P.build_faces(b; baffle=plan); bc = P.freeair_bcset(m, fs); cfg = P.freeair_config(k); w = P.pbwork(m, bc, cfg); march || return (; m, bc, w)
+    st = P.allocate_state(m); G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w); (; k, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
 end
 @testset "the direction away from the wall, over a wall only" begin
     for (name, c) in (("sharp", case(; kw=on())), ("blunt", blunt()), ("flap", blunt(; baffle="gurney:side=lower,h=0.02")))
@@ -131,6 +135,33 @@ end
     c = blunt(; baffle="gurney:side=lower,h=0.02"); m = c.m; f = Array(m.baffle); y = Array(m.byf)[f]; f = f[abs.(y .- (minimum(y) + maximum(y))/2) .< 0.003]; o = Array(m.bown)[f]
     @test length(f) > 6 && Set(sign.(Array(m.bSx)[f])) == Set([-1.0, 1.0]) && all(iszero, Array(c.w.turb.wnx)[o]) && all(iszero, Array(c.w.turb.wny)[o])
     n = case(); @test n.w.turb.a1 === nothing && n.w.turb.wnx === nothing
+end
+@testset "the direction by hand: two walls that meet" begin
+    # walls from a to c and from c to b, the flow on their left: the direction of a cell at p; base: the second is a base
+    function at(p, a, c, b; base=false)
+        nrm(u, v) = (h = hypot(v[1] - u[1], v[2] - u[2]); [-(v[2] - u[2])/h, (v[1] - u[1])/h]); n1 = nrm(a, c); n2 = base ? [0.0, 0.0] : nrm(c, b); nx, ny = [NaN], [NaN]
+        P._launch!(P._k_wall_direction!, P.CPU(), 1, nx, ny, [p[1]], [p[2]], [a[1], c[1]], [a[2], c[2]], [c[1], b[1]], [c[2], b[2]], [n1[1], n2[1]], [n1[2], n2[2]], Int32(2)); P.pb_sync(P.CPU()); (nx[1], ny[1])
+    end
+    dir(x, y, turn; base=false) = at((x, y), (-1.0, 0.0), (0.0, 0.0), (cos(turn), -sin(turn)); base)                     # the first along x, the second turned down by `turn`
+    ray(q, r=0.1) = (r*sin(q), r*cos(q)); g = deg2rad
+    @test all(isapprox.(dir(-0.3, 0.1, g(90)), (0, 1); atol=1e-12)) && all(isapprox.(dir(0.2, -0.2 + 0.1, g(45)), (sin(g(45)), cos(g(45))); atol=1e-12))      # over the one and over the other
+    for q in (5, 29.9); @test all(isapprox.(dir(ray(g(q))..., g(170)), ray(g(q), 1.0); atol=1e-9)) && all(isapprox.(dir(ray(g(170 - q))..., g(170)), ray(g(170 - q), 1.0); atol=1e-9)); end      # within 30 degrees of either wall's normal
+    for q in (30.1, 85, 139.9); @test dir(ray(g(q))..., g(170)) == (0, 0); end                                   # in the fan of a sharp edge
+    for q in 0:5:55; @test dir(ray(g(q))..., g(55)) != (0, 0); end                                               # a wall that turns by less than 60 degrees has none
+    @test dir(ray(g(20))..., g(90); base=true) != (0, 0) && dir(ray(g(31))..., g(90); base=true) == (0, 0) && dir(ray(g(70))..., g(90); base=true) == (0, 0) && dir(0.1, -0.3, g(90); base=true) == (0, 0)      # beside a base's corner and behind the base
+    # the shared corner belongs to both walls, also where rounding puts the wall that the cell lies over a little farther away than the other (one corner in seventy with the six decimals of a
+    # coordinate file; the two distances then differ by up to 4e-15): every cell here is more than 30 degrees off the first wall's normal and less off the second's
+    u(i, j) = mod(i*0.6180339887498949 + j*0.7548776662466927, 1.0); f(z) = round(z; digits=6)
+    @test all(1:3000) do i
+        x0, y0, l1, l2, r, q, t = f(3u(i, 1) - 1), f(3u(i, 2) - 1), 0.02 + u(i, 3), 0.02 + u(i, 4), 10.0^(8u(i, 5) - 6), g(31 + 28u(i, 6)), 2pi*u(i, 7); put(x, y) = (x0 + cos(t)*x - sin(t)*y, y0 + sin(t)*x + cos(t)*y)
+        at(put(r*sin(q), r*cos(q)), f.(put(-l1, 0.0)), (x0, y0), f.(put(l2*cos(g(60)), -l2*sin(g(60))))) != (0, 0)
+    end
+end
+@testset "a march behind a thick edge" begin
+    go(kw) = (c = blunt(; kw, alpha=8.0, march=true); r = steady(c; max_steps=600); (c, r)); (c, r), (d, q) = go(on()), go(Dict{String,String}())
+    println("blunt edge, 8 degrees: ", r.outcome, " in ", r.nstep, " steps, lift ", r.loads.CL, "; without the correction ", q.outcome, " in ", q.nstep, ", ", q.loads.CL)
+    @test r.outcome === :STEADY && q.outcome === :STEADY && abs(r.loads.CL/q.loads.CL - 1) < 0.05 && r.steady.restarts == 0
+    P.turb_update!(c.w, c.m, c.st, c.bc, c.cfg); @test all(==(0.31), Array(c.w.turb.a1)[hypot.(Array(c.w.turb.wnx), Array(c.w.turb.wny)) .== 0])
 end
 @testset "behind the edge the plain model" begin
     c = case(; alpha=14.0, drop=1, kw=on()); steady(c); P.turb_update!(c.w, c.m, c.st, c.bc, c.cfg); T = c.w.turb; a1 = Array(T.a1); off = hypot.(Array(T.wnx), Array(T.wny)) .== 0

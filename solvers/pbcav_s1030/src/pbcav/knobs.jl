@@ -53,7 +53,7 @@ function _parse_laminar(s)
     length(v) == 2 && all(x -> x !== nothing && 0 <= x <= 1, v) || throw(ArgumentError("PB_SST_LAMINAR must be upper,lower with 0 <= each <= 1 chord (got \"$s\")"))
     (v[1], v[2])
 end
-"The separation correction: off, griffin2026 (as published), or a1,G,width."
+"The separation correction: off, griffin2026 (the published numbers), or a1,G,width."
 function _parse_separation(s)
     s == "off" && return (0.0, 0.0, 0.0); s == "griffin2026" && return SST_SEPARATION_2026
     v = tryparse.(Float64, split(s, ','))
@@ -257,7 +257,7 @@ const PB_KNOBS = [
     PBKnob("PB_SST_NCRIT_FRICTION", "auto", _parse_choice(("auto", "on", "off"); name="PB_SST_NCRIT_FRICTION"),
            "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, once the march no longer gets on without it or its coarse start ends with a station far from its reading; on, from the start; off, never"),
     PBKnob("PB_SST_SEPARATION", "off", _parse_separation,
-           "SST: a lower limiter constant where the pressure rises strongly, so that the flow separates earlier near the stall: griffin2026 (arXiv 2610.33268) or a1,G,width (turbulence.jl)"),
+           "SST: a lower limiter constant where the pressure rises strongly, so that the flow separates earlier near the stall: griffin2026 (arXiv 2610.33268) or a1,G,width (turbulence.jl); only in cells that lie over a wall, not behind a trailing edge (the paper has no such limit)"),
     PBKnob("PB_WALL_OMEGA", "v1", _parse_choice(("v1", "auto"); name="PB_WALL_OMEGA"),
            "SST wall omega: v1 (W-a, 60 nu/(beta1 d1^2), version 1's) or auto (W-b, Menter's blend: a stub until stage P2)"),
     # the SST solve's settings (the W1+W2 integration, 22 Oct 2026; re-review of W1b, R1 d): every default is PBConfig's, so a
@@ -658,6 +658,7 @@ function read_knobs(env::AbstractDict=ENV)
     vals["PB_SST_NCRIT"] > 0 && any(>(0), vals["PB_SST_LAMINAR"]) && throw(ArgumentError("PB_SST_NCRIT predicts the stations that PB_SST_LAMINAR gives: set one of the two"))
     any(>(0), vals["PB_SST_LAMINAR"]) && vals["PB_TURBULENCE"] === :laminar && throw(ArgumentError("PB_SST_LAMINAR is read only by PB_TURBULENCE=sst or sa (got $(vals["PB_TURBULENCE"])): unset it"))
     vals["PB_SST_SEPARATION"][1] > 0 && vals["PB_TURBULENCE"] !== :sst && throw(ArgumentError("PB_SST_SEPARATION is read only by PB_TURBULENCE=sst (got $(vals["PB_TURBULENCE"])): unset it"))
+    vals["PB_SST_SEPARATION"][1] > 0 && vals["PB_MESH_TE_BASE"] > 0 && vals["PB_MESH_TE_TOPOLOGY"] === :aplus && throw(ArgumentError("PB_SST_SEPARATION acts only over a wall, and the A-plus mesh does not tell a thick trailing edge's base from the section's surface: set PB_MESH_TE_TOPOLOGY=strip"))
     if vals["PB_TURBULENCE"] === :sa                                                  # the model reads none of the k-omega model's settings
         set = [n for n in ("PB_SST_TU_INF", "PB_SST_MUT_RATIO", "PB_WALL_OMEGA", "PB_TURB_OMEGA_BOUND", "PB_TURB_OMEGA_NONORTH") if src[n] === :env]
         isempty(set) || throw(ArgumentError("PB_TURBULENCE=sa reads none of $(join(set, ", ")), which belong to the k-omega model: unset them"))

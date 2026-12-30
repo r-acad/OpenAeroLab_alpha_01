@@ -283,7 +283,8 @@ _mg_refusal(e) = e isa ArgumentError && occursin("refused", e.msg) && (occursin(
 
 The free-air run in the steady mode, from the state `st` (level 2) to the time march's own steady rule. Keywords and the
 returned tuple are `freeair_run!`'s, with `steady` (accepted pseudo-steps, closing steps, Krylov iterations, accelerated steps, window resets,
-returns to the start by the guard, the ec it ended with, the steps taken with d mu_t/dS in the matrix, and the least momentum step).
+returns to the start by the guard, the ec it ended with, the steps taken with d mu_t/dS in the matrix, the least momentum step, and `trial`: how a friction trial ended that came to no
+better end (tr_trial), "" without one; only a march with load_tol > 0 tries, so a coarse start, which says it in the log).
 `t` counts the continuity step and is no physical time. Outcomes: :STEADY (the rule holds after the closing steps), :SETTLED
 (opt.load_tol only: the loads settled, the rule NOT met), :INCOMPLETE (wall cap), :REACHED (max_steps; both also when the steps to close at an earlier converged flow, tr_rest, did not suffice), :STOPPED (request),
 :NOT_REACHED (refused steps, or a march that kept diverging: then the state is the start's). The state returned is always the result of an
@@ -429,7 +430,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             on_step === nothing || on_step(st, r, ledger)
             isnan(sref) && (sref = max(steady0, steady, opt.blowup_ref))
             if !(isfinite(steady) && isfinite(L.CL) && steady <= opt.blowup*sref)       # diverged: from the start again, half the step
-                kept === nothing || (outcome = :NOT_REACHED; break)                      # in a trial: back to the kept end
+                kept === nothing || (outcome = :NOT_REACHED; reason = :diverged; break)  # in a trial: back to the kept end
                 if nback == opt.max_restarts
                     back!(start[1], start[2])
                     tr === nothing || (tr.back = 0); outcome = :NOT_REACHED; reason = :diverged; refusal = "freeair_steady!: the march diverged $(nback + 1) times, last at ec $ecn"; break
@@ -506,10 +507,13 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         if stop_requested !== nothing && stop_requested(st); outcome = :STOPPED; break; end
         if time() - t0 >= cap && !to_rest!(); outcome = :INCOMPLETE; break; end
     end
+    ended = ""                                                                       # how a trial ended that came to no better end
     if kept !== nothing && outcome !== :STOPPED && !(outcome in (:STEADY, :SETTLED) && settled(tr))        # the trial came to no better end
+        ended = string(outcome in (:STEADY, :SETTLED) ? "at rest with a station still far from its reading" : reason === :diverged ? @sprintf("diverged, steady residual %.2e", recs[end].steady) :
+                       reason === :mg_refused ? "the pressure solver refused its matrix" : reason !== :none ? "a step refused again and again, $reason" : outcome === :INCOMPLETE ? "out of time" : "out of steps", @sprintf(", stations %.4f %.4f", transition_stations(tr)...))
         back!(kept.state...); mixed = false; tr.up, tr.lo, tr.moves, tr.exact = kept.was; tr.friction = false; set_laminar!(w.turb, m, be); release!()
         steady = steady_residual(st, m, bc, w, cfg); outcome = kept.outcome; refusal = ""; reason = :none; stalled = :none
-        println("PB TRANSITION: no such end in ", length(recs) - kept.n, " steps with the friction read: back to step ", kept.n, ", on the surface pressure alone")
+        println("PB TRANSITION: no such end in ", length(recs) - kept.n, " steps with the friction read (", ended, "): back to step ", kept.n, ", on the surface pressure alone")
     end
     mixed && back!(AA.g[end][1], AA.G[end]); restore_level!(st)
     misfits = nheld > 0 ? separation_misfits(w, m, st, bc, cfg) : (0, 0); sst && (w.turb.hold = false)
@@ -519,7 +523,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     (outcome=outcome, t=st.t, nstep=st.nstep - n0, dt=st.dt, wall=time() - t0, refusal=refusal, tally=copy(ledger.rejections),
      history=recs, ledger=ledger, marches=1, reason=reason, stalled=stalled, last_rejection=ledger.last_rejection, loads=L, fluxes=fl,
      hist=recs, vortex=vortex, lw=lw,
-     steady=(steps=length(recs), closing=nclose, krylov=nlin, accelerated=AA.used, resets=AA.resets, restarts=nback, ec=ecn, limiter_steps=nvn, dtfloor, held=nheld, misfits, cut_steps=ncut, least_cut=cmin))
+     steady=(steps=length(recs), closing=nclose, krylov=nlin, accelerated=AA.used, resets=AA.resets, restarts=nback, ec=ecn, limiter_steps=nvn, dtfloor, held=nheld, misfits, cut_steps=ncut, least_cut=cmin, trial=ended))
 end
 
 # ---- the start from the coarsened mesh -----------------------------------------------------------------------------------------------------

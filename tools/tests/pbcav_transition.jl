@@ -307,13 +307,13 @@ end
     @test h.r.outcome === :SETTLED && !P.settled(h.t) && g.r.outcome in (:SETTLED, :STEADY) && g.t.friction && P.settled(g.t) && g.at == n0 + 1 && length(g.r.hist) > n0 + 20
     # a trial that comes to no such end is as if it had not been: flow, circulation, loads, laminar part and stations are those of the pressure alone
     now(t) = (t.up.s, t.lo.s, t.up.r, t.lo.r, t.moves, t.exact); same(a, b) = a.x == b.x && a.c.pv.G == b.c.pv.G && a.r.loads == b.r.loads && a.r.outcome === b.r.outcome && !a.t.friction && Array(a.c.w.turb.lam) == Array(b.c.w.turb.lam) && now(a.t) == now(b.t)
-    s = march(0.0, "auto"; used=true, tol=1e-2, trial=20); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 20                                        # out of its own steps
-    s = march(0.0, "auto"; used=true, tol=1e-2, n=n0 + 24); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 24                                      # out of the march's, in the middle of its acceleration
-    s = march(0.0, "auto"; used=true, tol=1e-2, blowup=1.0, hit=(k, st, t, at) -> at > 0 && k == at + 3 && (P.lev(st.ux, 2) .*= 1.5)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 5 && s.r.steady.restarts == 0      # diverged
-    s = march(0.0, "auto"; used=true, tol=1e-2, hit=(k, st, t, at) -> at > 0 && k == at + 5 && (P.lev(st.ux, 2) .*= 30.0)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) < n0 + 20 && s.r.refusal == "" && s.r.reason === :none      # refused
+    s = march(0.0, "auto"; used=true, tol=1e-2, trial=20); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 20 && startswith(s.r.steady.trial, "out of steps")        # out of its own steps
+    s = march(0.0, "auto"; used=true, tol=1e-2, n=n0 + 24); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 24 && startswith(s.r.steady.trial, "out of steps")      # out of the march's, in the middle of its acceleration
+    s = march(0.0, "auto"; used=true, tol=1e-2, blowup=1.0, hit=(k, st, t, at) -> at > 0 && k == at + 3 && (P.lev(st.ux, 2) .*= 1.5)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) == n0 + 5 && s.r.steady.restarts == 0 && startswith(s.r.steady.trial, "diverged")      # diverged
+    s = march(0.0, "auto"; used=true, tol=1e-2, hit=(k, st, t, at) -> at > 0 && k == at + 5 && (P.lev(st.ux, 2) .*= 30.0)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) < n0 + 20 && s.r.refusal == "" && s.r.reason === :none && startswith(s.r.steady.trial, "a step refused")      # refused
     # at rest again but with the stations held far off: no better end; loads that only settle so do not end the trial
     held(t) = (t.exact = true; t.moves = P.TRANSITION_MOVES; t.up.tries = t.lo.tries = 99)
-    s = march(0.0, "auto"; used=true, tol=1e-2, hit=(k, st, t, at) -> at > 0 && held(t)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) < n0 + 20
+    s = march(0.0, "auto"; used=true, tol=1e-2, hit=(k, st, t, at) -> at > 0 && held(t)); @test same(s, h) && s.at == n0 + 1 && length(s.r.hist) < n0 + 20 && startswith(s.r.steady.trial, "at rest with") && g.r.steady.trial == h.r.steady.trial == ""
     q = march(0.0, "off"; used=true, tol=1e-2, window=10); s = march(0.0, "auto"; used=true, tol=1e-2, window=10, hit=(k, st, t, at) -> at > 0 && held(t))      # judged over ten steps the loads settle long before the flow
     @test q.r.outcome === :SETTLED && length(q.r.hist) < n0 - 30 && same(s, q) && s.at == length(q.r.hist) + 1 && length(s.r.hist) > length(q.r.hist) + 20
     s = march(0.0, "auto"; used=true, tol=1e-2, stop_requested=st -> st.nstep >= n0 + 10); @test s.r.outcome === :STOPPED && s.t.friction && length(s.r.hist) == n0 + 10               # a stop is a stop
