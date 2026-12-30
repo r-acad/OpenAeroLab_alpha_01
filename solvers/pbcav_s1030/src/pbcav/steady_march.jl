@@ -60,8 +60,9 @@ Settings of the steady mode.
   until it comes to an end with its stations near their readings. A trial that does not, or that diverges, brings the kept end back as if it had not been (0: no trial).
 * tr_rest: a converged flow whose stations stand near their readings (TRANSITION_FAR) but not yet near enough is kept before they move on, the nearest of them all. When the steps
   or the time run out with the flow under way to the next one, the march goes back to it, moves the stations no more and ends there with the closing steps, for which so many
-  steps and a quarter of the wall cap are given beyond the limit. A march that is closing already when it runs out gets them where it is, unless the kept flow was nearer. The
-  transition record names the step gone back to (Transition.back). (0: a march that runs out ends as it stands.)
+  steps and a quarter of the wall cap are given beyond the limit. A march that has kept such a flow and is closing already when it runs out gets them where it is, unless the kept
+  flow was nearer, and goes back only if they do not suffice. The transition record names the step of the flow that the end rests on when its stations were to move on
+  (Transition.back). (0: a march that runs out ends as it stands, as one without such a flow does.)
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
   forth for ever while the loads stand still. When the largest residual over its tolerance has not halved in so many accelerated steps and CL and CD have varied by less than
   SEP_HOLD_STILL over load_window steps, it is held in which cells the correction acts (separation_hold!; 0: never), until a transition station moves or the march goes back to its start. The result says
@@ -284,7 +285,7 @@ The free-air run in the steady mode, from the state `st` (level 2) to the time m
 returned tuple are `freeair_run!`'s, with `steady` (accepted pseudo-steps, closing steps, Krylov iterations, accelerated steps, window resets,
 returns to the start by the guard, the ec it ended with, the steps taken with d mu_t/dS in the matrix, and the least momentum step).
 `t` counts the continuity step and is no physical time. Outcomes: :STEADY (the rule holds after the closing steps), :SETTLED
-(opt.load_tol only: the loads settled, the rule NOT met), :INCOMPLETE (wall cap), :REACHED (max_steps; neither when an earlier converged flow was gone back to: tr_rest), :STOPPED (request),
+(opt.load_tol only: the loads settled, the rule NOT met), :INCOMPLETE (wall cap), :REACHED (max_steps; both also when the steps to close at an earlier converged flow, tr_rest, did not suffice), :STOPPED (request),
 :NOT_REACHED (refused steps, or a march that kept diverging: then the state is the start's). The state returned is always the result of an
 accepted step or the start, never a combination that no step has followed.
 """
@@ -339,7 +340,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         was = (deepcopy(tr.up), deepcopy(tr.lo), tr.moves, tr.exact); take_up!(tr) || return false
         kept = (outcome=o, state=_steady_snapshot(st, vortex === nothing ? 0.0 : vortex.G), was=was, n=length(recs)); true
     end
-    rest = nothing; cap = float(wall_cap); limit = max_steps                         # the converged flow nearest to its readings (tr_rest)
+    rest = nothing; inplace = false; cap = float(wall_cap); limit = max_steps        # the converged flow nearest to its readings (tr_rest)
     from_reading(stations) = maximum(q -> abs(q.r - q.s), stations)
     function keep_rest!(was, moves)                                                  # `was`: the stations before their move, `moves`: those made until then
         gap = from_reading(was); gap <= TRANSITION_FAR && (rest === nothing || gap < rest.gap) || return
@@ -347,17 +348,18 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     end
     function to_rest!()                                                              # the steps or the time are used up: once, and not while a trial has its own end to go back to
         (rest === nothing || kept !== nothing) && return false
-        steps = length(recs) >= limit; closing && readtr!()
-        if closing && (gap = from_reading((tr.up, tr.lo))) <= rest.gap                # at rest already, and nearer: the steps to close are all it lacks
+        steps = length(recs) >= limit; closing && !inplace && readtr!(); inplace || (outcome = steps ? :REACHED : :INCOMPLETE)
+        if closing && !inplace && (gap = from_reading((tr.up, tr.lo))) <= rest.gap    # at rest already, and nearer: the steps to close are all it lacks; the kept flow stays for the case that they do not suffice
+            inplace = true; gap > TRANSITION_NEAR && (tr.back = length(recs))
             @printf("PB TRANSITION: %s used up while the flow closes with its stations within %.4f chord of their readings: up to %d steps more\n", steps ? "the steps are" : "the time is", gap, opt.tr_rest)
         else
             back!(rest.state...); tr.up, tr.lo = rest.was; tr.moves = rest.moves; tr.friction = rest.friction; tr.back = rest.n; set_laminar!(w.turb, m, be)
             release!(); _anderson_clear!(AA); mixed = false; vnewton = false; closing = true; nclose = 0
             rest.held > 0 && (copyto!(w.turb.a1, rest.a1); w.turb.hold = true; nheld = rest.held)            # the cells held as they were there
             steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
-            @printf("PB TRANSITION: %s used up with the flow on its way to the next rest: back to that of step %d, its stations within %.4f chord of their readings\n", steps ? "the steps are" : "the time is", rest.n, rest.gap)
+            @printf("PB TRANSITION: %s used up with the flow on its way to the next rest: back to that of step %d, its stations within %.4f chord of their readings\n", steps ? "the steps are" : "the time is", rest.n, rest.gap); rest = nothing
         end
-        outcome = steps ? :REACHED : :INCOMPLETE; nrej = 0; limit = length(recs) + opt.tr_rest; cap = max(cap, time() - t0 + wall_cap/4); rest = nothing; true
+        nrej = 0; limit = length(recs) + opt.tr_rest; cap = max(cap, time() - t0 + wall_cap/4); true
     end
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return
@@ -430,7 +432,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
                 kept === nothing || (outcome = :NOT_REACHED; break)                      # in a trial: back to the kept end
                 if nback == opt.max_restarts
                     back!(start[1], start[2])
-                    outcome = :NOT_REACHED; reason = :diverged; refusal = "freeair_steady!: the march diverged $(nback + 1) times, last at ec $ecn"; break
+                    tr === nothing || (tr.back = 0); outcome = :NOT_REACHED; reason = :diverged; refusal = "freeair_steady!: the march diverged $(nback + 1) times, last at ec $ecn"; break
                 end
                 nback += 1; ecn = min(opt.ec0, opt.ec)/2^nback; fac = opt.ramp0; closing = false; accel = false; relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; abest = Inf; astall = 0; release!()
                 _anderson_clear!(AA); back!(start[1], start[2]); st.dt = opt.dt_continuity; restore_level!(st); starttr!(); sbest = Inf; still = 0; steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)

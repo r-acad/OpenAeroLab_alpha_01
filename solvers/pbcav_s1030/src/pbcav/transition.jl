@@ -59,7 +59,7 @@ mutable struct Transition
     handed::Bool                     # the stations come from the coarsened mesh
     friction::Bool                   # a layer has also separated where the wall friction turns (sst_ncrit_friction)
     auto::Bool                       # that is taken up only when the stations find no rest without it
-    back::Int                        # the step of an earlier converged flow that the march went back to when its steps or time ran out (SteadyOptions.tr_rest); 0: none
+    back::Int                        # the steps or the time ran out while the stations were to move on: the step of the converged flow that the end rests on (SteadyOptions.tr_rest); 0: no such end
 end
 
 "Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."

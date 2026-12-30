@@ -346,6 +346,10 @@ end
     for n in (l, length(full.r.hist) - 1); q = march(3.0, "off"; n); @test q.r.outcome === :STEADY && q.x == full.x && q.t.back == 0 && length(q.r.hist) == length(full.r.hist); end
     # but not where it closes with a station farther from its reading than the kept flow had: back to that one
     q = march(3.0, "off"; n=l + 1, hit=(i, st, t, at) -> i == l && (t.up.s += 0.006; t.up.tries = t.lo.tries = 99)); @test q.t.back == k && q.x == a.x && q.r.outcome === :STEADY
+    # nor where a later rest is farther from its reading than the first: the nearest is kept, not the latest
+    q = march(3.0, "off"; n=l + 5, hit=(i, st, t, at) -> i == l && (t.up.s += 0.0045)); @test q.t.back == k && q.x == a.x && q.r.outcome === :STEADY
+    # the steps to close where it is do not suffice: back to the kept flow after all, once
+    q = march(3.0, "off"; n=l, rest=1); @test q.t.back == k && q.r.outcome === :REACHED && length(q.r.hist) == l + 2 && P.transition_stations(q.t) == seen[k]
     # the steps to close do not suffice: the end says what ran out
     q = march(3.0, "off"; n=k + 5, rest=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 6 && q.t.back == k
     q = let t0 = 0.0, cap = full.r.wall + 20
@@ -354,6 +358,8 @@ end
     at2 = Int[]; s2 = Float64[]; two = (i, r, c) -> met(r) && length(at2) < 2 && (c.w.turb.tr.up.s += (0.004, 0.0045)[length(at2)+1]; push!(at2, i); push!(s2, c.w.turb.tr.up.s))
     march(3.0, "off"; look=two, stop_requested=_ -> length(at2) == 2); @test length(at2) == 2; n = at2[2] + 5; first2 = copy(at2); empty!(at2); empty!(s2)
     q = march(3.0, "off"; n, look=two, rest=200); @test at2 == first2 && q.t.back == at2[2] && q.r.outcome === :STEADY && q.t.up.s == s2[2] && P.settled(q.t) && length(q.r.hist) > n
+    # at rest on the very last step with a station that was to move on, nearer than the kept flow's: it closes there, and the record says that the stations were not settled
+    empty!(at2); empty!(s2); q = march(3.0, "off"; n=first2[2], look=two); @test at2 == first2 && q.r.outcome === :STEADY && q.t.back == first2[2] && q.t.up.s == s2[2] && length(q.r.hist) <= first2[2] + 5
     # a coarse start's trial that runs out goes back to the end it started from, never to a rest before that
     left = (i, r, c) -> (t = c.w.turb.tr; !t.friction && i > k && met(r) && t.up.tries < 99 && (t.up.s += 0.05; t.exact = true; t.moves = P.TRANSITION_MOVES; t.up.tries = t.lo.tries = 99))
     g = march(3.0, "off"; tol=1e-12, look=left); q = march(3.0, "auto"; tol=1e-12, look=left, n=length(g.r.hist) + 5)
