@@ -26,13 +26,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { group: app, packages: app, jobs: 2 }
-          - { group: install, packages: app, jobs: 1 }
-          - { group: lattice, packages: lattice, jobs: 1 }
-          - { group: transonic, packages: transonic, jobs: 1 }
-          - { group: lowspeed, packages: lowspeed, jobs: 1 }
-          - { group: march, packages: lowspeed, jobs: 1 }
-          - { group: transition, packages: lowspeed, jobs: 1 }
+          - { group: app, packages: app, store: app-2, jobs: 2 }
+          - { group: install, packages: install, store: install, jobs: 1 }
+          - { group: lattice, packages: lattice, store: lattice-2, jobs: 1 }
+          - { group: transonic, packages: transonic, store: transonic, jobs: 1 }
+          - { group: lowspeed, packages: lowspeed, store: lowspeed, jobs: 1 }
+          - { group: march, packages: lowspeed, store: lowspeed, jobs: 1 }
+          - { group: transition, packages: lowspeed, store: lowspeed, jobs: 1 }
     defaults:
       run:
         shell: pwsh
@@ -53,7 +53,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/depot
-          key: julia-1.13-${{ matrix.packages }}-${{ hashFiles('**/Manifest.toml') }}
+          key: julia-1.13-${{ matrix.store }}-${{ hashFiles('**/Manifest.toml') }}
       - name: Install packages
         run: julia --startup-file=no tools/tests/run_all.jl --install ${{ matrix.packages }}
       - name: Store packages
@@ -61,7 +61,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/depot
-          key: julia-1.13-${{ matrix.packages }}-${{ hashFiles('**/Manifest.toml') }}
+          key: julia-1.13-${{ matrix.store }}-${{ hashFiles('**/Manifest.toml') }}
       - name: Run the tests
         run: julia --startup-file=no tools/tests/run_all.jl --jobs=${{ matrix.jobs }} "--logs=$env:RUNNER_TEMP\logs" ${{ matrix.group }}
       - name: Keep the logs

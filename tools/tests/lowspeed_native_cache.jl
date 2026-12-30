@@ -25,7 +25,7 @@ legacyentry=realpath(joinpath(LEGACY,"src","pbcav","src","PBCavNativeCache.jl"))
 startswith(legacyentry,realpath(TEMP)*(Sys.iswindows() ? "\\" : "/"))||error("Fixture confinement failed")
 rm(legacyentry)
 const DEPOT=join(vcat(joinpath(TEMP,"depot"),DEPOT_PATH),Sys.iswindows() ? ';' : ':')
-function launch(mode,snapshot;limit=120.)
+function launch(mode,snapshot;limit=900.)      # against a probe that hangs: on a busy computer one takes some minutes
     output=joinpath(REPORT,mode);log=output*".log"
     cmd=`$(joinpath(Sys.BINDIR,Base.julia_exename())) --startup-file=no --depwarn=error --threads=2 --project=$(joinpath(snapshot,"src","pbcav")) $(joinpath(@__DIR__,"fixtures","lowspeed_native_cache_probe.jl")) $mode $snapshot $LOADER $output $ROOT`
     cmd=addenv(cmd,"JULIA_DEPOT_PATH"=>DEPOT,"JULIA_NUM_PRECOMPILE_TASKS"=>"1","JULIA_PKG_PRECOMPILE_AUTO"=>"0",

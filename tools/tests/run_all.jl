@@ -31,6 +31,9 @@ const TESTS = vcat(
     list("gpu", APP, "lowspeed_gpu_code"))
 const HELPERS = ("run_all", "aero_case_file_keys", "q19_octree_geometry_helpers")                                          # read by tests, none themselves
 const GROUPS = unique(t.group for t in TESTS)
+# package sets that a group's tests reach beside their own: the app loads the lattice solver and starts the others as programs of their own
+const BESIDE = Dict("app" => [LATTICE, LOWSPEED, SOLVERS], "lattice" => [SOLVERS])
+packages(tests) = unique(vcat([t.project for t in tests], (get(BESIDE, g, String[]) for g in unique(t.group for t in tests))...))
 
 "What the tables of a log say: (checks in all, those that failed or broke off, those skipped or known to fail, tables). A column's number ends below its title."
 function tally(lines)
@@ -68,7 +71,7 @@ function main(args)
     chosen = filter(t -> isempty(names) ? t.group != "gpu" && (Sys.iswindows() || t.group != "install") : t.group in names || t.name in names, TESTS)
     "--list" in args && (foreach(t -> println(rpad(t.group, 12), t.name), chosen); return 0)
     if "--install" in args
-        for p in unique(t.project for t in chosen); println("packages of ", p); flush(stdout); run(setenv(`$(Base.julia_cmd()[1]) --startup-file=no --project=$(joinpath(ROOT, p)) -e "using Pkg; Pkg.instantiate(); Pkg.precompile()"`; dir=ROOT)); end; return 0
+        for p in packages(chosen); println("packages of ", p); flush(stdout); run(setenv(`$(Base.julia_cmd()[1]) --startup-file=no --project=$(joinpath(ROOT, p)) -e "using Pkg; Pkg.instantiate(); Pkg.precompile()"`; dir=ROOT)); end; return 0
     end
     logs = mkpath(abspath(option("logs", mktempdir(; prefix="tests_", cleanup=false)))); jobs = parse(Int, option("jobs", "1")); println(length(chosen), " tests, logs in ", logs); flush(stdout)
     done = asyncmap(t -> (q = run_test(t, logs); @printf("%s  %-32s %5d s  %5d checks%s%s\n", isempty(q.why) ? "pass" : "FAIL", t.name, q.seconds, q.all, q.skipped > 0 ? ", $(q.skipped) skipped" : "", isempty(q.why) ? "" : ": " * q.why); flush(stdout); q), chosen; ntasks=jobs)
