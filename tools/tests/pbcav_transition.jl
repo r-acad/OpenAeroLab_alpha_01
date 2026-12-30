@@ -368,10 +368,11 @@ end
     q = march(3.0, "off"; n=k + 5, rest=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 6 && q.t.back == k
     q = let t0 = 0.0, cap = full.r.wall + 20
         march(3.0, "off"; rest=1, wall_cap=cap, hit=(i, st, t, at) -> (i == 1 && (t0 = time()); i == k + 5 && sleep(max(0.0, cap - (time() - t0))))); end; @test q.r.outcome === :INCOMPLETE && length(q.r.hist) == k + 6 && q.t.back == k
-    # no progress on the way to the next rest: back to the first one, within the steps and the time that are left. The flow is shaken from step k + 1 on until it has gone back
+    # no progress on the way to the next rest: back to the first one, within the steps and the time that are left. The flow is shaken from step k + 1 on until it has gone back.
+    # How long the shaken flow keeps halving its distance depends on the processor's last digits (236 steps in all on one, 280 on another, the same end): the steps are plenty, and going back before they are used up is what is tested
     jolt(st, i) = foreach(L -> P.lev(st.ux, L) .*= 1 + 1e-3*(-1)^i, 1:P.NTIME)                                                                                # every time level: the march goes on from the last one
     shake = (i, st, t, at) -> i > k && t.back == 0 && jolt(st, i)
-    q = march(3.0, "off"; n=k + 120, wait=30, hit=shake); @test back(q) && q.t.back == k && k + 30 < length(q.r.hist) < k + 110 && q.t.moves == a.t.moves; m = length(q.r.hist)
+    q = march(3.0, "off"; n=k + 400, wait=30, hit=shake); @test back(q) && q.t.back == k && q.t.moves == a.t.moves; @test k + 30 < length(q.r.hist) < k + 400
     q = march(3.0, "off"; n=k + 60, wait=0, rest=1, hit=shake); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 61 && q.t.back == k          # switched off: back only when the steps are used up
     r = march(3.0, "off"; n=k + 34, wait=30, hit=shake); @test back(r) && r.t.back == k && r.x == a.x && k + 34 < length(r.r.hist) < k + 110          # shortly before the limit: it gets the steps to close all the same
     q = march(3.0, "off"; n=k - 5, wait=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k - 5 && q.t.back == 0                               # no rest yet: it goes on
