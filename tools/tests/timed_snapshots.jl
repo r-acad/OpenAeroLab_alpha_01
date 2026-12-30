@@ -60,6 +60,16 @@ end
         FS.atomic_write(refused,UInt8[1,2,3];reserve_bytes=0)
         FS.atomic_write(refused,UInt8[4,5];reserve_bytes=0)
         @test read(refused)==UInt8[4,5]
+        # Another program has the file open. For a moment: the save waits for it. For good: it ends with an error, the old file is whole
+        # and nothing is left over. (Only Windows refuses to replace an open file.)
+        if Sys.iswindows()
+            held=open(refused);Timer(_->close(held),0.4);waited=@elapsed FS.atomic_write(refused,UInt8[6];reserve_bytes=0)
+            @test waited>0.3 && !isopen(held) && read(refused)==UInt8[6]
+            held=open(refused);left=readdir(FS.scratch_root())
+            @test_throws Base.IOError FS.atomic_write(refused,UInt8[7,8];reserve_bytes=0)
+            close(held);@test read(refused)==UInt8[6] && readdir(FS.scratch_root())==left
+        end
+        @test (@elapsed @test_throws Base.IOError FS.replace_file(joinpath(dir,"none"),refused))<1 && isfile(refused)
         @test startswith(FS.scratch_root(),joinpath(dirname(REPOSITORY),"02_PRIVATE_PROJECT_DEVELOPMENT","TEMP_DELETEABLE")) || haskey(ENV,"LUDWIG_PRIVATE_ROOT")
     end
 end
