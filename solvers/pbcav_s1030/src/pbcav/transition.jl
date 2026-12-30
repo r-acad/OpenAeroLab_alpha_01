@@ -330,9 +330,12 @@ function restart_transition!(t::Transition, su::Real, sl::Real; handed::Bool=t.h
 end
 "Both stations stand near their readings: else no pair was found that the flow agrees with, and the loads depend on the stations by that much."
 settled(t::Transition) = t.ncrit == 0 || max(abs(t.up.r - t.up.s), abs(t.lo.r - t.lo.s)) <= TRANSITION_FAR
-"The coarsened mesh's stations as the start on this one, with what they were read from: a friction taken up there is read here from the first step on."
+"""
+The coarsened mesh's stations as the start on this one, with what they were read from: a friction taken up there is read here from the first step on, provided that it
+brought the stations near their readings there (a stuck march can end without that: the pressure alone then has its turn here).
+"""
 function hand_on!(t::Transition, from::Transition)
-    xu, xl = transition_stations(from); restart_transition!(t, station_of(t, xu, 1), station_of(t, xl, -1); handed=true); t.friction = from.friction
+    xu, xl = transition_stations(from); restart_transition!(t, station_of(t, xu, 1), station_of(t, xl, -1); handed=true); t.friction = from.friction && (!from.auto || settled(from))
     t
 end
 "The same as transition_line, for a result file. `moves`: since the friction was taken up, where it was."

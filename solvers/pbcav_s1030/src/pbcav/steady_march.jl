@@ -55,7 +55,7 @@ Settings of the steady mode.
   been met only the readings there move the stations: the flow answers a move late, and a reading before that is not yet the station's own.
 * tr_hold: the march no longer gets on when its largest residual over its tolerance has not halved in so many steps since a station last moved. Of 406 stored runs with
   a predicted transition 393 settled; 99 % of them never stood still for longer than 270 steps, those with 12 moves or more never for 200, and half of the 13 others for more than 640. Then
-  stations that have used up their moves far from their readings go on (go_on!; 0: never).
+  stations left far from their readings go on (go_on!; 0: never): with no moves left, or once the flow was at rest (2 of 912 stored runs that settled stood still for 200 steps after that).
 * tr_trial: with load_tol (a coarse start) a march that has come to its end with a station left so far keeps this end and tries the friction from there: for at most so many steps, and
   until it comes to an end with its stations near their readings. A trial that does not, or that diverges, brings the kept end back as if it had not been (0: no trial).
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
