@@ -59,6 +59,9 @@ end
     f = record(0.2); f["transition"]["separation"] = "pressure and friction"; f = B.lowspeed_laminar_part(f); p = record(0.2); p["transition"]["separation"] = "pressure"; p = B.lowspeed_laminar_part(p)
     @test q["read_from"] == p["read_from"] == "surface pressure" && p["source"] == q["source"] == "the CFD's own surface pressure, e^N method" && f["source"] == "the CFD's own surface pressure and wall friction, e^N method"
     @test occursin("own surface pressure at Ncrit", B.lowspeed_turbulence_note(ls, p)) && occursin("own surface pressure and wall friction at Ncrit", B.lowspeed_turbulence_note(ls, f))
+    # a run that went back to an earlier converged flow says so; others do not carry the entry
+    v = record(0.2031); v["transition"]["returned_to_step"] = 1325; v = B.lowspeed_laminar_part(v); @test v["returned_to_step"] == 1325 && !haskey(q, "returned_to_step")
+    @test occursin("shown is the converged flow of step 1325, whose points stand within 0.0031 chord", B.lowspeed_turbulence_note(ls, v)) && !occursin("ran out", B.lowspeed_turbulence_note(ls, q))
 slow = B.lowspeed_configuration(flow(lowspeed_transition="predicted", reynolds=2e5))                                # long laminar bubbles: told in the note
 @test occursin("Below a Reynolds number of 500,000", B.lowspeed_turbulence_note(slow, q)) && !occursin("Below a Reynolds", B.lowspeed_turbulence_note(ls, q))
 @test isempty(B.lowspeed_transition_caution(ls)) && isempty(B.lowspeed_transition_caution(B.lowspeed_configuration(flow(reynolds=2e5, lowspeed_transition="turbulent"))))

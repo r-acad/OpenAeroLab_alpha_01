@@ -48,8 +48,9 @@ _read_from(q) = get(q, "separation", "pressure") == "pressure" ? "surface pressu
 "The laminar part that the solver found (result.toml, transition), for the result; nothing without one."
 function lowspeed_laminar_part(meta)
     q = get(meta, "transition", nothing); q === nothing && return nothing
-    Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_laminar_end(q, "upper"), "lower_ends_at"=>_laminar_end(q, "lower"),
+    d = Dict{String,Any}("upper"=>q["upper"], "lower"=>q["lower"], "upper_ends_at"=>_laminar_end(q, "upper"), "lower_ends_at"=>_laminar_end(q, "lower"),
         "ncrit"=>q["ncrit"], "moves"=>q["moves"], "upper_reading"=>q["upper_reading"], "lower_reading"=>q["lower_reading"], "source"=>"the CFD's own $(_read_from(q)), e^N method", "read_from"=>_read_from(q))
+    haskey(q, "returned_to_step") && (d["returned_to_step"] = q["returned_to_step"]); d
 end
 lowspeed_turbulence(ls) = (lowspeed_predicts_transition(ls) ? "k-omega SST-2003m, laminar ahead of the predicted transition" : "fully turbulent k-omega SST-2003m") *
     (lowspeed_corrects_separation(ls) ? ", with the separation correction of Griffin et al. 2026" : "")
@@ -62,6 +63,7 @@ function lowspeed_turbulence_note(ls, laminar=nothing)
     @sprintf("k-omega SST (SST-2003m), laminar up to x/c %.4f on the upper side (%s) and %.4f on the lower side (%s), predicted from the CFD's own %s at Ncrit %.3g: %s",
         laminar["upper"], laminar["upper_ends_at"], laminar["lower"], laminar["lower_ends_at"], get(laminar, "read_from", "surface pressure"), laminar["ncrit"], far) *
         (off > 0.01 ? @sprintf(" The final pressure asks for %.4f and %.4f instead: no settled pair was found, so the drag depends on the points by that much.", laminar["upper_reading"], laminar["lower_reading"]) : "") *
+        (haskey(laminar, "returned_to_step") ? @sprintf(" The steps or the time ran out while these points were still moving: shown is the converged flow of step %d, whose points stand within %.4f chord of where its own flow puts them.", laminar["returned_to_step"], off) : "") *
         lowspeed_transition_caution(ls)
 end
 "The laminar layer of slower flows leaves the wall over a large part of the chord. At Re 2e5 the NACA 0012 did not settle in 900 steps, at 5e5 it did."

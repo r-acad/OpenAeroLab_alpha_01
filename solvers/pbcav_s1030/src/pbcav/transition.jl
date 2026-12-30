@@ -59,6 +59,7 @@ mutable struct Transition
     handed::Bool                     # the stations come from the coarsened mesh
     friction::Bool                   # a layer has also separated where the wall friction turns (sst_ncrit_friction)
     auto::Bool                       # that is taken up only when the stations find no rest without it
+    back::Int                        # the step of an earlier converged flow that the march went back to when its steps or time ran out (SteadyOptions.tr_rest); 0: none
 end
 
 "Depth of the laminar part from the wall, chords: more than the layer ahead of transition, which grows as Re^-1/2 (0.053 at Re 1e4, 0.016 at 1e5: JXfoil)."
@@ -91,7 +92,7 @@ function transition_work(m::PBMesh, cfg, wdist)
     S = vcat(0.0, cumsum(hypot.(diff(X), diff(Y)))); ds = diff(S); lo, hi = extrema(X); at = Dict(col[k] => k for k in eachindex(col))
     blk = _host(m.cblk); d = _host(wdist); lim = laminar_depth(cfg)*(hi - lo)
     cells = [c for c in 1:m.nc if blk[c] == 0x00 && d[c] < lim && haskey(at, Int(ci[c]))]
-    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false, cfg.sst_ncrit_friction === :on, cfg.sst_ncrit_friction === :auto)
+    t = Transition(cfg.sst_ncrit, f, S, (X .- lo) ./ (hi - lo), cells, [at[Int(ci[c])] for c in cells], p, diff(X) ./ ds, diff(Y) ./ ds, Station(S[n]), Station(S[n]), 0, false, false, cfg.sst_ncrit_friction === :on, cfg.sst_ncrit_friction === :auto, 0)
     cfg.sst_ncrit == 0 ? (t.up = Station(station_of(t, xu, 1)); t.lo = Station(station_of(t, xl, -1))) : restart_transition!(t, S[n], S[n])
     t
 end
@@ -324,7 +325,7 @@ function follow_transition!(t::Transition, met::Bool, stuck::Bool=false)
 end
 "The stations of a start, with nothing learnt from earlier readings; `handed`: they come from the coarsened mesh and are near the answer. What they are read from stays."
 function restart_transition!(t::Transition, su::Real, sl::Real; handed::Bool=t.handed)
-    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.exact = false; t.handed = handed
+    t.up = Station(su); t.lo = Station(sl); t.moves = 0; t.exact = false; t.handed = handed; t.back = 0
     for q in (t.up, t.lo); q.rest = false; handed && (q.longest = 0.1); end
     t
 end
@@ -341,12 +342,13 @@ end
 "The same as transition_line, for a result file. `moves`: since the friction was taken up, where it was."
 function transition_record(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
-    Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b,
+    d = Dict{String,Any}("upper"=>u, "lower"=>l, "upper_ends_at"=>string(t.up.how), "lower_ends_at"=>string(t.lo.how), "ncrit"=>t.ncrit, "moves"=>t.moves, "upper_reading"=>a, "lower_reading"=>b,
         "upper_attached_to"=>_interp1(t.S, t.x, t.up.sep), "lower_attached_to"=>_interp1(t.S, t.x, t.lo.sep), "separation"=>t.friction ? "pressure and friction" : "pressure", "settled"=>settled(t))
+    t.back > 0 && (d["returned_to_step"] = t.back); d
 end
 "The run's stations and the reading at its end, in one line."
 function transition_line(t::Transition)
     u, l = transition_stations(t); a, b = transition_reading(t)
     t.ncrit == 0 ? @sprintf("PB TRANSITION: given, upper=%.6f lower=%.6f", u, l) :
-        @sprintf("PB TRANSITION: predicted, ncrit=%.4g upper=%.6f (%s) lower=%.6f (%s) moves=%d reading_upper=%.6f reading_lower=%.6f", t.ncrit, u, t.up.how, l, t.lo.how, t.moves, a, b)*(t.friction ? " separation=friction" : "")*(settled(t) ? "" : " settled=no")
+        @sprintf("PB TRANSITION: predicted, ncrit=%.4g upper=%.6f (%s) lower=%.6f (%s) moves=%d reading_upper=%.6f reading_lower=%.6f", t.ncrit, u, t.up.how, l, t.lo.how, t.moves, a, b)*(t.friction ? " separation=friction" : "")*(t.back > 0 ? " returned_to_step=$(t.back)" : "")*(settled(t) ? "" : " settled=no")
 end
