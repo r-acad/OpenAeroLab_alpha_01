@@ -2,7 +2,7 @@ module FieldSnapshots
 
 using UUIDs
 
-export Schedule, save_if_due!, atomic_write, scratch_root, interval_seconds
+export Schedule, save_if_due!, atomic_write, replace_file, scratch_root, interval_seconds
 
 const DEFAULT_SECONDS = 600.0
 const MIN_FREE_BYTES = 1024^3
@@ -56,6 +56,22 @@ function scratch_root()
     root
 end
 
+"""Rename `from` to `to`, over an existing file. Windows refuses this while another program (a virus scanner, the
+search index, a reader) has one of the two open, mostly for a few hundredths of a second: such a refusal is
+tried again for about two seconds, any other error is thrown at once.
+"""
+function replace_file(from::AbstractString, to::AbstractString; tries::Integer=12)
+    for k in 1:tries
+        try
+            Base.Filesystem.rename(from,to)
+            return to
+        catch err
+            k<tries && err isa Base.IOError && err.code in (Base.UV_EACCES,Base.UV_EPERM,Base.UV_EBUSY) || rethrow()
+            sleep(0.03k)
+        end
+    end
+end
+
 """Stage and verify a complete artifact before publishing it. Never accept a short write.
 Staging files are disposable and live exclusively in the private scratch tree.
 """
@@ -72,7 +88,7 @@ function atomic_write(path::AbstractString, bytes::AbstractVector{UInt8}; reserv
         end
         filesize(staging)==length(bytes) || error("Incomplete snapshot write")
         # Artifacts are published only after all bytes have been closed successfully.
-        Base.Filesystem.rename(staging,path)
+        replace_file(staging,path)
         filesize(path)==length(bytes) || error("Incomplete snapshot publication")
     finally
         isfile(staging) && rm(staging;force=true)

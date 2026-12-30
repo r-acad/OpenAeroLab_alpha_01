@@ -99,7 +99,7 @@ function march_perturbation(;turbulence=:laminar,periodic=false,outlet=P.BC_PRES
     turbulence===:sst&&P.init_turbulence!(st,m,bc,cfg;work=w)
     initial=sqrt(sum(abs2,P.lev(st.ux,2).-U[1])+sum(abs2,P.lev(st.uy,2).-U[2]))
     errors=Float64[]
-    r=P.pbcav_run!(st,m,bc,cfg;wall_cap=60.,max_steps=steps,work=w,
+    r=P.pbcav_run!(st,m,bc,cfg;wall_cap=900.,max_steps=steps,work=w,
         on_step=(s,rec,ledger)->push!(errors,sqrt(sum(abs2,P.lev(s.ux,2).-U[1])+sum(abs2,P.lev(s.uy,2).-U[2]))))
     (;r,initial,errors)
 end
@@ -188,7 +188,7 @@ end
         @test P.state_sha(restored)==P.state_sha(st)
         @test otherbc.kind==bc.kind && otherbc.ub==bc.ub && otherbc.vb==bc.vb && otherbc.pb==bc.pb
         @test count(P.is_pressure_bc,otherbc.kind)==otherbc.npdir
-        cfg=P.freeair_config(k);r=P.pbcav_run!(restored,m,otherbc,cfg;wall_cap=30.,max_steps=1,control,ledger)
+        cfg=P.freeair_config(k);r=P.pbcav_run!(restored,m,otherbc,cfg;wall_cap=900.,max_steps=1,control,ledger)
         @test r.outcome==:REACHED && restored.nstep==1
         @test maximum(abs,P.lev(restored.ux,2).-U[1])<1e-10
         wrongbc=corner_bc(m,U);before=P.state_sha(restored)

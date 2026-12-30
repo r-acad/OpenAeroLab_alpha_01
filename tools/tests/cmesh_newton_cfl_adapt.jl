@@ -2,8 +2,9 @@
 # src/compressible/cmesh_unsteady_newton_ka.jl; 19 Nov 2026):
 #   1. the rule (newton_time_next_cfl): the steady march's growth and back-off, capped at the requested CFL, floored;
 #   2. an impulsive Mach 2 start on a laminar cylinder (Re 300, 224 x 48 C mesh, flux lowmach_shear_tscaled): at a fixed
-#      inner CFL of 1e4 every inner update of the third step is rejected and the state stays frozen while the clock
-#      advances; with cfl_adapt the inner CFL backs off, the second step's inner iterations converge, and the state moves.
+#      inner CFL of 1e4 (nearly) every inner update of the third step is rejected and the step does not converge while the
+#      clock advances. Whether one small update gets through is a matter of round-off: with OpenBLAS at 1 or 4 threads it
+#      does and the residual falls by 2 to 3 %, with its own number of threads none does. With cfl_adapt the inner CFL backs off, the second step's inner iterations converge, and the state moves.
 #   julia --startup-file=no --project=src tools/tests/cmesh_newton_cfl_adapt.jl
 using Test, KernelAbstractions, StaticArrays, LinearAlgebra, TOML, SHA, Dates, Serialization
 const LBM_F = Float32
@@ -48,13 +49,13 @@ function cylinder(nd)
 end
 const KW = (blocks=:roe, delta=0.3, lintol=0.3, maxit=60)
 
-@testset "impulsive Mach 2 start: fixed inner CFL freezes, cfl_adapt recovers" begin
+@testset "impulsive Mach 2 start: a fixed inner CFL does not converge, cfl_adapt does" begin
     nd = cylinder_nodes()
-    # fixed inner CFL (the default): by the third step every inner update is rejected
+    # fixed inner CFL (the default): by the third step (nearly) every inner update is rejected
     s = cylinder(nd); U = hypot(s.uxi, s.uyi); tm = M.newton_time_init(s; dt=0.05 / U); m = M.newton_rans_init(s; cfl=50.0, agg=(4, 4))
     r = [M.newton_time_step!(s, m, tm; cfl=1e4, inner_max=8, inner_tol=1e-3, KW...) for _ in 1:3]
     println("fixed: ", [(x.cd, x.first, x.final, x.ok) for x in r])
-    @test !r[3].ok && r[3].final == r[3].first && r[3].cd == r[2].cd       # frozen while the clock advances
+    @test !r[3].ok && r[3].final > 0.9 * r[3].first                         # no way made while the clock advances
     @test all(x -> x.cfl == 1e4, r)
     # cfl_adapt: the inner CFL backs off and the second step converges (the driver's settings: 20 inner iterations)
     s = cylinder(nd); tm = M.newton_time_init(s; dt=0.05 / U); m = M.newton_rans_init(s; cfl=50.0, agg=(4, 4))

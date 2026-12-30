@@ -145,11 +145,11 @@ end
     knobs,_=PBCav.read_knobs(Dict("PB_DOMAIN"=>"freeair","PB_RE"=>"10","PB_VORTEX"=>"point","PB_VORTEX_EVERY"=>"2"))
     whole=initial();wholebc=makebc();wholecontrol=Dict{String,Any}();wholeledger=PBCav.PBLedger()
     wholevortex=PBCav.PointVortex(G=.5,every=2)
-    whole_run=PBCav.freeair_run!(whole,m,wholebc,cfg,fs;wall_cap=60.,max_steps=6,vortex=wholevortex,control=wholecontrol,ledger=wholeledger)
+    whole_run=PBCav.freeair_run!(whole,m,wholebc,cfg,fs;wall_cap=900.,max_steps=6,vortex=wholevortex,control=wholecontrol,ledger=wholeledger)
     @test whole_run.outcome==:REACHED
     first=initial();firstbc=makebc();firstcontrol=Dict{String,Any}();firstledger=PBCav.PBLedger()
     firstvortex=PBCav.PointVortex(G=.5,every=2)
-    first_run=PBCav.freeair_run!(first,m,firstbc,cfg,fs;wall_cap=60.,max_steps=2,vortex=firstvortex,control=firstcontrol,ledger=firstledger)
+    first_run=PBCav.freeair_run!(first,m,firstbc,cfg,fs;wall_cap=900.,max_steps=2,vortex=firstvortex,control=firstcontrol,ledger=firstledger)
     @test first_run.outcome==:REACHED
     @test firstcontrol["streak"]==2
     mktempdir(SCRATCH) do dir
@@ -158,7 +158,7 @@ end
         resumed=PBCav.allocate_state(m);resumedbc=makebc();resumedcontrol=Dict{String,Any}();resumedledger=PBCav.PBLedger()
         meta=PBCav.read_freeair_checkpoint!(checkpoint,m,resumed,resumedbc,knobs;control=resumedcontrol,ledger=resumedledger)
         resumedvortex=PBCav.PointVortex(G=meta["circulation"],every=2,hist=meta["vortex_history"])
-        second_run=PBCav.freeair_run!(resumed,m,resumedbc,cfg,fs;wall_cap=60.,max_steps=4,vortex=resumedvortex,control=resumedcontrol,ledger=resumedledger)
+        second_run=PBCav.freeair_run!(resumed,m,resumedbc,cfg,fs;wall_cap=900.,max_steps=4,vortex=resumedvortex,control=resumedcontrol,ledger=resumedledger)
         @test second_run.outcome==:REACHED
         # A restart rebuilds PBWork and the multigrid hierarchy. It preserves the
         # continuation state exactly; fresh factorizations may change rounding

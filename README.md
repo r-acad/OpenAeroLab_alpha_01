@@ -174,6 +174,22 @@ fixed fraction of the freestream magnitudes instead of the local cell size
 `tools/tests/cmesh_steady_newton.jl` and `cmesh_steady_newton_pair.jl` check
 it on small meshes; results on full airfoils are development results, not
 validation.
+## Tests
+
+[![Tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+
+GitHub runs the tests on every push, on Windows machines without a graphics card.
+The result is beside each commit and under **Actions**, with a table for each group
+of tests and the full logs for 14 days. The same command runs them here:
+
+```
+julia --startup-file=no tools/tests/run_all.jl
+```
+
+`--list` names the tests and their groups, a group or a test after the command runs
+only that, and `--install` first installs the packages they need. The group `gpu`
+needs an NVIDIA card and runs only when it is named. A new test file must be listed
+in `run_all.jl`; the runner refuses to start until it is.
 
 ## Project layout
 
