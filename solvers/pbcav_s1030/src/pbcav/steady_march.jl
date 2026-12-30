@@ -63,6 +63,9 @@ Settings of the steady mode.
   steps and a quarter of the wall cap are given beyond the limit. A march that has kept such a flow and is closing already when it runs out gets them where it is, unless the kept
   flow was nearer, and goes back only if they do not suffice. The transition record names the step of the flow that the end rests on when its stations were to move on
   (Transition.back). (0: a march that runs out ends as it stands, as one without such a flow does.)
+* tr_wait: it goes back to that flow as well when it does not get on to the next one: after so many steps in which the largest residual over its tolerance has not halved. It then
+  closes there within the steps and the time that it has left. Long enough for sep_hold to come in between and the march to settle after it: a NACA 2412 with its control 10 degrees
+  down stood still for 200 steps on its way and then settled, with 1.6 % more drag than at the rest before (30 Dec 2026). (0: only when these are used up.)
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
   forth for ever while the loads stand still. When the largest residual over its tolerance has not halved in so many accelerated steps and CL and CD have varied by less than
   SEP_HOLD_STILL over load_window steps, it is held in which cells the correction acts (separation_hold!; 0: never), until a transition station moves or the march goes back to its start. The result says
@@ -106,6 +109,7 @@ Base.@kwdef struct SteadyOptions
     tr_hold::Int = 200
     tr_trial::Int = 800
     tr_rest::Int = 50
+    tr_wait::Int = 400
     sep_hold::Int = 100
     closing::Int = 2
     load_tol::Float64 = 0.0
@@ -347,9 +351,10 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         gap = from_reading(was); gap <= TRANSITION_FAR && (rest === nothing || gap < rest.gap) || return
         rest = (state=_steady_snapshot(st, vortex === nothing ? 0.0 : vortex.G, rest === nothing ? nothing : rest.state), was=was, moves=moves, gap=gap, n=length(recs), friction=tr.friction, held=nheld, a1=nheld > 0 ? copy(w.turb.a1) : nothing); nothing
     end
-    function to_rest!()                                                              # the steps or the time are used up: once, and not while a trial has its own end to go back to
+    waited() = opt.tr_wait > 0 && rest !== nothing && kept === nothing && !closing && still >= opt.tr_wait                  # no nearer to the next rest for so long
+    function to_rest!(; wait=false)                                                  # the steps or the time are used up, or it has waited: once, and not while a trial has its own end to go back to
         (rest === nothing || kept !== nothing) && return false
-        steps = length(recs) >= limit; closing && !inplace && readtr!(); inplace || (outcome = steps ? :REACHED : :INCOMPLETE)
+        steps = length(recs) >= limit; closing && !inplace && readtr!(); inplace || wait || (outcome = steps ? :REACHED : :INCOMPLETE)
         if closing && !inplace && (gap = from_reading((tr.up, tr.lo))) <= rest.gap    # at rest already, and nearer: the steps to close are all it lacks; the kept flow stays for the case that they do not suffice
             inplace = true; gap > TRANSITION_NEAR && (tr.back = length(recs))
             @printf("PB TRANSITION: %s used up while the flow closes with its stations within %.4f chord of their readings: up to %d steps more\n", steps ? "the steps are" : "the time is", gap, opt.tr_rest)
@@ -358,9 +363,10 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             release!(); _anderson_clear!(AA); mixed = false; vnewton = false; closing = true; nclose = 0
             rest.held > 0 && (copyto!(w.turb.a1, rest.a1); w.turb.hold = true; nheld = rest.held)            # the cells held as they were there
             steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
-            @printf("PB TRANSITION: %s used up with the flow on its way to the next rest: back to that of step %d, its stations within %.4f chord of their readings\n", steps ? "the steps are" : "the time is", rest.n, rest.gap); rest = nothing
+            @printf("PB TRANSITION: %s with the flow on its way to the next rest: back to that of step %d, its stations within %.4f chord of their readings\n", wait ? "no progress in $still steps" : steps ? "the steps are used up" : "the time is used up", rest.n, rest.gap); rest = nothing
         end
-        nrej = 0; limit = length(recs) + opt.tr_rest; cap = max(cap, time() - t0 + wall_cap/4); true
+        nrej = 0; wait && return true
+        limit = length(recs) + opt.tr_rest; cap = max(cap, time() - t0 + wall_cap/4); true
     end
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return
@@ -505,6 +511,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             accel && fac >= 1 && (ecn = min(opt.ec/2^nback, ecn*opt.ec_growth))
         end
         if stop_requested !== nothing && stop_requested(st); outcome = :STOPPED; break; end
+        waited() && to_rest!(; wait=true)
         if time() - t0 >= cap && !to_rest!(); outcome = :INCOMPLETE; break; end
     end
     ended = ""                                                                       # how a trial ended that came to no better end

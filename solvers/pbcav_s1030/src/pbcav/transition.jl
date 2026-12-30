@@ -269,15 +269,15 @@ end
 After a converged flow the reading is the station's own: 0 when it is near enough, or when it jumps between two stations close to each other, as it does
 where the layer nearly separates. Else the way to the next try: the reading itself first, then the crossing of the straight line through the last two tries
 and, every other time between a station that is too far forward and one too far back, the middle of the two, so that the search ends. `other`: the other
-side's station at this reading; a limit taken before it moved no longer holds when the two limits meet. The next tries then start short and double, since a
-long one would move the other side again. Tries stay between `lo` and `hi`.
+side's station at this reading; a limit taken before it moved no longer holds when the two limits meet, unless the reading is itself no farther than such a jump:
+another round would move the station by less than that. The next tries then start short and double, since a long one would move the other side again. Tries stay between `lo` and `hi`.
 """
 function settle_station!(q::Station, other::Real, lo::Real, hi::Real)
     gap = q.r - q.s; abs(gap) <= TRANSITION_NEAR && return 0.0
     p, gp = gap > 0 ? (q.a, q.ga) : (q.b, q.gb)                                     # the last try on the same side
     gap > 0 ? (q.a = q.s; q.ga = gap; q.oa = other) : (q.b = q.s; q.gb = gap; q.ob = other)
     if q.b - q.a < TRANSITION_JUMP
-        abs(q.oa - q.ob) <= TRANSITION_NEAR && return 0.0
+        (abs(q.oa - q.ob) <= TRANSITION_NEAR || abs(gap) <= TRANSITION_JUMP) && return 0.0
         gap > 0 ? (q.b = Inf) : (q.a = -Inf); q.longest = TRANSITION_JUMP
     end
     q.tries += 1; q.tries > TRANSITION_TRIES && return 0.0

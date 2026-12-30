@@ -213,6 +213,12 @@ end
         end
         u, l = P.transition_stations(t); @test n < 3000 && abs(u - jump(l)) < 1.2*J && abs(l - 0.4 - c2*(u - q)) < J && t.up.tries <= P.TRANSITION_TRIES
     end
+    # the NACA 2412 with its control 10 degrees down (30 Dec 2026): the lower reading jumps between 0.6949 and 0.6986 while the upper station moves by 0.0057. Shorter than a jump that is
+    # accepted, so another round has nothing to find; with a reading farther off than that the two limits no longer hold and the search goes on
+    for (r, ends) in ((0.6985, true), (0.708, false))
+        P.restart_transition!(t, at(0.1085), P.station_of(t, 0.6986, -1); handed=true); t.up.r = at(0.1028); t.lo.r = P.station_of(t, 0.6949, -1); @test P.follow_transition!(t, true) > 0 && isapprox(P.transition_stations(t)[2], 0.6949; atol=1e-9)
+        t.up.r = at(0.1041); t.lo.r = P.station_of(t, r, -1); @test (P.follow_transition!(t, true) == 0) == ends && isapprox(P.transition_stations(t)[1], 0.1028; atol=1e-9)
+    end
     # stations handed on by the coarsened mesh: a poor first reading moves them by no more than 0.1
     P.restart_transition!(t, at(0.6), P.station_of(t, 0.5, -1); handed=true); t.lo.r = t.lo.s; t.up.r = at(0.004); P.follow_transition!(t, false); @test isapprox(up(), 0.5; atol=0.002)
 end
@@ -283,9 +289,9 @@ end
 # a march with the predicted transition, watched and touched step by step
 state(c) = reduce(vcat, vec(Array(x)) for x in P._steady_snapshot(c.st, 0.0)[1])
 # `used`: from the first step on the moves are used up, until the friction is taken up at step `at`
-# `hit(k, state, t, at)`: what is done to the run after its step k; `trial`: the steps that a coarse start's trial has; `rest`: those for closing at an earlier rest; `look(k, record, case)`: the same with the step's record
-function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, rest=50, hit=nothing, look=nothing, blowup=100.0, window=50, sephold=100, more=Dict{String,String}(), kw...); c = case(; alpha, kw=merge(more, Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode))); t = c.w.turb.tr; k = at = 0
-    r = steady(c; max_steps=n, kw..., opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol, tr_trial=trial, tr_rest=rest, sep_hold=sephold, blowup, load_window=window), on_step=(st, r, _...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES); hit === nothing || hit(k, st, t, at); look === nothing || look(k, r, c)))
+# `hit(k, state, t, at)`: what is done to the run after its step k; `trial`: the steps that a coarse start's trial has; `rest`: those for closing at an earlier rest, `wait`: those without progress after which it goes back there; `look(k, record, case)`: the same with the step's record
+function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, rest=50, wait=400, hit=nothing, look=nothing, blowup=100.0, window=50, sephold=100, more=Dict{String,String}(), kw...); c = case(; alpha, kw=merge(more, Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode))); t = c.w.turb.tr; k = at = 0
+    r = steady(c; max_steps=n, kw..., opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol, tr_trial=trial, tr_rest=rest, tr_wait=wait, sep_hold=sephold, blowup, load_window=window), on_step=(st, r, _...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES); hit === nothing || hit(k, st, t, at); look === nothing || look(k, r, c)))
     println("auto, ", alpha, " deg, ", mode, ": ", r.outcome, " ", length(r.hist), " taken up ", at, " ", P.transition_line(t)); (; r, t, at, c, x=state(c)); end
 @testset "auto, from start to rest" begin
     # a run that settles on the pressure is the same with auto to the last bit; at 2 deg the friction would have changed it
@@ -354,6 +360,14 @@ end
     q = march(3.0, "off"; n=k + 5, rest=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 6 && q.t.back == k
     q = let t0 = 0.0, cap = full.r.wall + 20
         march(3.0, "off"; rest=1, wall_cap=cap, hit=(i, st, t, at) -> (i == 1 && (t0 = time()); i == k + 5 && sleep(max(0.0, cap - (time() - t0))))); end; @test q.r.outcome === :INCOMPLETE && length(q.r.hist) == k + 6 && q.t.back == k
+    # no progress on the way to the next rest: back to the first one, within the steps and the time that are left. The flow is shaken from step k + 1 on until it has gone back
+    jolt(st, i) = foreach(L -> P.lev(st.ux, L) .*= 1 + 1e-3*(-1)^i, 1:P.NTIME)                                                                                # every time level: the march goes on from the last one
+    shake = (i, st, t, at) -> i > k && t.back == 0 && jolt(st, i)
+    q = march(3.0, "off"; n=k + 120, wait=30, hit=shake); @test back(q) && q.t.back == k && k + 30 < length(q.r.hist) < k + 110 && q.t.moves == a.t.moves; m = length(q.r.hist)
+    q = march(3.0, "off"; n=k + 60, wait=0, rest=0, hit=shake); @test q.r.outcome === :REACHED && length(q.r.hist) == k + 60 && q.t.back == 0          # switched off
+    q = march(3.0, "off"; n=k - 5, wait=1); @test q.r.outcome === :REACHED && length(q.r.hist) == k - 5 && q.t.back == 0                               # no rest yet: it goes on
+    # shaken on, it needs more steps to close there than are left: the end of the steps is the end, and none are added to them
+    q = march(3.0, "off"; n=m + 2, wait=30, hit=(i, st, t, at) -> i > k && jolt(st, i)); @test q.r.outcome === :REACHED && length(q.r.hist) == m + 2 && q.t.back == k
     # two rests on the way, the second one nearer: back to the second (a station moved by hand at each makes them, so that the flow has more than the closing steps to do there)
     at2 = Int[]; s2 = Float64[]; two = (i, r, c) -> met(r) && length(at2) < 2 && (c.w.turb.tr.up.s += (0.004, 0.0045)[length(at2)+1]; push!(at2, i); push!(s2, c.w.turb.tr.up.s))
     march(3.0, "off"; look=two, stop_requested=_ -> length(at2) == 2); @test length(at2) == 2; n = at2[2] + 5; first2 = copy(at2); empty!(at2); empty!(s2)
@@ -364,6 +378,10 @@ end
     left = (i, r, c) -> (t = c.w.turb.tr; !t.friction && i > k && met(r) && t.up.tries < 99 && (t.up.s += 0.05; t.exact = true; t.moves = P.TRANSITION_MOVES; t.up.tries = t.lo.tries = 99))
     g = march(3.0, "off"; tol=1e-12, look=left); q = march(3.0, "auto"; tol=1e-12, look=left, n=length(g.r.hist) + 5)
     @test g.r.outcome === :STEADY && !P.settled(g.t) && q.at == length(g.r.hist) + 1 && length(q.r.hist) == length(g.r.hist) + 5 && q.r.outcome === :STEADY && q.x == g.x && q.t.back == 0 && !q.t.friction
+    # nor while the trial does not get on: it has its own number of steps (the first rest was passed without standing still for so long)
+    stood(h) = (b = Inf; s = 0; m = 0; for r in h; z = max(r.steady/1e-6, r.Gamma_defect/1e-6, r.steady_k/1e-7, r.steady_w/1e-7); z < 0.5b ? (b = z; s = 0) : (s += 1); m = max(m, s); end; m); w = stood(@view g.r.hist[k+1:end]) + 5
+    q = march(3.0, "auto"; tol=1e-12, look=left, wait=w, n=length(g.r.hist) + w + 80, hit=(i, st, t, at) -> t.friction && jolt(st, i))
+    @test q.at == length(g.r.hist) + 1 && length(q.r.hist) == length(g.r.hist) + w + 80 && stood(@view q.r.hist[length(g.r.hist)+1:end]) >= w && q.r.outcome === :STEADY && q.x == g.x && q.t.back == 0 && !q.t.friction && occursin("out of steps", q.r.steady.trial)
     # with the separation correction and its cells held at the rest: held again as they were there
     kept = Ref{Any}(nothing); seen2 = Tuple{Int,Bool,Bool}[]; more = Dict("PB_SST_SEPARATION" => "griffin2026"); rest1 = Ref(0)
     hold = (i, r, c) -> (T = c.w.turb; kept[] === nothing && met(r) && (rest1[] = i; kept[] = (T.hold, Array(T.a1))); kept[] === nothing || push!(seen2, (i, T.hold, Array(T.a1) == kept[][2])); rest1[] > 0 && i == rest1[] + 5 && (T.a1 .= 1.0))
