@@ -432,7 +432,9 @@ only; `standard` is the default) switches on the change that Griffin et al. (202
 arXiv 2610.33268) make to the model. Here it acts only over the section, not behind its
 trailing edge, where it kept a section with a thick edge from settling; the paper
 has no such limit. Largest settled lift, smooth surface, predicted transition (NACA
-0012: grit strips at 5 % of the chord), Standard mesh, computed before that limit:
+0012: grit strips at 5 % of the chord), Standard mesh. The table was computed before
+that limit. S814 and NACA 4412 were computed again with it: the largest lift stays at
+the same angle and rises by 0.2 % and 0.5 %.
 
 | | Measured | `standard` | `corrected` |
 |---|---|---|---|
