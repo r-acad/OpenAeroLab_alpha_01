@@ -295,9 +295,9 @@ function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, hit
     d = march(4.0, "auto"; hold=1, used=true); @test d.r.outcome === :STEADY && d.t.friction && 5 < d.at < 60 && P.settled(d.t) && maximum(abs.(P.transition_stations(d.t) .- P.transition_reading(d.t))) < 4e-3
     # steps without progress count from the last halving of the residual: 20 of them are not yet reached at step 20; 0: never
     e = march(0.0, "auto"; hold=20, used=true, n=45); @test 21 < e.at < 45; @test march(0.0, "auto"; hold=0, used=true, n=45).at == 0
-    # and they count anew from a move (let at step 20) and from a return to the start (a broken flow at step 15, the return at 21): else the friction comes at step 31 as above
+    # and they count anew from a move (let at step 20) and from a return to the start (a broken flow at step 15, the return at 21): else the friction comes at step 31 as above, or at the reading of step 41
     hit = (k, st, t, at) -> k == 20 && (t.moves = P.TRANSITION_MOVES - 1; t.up.rest = t.lo.rest = false); e = march(0.0, "auto"; hold=20, used=true, n=60, hit); @test e.at == 0 || e.at > 40
-    e = march(0.0, "auto"; hold=14, used=true, n=40, hit=(k, st, t, at) -> k == 15 && (P.lev(st.ux, 2) .*= 10.0)); @test e.r.steady.restarts == 1 && e.at == 0
+    e = march(0.0, "auto"; hold=20, used=true, n=45, hit=(k, st, t, at) -> k == 15 && (P.lev(st.ux, 2) .*= 10.0)); @test e.r.steady.restarts == 1 && e.at == 0
     @test march(0.0, "auto"; hold=60, used=true, n=110).at == 0                                              # more than 60 steps without a halving in all, never 40 in a row
 end
 
