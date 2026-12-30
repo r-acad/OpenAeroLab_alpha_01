@@ -58,6 +58,9 @@ Settings of the steady mode.
   stations left far from their readings go on (go_on!; 0: never): with no moves left, or once the flow was at rest (2 of 912 stored runs that settled stood still for 200 steps after that).
 * tr_trial: with load_tol (a coarse start) a march that has come to its end with a station left so far keeps this end and tries the friction from there: for at most so many steps, and
   until it comes to an end with its stations near their readings. A trial that does not, or that diverges, brings the kept end back as if it had not been (0: no trial).
+* tr_rest: a converged flow whose stations stand near their readings (TRANSITION_FAR) but not yet near enough is kept before they move on, the nearest of them all. When the steps
+  or the time run out with the flow under way to the next one, the march goes back to it, moves the stations no more and ends there with the closing steps, for which so many
+  steps are given beyond the limit (0: a march that runs out ends as it stands).
 * sep_hold: with the separation correction (PBConfig.sst_separation) mu_t jumps by 11 % where the correction starts to act, and a cell at the edge can jump back and
   forth for ever while the loads stand still. When the largest residual over its tolerance has not halved in so many accelerated steps and CL and CD have varied by less than
   SEP_HOLD_STILL over load_window steps, it is held in which cells the correction acts (separation_hold!; 0: never), until a transition station moves or the march goes back to its start. The result says
@@ -100,6 +103,7 @@ Base.@kwdef struct SteadyOptions
     tr_every::Int = 10
     tr_hold::Int = 200
     tr_trial::Int = 800
+    tr_rest::Int = 50
     sep_hold::Int = 100
     closing::Int = 2
     load_tol::Float64 = 0.0
@@ -334,6 +338,19 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
         was = (deepcopy(tr.up), deepcopy(tr.lo), tr.moves, tr.exact); take_up!(tr) || return false
         kept = (outcome=o, state=_steady_snapshot(st, vortex === nothing ? 0.0 : vortex.G), was=was, n=length(recs)); true
     end
+    rest = nothing; cap = float(wall_cap); limit = max_steps                         # the converged flow nearest to its readings (tr_rest)
+    function keep_rest!(was, n)                                                      # `was`: the stations before their move
+        gap = maximum(q -> abs(q.r - q.s), was); gap <= TRANSITION_FAR && (rest === nothing || gap < rest.gap) || return
+        rest = (state=_steady_snapshot(st, vortex === nothing ? 0.0 : vortex.G, rest === nothing ? nothing : rest.state[1]), was=was, gap=gap, n=n, friction=tr.friction, held=nheld, a1=nheld > 0 ? copy(w.turb.a1) : nothing); nothing
+    end
+    function to_rest!()                                                              # the steps or the time are used up: once
+        rest === nothing && return false
+        back!(rest.state...); tr.up, tr.lo = rest.was; tr.friction = rest.friction; set_laminar!(w.turb, m, be); release!(); _anderson_clear!(AA); mixed = false; vnewton = false; closing = true; nclose = 0
+        rest.held > 0 && (copyto!(w.turb.a1, rest.a1); w.turb.hold = true; nheld = rest.held)                # the cells held as they were there
+        steady = steady_residual(st, m, bc, w, cfg); restore_level!(st); limit = length(recs) + opt.tr_rest; cap = Inf
+        @printf("PB TRANSITION: %s used up with the flow on its way to the next rest: back to that of step %d, its stations within %.4f chord of their readings\n", length(recs) >= max_steps ? "the steps are" : "the time is", rest.n, rest.gap)
+        rest = nothing; true
+    end
     function starttr!()                                                              # the stations handed on, or those that the start's pressure asks for
         tr === nothing && return
         restart_transition!(tr, tr0...); set_laminar!(w.turb, m, be); tr.handed && return
@@ -343,7 +360,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
     nfree = free_floor_cells!(st, m, bc, w, cfg); nfree > 0 && (_steady_snapshot(st, start[2], start); println("steady march: k raised from the floor in ", nfree, " cells of the start"))
     steady = steady_residual(st, m, bc, w, cfg); sk = NaN; sw = NaN
     isfinite(steady) || throw(ArgumentError("freeair_steady!: the start state has no finite steady residual")); steady0 = steady
-    while length(recs) < max_steps
+    while length(recs) < limit || to_rest!()
         st.dt = closing ? cfg.dt : opt.dt_continuity
         limiter = vnewton ? (cpl_visc_newton=opt.visc_newton, turb_mut=:iterate, turb_mut_base=:extrapolated) : (;)
         cs = with_config(base; limiter..., turb_step_relax=accel ? opt.turb_relax : relax0, pseudo_ec=fac*ecn, pseudo_ev=fac*opt.ev, pseudo_dtmin=fac*dtfloor, mom_tol=max(opt.forcing*steady, goal_floor),
@@ -415,7 +432,11 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             met = steady <= steady_tol && defect <= vortex_tol && (!sst || (sk <= turb_steady_tol && sw <= turb_steady_tol))
             tr === nothing || (q = togo(steady, defect, sk, sw); q < 0.5*sbest ? (sbest = q; still = 0) : (still += 1))
             if tr !== nothing && !closing && ((ntr += 1) % opt.tr_every == 0 || met) && length(recs) < max_steps
-                readtr!(); alone = !tr.friction; way = follow_transition!(tr, met, opt.tr_hold > 0 && still >= opt.tr_hold)
+                readtr!(); alone = !tr.friction; was = met ? (deepcopy(tr.up), deepcopy(tr.lo)) : nothing; way = follow_transition!(tr, met, opt.tr_hold > 0 && still >= opt.tr_hold)
+                if met && way > 0
+                    opt.tr_rest > 0 && kept === nothing && keep_rest!(was, length(recs)); at(q) = _interp1(tr.S, tr.x, q)
+                    @printf("PB TRANSITION: at rest at step %d with CL %.5f, CD %.6f: stations %.4f %.4f, readings %.4f %.4f; on to %.4f %.4f\n", length(recs), L.CL, L.CD, at(was[1].s), at(was[2].s), at(was[1].r), at(was[2].r), transition_stations(tr)...)
+                end
                 (way > 0 || alone && tr.friction) && (sbest = Inf; still = 0)
                 alone && tr.friction && taken_up("no rest")
                 if way > 0                                   # another problem from here: its residual, a new window
@@ -473,7 +494,7 @@ function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream
             accel && fac >= 1 && (ecn = min(opt.ec/2^nback, ecn*opt.ec_growth))
         end
         if stop_requested !== nothing && stop_requested(st); outcome = :STOPPED; break; end
-        if time() - t0 >= wall_cap; outcome = :INCOMPLETE; break; end
+        if time() - t0 >= cap && !to_rest!(); outcome = :INCOMPLETE; break; end
     end
     if kept !== nothing && outcome !== :STOPPED && !(outcome in (:STEADY, :SETTLED) && settled(tr))        # the trial came to no better end
         back!(kept.state...); mixed = false; tr.up, tr.lo, tr.moves, tr.exact = kept.was; tr.friction = false; set_laminar!(w.turb, m, be); release!()

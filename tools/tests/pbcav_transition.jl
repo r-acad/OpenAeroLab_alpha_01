@@ -14,7 +14,7 @@ function case(; alpha=4.0, kw=Dict{String,String}())
     G = P.lifting_circulation(m, bc, cfg, fs; work=w); P.vortex_projection_start!(st, m, bc, cfg, fs, G; work=w)
     (; k, b, fs, m, bc, cfg, w, st, pv=P.PointVortex(; relax=0.5, every=10, G))
 end
-steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; kw..., wall_cap=150.0, vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
+steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=150.0, kw..., vortex=c.pv, steady_tol=1e-6, turb_steady_tol=1e-7, work=c.w)
 
 @testset "the predicted transition" begin
 @testset "the knob" begin
@@ -283,9 +283,9 @@ end
 # a march with the predicted transition, watched and touched step by step
 state(c) = reduce(vcat, vec(Array(x)) for x in P._steady_snapshot(c.st, 0.0)[1])
 # `used`: from the first step on the moves are used up, until the friction is taken up at step `at`
-# `hit(k, state, t, at)`: what is done to the run after its step k; `trial`: the steps that a coarse start's trial has
-function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, hit=nothing, blowup=100.0, window=50, kw...); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
-    r = steady(c; max_steps=n, kw..., opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol, tr_trial=trial, blowup, load_window=window), on_step=(st, _...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES); hit === nothing || hit(k, st, t, at)))
+# `hit(k, state, t, at)`: what is done to the run after its step k; `trial`: the steps that a coarse start's trial has; `rest`: those for closing at an earlier rest
+function march(alpha, mode; hold=200, used=false, n=400, tol=0.0, trial=800, rest=50, hit=nothing, blowup=100.0, window=50, kw...); c = case(; alpha, kw=Dict("PB_RE" => "5e5", "PB_SST_NCRIT" => "9", "PB_SST_NCRIT_FRICTION" => mode)); t = c.w.turb.tr; k = at = 0
+    r = steady(c; max_steps=n, kw..., opt=P.SteadyOptions(; tr_hold=hold, load_tol=tol, tr_trial=trial, tr_rest=rest, blowup, load_window=window), on_step=(st, _...) -> (k += 1; at == 0 && t.friction && (at = k); used && !t.friction && (t.moves = P.TRANSITION_MOVES); hit === nothing || hit(k, st, t, at)))
     println("auto, ", alpha, " deg, ", mode, ": ", r.outcome, " ", length(r.hist), " taken up ", at, " ", P.transition_line(t)); (; r, t, at, c, x=state(c)); end
 @testset "auto, from start to rest" begin
     # a run that settles on the pressure is the same with auto to the last bit; at 2 deg the friction would have changed it
@@ -321,6 +321,21 @@ end
     # the same for an end at the tolerances, where no converged reading is left that would move a station; a run that is no coarse start (load_tol = 0) ends there without a trial
     hit = (k, st, t, at) -> t.friction || held(t); h = march(0.0, "off"; used=true, tol=1e-12, hit); s = march(0.0, "auto"; used=true, tol=1e-12, hit, trial=20)
     @test h.r.outcome === :STEADY && !P.settled(h.t) && same(s, h) && s.at == length(h.r.hist) + 1; s = march(0.0, "auto"; used=true, hit); @test same(s, h) && s.at == 0
+end
+
+@testset "out of steps or time on the way to the next rest" begin
+    # 3 deg: at rest a first time with a station 0.003 chord from its reading, which then moves on; a march that ends before the next rest goes back to the first one and closes there
+    seen = Tuple{Float64,Float64}[]; full = march(3.0, "off"; hit=(k, st, t, at) -> push!(seen, P.transition_stations(t))); @test full.r.outcome === :STEADY
+    k = findlast(i -> seen[i] != seen[i+1], 1:length(seen)-1); h = full.r.hist[k]; met(q) = q.steady <= 1e-6 && q.Gamma_defect <= 1e-6 && max(q.steady_k, q.steady_w) <= 1e-7; @test met(h)      # on_step comes before the move of the same step
+    back(r) = r.r.outcome === :STEADY && P.transition_stations(r.t) == seen[k] && met(r.r.hist[end]) && isapprox(r.r.loads.CL, h.CL; rtol=1e-5) && isapprox(r.r.loads.CD, h.CD; rtol=1e-5) && P.settled(r.t) && Array(r.c.w.turb.lam) != Array(full.c.w.turb.lam)
+    a = march(3.0, "off"; n=k + 5); @test back(a) && k + 5 < length(a.r.hist) <= k + 20 && a.r.steady.closing >= 2
+    b = march(3.0, "off"; n=length(full.r.hist)); @test b.x == full.x && b.r.outcome === :STEADY                                                                     # enough steps: nothing changes
+    c = march(3.0, "off"; n=k + 5, rest=0); @test c.r.outcome === :REACHED && length(c.r.hist) == k + 5 && P.transition_stations(c.t) != seen[k]                     # switched off: as it stands
+    d = march(3.0, "off"; n=k - 5); @test d.r.outcome === :REACHED && length(d.r.hist) == k - 5                                                                      # no rest yet: none to go back to
+    e = march(3.0, "off"; wall_cap=40.0, hit=(i, st, t, at) -> i == k + 5 && sleep(41)); @test back(e) && k + 5 < length(e.r.hist) <= k + 20                         # out of time
+    s = march(3.0, "off"; n=k + 5, stop_requested=st -> st.nstep >= k + 3); @test s.r.outcome === :STOPPED && length(s.r.hist) == k + 3                             # a stop is a stop
+    # a rest far from its reading is none
+    far = march(3.0, "off"; n=k + 5, hit=(i, st, t, at) -> i == k && (t.up.s += 0.05)); @test far.r.outcome === :REACHED
 end
 
 @testset "a run" begin
