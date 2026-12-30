@@ -29,6 +29,9 @@ steady(c; kw...) = P.freeair_steady!(c.st, c.m, c.bc, c.cfg, c.fs; wall_cap=150.
     fr = merge(on, Dict("PB_SST_NCRIT_FRICTION" => "on")); k, s = P.read_knobs(fr); @test P.freeair_config(k).sst_ncrit_friction === :on && occursin("PB_SST_NCRIT_FRICTION=on", P.knob_receipt(k, s, fr))
     @test occursin("transition=predicted ncrit=5 separation=friction", P.freeair_config_line(P.freeair_config(k), P.FreeStream(; alpha=0.0), k))
     @test_throws ArgumentError P.read_knobs(merge(base, Dict("PB_SST_NCRIT_FRICTION" => "on")))
+    hinge = Dict("PB_MESH_HINGE" => "0.75,0.002,0.002,0.1"); kind(d...) = P.freeair_config(P.read_knobs(merge(on, hinge, d...))[1]).sst_ncrit_friction      # a deflected control: from the start, unless told otherwise
+    @test kind() === :on && kind(Dict("PB_SST_NCRIT_FRICTION" => "off")) === :off && kind(Dict("PB_SST_NCRIT_FRICTION" => "auto")) === :on
+    @test P.freeair_config(P.read_knobs(merge(base, hinge))[1]).sst_ncrit_friction === :auto                                                                   # turbulent from the nose: nothing to read
     for bad in (Dict("PB_SST_NCRIT_FRICTION" => "yes"), Dict("PB_MARCH" => "time"), Dict("PB_TURBULENCE" => "laminar"), Dict("PB_SST_NCRIT" => "-1"), Dict("PB_SST_NCRIT" => "x"), Dict("PB_SST_LAMINAR" => "0.1,0.1")); @test_throws ArgumentError P.read_knobs(merge(on, bad)); end
 end
 

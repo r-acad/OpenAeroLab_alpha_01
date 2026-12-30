@@ -255,7 +255,7 @@ const PB_KNOBS = [
     PBKnob("PB_SST_NCRIT", "0", _parse_float(0.0, 100.0; name="PB_SST_NCRIT"),
            "SST, steady mode: > 0 predicts those stations from the flow's own surface pressure while it marches (e^N method; 9: XFOIL's default, 5 to 6 match measured transition in wind tunnels)"),
     PBKnob("PB_SST_NCRIT_FRICTION", "auto", _parse_choice(("auto", "on", "off"); name="PB_SST_NCRIT_FRICTION"),
-           "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, once the march no longer gets on without it or its coarse start ends with a station far from its reading; on, from the start; off, never"),
+           "with PB_SST_NCRIT: the laminar layer has also separated where the flow's own wall friction turns backwards (a long bubble hides its start from the pressure): auto, from the start on a section with a deflected control (PB_MESH_HINGE), else once the march no longer gets on without it or its coarse start ends with a station far from its reading; on, from the start; off, never"),
     PBKnob("PB_SST_SEPARATION", "off", _parse_separation,
            "SST: a lower limiter constant where the pressure rises strongly, so that the flow separates earlier near the stall: griffin2026 (arXiv 2610.33268) or a1,G,width (turbulence.jl); only in cells that lie over a wall, not behind a trailing edge (the paper has no such limit)"),
     PBKnob("PB_WALL_OMEGA", "v1", _parse_choice(("v1", "auto"); name="PB_WALL_OMEGA"),
@@ -598,6 +598,8 @@ function apply_speed_auto!(vals::AbstractDict, src::AbstractDict)
     out
 end
 
+"PB_SST_NCRIT_FRICTION as the solver takes it: auto is on for a section with a deflected control, whose layer leaves the wall ahead of the corner where the pressure alone does not show it."
+_friction_setting(vals) = (f = Symbol(get(vals, "PB_SST_NCRIT_FRICTION", "auto")); f === :auto && get(vals, "PB_SST_NCRIT", 0.0) > 0 && get(vals, "PB_MESH_HINGE", nothing) !== nothing ? :on : f)
 """
     turbulence_settings(vals) -> NamedTuple
 
@@ -608,7 +610,7 @@ W6 (22 Oct 2026) turb_mut, turb_omega_nonorth and turb_outer_tol; since 27 Oct 2
 :extrapolated when the dictionary has no PB_TURB_MUT_BASE).
 """
 turbulence_settings(vals::AbstractDict) = (turbulence=vals["PB_TURBULENCE"], sst_tu=vals["PB_SST_TU_INF"],
-                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), sst_ncrit=get(vals, "PB_SST_NCRIT", 0.0), sst_ncrit_friction=Symbol(get(vals, "PB_SST_NCRIT_FRICTION", "auto")),
+                                           sst_mut_ratio=vals["PB_SST_MUT_RATIO"], sst_laminar=get(vals, "PB_SST_LAMINAR", (0.0, 0.0)), sst_ncrit=get(vals, "PB_SST_NCRIT", 0.0), sst_ncrit_friction=_friction_setting(vals),
                                            sst_separation=get(vals, "PB_SST_SEPARATION", (0.0, 0.0, 0.0)), wall_omega=vals["PB_WALL_OMEGA"],
                                            turb_coupling=vals["PB_TURB_COUPLING"], turb_tol=vals["PB_TURB_TOL"],
                                            turb_step_tol=vals["PB_TURB_STEP_TOL"], turb_step_maxit=vals["PB_TURB_STEP_MAXIT"], turb_step_relax=vals["PB_TURB_STEP_RELAX"], turb_nonorth=vals["PB_TURB_NONORTH"],

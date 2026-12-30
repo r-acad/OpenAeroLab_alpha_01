@@ -3,7 +3,7 @@ const LOWSPEED_TRANSITIONS = ("turbulent", "predicted")
 
 """
 "turbulent": SST from the leading edge. "predicted", the default since 25 Dec 2026 (steady mode only; a time march is turbulent): the boundary layer stays laminar up to a station on each side that the
-solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl), and from its wall friction as well once the pressure alone finds no rest (29 Dec 2026):
+solver finds from its own surface pressure while it converges (PB_SST_NCRIT, transition.jl), and from its wall friction as well once the pressure alone finds no rest (29 Dec 2026), on a section with a deflected control from the start (30 Dec 2026):
 where N = ncrit in the e^N method, 0.9 chord at most. A layer that separates before that stays laminar for a short way behind it, in which N grows on. ncrit (request key, 9 by default) stands for the disturbances of the stream. This adds the choice to the settings of a point; "turbulent" leaves
 them as they are.
 """
