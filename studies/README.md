@@ -9,7 +9,7 @@ GitHub's ZIP download leaves this folder out, because the app does not need it. 
 | Folder | The question | Read first |
 |---|---|---|
 | **Hydrofoil** | | |
-| `ac75_angle_20261226` | How large a change of angle can the hydrofoil section stand without cavitation? Led to section C (`../designs/hydrofoil_C`) | `STUDY_LOG.md` |
+| `ac75_angle_20261226` | How large a change of angle can the hydrofoil section stand without cavitation? Led to section C and its thinner successor (`../designs/hydrofoil_C97`) | `STUDY_LOG.md` |
 | `ac75_third_opinion` | What does a third solver say about the hydrofoil section? | `READING.md` |
 | **Controls, flaps and stall** | | |
 | `high_lift_20261228` | Largest lift with a control turned, then with slats and slotted flaps | `PLAN.md` |
@@ -20,7 +20,7 @@ GitHub's ZIP download leaves this folder out, because the app does not need it. 
 | `nose_transition` | Why was the drag too high near the stall? | `STUDY_LOG.md` |
 | **Eddies instead of a model** | | |
 | `lbm_box_20261228` | A wall for a lattice-Boltzmann box that works at any angle | `PLAN.md` |
-| `lbm_hump_20261229` | The same box on NASA's hump, where the flow separates (not solved) | `PLAN.md` |
+| `lbm_hump_20261229` | The same box on NASA's hump, where the flow separates (the length is met, the profiles are not) | `PLAN.md` |
 | **The low-speed solver** | | |
 | `steady_solver` | From a march in time to a steady solver | `STUDY_LOG.md` |
 | `polar_sweep`, `gpu_start`, `scaling_solver` | Faster sweeps, faster start on the card, larger meshes | `STUDY_LOG.md` |
@@ -32,5 +32,5 @@ GitHub's ZIP download leaves this folder out, because the app does not need it. 
 | `jxfoil_battery_20261211`, `jxfoil_flapfix_20261211`, `jxfoil_wake_check_20261225` | A battery of checks and two faults it led to | `READING.md`, `REPORT.md` |
 | `nfoil_review_20261228` | What NFoil can teach our solvers | `PLAN.md` |
 | **Across the solvers** | | |
-| `cross_20261230` | Good ideas of one solver tried in the others: `R2.md`, `R3.md`, `r4/R4.md`, `r8/R8.md` | those four |
+| `cross_20261230` | Good ideas of one solver tried in the others: `R2.md`, `R3.md`, `r4/R4.md`, `r7/R7.md`, `r8/R8.md` | those five |
 | `fidelity_2d`, `section_evidence`, `design_engine` | How far the results for sections can be trusted, against measurements | `READING.md` |

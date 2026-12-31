@@ -1,0 +1,7 @@
+# profile_error.jl <run> [from] [to] : where H2's difference comes from: at each station our speed against the tunnel's by height, the mean square of the parts below and above the height where the tunnel has 0.9 of its largest speed; and the arriving layer at 0.65
+include("read_hump.jl"); r = load(ARGS[1]); A = parse(Float64, get(ARGS, 2, "10")); B = parse(Float64, get(ARGS, 3, "20")); S, _ = means(r, A, B); println("stations of the tunnel: ", sort(collect(keys(EXP))))
+at(x, z) = (i = clamp(round(Int, (x - r.x0)*r.M + .5), 1, r.nx); f = z*r.M + r.base + .5; k = clamp(floor(Int, f), 1, r.nz-1); w = f - k; (r.vol[i, k] > 0 ? ((1-w)*S[i, k, 1] + w*S[i, k+1, 1]) : S[i, k+1, 1])/r.U)
+for x in sort(collect(keys(EXP))); x < r.x0 && continue; o = sort(EXP[x]; by=p -> p[2]); u = [p[3] for p in o]; z = [p[2] for p in o]; um = maximum(u); e = [at(x, q) for q in z] .- u; hi = [u[i] > .9um for i in eachindex(u)]
+    ms(v) = isempty(v) ? NaN : sqrt(sum(abs2, v)/length(v)); m(v) = isempty(v) ? NaN : sum(v)/length(v)
+    @printf("x %.2f  %3d points, z %.3f to %.3f, tunnel's largest %.3f; off by %.4f; lower part %.4f (mean %+.4f, %d), upper part %.4f (mean %+.4f, %d); at the top %+.4f\n", x, length(u), z[1], z[end], um, ms(e), ms(e[.!hi]), m(e[.!hi]), count(.!hi), ms(e[hi]), m(e[hi]), count(hi), e[end]); end
+for x in (.65, .8, 1.); haskey(EXP, x) || continue; println("x ", x); o = sort(EXP[x]; by=p -> p[2]); for p in o[1:max(1, length(o)÷14):end]; @printf("   z %.4f  tunnel %.3f  ours %.3f\n", p[2], p[3], at(x, p[2])); end; end

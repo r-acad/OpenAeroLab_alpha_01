@@ -356,3 +356,66 @@ Both meet (a). The hydrofoil solver has points 3 and 5 of `s6t` in work beside i
 | 5 | **s6t** | **+0.0091 / +0.0059 / +0.0027** | 0.007497 (-0.8 %) |
 
 Rule (b) MET: every margin above zero in the second solver. The second solver reads the lowest pressure 0.0079 lower in all six, the same offset as for c25bf (0.0069 to 0.0083). Points 2, 4 and 6 of rule (a) still wait for the card.
+
+**31 December 01:33, `s6n` (present thickness, shape free) points 1 and 5 read, low-speed solver, Fine mesh.** Margins at -0.25 / 0 / +0.25°, drag:
+
+| Point | `s6n` | drag | c25bf | drag |
+|---|---|---|---|---|
+| 1 | +0.0149 / +0.0105 / +0.0063 | 0.008218 | +0.0199 / +0.0157 / +0.0117 | 0.008224 |
+| 3 | +0.0122 / +0.0091 / +0.0060 | 0.007335 | +0.0093 / +0.0062 / +0.0027 | 0.007340 |
+| 5 | +0.0213 / +0.0182 / +0.0072 | 0.007326 | +0.0136 / +0.0105 / +0.0074 | 0.007333 |
+
+At the present thickness the smallest margin of these three points rises from 0.0027 to 0.0060 for no drag (all three within 0.1 %): room is taken from point 1 and given to point 3. The 0.008 of rule (a) is not met, as the model said. Points 2, 4, 6 of both shapes wait for the card.
+
+**31 December 06:02, `s6t` points 2 and 6, `s6n` points 2 and 4 read** (low-speed solver, Fine mesh, `read2.jl <set> 0.25`). Margins at -0.25 / 0 / +0.25°, drag:
+
+| Point | Shape | Margins | Drag | c25bf's margins | c25bf's drag |
+|---|---|---|---|---|---|
+| 2 | `s6t` | +0.0163 / +0.0131 / +0.0099 | 0.007452 | +0.0212 / +0.0181 / +0.0151 | 0.007501 (-0.7 %) |
+| 6 | `s6t` | +0.0430 / +0.0405 / +0.0205 | 0.007226 | +0.0264 / +0.0237 / +0.0210 | 0.007285 (-0.8 %) |
+| 2 | `s6n` | +0.0284 / +0.0253 / +0.0195 | 0.007494 | +0.0212 / +0.0181 / +0.0151 | 0.007501 (-0.1 %) |
+| 4 | `s6n` | +0.0319 / +0.0287 / +0.0175 | 0.007767 | +0.0251 / +0.0220 / +0.0189 | 0.007777 (-0.1 %) |
+
+`s6t` meets rule (a) at five points of six (smallest +0.0099); point 4 has no runs, because its first try waited an hour for the card and gave up, and is repeated after `s6n` point 6. `s6n`: five points of six read, smallest +0.0060 (point 3).
+
+**31 December 08:39, the last two points read, the table is COMPLETE** (low-speed solver, Fine mesh, `read2.jl <set> 0.25`): `s6t` point 4 +0.0203 / +0.0170 / +0.0138, drag 0.007726 (c25bf 0.007777, -0.7 %); `s6n` point 6 +0.0396 / +0.0361 / +0.0166, drag 0.007280 (c25bf 0.007285, -0.1 %).
+
+Smallest margin of each point over the three angles:
+
+| Point | c25bf (option C) | `s6n` (present thickness) | `s6t` (thickness x 0.97) |
+|---|---|---|---|
+| 1 | +0.0117 | +0.0063 | +0.0122 |
+| 2 | +0.0151 | +0.0195 | +0.0099 |
+| 3 | **+0.0027** | **+0.0060** | +0.0104 |
+| 4 | +0.0189 | +0.0175 | +0.0138 |
+| 5 | +0.0074 | +0.0072 | +0.0106 |
+| 6 | +0.0210 | +0.0166 | +0.0205 |
+| **smallest** | **+0.0027** | **+0.0060** | **+0.0099** |
+| mean drag of the six | 0.007577 | 0.007570 (-0.1 %) | 0.007517 (-0.8 %) |
+
+**Rule of 30 December:** `s6t` meets (a) at all six points (every margin at least 0.008, middle runs within 0.0034 of the lift) and (b) (hydrofoil solver, points 3 and 5: every margin above zero, smallest +0.0025); (c) its drag is 0.7 to 1.0 % lower. It may be shown to the user. `s6n` does not meet (a) at points 1, 3 and 5 (0.0063, 0.0060, 0.0072) and has not been through the hydrofoil solver.
+**Answer to the question asked:** 0.008 more room costs no drag; it costs 3 % of the thickness, about 9 % of the bending stiffness at the same laminate. At the present thickness the smallest margin can be raised from 0.0027 to 0.0060 for nothing. The user decides; `cad/` untouched.
+
+## 31 December, 10:46: the user has chosen the thinner section
+
+Asked with the table above, the user answered **"3 % thinner"**: `s6t` (thickness x 0.97, full lifts, ±0.25°) replaces option C as the section to be built. Option C and its CAD files stay on file.
+Next, as for option C: `s6t` without its flap angles as one exact curve (`spline_define.jl`, tolerance 1e-5), the fast model's margins on it, six flapped sections cut from the curve (set `s6c`), and the curve itself in the solvers, then the CAD files (chord 500 mm) and their check.
+**Rule, written before the fit:** the one the shape was chosen by, now for the curve: (a) low-speed solver, Fine mesh, all six points: every margin at least 0.008 at the required lift and at ±0.25°, middle run within 0.01 of the lift; (b) hydrofoil solver at points 3 and 5: every margin above zero. If a point fails (a): first that point's flap angle alone (the curve stays), then a tighter fit. No CAD file goes out as final before (a) and (b) are read. Expected: the curve costs 0.0014 at most, so the smallest margin stays above 0.0085 (0.85); point 2, with 0.0099, has the least to give.
+
+**31 December, 10:49, `s6t` as one curve** (`spline/s6t.json`, `s6t_fit.txt`): tolerance 1e-5 chord, degree 4, 75 control points, largest distance 9.80e-6, nose radius 0.00464 (the points: 0.00426), 9 extremes of the curvature along the outline, 6 of them between 0.1 and 0.95 chord (option C: 7 and 4). Fast model at the 0.5 m Reynolds numbers (`curve6.jl`), curve against points: the smallest margin of a point changes by -0.0008 to +0.0006; the least of all is +0.0104 (point 3).
+Set `s6c`: six flapped sections cut from the curve, flap angles 0.485, -3.676, -5.838, -1.583, -5.790, -7.515°, angles those at which the solver gave `s6t` its lift, ±0.25°. Runs: low-speed solver, order 2 3 5 1 4 6 (`verify_f.sh`, waits for the card); hydrofoil solver at points 3 and 5 on the processor (`cross_20261230/r2_s6c.sh`).
+
+**2026-12-31 11:21 Madrid, s6c: rule (b) MET, two of six points of rule (a) read.** Hydrofoil solver (`cross_20261230/r2k.log`, `r2k_read.jl`), room at -0.25 / 0 / +0.25 degrees: condition 3 +0.0094 / +0.0063 / +0.0032, condition 5 +0.0097 / +0.0065 / +0.0034; the points-only section s6t had +.0088/.0056/.0025 and +.0091/.0059/.0027. Low-speed solver: condition 2 +0.0161 / +0.0128 / +0.0097 (drag 0.007452), condition 3 +0.0161 / +0.0129 / +0.0098 (drag 0.007280); both above 0.008, middle runs within 0.0002 of the lift. Drawing tools `cad97.jl`, `cad97_table.jl`, `cad97_picture.jl`, `cad97_check_iges.jl` (option C's with the new names, output `cad_s6t/`; CADDIR for a draft); draft of the section's curve read back: STEP within 0.00500 mm of the 2401 design points, IGES equal to the STEP to 6e-14 mm.
+
+**2026-12-31 12:02 Madrid, s6c PASSES both rules; the final section is option C made 3 % thinner, as one exact curve** (`results/s6c_read.txt`). Low-speed solver, Fine mesh, turbulent from the nose:
+
+| condition | lift | flap (deg, + down) | room -0.25 / 0 / +0.25 deg | drag |
+|---|---|---|---|---|
+| 1 | 0.50 | 0.485 | 0.0200 / 0.0157 / 0.0114 | 0.008146 |
+| 2 | 0.26 | -3.676 | 0.0161 / 0.0128 / 0.0097 | 0.007452 |
+| 3 | 0.19 | -5.838 | 0.0161 / 0.0129 / 0.0098 | 0.007280 |
+| 4 | 0.37 | -1.583 | 0.0209 / 0.0176 / 0.0144 | 0.007726 |
+| 5 | 0.18 | -5.790 | 0.0163 / 0.0132 / 0.0100 | 0.007275 |
+| 6 | 0.13 | -7.514 | 0.0422 / 0.0396 / 0.0196 | 0.007226 |
+
+Every room at least 0.008 (rule a), every middle run within 0.0002 of its lift. Hydrofoil solver, conditions 3 and 5: least room 0.0032 and 0.0034 (rule b; option C: -0.0056 and 0.0002). Least room of the two solvers together: 0.0032 at condition 3. **Drawing files, sent to the user** (`cad_s6t/`): hydrofoil_C97_section.stp and .igs (without flap, 500 mm chord, thickness 48.50 mm = 0.0970, option C 49.92 mm; STEP read back within 0.00500 mm of the 2401 design points, IGES equal to it), hydrofoil_C97_positions.csv, position_k_points.dat (within 0.0004 mm of the section the solver was given), hydrofoil_C97.png. Option C's files (`cad/`) stay, superseded. Pressure picture of condition 5 in the second solver: `pictures/room_c25bf_s6c_p5.png`. The trailing edge is closed, as in option C: the builder's thickness there is not computed.

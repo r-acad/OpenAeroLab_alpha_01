@@ -82,7 +82,7 @@ it is proven. These are started from a command line:
 [transonic](solvers/transonic/README.md) (exact derivatives, drag minimisation, buffet),
 [turbulence_box](solvers/turbulence_box/README.md) (eddies near walls) and
 [low_speed_stability](solvers/low_speed_stability/README.md).
-[designs/hydrofoil_C](designs/hydrofoil_C/README.md) is a hydrofoil section made with them,
+[designs/hydrofoil_C97](designs/hydrofoil_C97/README.md) is a hydrofoil section made with them,
 with its drawing files and what is known about it.
 [studies](studies/README.md) holds the working records behind the solvers; the ZIP download
 leaves them out.

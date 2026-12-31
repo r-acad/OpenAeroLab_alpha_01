@@ -1,0 +1,5 @@
+#!/bin/bash
+# ramp.sh <solver folder> <threads> <name> <correction or -> <start angle> <fine steps> [KEY=value ...]: NACA 0012 at Mach 0.15, Re 6e6 on 197,000 cells with the app's flux; attached at the start angle, then (with CL_TARGET etc.) the angle raised slowly
+cd "$(dirname "$0")"; S=$1; TH=$2; N=$3; [ "$4" = - ] && V=off || V=$4; A=$5; NF=$6; shift 6; export OPENBLAS_NUM_THREADS=1 TRANSONIC_RESULTS=$(cygpath -m $PWD/results) JOB_CASE=naca0012 JOB_YPLUS=0.25 JOB_NSTEPS=300,400,$NF LUDWIG_KINETIC_FLUX=lowmach_shear LUDWIG_KINETIC_SHEAR_FLOOR=0.15 LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS=0.3,0.3,0.15
+for kv in "$@"; do export "$kv"; done; [ -e results/$N ] && { echo "$N exists"; exit 1; }
+LUDWIG_SST_SEPARATION=$V JOB_TAG=$N JOB_ALPHA=$A julia --startup-file=no --threads=$TH --project=$S/src $S/solvers/transonic/drive_case.jl > logs/$N.log 2>&1 & P=$!; sleep 1; echo "$(date '+%F %T') Madrid r7 $N julia MSYS $P Windows $(cat /proc/$P/winpid) threads $TH" >> ../pids.txt; wait $P; echo "$N exit $? $(date '+%F %T')" >> done.txt
