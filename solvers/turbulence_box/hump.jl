@@ -1,9 +1,10 @@
 # hump.jl <name> [key=value ...]: the hump of README.md (or a flat plate, geo=plate) with hbox.jl. Lengths in chords, times in chords of travel (c/U). Writes results/runs/<name>.bin (means by blocks, and the last flow in the middle section), .toml, and prints a line every unit of time. Read by read_hump.jl.
-# fine=x1:x2:z,x1:x2:z: patches of finer cells (patch.jl), each half the size of the last, from x1 to x2 and up to z (chords over the floor); their means go to results/runs/<name>_2.bin, _3.bin, in the same form.
+# fine=x1:x2:z,x1:x2:z: patches of finer cells (patch.jl), each half the size of the last, from x1 to x2 and up to z (chords over the floor); their means go to results/runs/<name>_2.bin, _3.bin, in the same form. With patches sigma is 0.98 unless it is given (without them 1).
 using KernelAbstractions, Printf, Random, TOML, Dates
 include("hbox.jl"); using .HBox; include("inflow.jl"); include("law.jl"); include("patch.jl"); using .Patches
 const K = Dict{String,String}("law" => "0", "lawt" => "5", "law0" => "5", "lawd" => "0.02", "lawe" => "0.25", "geo" => "hump", "m" => "300", "x0" => "-1.1", "x1" => "1.9", "span" => "0.2", "height" => "0.909", "soak" => "0.15", "U" => "0.08", "re" => "936000", "delta" => "0.1", "units" => "40", "block" => "2.5", "every" => "20", "sample" => "3.5", "mix" => "2", "sgs" => "wale", "csgs" => "0.5", "sigma" => "1", "sw" => "1", "sp" => "1", "eddies" => "1", "device" => "cpu", "top" => "0", "thin" => "0.05", "slim" => "0", "soft" => "0", "slow" => "5", "seed" => "1", "off" => "0", "start" => "0", "plane" => "", "fine" => "")
 const NAME = ARGS[1]; for a in ARGS[2:end]; k, v = split(a, "="; limit=2); haskey(K, k) || error("unknown key $k"); K[k] = v; end
+K["fine"] == "" || any(startswith("sigma="), ARGS) || (K["sigma"] = "0.98")      # patches need a little damping: see patch.jl
 num(k) = parse(Float64, K[k]); const M = num("m"); const U = num("U"); const T = Float32; const be = K["device"] == "cpu" ? CPU() : (@eval using CUDA; Base.invokelatest(() -> (CUDA.allowscalar(false); CUDABackend())))
 function main()
     Random.seed!(Int(num("seed"))); K["device"] == "cpu" || CUDA.seed!(Int(num("seed"))); x0 = num("x0"); nx = round(Int, (num("x1") - x0)*M); ny = round(Int, num("span")*M); nu = U*M/num("re"); base = 2 + num("off")

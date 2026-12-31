@@ -2,6 +2,8 @@
 # What passes between the two cell sizes is what src/octree_q19/coupling.jl passes: density, speed and the stress out of balance, the stress rescaled by tau_f/(2 tau_c), and the populations rebuilt from them (of a collision that keeps nothing else, so nothing is lost).
 #   in:  the two outermost columns at each end and the two top layers of the patch (one cell of the box around it), from the cell around them and a straight slope through its neighbours; old and new state blended for the half step
 #   out: every cell of the box under the patch gets the mean of its eight children by their fluid volumes; so the box holds the whole flow
+# Use sigma = 0.98 (or less) in every box of a run with patches: 2 % of the stress then comes from the speed's gradients. With sigma = 1 and almost no viscosity nothing damps the part of the stress that changes its sign from cell to cell,
+# and at the change of cell size it carries a false pressure jump (0.13 to 0.24 in Cp behind a hump, larger with coarser cells) that acts as a resistance. src/octree_q19 has the same value (hrr_sigma).
 # Lengths of a patch: i0, k0: the columns and layers of the box around it that lie before the patch's first; the patch's cell (i, j, k) lies in the box's cell (i0 + (i+1)/2, (j+1)/2, k0 + (k+1)/2).
 module Patches
 using KernelAbstractions, Printf, LinearAlgebra
