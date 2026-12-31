@@ -1,0 +1,10 @@
+# jx_trip.jl <case>: the panel method with transition fixed at the tunnel's strips, against the drag measured with those strips, at equal lift. Isolates the turbulent part of the drag deficit from the place of transition. Writes results/trip_<case>.csv
+using JXfoil, Printf
+include("cases.jl"); const TRIP = Dict("nlf0416" => (4e6, .075, .075, "TP-1861", "nlf0416"), "naca4412" => (6e6, .08, .08, "", "naca4412"), "naca4412le" => (6e6, .01, .01, "", "naca4412"), "s814" => (1.5e6, .02, .10, "13(c)", "s814"), "s805" => (1e6, .02, .05, "", "s805"), "618" => (1.5e6, .05, .10, "", "naca633618"))
+const c = ARGS[1]; re, xu, xl, tag, sec = TRIP[c]; f = JXfoil.Airfoil(c, pts(joinpath(@__DIR__, CASES[replace(c, "le" => "")][1]))...); S = nothing; P = NTuple{4,Float64}[]
+for a in -3.:1.:16.
+    r = try; JXfoil.solve_coupled_case_viscal(f, a; reynolds=re, ncrit=9., xtr_top=xu, xtr_bot=xl, (S === nothing ? (;) : (; continuation_seed=S))...); catch; nothing; end; (r === nothing || !r.provenance.converged) && continue; global S = r
+    isempty(P) || r.cl > P[end][1] || break; push!(P, (r.cl, r.cd, r.top_xtr, r.bot_xtr)); end
+M = [split(l, ",") for l in eachline("../stall_test_set_20261227/measured_drag_tripped.csv") if startswith(l, sec * ",") && occursin(tag, l)]; E = Float64[]; o = open("results/trip_$c.csv", "w"); println(o, "cl,cd_measured,cd_panel,error_pct,xtu,xtl")
+for m in M; cl, cd = parse.(Float64, m[6:7]); k = findfirst(p -> p[1] >= cl, P); (k === nothing || k == 1) && continue; a, b = P[k-1], P[k]; z = (cl - a[1])/(b[1] - a[1]); v = a .+ z .* (b .- a); push!(E, 100(v[2]/cd - 1)); println(o, join((cl, cd, round(v[2], digits=6), round(E[end], digits=2), round(v[3], digits=4), round(v[4], digits=4)), ',')); end; close(o)
+@printf("%-10s Re %.1e strips %.3f %.3f: %2d points, panel drag against measured %+.1f %% on average; by rising lift: %s\n", c, re, xu, xl, length(E), sum(E)/length(E), join([@sprintf("%.2f:%+.0f", parse(Float64, readlines("results/trip_$c.csv")[i+1][1:findfirst(',', readlines("results/trip_$c.csv")[i+1])-1]), E[i]) for i in eachindex(E)], " "))

@@ -1,0 +1,1 @@
+Runs of 27 December with the lowered a1 in both places of the limiter, `a1' k/max(a1' w, S F2)`: NOT the published model (equation 15 decides with a1 = 0.31 whether the limiter acts and uses the lower value only where it does). Kept as a record of a neighbouring model; not used for S1 to S6.

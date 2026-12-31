@@ -1,0 +1,8 @@
+# head.jl <run:from:to> ... : flux of lost total pressure through the layer on the lower wall, integral of (H0 - H) u dz over U^3 c x 1000, H = p + (u2 + w2)/2 of the mean flow (and with the resolved eddies' energy), H0 the greatest below 0.35 above the wall.
+# Without friction it stays the same along the wall whatever the pressure does; friction makes it grow by about (friction/2) x (speed at the layer's edge) per length, printed beside it. Where it falls, the box pushes the layer by mistake.
+include("read_hump.jl")
+for a in ARGS; n, f, t = split(a, ":"); r = load(n); S, W = means(r, parse(Float64, f), parse(Float64, t)); x = [r.x0 + (i - .5)/r.M for i in 1:r.nx]; @printf("%s, %d cells a chord\n    x     lost      expected    edge speed  slowest cells u              friction x 1000\n", n, r.M); lo = NaN; grown = 0.; last = NaN; cf = smooth(2 .* W[1:r.nx] ./ r.U^2, 2)
+    for i in 1:r.nx; K = [k for k in 1:r.nz if r.vol[i, k] > 0]; w = (r.zl[i] + r.zl[i+1])/2 - r.base; K = [k for k in K if (k - .5 - r.base - w)/r.M < .35]; u = [S[i, k, 1]/r.U for k in K]; v = [S[i, k, 3]/r.U for k in K]; p = [S[i, k, 4]/3r.U^2 for k in K]
+        H = p .+ (u .^ 2 .+ v .^ 2) ./ 2; H0 = sum(H[end-9:end])/10; q = sum((H0 .- H) .* u .* [r.vol[i, k] for k in K])/r.M; ue = sqrt(max(0, 2*(H0 - p[2]))); isnan(last) || (grown += cf[i]/2*ue/r.M)
+        j = findfirst(X -> abs(x[i] - X) < .5/r.M, (-1., -.9, -.8, -.6, -.4, -.2, -.1, -.05, 0., .05, .1, .15, .2, .25, .3, .35, .4, .45, .5, .55, .6, .62, .64, .65)); isnan(last) && x[i] > -1. && (last = q)
+        j === nothing || @printf(" %6.3f  %7.3f   %7.3f     %6.3f      %s   %6.2f\n", x[i], 1000q, 1000(last + grown), ue, join([@sprintf("%6.3f", b) for b in u[1:4]], " "), 1000cf[i]); end; end

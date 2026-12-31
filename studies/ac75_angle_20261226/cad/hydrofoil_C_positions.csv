@@ -1,0 +1,7 @@
+condition,required lift,Reynolds number (million),lowest allowed Cp,flap angle (deg; + down),angle of the nose-to-tail line (deg),pitch of the section as drawn (deg),margin to the lowest allowed Cp,margin 0.25 deg lower,margin 0.25 deg higher
+1,0.50,8.18,-0.52,0.234,0.645,0.688,0.0157,0.0199,0.0117
+2,0.26,9.57,-0.38,-4.452,-0.130,1.086,0.0181,0.0212,0.0151
+3,0.19,10.27,-0.33,-6.009,-0.281,1.326,0.0062,0.0093,0.0027
+4,0.37,8.89,-0.44,-2.271,0.201,0.871,0.0220,0.0251,0.0189
+5,0.18,10.27,-0.33,-6.169,-0.321,1.326,0.0105,0.0136,0.0074
+6,0.13,10.43,-0.32,-7.083,-0.484,1.393,0.0237,0.0264,0.0210

@@ -1,0 +1,4 @@
+include("renew.jl")
+for k in 1:6,(s,z) in SETS;q=recal(s,z,k);q===nothing && continue;x,y=section(z,k);u,l=sides(x,y);b=basis(x,y);ang(S,a,c)=rad2deg(atan(lin(S...,a)-lin(S...,c),c-a))
+    a0=(CL0[k]+q.loss)/q.lam;G=hypot(b.g0,b.g9);al=asind(a0/2G)-atand(b.g0,b.g9);cp=1 .-speed(b,al,CL0[k]).^2;up(xx)=(i=[j for j in eachindex(x) if y[j]>0 || j<argmin(x)];cp[argmin([abs(x[j]-xx)+(j in i ? 0 : 9) for j in eachindex(x)])])
+    @printf("p%d %-5s lam %.4f loss %.4f | lost at CL0 %.4f | angle of upper side .80-.90 %.2f .90-.97 %.2f .97-.995 %.2f lower .90-.97 %.2f | thickness .7 %.4f .9 %.4f | Cp upper .7 %.3f .8 %.3f .9 %.3f\n",k,s,q.lam,q.loss,CL0[k]*(1/q.lam-1)+q.loss/q.lam,ang(u,.8,.9),ang(u,.9,.97),ang(u,.97,.995),-ang(l,.9,.97),lin(u...,.7)-lin(l...,.7),lin(u...,.9)-lin(l...,.9),up(.7),up(.8),up(.9));end

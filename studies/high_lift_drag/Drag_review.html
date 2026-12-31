@@ -1,0 +1,833 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>High-lift drag · Airfoil Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1080px;padding:32px 4%;background:#f9faf9;color:#152941;font:16px/1.5 system-ui,sans-serif}
+header{border-top:5px solid #006655;padding-top:1rem}h1{font-size:clamp(30px,5vw,46px);line-height:1.1;margin:.3em 0;letter-spacing:-.03em}h2{font-size:23px;margin:1.3em 0 .25em}
+small{font-size:14px;color:#516278;font-weight:500}p{max-width:85ch;margin:.6em 0 1.1em}strong{color:#006655}
+input{position:absolute;opacity:0}label{cursor:pointer;display:inline-block;font-weight:650;font-size:15px;border:1px solid #b1c3cb;padding:7px 14px;border-radius:4px;background:white}
+input:checked+label{background:#124364;color:white;border-color:#124364}input:focus-visible+label{outline:3px solid #efb340}
+.page{display:none}#g80:checked~#view80,#g120:checked~#view120,#g180:checked~#view180{display:block}
+.scroll{overflow-x:auto;border:1px solid #ced8de;background:white}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;width:100%;min-width:690px}
+th,td{padding:6px 12px;border-bottom:1px solid #e4e9ec;text-align:right}th:first-child,.band,.why{text-align:left}
+.band{background:#edf1f4;font-size:14px;color:#354b64;padding:10px 12px}.why{color:#626d79}
+.chart{width:32%;padding:0 12px}.axis{display:flex;justify-content:space-between;font-size:12px;color:#53616d}
+svg{display:block;overflow:hidden}.load{color:#952d61}.angle{color:#1760a2}a{color:#124364}
+footer{margin-top:30px;border-top:1px solid #c5d2d7;padding-top:18px}
+@media print{body{padding:0}input,label{display:none}tbody,tr{break-inside:avoid}*{print-color-adjust:exact}.scroll{overflow:visible}table{min-width:0;font-size:11px}}
+</style>
+<header><strong>OPENAEROLAB &nbsp; / &nbsp; 2D SECTIONS &nbsp; / &nbsp; HL1</strong><h1>High-lift drag</h1>
+<small>NACA 0012 · Reynolds number 6 million · 23 December 2026</small></header>
+<p><strong>14° check</strong> &nbsp; The current Lab grid predicted 12.81% too much drag at equal lift against the 80-grit curve. The refined calculation ran for two hours without converging. Its drag is excluded and the effect of this refinement remains unresolved.</p>
+<p>In the archived CFD runs, 10° cleared the drag screen for all three surface preparations. At 12° the answer depends on the grit. At 14° and 16° every measured curve shows excessive predicted drag. Use the controls to check individual conditions.</p>
+<p><b>Screen</b> supports shortlisting at this condition. <b>Review</b> means at least one error exceeds its limit. <b>Excluded</b> means the calculation failed an admission check and carries no accuracy claim. A transition warning means the lower surface transitioned later than requested.</p><input type="radio" name="grit" value="80" id="g80" checked><label for="g80">80 grit</label>
+<input type="radio" name="grit" value="120" id="g120" ><label for="g120">120 grit</label>
+<input type="radio" name="grit" value="180" id="g180" ><label for="g180">180 grit</label>
+<div class="page" id="view80"><h2>80 grit <small>Primary comparison</small></h2>
+<p>Errors show calculation minus measurement. The shaded band spans ±10% drag. The centre line is exact agreement. Each row also needs a lift coefficient error within ±0.05 and a supported lift match.</p>
+<div class="scroll"><table><thead><tr><th>Case</th><th>ΔCL</th><th class="chart"><div class="axis"><span>−35%</span><span>0</span><span>+35%</span></div></th><th class="angle">● At angle</th><th class="load">■ Equal lift</th><th>Use</th></tr></thead>
+<tbody><tr><th colspan='6' class='band'>Current CFD · 14°</th></tr>
+<tr><th>Lab mesh</th><td>+0.0144</td><td class="chart"><svg role="img" aria-label="Angle +14.17%, equal lift +12.81%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='70.241%' cy='10' r='4.4' fill='#1760a2'/><rect x='68.302%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+14.17%</td><td class="load">+12.81%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>Refined mesh</th><td colspan='4' class='why'>Time limit reached · no drag comparison</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · original inlet</th></tr>
+<tr><th>10°</th><td>+0.0154</td><td class="chart"><svg role="img" aria-label="Angle +0.45%, equal lift -0.48%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='50.650%' cy='10' r='4.4' fill='#1760a2'/><rect x='49.309%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.45%</td><td class="load">-0.48%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0152</td><td class="chart"><svg role="img" aria-label="Angle +9.66%, equal lift +8.08%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='63.794%' cy='10' r='4.4' fill='#1760a2'/><rect x='61.536%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+9.66%</td><td class="load">+8.08%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>+0.0144</td><td class="chart"><svg role="img" aria-label="Angle +14.11%, equal lift +12.75%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='70.151%' cy='10' r='4.4' fill='#1760a2'/><rect x='68.210%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+14.11%</td><td class="load">+12.75%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>+0.0063</td><td class="chart"><svg role="img" aria-label="Angle +15.28%, equal lift +13.51%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='71.822%' cy='10' r='4.4' fill='#1760a2'/><rect x='69.303%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+15.28%</td><td class="load">+13.51%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · lower inlet turbulence</th></tr>
+<tr><th>10°</th><td>+0.0157</td><td class="chart"><svg role="img" aria-label="Angle +0.20%, equal lift -0.74%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='50.292%' cy='10' r='4.4' fill='#1760a2'/><rect x='48.941%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.20%</td><td class="load">-0.74%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0155</td><td class="chart"><svg role="img" aria-label="Angle +9.41%, equal lift +7.78%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='63.448%' cy='10' r='4.4' fill='#1760a2'/><rect x='61.114%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+9.41%</td><td class="load">+7.78%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>+0.0148</td><td class="chart"><svg role="img" aria-label="Angle +13.90%, equal lift +12.51%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='69.864%' cy='10' r='4.4' fill='#1760a2'/><rect x='67.875%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+13.90%</td><td class="load">+12.51%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>+0.0068</td><td class="chart"><svg role="img" aria-label="Angle +15.12%, equal lift +13.23%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='71.602%' cy='10' r='4.4' fill='#1760a2'/><rect x='68.894%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+15.12%</td><td class="load">+13.23%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Independent historical grid study · A2</th></tr>
+<tr><th>10° · medium</th><td>+0.0079</td><td class="chart"><svg role="img" aria-label="Angle +4.71%, equal lift +4.14%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='56.723%' cy='10' r='4.4' fill='#1760a2'/><rect x='55.908%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+4.71%</td><td class="load">+4.14%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · fine</th><td>+0.0077</td><td class="chart"><svg role="img" aria-label="Angle +3.79%, equal lift +3.24%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.407%' cy='10' r='4.4' fill='#1760a2'/><rect x='54.624%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+3.79%</td><td class="load">+3.24%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · coarse¹</th><td>+0.0079</td><td class="chart"><svg role="img" aria-label="Angle +7.33%, equal lift +6.75%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='60.478%' cy='10' r='4.4' fill='#1760a2'/><rect x='59.645%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+7.33%</td><td class="load">+6.75%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>15° · medium</th><td>-0.0027</td><td class="chart"><svg role="img" aria-label="Angle +19.53%, equal lift +20.17%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='77.896%' cy='10' r='4.4' fill='#1760a2'/><rect x='78.820%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+19.53%</td><td class="load">+20.17%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · fine</th><td>-0.0033</td><td class="chart"><svg role="img" aria-label="Angle +18.87%, equal lift +19.65%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='76.954%' cy='10' r='4.4' fill='#1760a2'/><rect x='78.067%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+18.87%</td><td class="load">+19.65%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · coarse¹</th><td>-0.0030</td><td class="chart"><svg role="img" aria-label="Angle +22.05%, equal lift +22.77%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='81.504%' cy='10' r='4.4' fill='#1760a2'/><rect x='82.523%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+22.05%</td><td class="load">+22.77%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0183</td><td class="chart"><svg role="img" aria-label="Angle -5.13%, equal lift -6.10%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='42.678%' cy='10' r='4.4' fill='#1760a2'/><rect x='41.286%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-5.13%</td><td class="load">-6.10%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0162</td><td class="chart"><svg role="img" aria-label="Angle +0.47%, equal lift -1.12%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='50.678%' cy='10' r='4.4' fill='#1760a2'/><rect x='48.397%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.47%</td><td class="load">-1.12%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0003</td><td class="chart"><svg role="img" aria-label="Angle -1.46%, equal lift -1.44%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='47.908%' cy='10' r='4.4' fill='#1760a2'/><rect x='47.948%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-1.46%</td><td class="load">-1.44%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0</th></tr>
+<tr><th>10°</th><td>+0.0033</td><td class="chart"><svg role="img" aria-label="Angle -7.22%, equal lift -7.43%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='39.680%' cy='10' r='4.4' fill='#1760a2'/><rect x='39.379%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-7.22%</td><td class="load">-7.43%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>-0.0004</td><td class="chart"><svg role="img" aria-label="Angle -2.86%, equal lift -2.82%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='45.919%' cy='10' r='4.4' fill='#1760a2'/><rect x='45.967%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-2.86%</td><td class="load">-2.82%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0069</td><td class="chart"><svg role="img" aria-label="Angle -5.40%, equal lift -4.85%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='42.288%' cy='10' r='4.4' fill='#1760a2'/><rect x='43.077%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-5.40%</td><td class="load">-4.85%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · natural · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0485</td><td class="chart"><svg role="img" aria-label="Angle -17.05%, equal lift -18.69%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='25.646%' cy='10' r='4.4' fill='#1760a2'/><rect x='23.296%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-17.05%</td><td class="load">-18.69%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.1022</td><td class="chart"><svg role="img" aria-label="Angle -6.64%, equal lift -18.40%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='40.511%' cy='10' r='4.4' fill='#1760a2'/><rect x='23.713%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-6.64%</td><td class="load">-18.40%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0741</td><td class="chart"><svg role="img" aria-label="Angle -5.34%, equal lift -17.08%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='42.377%' cy='10' r='4.4' fill='#1760a2'/><rect x='25.593%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-5.34%</td><td class="load">-17.08%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>+0.0435</td><td class="chart"><svg role="img" aria-label="Angle -8.71%, equal lift -20.87%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='37.552%' cy='10' r='4.4' fill='#1760a2'/><rect x='20.184%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-8.71%</td><td class="load">-20.87%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Finite edge · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0773</td><td class="chart"><svg role="img" aria-label="Angle -2.61%, equal lift -5.41%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='46.277%' cy='10' r='4.4' fill='#1760a2'/><rect x='42.273%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-2.61%</td><td class="load">-5.41%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.0951</td><td class="chart"><svg role="img" aria-label="Angle +3.88%, equal lift -8.58%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.546%' cy='10' r='4.4' fill='#1760a2'/><rect x='37.741%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+3.88%</td><td class="load">-8.58%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.1161</td><td class="chart"><svg role="img" aria-label="Angle +4.09%, equal lift -17.28%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.847%' cy='10' r='4.4' fill='#1760a2'/><rect x='25.316%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+4.09%</td><td class="load">-17.28%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0.15</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+</table></div><p>¹ Coarse A2 results retain a historical grid-spacing exception. Use the medium and fine levels for the primary refinement comparison. The 15° series uses the accepted Amendment 3 reruns. Each equal-lift value uses the measured drag at that row’s calculated lift, so the two rows in a pair can represent different loads.</p>
+<h2>Which changes matter?</h2>
+<p>Each row shows the change in calculated drag at fixed angle. A flag indicates a change of at least 2% in magnitude or a different screening outcome. The right-hand errors are differences in percentage points.</p>
+<div class="scroll"><table><thead><tr><th>Change</th><th>Angle</th><th>Δ drag</th><th>Δ error at angle</th><th>Δ error at lift</th><th>Flag</th></tr></thead><tbody>
+<tr><th>Lab → refined</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>10°</td><td>-3.31%</td><td>-3.55 pp</td><td>-3.51 pp</td><td>Yes</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>15°</td><td>-2.61%</td><td>-3.19 pp</td><td>-3.12 pp</td><td>Yes</td></tr>
+<tr><th>A2 medium → fine</th><td>10°</td><td>-0.88%</td><td>-0.92 pp</td><td>-0.90 pp</td><td>No</td></tr>
+<tr><th>A2 medium → fine</th><td>15°</td><td>-0.55%</td><td>-0.66 pp</td><td>-0.53 pp</td><td>No</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>10°</td><td>+2.26%</td><td>+2.10 pp</td><td>+1.33 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>12°</td><td>+3.43%</td><td>+3.33 pp</td><td>+1.70 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>14°</td><td>+4.16%</td><td>+3.93 pp</td><td>+3.41 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>10°</td><td>+2.65%</td><td>+2.52 pp</td><td>+0.69 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>12°</td><td>+3.39%</td><td>+3.41 pp</td><td>-7.46 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>14°</td><td>+5.64%</td><td>+5.56 pp</td><td>-15.84 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>10°</td><td>-0.25%</td><td>-0.25 pp</td><td>-0.26 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>12°</td><td>-0.22%</td><td>-0.24 pp</td><td>-0.30 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>14°</td><td>-0.18%</td><td>-0.20 pp</td><td>-0.24 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>16°</td><td>-0.13%</td><td>-0.15 pp</td><td>-0.29 pp</td><td>No</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>10°</td><td>-12.57%</td><td>-11.92 pp</td><td>-12.59 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>12°</td><td>-7.08%</td><td>-7.12 pp</td><td>-17.28 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>14°</td><td>-3.93%</td><td>-3.87 pp</td><td>-15.65 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+</tbody></table></div></div>
+<div class="page" id="view120"><h2>120 grit <small>Surface preparation sensitivity</small></h2>
+<p>Errors show calculation minus measurement. The shaded band spans ±10% drag. The centre line is exact agreement. Each row also needs a lift coefficient error within ±0.05 and a supported lift match.</p>
+<div class="scroll"><table><thead><tr><th>Case</th><th>ΔCL</th><th class="chart"><div class="axis"><span>−35%</span><span>0</span><span>+35%</span></div></th><th class="angle">● At angle</th><th class="load">■ Equal lift</th><th>Use</th></tr></thead>
+<tbody><tr><th colspan='6' class='band'>Current CFD · 14°</th></tr>
+<tr><th>Lab mesh</th><td>+0.0014</td><td class="chart"><svg role="img" aria-label="Angle +16.86%, equal lift +16.61%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='74.089%' cy='10' r='4.4' fill='#1760a2'/><rect x='73.723%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+16.86%</td><td class="load">+16.61%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>Refined mesh</th><td colspan='4' class='why'>Time limit reached · no drag comparison</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · original inlet</th></tr>
+<tr><th>10°</th><td>+0.0068</td><td class="chart"><svg role="img" aria-label="Angle +2.60%, equal lift +2.09%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='53.721%' cy='10' r='4.4' fill='#1760a2'/><rect x='52.988%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+2.60%</td><td class="load">+2.09%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0051</td><td class="chart"><svg role="img" aria-label="Angle +13.40%, equal lift +13.23%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='69.147%' cy='10' r='4.4' fill='#1760a2'/><rect x='68.896%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+13.40%</td><td class="load">+13.23%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0014</td><td class="chart"><svg role="img" aria-label="Angle +16.80%, equal lift +16.54%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='73.997%' cy='10' r='4.4' fill='#1760a2'/><rect x='73.626%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+16.80%</td><td class="load">+16.54%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>-0.0111</td><td class="chart"><svg role="img" aria-label="Angle +20.24%, equal lift +23.91%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='78.910%' cy='10' r='4.4' fill='#1760a2'/><rect x='84.158%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.24%</td><td class="load">+23.91%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · lower inlet turbulence</th></tr>
+<tr><th>10°</th><td>+0.0071</td><td class="chart"><svg role="img" aria-label="Angle +2.35%, equal lift +1.81%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='53.356%' cy='10' r='4.4' fill='#1760a2'/><rect x='52.592%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+2.35%</td><td class="load">+1.81%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0054</td><td class="chart"><svg role="img" aria-label="Angle +13.15%, equal lift +12.96%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='68.789%' cy='10' r='4.4' fill='#1760a2'/><rect x='68.521%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+13.15%</td><td class="load">+12.96%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0018</td><td class="chart"><svg role="img" aria-label="Angle +16.59%, equal lift +16.26%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='73.704%' cy='10' r='4.4' fill='#1760a2'/><rect x='73.227%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+16.59%</td><td class="load">+16.26%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>-0.0106</td><td class="chart"><svg role="img" aria-label="Angle +20.08%, equal lift +23.58%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='78.680%' cy='10' r='4.4' fill='#1760a2'/><rect x='83.682%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.08%</td><td class="load">+23.58%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Independent historical grid study · A2</th></tr>
+<tr><th>10° · medium</th><td>-0.0007</td><td class="chart"><svg role="img" aria-label="Angle +6.95%, equal lift +7.00%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='59.924%' cy='10' r='4.4' fill='#1760a2'/><rect x='60.004%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+6.95%</td><td class="load">+7.00%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · fine</th><td>-0.0009</td><td class="chart"><svg role="img" aria-label="Angle +6.01%, equal lift +6.08%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='58.580%' cy='10' r='4.4' fill='#1760a2'/><rect x='58.686%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+6.01%</td><td class="load">+6.08%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · coarse¹</th><td>-0.0007</td><td class="chart"><svg role="img" aria-label="Angle +9.63%, equal lift +9.69%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='63.760%' cy='10' r='4.4' fill='#1760a2'/><rect x='63.843%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+9.63%</td><td class="load">+9.69%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>15° · medium</th><td>-0.0172</td><td class="chart"><svg role="img" aria-label="Angle +25.44%, equal lift +28.33%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='86.345%' cy='10' r='4.4' fill='#1760a2'/><rect x='90.475%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+25.44%</td><td class="load">+28.33%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · fine</th><td>-0.0178</td><td class="chart"><svg role="img" aria-label="Angle +24.75%, equal lift +27.72%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='85.356%' cy='10' r='4.4' fill='#1760a2'/><rect x='89.604%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+24.75%</td><td class="load">+27.72%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · coarse¹</th><td>-0.0174</td><td class="chart"><svg role="img" aria-label="Angle +28.09%, equal lift +31.08%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='90.132%' cy='10' r='4.4' fill='#1760a2'/><rect x='94.404%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+28.09%</td><td class="load">+31.08%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0097</td><td class="chart"><svg role="img" aria-label="Angle -3.09%, equal lift -3.79%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='45.579%' cy='10' r='4.4' fill='#1760a2'/><rect x='44.590%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-3.09%</td><td class="load">-3.79%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0061</td><td class="chart"><svg role="img" aria-label="Angle +3.91%, equal lift +3.72%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.583%' cy='10' r='4.4' fill='#1760a2'/><rect x='55.308%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+3.91%</td><td class="load">+3.72%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0133</td><td class="chart"><svg role="img" aria-label="Angle +0.86%, equal lift +3.08%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='51.229%' cy='10' r='4.4' fill='#1760a2'/><rect x='54.398%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.86%</td><td class="load">+3.08%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0</th></tr>
+<tr><th>10°</th><td>-0.0053</td><td class="chart"><svg role="img" aria-label="Angle -5.24%, equal lift -4.86%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='42.516%' cy='10' r='4.4' fill='#1760a2'/><rect x='43.055%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-5.24%</td><td class="load">-4.86%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>-0.0105</td><td class="chart"><svg role="img" aria-label="Angle +0.46%, equal lift +0.79%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='50.661%' cy='10' r='4.4' fill='#1760a2'/><rect x='51.124%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.46%</td><td class="load">+0.79%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0199</td><td class="chart"><svg role="img" aria-label="Angle -3.17%, equal lift +0.05%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='45.477%' cy='10' r='4.4' fill='#1760a2'/><rect x='50.074%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-3.17%</td><td class="load">+0.05%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · natural · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0399</td><td class="chart"><svg role="img" aria-label="Angle -15.27%, equal lift -17.33%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='28.182%' cy='10' r='4.4' fill='#1760a2'/><rect x='25.242%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-15.27%</td><td class="load">-17.33%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.0921</td><td class="chart"><svg role="img" aria-label="Angle -3.45%, equal lift -10.93%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='45.068%' cy='10' r='4.4' fill='#1760a2'/><rect x='34.384%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-3.45%</td><td class="load">-10.93%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0611</td><td class="chart"><svg role="img" aria-label="Angle -3.10%, equal lift -11.35%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='45.568%' cy='10' r='4.4' fill='#1760a2'/><rect x='33.791%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-3.10%</td><td class="load">-11.35%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>+0.0260</td><td class="chart"><svg role="img" aria-label="Angle -4.78%, equal lift -12.84%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='43.165%' cy='10' r='4.4' fill='#1760a2'/><rect x='31.659%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-4.78%</td><td class="load">-12.84%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Finite edge · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0687</td><td class="chart"><svg role="img" aria-label="Angle -0.52%, equal lift -4.50%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='49.254%' cy='10' r='4.4' fill='#1760a2'/><rect x='43.568%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-0.52%</td><td class="load">-4.50%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.0850</td><td class="chart"><svg role="img" aria-label="Angle +7.43%, equal lift -0.23%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='60.617%' cy='10' r='4.4' fill='#1760a2'/><rect x='49.670%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+7.43%</td><td class="load">-0.23%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.1031</td><td class="chart"><svg role="img" aria-label="Angle +6.55%, equal lift -8.81%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='59.356%' cy='10' r='4.4' fill='#1760a2'/><rect x='37.417%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+6.55%</td><td class="load">-8.81%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0.15</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+</table></div><p>¹ Coarse A2 results retain a historical grid-spacing exception. Use the medium and fine levels for the primary refinement comparison. The 15° series uses the accepted Amendment 3 reruns. Each equal-lift value uses the measured drag at that row’s calculated lift, so the two rows in a pair can represent different loads.</p>
+<h2>Which changes matter?</h2>
+<p>Each row shows the change in calculated drag at fixed angle. A flag indicates a change of at least 2% in magnitude or a different screening outcome. The right-hand errors are differences in percentage points.</p>
+<div class="scroll"><table><thead><tr><th>Change</th><th>Angle</th><th>Δ drag</th><th>Δ error at angle</th><th>Δ error at lift</th><th>Flag</th></tr></thead><tbody>
+<tr><th>Lab → refined</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>10°</td><td>-3.31%</td><td>-3.63 pp</td><td>-3.61 pp</td><td>Yes</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>15°</td><td>-2.61%</td><td>-3.34 pp</td><td>-3.36 pp</td><td>Yes</td></tr>
+<tr><th>A2 medium → fine</th><td>10°</td><td>-0.88%</td><td>-0.94 pp</td><td>-0.92 pp</td><td>No</td></tr>
+<tr><th>A2 medium → fine</th><td>15°</td><td>-0.55%</td><td>-0.69 pp</td><td>-0.61 pp</td><td>No</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>10°</td><td>+2.26%</td><td>+2.14 pp</td><td>+1.07 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>12°</td><td>+3.43%</td><td>+3.45 pp</td><td>+2.93 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>14°</td><td>+4.16%</td><td>+4.03 pp</td><td>+3.03 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>10°</td><td>+2.65%</td><td>+2.57 pp</td><td>-0.72 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>12°</td><td>+3.39%</td><td>+3.52 pp</td><td>-3.95 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>14°</td><td>+5.64%</td><td>+5.69 pp</td><td>-11.89 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>10°</td><td>-0.25%</td><td>-0.26 pp</td><td>-0.28 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>12°</td><td>-0.22%</td><td>-0.25 pp</td><td>-0.26 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>14°</td><td>-0.18%</td><td>-0.21 pp</td><td>-0.28 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>16°</td><td>-0.13%</td><td>-0.16 pp</td><td>-0.33 pp</td><td>No</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>10°</td><td>-12.57%</td><td>-12.18 pp</td><td>-13.54 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>12°</td><td>-7.08%</td><td>-7.36 pp</td><td>-14.65 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>14°</td><td>-3.93%</td><td>-3.96 pp</td><td>-14.43 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+</tbody></table></div></div>
+<div class="page" id="view180"><h2>180 grit <small>Surface preparation sensitivity</small></h2>
+<p>Errors show calculation minus measurement. The shaded band spans ±10% drag. The centre line is exact agreement. Each row also needs a lift coefficient error within ±0.05 and a supported lift match.</p>
+<div class="scroll"><table><thead><tr><th>Case</th><th>ΔCL</th><th class="chart"><div class="axis"><span>−35%</span><span>0</span><span>+35%</span></div></th><th class="angle">● At angle</th><th class="load">■ Equal lift</th><th>Use</th></tr></thead>
+<tbody><tr><th colspan='6' class='band'>Current CFD · 14°</th></tr>
+<tr><th>Lab mesh</th><td>+0.0084</td><td class="chart"><svg role="img" aria-label="Angle +20.29%, equal lift +18.74%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='78.979%' cy='10' r='4.4' fill='#1760a2'/><rect x='76.777%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.29%</td><td class="load">+18.74%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>Refined mesh</th><td colspan='4' class='why'>Time limit reached · no drag comparison</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · original inlet</th></tr>
+<tr><th>10°</th><td>+0.0113</td><td class="chart"><svg role="img" aria-label="Angle +4.09%, equal lift +3.22%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.836%' cy='10' r='4.4' fill='#1760a2'/><rect x='54.601%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+4.09%</td><td class="load">+3.22%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0095</td><td class="chart"><svg role="img" aria-label="Angle +11.95%, equal lift +11.48%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='67.074%' cy='10' r='4.4' fill='#1760a2'/><rect x='66.401%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+11.95%</td><td class="load">+11.48%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0084</td><td class="chart"><svg role="img" aria-label="Angle +20.22%, equal lift +18.67%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='78.885%' cy='10' r='4.4' fill='#1760a2'/><rect x='76.674%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.22%</td><td class="load">+18.67%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>-0.0021</td><td class="chart"><svg role="img" aria-label="Angle +17.26%, equal lift +17.80%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='74.653%' cy='10' r='4.4' fill='#1760a2'/><rect x='75.429%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+17.26%</td><td class="load">+17.80%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Archived CFD · lower inlet turbulence</th></tr>
+<tr><th>10°</th><td>+0.0116</td><td class="chart"><svg role="img" aria-label="Angle +3.83%, equal lift +2.94%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.466%' cy='10' r='4.4' fill='#1760a2'/><rect x='54.201%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+3.83%</td><td class="load">+2.94%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0099</td><td class="chart"><svg role="img" aria-label="Angle +11.70%, equal lift +11.20%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='66.721%' cy='10' r='4.4' fill='#1760a2'/><rect x='66.004%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+11.70%</td><td class="load">+11.20%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0088</td><td class="chart"><svg role="img" aria-label="Angle +20.01%, equal lift +18.34%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='78.583%' cy='10' r='4.4' fill='#1760a2'/><rect x='76.204%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.01%</td><td class="load">+18.34%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>-0.0016</td><td class="chart"><svg role="img" aria-label="Angle +17.10%, equal lift +17.51%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='74.429%' cy='10' r='4.4' fill='#1760a2'/><rect x='75.021%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+17.10%</td><td class="load">+17.51%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>Independent historical grid study · A2</th></tr>
+<tr><th>10° · medium</th><td>+0.0039</td><td class="chart"><svg role="img" aria-label="Angle +8.49%, equal lift +8.18%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='62.130%' cy='10' r='4.4' fill='#1760a2'/><rect x='61.685%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+8.49%</td><td class="load">+8.18%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · fine</th><td>+0.0036</td><td class="chart"><svg role="img" aria-label="Angle +7.54%, equal lift +7.25%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='60.766%' cy='10' r='4.4' fill='#1760a2'/><rect x='60.353%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+7.54%</td><td class="load">+7.25%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>10° · coarse¹</th><td>+0.0039</td><td class="chart"><svg role="img" aria-label="Angle +11.21%, equal lift +10.90%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='66.020%' cy='10' r='4.4' fill='#1760a2'/><rect x='65.567%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+11.21%</td><td class="load">+10.90%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · medium</th><td>-0.0082</td><td class="chart"><svg role="img" aria-label="Angle +21.58%, equal lift +23.81%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='80.834%' cy='10' r='4.4' fill='#1760a2'/><rect x='84.013%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+21.58%</td><td class="load">+23.81%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · fine</th><td>-0.0088</td><td class="chart"><svg role="img" aria-label="Angle +20.91%, equal lift +23.28%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='79.875%' cy='10' r='4.4' fill='#1760a2'/><rect x='83.263%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+20.91%</td><td class="load">+23.28%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>15° · coarse¹</th><td>-0.0084</td><td class="chart"><svg role="img" aria-label="Angle +24.15%, equal lift +26.49%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='84.504%' cy='10' r='4.4' fill='#1760a2'/><rect x='87.838%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+24.15%</td><td class="load">+26.49%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0143</td><td class="chart"><svg role="img" aria-label="Angle -1.70%, equal lift -2.72%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='47.577%' cy='10' r='4.4' fill='#1760a2'/><rect x='46.113%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-1.70%</td><td class="load">-2.72%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>+0.0105</td><td class="chart"><svg role="img" aria-label="Angle +2.58%, equal lift +2.06%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='53.684%' cy='10' r='4.4' fill='#1760a2'/><rect x='52.949%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+2.58%</td><td class="load">+2.06%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0064</td><td class="chart"><svg role="img" aria-label="Angle +3.81%, equal lift +4.67%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='55.450%' cy='10' r='4.4' fill='#1760a2'/><rect x='56.670%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+3.81%</td><td class="load">+4.67%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 5% · M 0</th></tr>
+<tr><th>10°</th><td>-0.0007</td><td class="chart"><svg role="img" aria-label="Angle -3.87%, equal lift -3.82%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='44.470%' cy='10' r='4.4' fill='#1760a2'/><rect x='44.545%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-3.87%</td><td class="load">-3.82%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>12°</th><td>-0.0061</td><td class="chart"><svg role="img" aria-label="Angle -0.82%, equal lift -0.56%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='48.825%' cy='10' r='4.4' fill='#1760a2'/><rect x='49.206%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-0.82%</td><td class="load">-0.56%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>14°</th><td>-0.0130</td><td class="chart"><svg role="img" aria-label="Angle -0.33%, equal lift +1.36%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='49.529%' cy='10' r='4.4' fill='#1760a2'/><rect x='51.938%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-0.33%</td><td class="load">+1.36%</td>
+<td style="color:#006655;font-weight:700">Screen</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · natural · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0445</td><td class="chart"><svg role="img" aria-label="Angle -14.05%, equal lift -16.86%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='29.929%' cy='10' r='4.4' fill='#1760a2'/><rect x='25.920%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-14.05%</td><td class="load">-16.86%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.0965</td><td class="chart"><svg role="img" aria-label="Angle -4.69%, equal lift -11.36%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='43.304%' cy='10' r='4.4' fill='#1760a2'/><rect x='33.774%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-4.69%</td><td class="load">-11.36%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.0680</td><td class="chart"><svg role="img" aria-label="Angle -0.26%, equal lift -14.62%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='49.623%' cy='10' r='4.4' fill='#1760a2'/><rect x='29.115%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-0.26%</td><td class="load">-14.62%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td>+0.0351</td><td class="chart"><svg role="img" aria-label="Angle -7.14%, equal lift -16.14%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='39.794%' cy='10' r='4.4' fill='#1760a2'/><rect x='26.948%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">-7.14%</td><td class="load">-16.14%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Finite edge · 5% · M 0.15</th></tr>
+<tr><th>10°</th><td>+0.0733</td><td class="chart"><svg role="img" aria-label="Angle +0.91%, equal lift -4.44%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='51.305%' cy='10' r='4.4' fill='#1760a2'/><rect x='43.655%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+0.91%</td><td class="load">-4.44%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>12°</th><td>+0.0894</td><td class="chart"><svg role="img" aria-label="Angle +6.06%, equal lift -0.83%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='58.653%' cy='10' r='4.4' fill='#1760a2'/><rect x='48.813%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+6.06%</td><td class="load">-0.83%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>14°</th><td>+0.1100</td><td class="chart"><svg role="img" aria-label="Angle +9.67%, equal lift -14.66%" width="100%" height="32">
+<rect x="35.714%" width="28.571428571428573%" height="32" fill="#d9efe8"/>
+<path d="M0 16H999" stroke="#dee4e5"/><line x1="50%" x2="50%" y1="0" y2="32" stroke="#53616d"/>
+<line x1="35.714%" x2="35.714%" y1="0" y2="32" stroke="#86c6b8"/><line x1="64.286%" x2="64.286%" y1="0" y2="32" stroke="#86c6b8"/>
+<circle cx='63.814%' cy='10' r='4.4' fill='#1760a2'/><rect x='29.056%' y='18' width='8' height='8' transform='translate(-4 0)' fill='#952d61'/></svg></td>
+<td class="angle">+9.67%</td><td class="load">-14.66%</td>
+<td style="color:#ac4308;font-weight:700">Review</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+<tbody><tr><th colspan='6' class='band'>XFOIL · Sharp · 1% · M 0.15</th></tr>
+<tr><th>10°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>12°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>14°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+<tr><th>16°</th><td colspan='4' class='why'>transition review</td><td>Excluded</td></tr>
+</tbody>
+</table></div><p>¹ Coarse A2 results retain a historical grid-spacing exception. Use the medium and fine levels for the primary refinement comparison. The 15° series uses the accepted Amendment 3 reruns. Each equal-lift value uses the measured drag at that row’s calculated lift, so the two rows in a pair can represent different loads.</p>
+<h2>Which changes matter?</h2>
+<p>Each row shows the change in calculated drag at fixed angle. A flag indicates a change of at least 2% in magnitude or a different screening outcome. The right-hand errors are differences in percentage points.</p>
+<div class="scroll"><table><thead><tr><th>Change</th><th>Angle</th><th>Δ drag</th><th>Δ error at angle</th><th>Δ error at lift</th><th>Flag</th></tr></thead><tbody>
+<tr><th>Lab → refined</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>10°</td><td>-3.31%</td><td>-3.68 pp</td><td>-3.65 pp</td><td>Yes</td></tr>
+<tr><th>A2 coarse → fine¹</th><td>15°</td><td>-2.61%</td><td>-3.24 pp</td><td>-3.20 pp</td><td>Yes</td></tr>
+<tr><th>A2 medium → fine</th><td>10°</td><td>-0.88%</td><td>-0.95 pp</td><td>-0.93 pp</td><td>No</td></tr>
+<tr><th>A2 medium → fine</th><td>15°</td><td>-0.55%</td><td>-0.67 pp</td><td>-0.52 pp</td><td>No</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>10°</td><td>+2.26%</td><td>+2.17 pp</td><td>+1.10 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>12°</td><td>+3.43%</td><td>+3.40 pp</td><td>+2.62 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>14°</td><td>+4.16%</td><td>+4.14 pp</td><td>+3.31 pp</td><td>Yes</td></tr>
+<tr><th>M 0 → 0.15 at 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>M 0 → 0.15 at 1%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>10°</td><td>+2.65%</td><td>+2.61 pp</td><td>-1.72 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>12°</td><td>+3.39%</td><td>+3.48 pp</td><td>-2.90 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>14°</td><td>+5.64%</td><td>+5.86 pp</td><td>-19.33 pp</td><td>Yes</td></tr>
+<tr><th>Sharp → finite at M 0.15 and 5%</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>10°</td><td>-0.25%</td><td>-0.26 pp</td><td>-0.28 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>12°</td><td>-0.22%</td><td>-0.25 pp</td><td>-0.28 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>14°</td><td>-0.18%</td><td>-0.21 pp</td><td>-0.33 pp</td><td>No</td></tr>
+<tr><th>Original → lower inlet turbulence</th><td>16°</td><td>-0.13%</td><td>-0.16 pp</td><td>-0.29 pp</td><td>No</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>10°</td><td>-12.57%</td><td>-12.35 pp</td><td>-14.14 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>12°</td><td>-7.08%</td><td>-7.27 pp</td><td>-13.42 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>14°</td><td>-3.93%</td><td>-4.08 pp</td><td>-19.29 pp</td><td>Yes</td></tr>
+<tr><th>5% → natural at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>10°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>12°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>14°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+<tr><th>1% → 5% at M 0.15</th><td>16°</td><td colspan='4' class='why'>No qualified pair</td></tr>
+</tbody></table></div></div>
+<footer><p>The wind tunnel used Mach 0.15 and transition strips. CFD uses incompressible, fully turbulent flow and a sharp trailing edge. XFOIL tests the sensitivity to Mach, geometry and transition settings. Its limits allow earlier natural transition. Excluded runs reported lower-face transition later than requested.</p>
+<p><a href="report_combined/conditions.csv">Force comparisons</a> · <a href="report_combined/sensitivity.csv">Paired changes</a> · <a href="report_combined/details.json">Run details</a> · <a href="READING.md">Study report</a> · <a href="https://ntrs.nasa.gov/citations/19880019495">NASA TM 4074</a></p></footer></html>

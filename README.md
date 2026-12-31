@@ -84,6 +84,8 @@ it is proven. These are started from a command line:
 [low_speed_stability](solvers/low_speed_stability/README.md).
 [designs/hydrofoil_C](designs/hydrofoil_C/README.md) is a hydrofoil section made with them,
 with its drawing files and what is known about it.
+[studies](studies/README.md) holds the working records behind the solvers; the ZIP download
+leaves them out.
 
 ## Workbench workflow
 

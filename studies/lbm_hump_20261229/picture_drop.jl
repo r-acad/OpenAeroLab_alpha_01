@@ -1,0 +1,16 @@
+# picture_drop.jl <out.png> <hump run> <drop run> [from] [to] : one instant and the mean over the hump and over the same hump with a steep drop behind it; where the stream returns in the box and in measurements (the hump: its tunnel, 1.10; the drop: 6.26 heights as behind an upright step, Driver and Seegmiller 1985)
+using CairoMakie; include("read_hump.jl")
+const INK = "#1f2328"; const GREY = "#5b6470"; const WALL = "#b9bec5"; const TOP = 1.3; const MAP = cgrad(["#0b3c7a", "#4f8fd0", "#e9e9e6", "#d9705f", "#8e1b12"], [0, .5/TOP, 1/TOP, (1 + TOP)/2TOP, 1])
+a = length(ARGS) > 3 ? parse(Float64, ARGS[4]) : 10.; b = length(ARGS) > 4 ? parse(Float64, ARGS[5]) : 25.; X = (-.1, 1.6); Y = (0., .3); fig = Figure(size=(1900, 1660), backgroundcolor=:white, fontsize=24)
+function run!(rows, n, t1, t2, ref, word)
+    r = load(n); S, W = means(r, a, b); xs = [r.x0 + (i - .5)/r.M for i in 1:r.nx]; zs = [(k - .5 - r.base)/r.M for k in 1:r.nz]; I = findall(x -> X[1] - .02 < x < X[2] + .02, xs); K = findall(z -> z < Y[2] + .02, zs); hx = [r.x0 + i/r.M for i in 0:r.nx]; hz = (r.zl .- r.base) ./ r.M
+    sp = [r.vol[i, k] > 0 ? hypot(r.mid[i, k, 1], r.mid[i, k, 2], r.mid[i, k, 3])/r.U : NaN for i in 1:r.nx, k in 1:r.nz]; um = [r.vol[i, k] > 0 ? S[i, k, 1]/r.U : NaN for i in 1:r.nx, k in 1:r.nz]; wm = [r.vol[i, k] > 0 ? S[i, k, 3]/r.U : NaN for i in 1:r.nx, k in 1:r.nz]
+    low = [(c = [S[i, k, 1] for k in 1:r.nz if r.vol[i, k] > 0]; minimum(c[1:min(end, round(Int, .01r.M) + 1)])) for i in 1:r.nx]; J = [i for i in 1:r.nx if .6 < xs[i] < 1.5 && low[i] < 0]; back = isempty(J) ? NaN : xs[J[end]]
+    for (row, F, t) in ((rows[1], sp, t1), (rows[2], hypot.(um, wm), t2(back))); ax = Axis(fig[row, 1]; aspect=DataAspect(), limits=(X..., Y...), title=t, titlealign=:left, titlefont=:regular, titlesize=26, titlecolor=INK, xticks=0:.2:1.6, yticks=0:.1:.3, xticklabelcolor=GREY, yticklabelcolor=GREY)
+        heatmap!(ax, xs[I], zs[K], F[I, K]; colormap=MAP, colorrange=(0, TOP), nan_color=WALL); band!(ax, hx, fill(-1., length(hx)), hz; color=WALL); lines!(ax, hx, hz; color=INK, linewidth=1.5)
+        row == rows[2] || continue; contour!(ax, xs[I], zs[K], [isnan(v) ? .3 : v for v in um[I, K]]; levels=[0.], color=INK, linewidth=2.5, linestyle=:dash)
+        for (x, w) in ((back, "box"), (ref, word)); isnan(x) && continue; y = lin(hx, hz, x); lines!(ax, [x, x], [y, y + .03]; color=INK, linewidth=5); text!(ax, x, y + .034; text=w, align=(:center, :bottom), fontsize=20, color=INK); end; end
+end
+run!((1, 2), ARGS[2], "NASA's hump, one instant (speed)", x -> isnan(x) ? "Mean flow: next to the wall it hardly turns back (in the tunnel the stream stays away from 0.67 to 1.10)" : @sprintf("Mean flow: backward next to the wall up to %.2f (tunnel 1.10)", x), 1.10, "tunnel")
+run!((3, 4), ARGS[3], "The same hump with a steep drop behind it, one instant", x -> @sprintf("Mean flow: the stream returns at %.2f, about %.0f heights of the drop behind the edge; 6.3 were measured behind an upright step", x, (x - .65)/.116), .65 + 6.26*.116, "as measured\nbehind a step")
+Colorbar(fig[1:4, 2]; colormap=MAP, limits=(0, TOP), label="speed / speed of the stream", height=Relative(.5), labelcolor=GREY, ticklabelcolor=GREY); save(ARGS[1], fig; px_per_unit=1); println("saved ", ARGS[1])

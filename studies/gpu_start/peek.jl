@@ -1,0 +1,3 @@
+include(joinpath(ARGS[1],"apps","airfoil_web","src","protocol.jl"));const IO_=AirfoilWire
+show_(x,d=0)=x isa AbstractDict ? foreach(k->(v=x[k];println("  "^d,k,": ",v isa AbstractDict ? "" : v isa AbstractVector ? "$(typeof(v))[$(length(v))] $(length(v)<9 && !(eltype(v)<:AbstractDict) ? v : "")" : first(string(v),90));v isa AbstractDict && d<3 && show_(v,d+1);v isa AbstractVector && !isempty(v) && v[1] isa AbstractDict && d<3 && foreach(y->show_(y,d+1),first(v,3))),sort(collect(keys(x)))) : nothing
+for f in ("mesh_full.msgpack","field_full.msgpack");println("== ",f);show_(IO_.decode(read(joinpath(ARGS[2],f)),:msgpack));end

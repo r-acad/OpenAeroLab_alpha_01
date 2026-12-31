@@ -1,0 +1,2 @@
+# same.jl: rule S0, run once with the untouched JXfoil and once with the copy; prints lift and drag to the last digit
+using JXfoil; include("cases.jl"); for (c, a) in (("nlf0416", 4.), ("s814", 9.), ("0012", 12.)); f = JXfoil.Airfoil(c, pts(CASES[c][1])...); r = JXfoil.solve_coupled_case_viscal(f, a; reynolds=CASES[c][2], ncrit=9.); println(c, " ", a, " ", repr(r.cl), " ", repr(r.cd), " ", repr(r.top_xtr), " ", r.provenance.converged); end

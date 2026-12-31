@@ -1,0 +1,4 @@
+leg,alpha,model,outcome,steps,seconds,CL,CD,separates
+1,12.00,griffin,STEADY,254,133,1.581930,0.022286,0.830
+2,13.00,griffin,STEADY,776,279,1.615611,0.028194,0.718
+3,14.00,griffin,INCOMPLETE,815,300,1.543434,0.044667,0.539

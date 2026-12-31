@@ -1,0 +1,3 @@
+const CASES = Dict("nlf0416" => ("../stall_correction_20261227/sections/nlf0416.dat", 4e6, "free"), "naca4412" => ("../stall_correction_20261227/sections/naca4412.dat", 3e6, "free"), "0012" => ("../stall_test_set_20261227/sections/naca0012.dat", 6e6, "turb"),
+    "s814" => ("../stall_test_set_20261227/sections/s814.dat", 1.5e6, "free"), "s805" => ("../stall_test_set_20261227/sections/s805.dat", 1e6, "free"), "618" => ("../stall_test_set_20261227/sections/naca633618.dat", 1.5e6, "free"))
+pts(f) = (P = [parse.(Float64, split(l)) for l in eachline(f) if length(split(l)) == 2 && all(x -> tryparse(Float64, x) !== nothing, split(l))]; ([p[1] for p in P], [p[2] for p in P]))

@@ -1,0 +1,7 @@
+# outline.jl MESH OUT : lower wall (hump) and upper wall of NASA's 1633 x 433 mesh without the slot (hump2newtop_noplenumZ1633x433.p2dfmt), in chords
+using Printf
+v = split(read(ARGS[1], String)); o = length(v) - 2*parse(Int, v[2])*parse(Int, v[3]) == 3 ? 1 : 0; ni, nj = parse.(Int, v[1+o:2+o]); a = parse.(Float64, v[3+o:end]); length(a) == 2ni*nj || error("size $(length(a)) for $ni x $nj")
+X = reshape(a[1:ni*nj], ni, nj); Y = reshape(a[ni*nj+1:end], ni, nj)
+for (n, j) in (("lower", 1), ("upper", nj)); open(joinpath(ARGS[2], "hump_$n.dat"), "w") do io; println(io, "# x/c y/c, $n wall, from hump2newtop_noplenumZ1633x433.p2dfmt (NASA Turbulence Modeling Resource)"); for i in 1:ni; @printf(io, "%.9f %.9f\n", X[i, j], Y[i, j]); end; end; end
+println("$ni x $nj; x from ", extrema(X[:, 1]), "; hump height ", maximum(Y[:, 1]), " at x/c ", X[argmax(Y[:, 1]), 1]); f = findall(>(1e-5), Y[:, 1]); println("wall raised from x/c ", X[f[1], 1], " to ", X[f[end], 1]); println("upper wall ", extrema(Y[:, end]), ", lowest at x/c ", X[argmin(Y[:, end]), end])
+s = [(Y[i+1, 1] - Y[i, 1])/(X[i+1, 1] - X[i, 1]) for i in 1:ni-1]; println("steepest slopes: up ", maximum(s), " at ", X[argmax(s), 1], ", down ", minimum(s), " at ", X[argmin(s), 1]); for x in (-.02, 0, .01, .02, .05, .1, .2, .3, .4, .5, .6, .65, .66, .7, .75, .8, .9, 1., 1.05); i = searchsortedfirst(X[:, 1], x); @printf("%6.3f: y %.5f slope %+.4f\n", X[i, 1], Y[i, 1], s[i]); end

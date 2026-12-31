@@ -1,0 +1,5 @@
+# Analysis details before scoring
+
+Crossings require a strict rise from below Cp* to at least Cp*. A tap exactly on Cp* counts once only if followed by a higher pressure. Treat a flat segment reaching the threshold, a return below it at the next point after an exact hit, and multiple candidate crossings in the interval as unresolved. A bracket wider than 0.10 chord is unresolved. The shock threshold is inclusive at the bounds of the search. Use the first minimum in the input order for ties at measured locations. For matched lift discard a non-increasing segment spanning the target and any ambiguity between disjoint segments. Use only identical common tap sets and meshes for declaring a Case 6 method advantage. Report a missed measured position in coverage, even at an endpoint.
+
+Use the inventory vapor volume for establishment as in read_series.jl. First and second halves are passes 9–10 and 11–12 with equal frame weights. Time refinement reports actual maximum and mean accepted step sizes alongside the caps, with the final clipped step included. No ranking by retry count.

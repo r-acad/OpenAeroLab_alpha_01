@@ -1,0 +1,1 @@
+include(joinpath(@__DIR__,"..","steady_solver","crlf_rep.jl"));rep(joinpath(ARGS[1],"tools","tests","pbcav_steady_march.jl"),"go!(v, b, true); #; turb_sweeps_max=b, turb_accel=true)); @test"=>"go!(v, b, true); @test")

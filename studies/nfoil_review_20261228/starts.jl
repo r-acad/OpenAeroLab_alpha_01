@@ -1,0 +1,10 @@
+# starts.jl <case>: every point of the free polar solved without the check from three starts (none; the solution one degree below; one degree above), against the answer with today's full check (results/free_<case>_base.csv).
+# Question (rule D1): does a disagreement between starts catch the points at which the check is needed?
+using JXfoil, Printf; cd(@__DIR__); const c = ARGS[1]; const SC = joinpath(@__DIR__, "..", "stall_correction_20261227", "sections"); include("cases.jl"); file, re, xu, xl = CASES[c][1:4]
+f = JXfoil.Airfoil(c, pts(file)...); B = [parse.(Float64, split(l, ",")) for l in readlines("results/free_$(c)_base.csv")[2:end]]; const M = JXfoil.BLModelParams(); const FL = JXfoil._viscal_trip_flow(nothing, re, M, min(xu, 1.), min(xl, 1.), 0.)
+go(a, S) = (t = time(); r = try; JXfoil._viscal_speed_limit_check(JXfoil._solve_coupled_case_viscal_impl(f, a; reynolds=re, ncrit=9., model=M, flow=FL, converged_branch_verify=false, continuation_seed=S)[1], FL); catch; nothing; end; (r, time() - t))
+ok(r) = r !== nothing && r.provenance.converged; go(0., nothing); D = Dict(b[1] => go(b[1], nothing) for b in B); D[-1.] = go(-1., nothing); top = maximum(b[1] for b in B) + 1; D[top] = go(top, nothing)
+o = open("results/starts_$c.csv", "w"); println(o, "alpha,cl_full,cd_full,conv_full,cl_none,cd_none,conv_none,cl_below,cd_below,conv_below,cl_above,cd_above,conv_above,s_none,s_below,s_above,res_none,top_none,top_below,bot_none,bot_below")
+q(r) = r === nothing ? "NaN,NaN,0" : @sprintf("%.5f,%.6f,%d", r.cl, r.cd, r.provenance.converged); g(r, s) = r === nothing ? NaN : getproperty(r, s)
+for b in B; a = b[1]; r0, t0 = D[a]; lo = get(D, a - 1, (nothing, 0.))[1]; hi = get(D, a + 1, (nothing, 0.))[1]; r1, t1 = go(a, ok(lo) ? lo : nothing); r2, t2 = go(a, ok(hi) ? hi : nothing)
+    @printf(o, "%.2f,%.5f,%.6f,%d,%s,%s,%s,%.2f,%.2f,%.2f,%.1e,%.4f,%.4f,%.4f,%.4f\n", a, b[2], b[3], b[7], q(r0), q(r1), q(r2), t0, t1, t2, r0 === nothing ? NaN : r0.provenance.selected_residual, g(r0, :top_xtr), g(r1, :top_xtr), g(r0, :bot_xtr), g(r1, :bot_xtr)); flush(o); end; close(o)

@@ -1,0 +1,8 @@
+# stab.jl [steps]: does weak random noise on a uniform stream along a frictionless wall grow? Growth per 1000 steps of the noise's size (below 1: it dies), for every slope and place of the wall. Double precision, so that the noise stays weak.
+using KernelAbstractions, Printf, Random; include("box.jl"); using .LBMBox; const B = LBMBox; const n = length(ARGS) > 0 ? parse(Int, ARGS[1]) : 600; const U = parse(Float64, get(ENV, "U0", "0.08")); const nu = parse(Float64, get(ENV, "NU", "1e-4")); const WL = Symbol(get(ENV, "WALL", "mirrorfree"))
+function run(S, OF); Random.seed!(1); hh = 6.; c = 1/sqrt(1 + S^2)
+    if S == 0; H = hh; nz = 2Int(H) + 2; nx = 8; sh = 0; sd = (x, y, z) -> min(z - 1, 2H + 1 - z); dir = (1., 0., 0.); else; nz = round(Int, 2hh/c) + 4; H = (nz - 4)*c/2; nx = 8; sh = mod(round(Int, nx*S), nz); sd = (x, y, z) -> (d = mod(z - S*x - 2 - OF, nz)*c; d <= 2H ? min(d, 2H - d) : -min(d - 2H, nz*c - d)); dir = (c, 0., c*S); end
+    e = 1e-7; s = B.setup(sd; nx, ny=8, nz, sh, nu, F=(0., 0., 0.), wall=WL, sample=3.5, sgs=:none, mix=0., u0=(x, y, z) -> U .* dir .+ e .* (randn(), randn(), randn()), backend=CPU(), T=Float64); B.area!(s, 2.0nx*8/c)
+    size() = (u = B.velocity(s); fl = reshape(Array(s.flag), nx, 8, nz) .!= 0; m = [sum(u[:, :, :, d][fl])/count(fl) for d in 1:3]; sqrt(sum(sum(abs2, u[:, :, :, d][fl] .- m[d]) for d in 1:3)/count(fl)))
+    B.step!(s, n); a = size(); B.step!(s, n); b = size(); (b/a)^(1000/n); end
+println(get(ENV, "MIRROR", "default"), ": ", join([@sprintf("%.2f/%.3f: %s", S, OF, (g = run(S, OF); isfinite(g) ? @sprintf("%.3g", g) : "blows up")) for (S, OF) in (get(ENV, "FLAT", "0") == "1" ? ((0., 0.),) : ((0., 0.), (.25, 0.), (.25, .125), (.5, 0.), (.5, .25), (1., 0.), (1., .5)))], "   "))

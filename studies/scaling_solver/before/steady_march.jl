@@ -1,0 +1,491 @@
+# =====================================================================================================================
+# steady_march.jl -- THE STEADY MODE of the free-air run (23 Dec 2026; opt-in; from the private prototype of 13 Nov 2026).
+#
+# The time march (pimple.jl, pbcav_march!) follows a physical time with one global step and closes every step to the final
+# steady tolerances through many outer iterations. A steady state needs neither. Here:
+#   * one coupled (u, v, p) solve per pseudo-step, to a goal RELATIVE to the current steady residual (inexact Newton);
+#   * a per-cell pseudo-time for momentum (assemble_momentum.jl, _k_mom_cell_local!): Ec a convective ratio, Ev a viscous one;
+#   * continuity and k-omega each with its own step (dt_continuity, dt_turb);
+#   * Anderson acceleration of the whole step, on the device, once the turbulence field has formed;
+#   * a start from the coarsened mesh's solution (steady_coarse_start!);
+#   * behind a blunt edge or a flap, a least step long enough to damp the shedding (bluff_height, `shed`).
+# Nothing here enters the converged equations: the pseudo-time terms vanish at a steady state.
+#
+# THE STOP IS THE TIME MARCH'S. When the steady residuals and the circulation meet the registered tolerances the run is not
+# yet accepted: the pseudo-steps close continuity only to theta_tol/dt_continuity. The march then takes CLOSING steps with the
+# caller's own continuity step and theta_tol, and reports :STEADY only if the same tolerances hold after them.
+#
+# Space dimension: the formulas are per cell and per face (no line, column or C-mesh assumption outside coarsen_blocks and
+# prolong_state!, which work in a block's index space), so they carry over to a spanwise third direction.
+# =====================================================================================================================
+
+"""
+    SteadyOptions
+
+Settings of the steady mode.
+* shed: the least momentum step, in units of the height of the base or flap over U (it grows with the ratios by ramp0 and growth). Behind
+  a blunt edge the cells are so small that the ratios alone follow the vortex shedding in time, which grows until the march diverges; an
+  implicit step of about a quarter of that height damps it (measured 23 Dec 2026: 0.3 converges, 1 costs far more linear work on a fine
+  mesh, 0 diverges). A closed trailing edge has no such floor.
+* ec0, ec, ev, dtmax: the momentum's convective pseudo-time ratio while the turbulence field forms (ec0; a large one diverges there at
+  high lift) and after the acceleration has started (ec, reached by the factor ec_growth per step), its viscous ratio and largest step;
+  ramp0, growth: both ratios start at ramp0 times their value and grow by `growth` per accepted step that took at most grow_outer
+  solves (halved by a refused attempt).
+* forcing: a step's linear goal over the current steady residual; accept: the step is accepted at accept x that goal.
+* visc_newton: the share of d mu_t/dS that the coupled matrix carries where the SST limiter acts (linsolve_coupled.jl), from the step at
+  which the acceleration is on and k and omega are within turb_formed times their tolerance: with mu_t frozen in the matrix the tail
+  behind a flap takes hundreds of steps, with it tens; while the field forms it does harm. The acceleration's window starts again
+  there, and a step's acceptance forms mu_t from its own velocity (turb_mut = :iterate; with the old mu_t it would refuse good steps).
+* theta_tol, theta_ref: a step's continuity goal, falling in proportion to the steady residual below theta_ref (a fixed goal puts a
+  floor under the residual); dt_continuity, dt_turb: the steps of continuity and of k and omega.
+* anderson: the window of the acceleration (0: none), emptied when a step's change exceeds anderson_reset times the smallest in it. It
+  starts when the k and omega steady residuals have fallen to anderson_start: while the turbulence field forms it does harm.
+* turb_relax0, turb_relax_low, turb_stall: the k-omega update's relaxation before that; it falls to turb_relax_low once the residual has
+  not dropped by a tenth in turb_stall steps (full updates can end in a two-step cycle on a coarse mesh). turb_relax: afterwards.
+* blowup, blowup_ref, max_restarts: when the steady residual exceeds blowup times the largest of the start's, the first step's and
+  blowup_ref (rho U^2/c), the march has diverged: it goes back to its start state with half of ec0 and ec, at most max_restarts times (then
+  :NOT_REACHED, :diverged). A potential start has a residual above 10; a continued run may start at 1e-6, from which the first,
+  unaccelerated steps rise by a hundred times and more without harm (behind a flap; review of 23 Dec 2026): hence blowup_ref.
+* closing: least number of closing steps; load_tol > 0: also stop, as :SETTLED (never :STEADY), when CL and CD vary by less than
+  load_tol (relative) over load_window steps.
+"""
+Base.@kwdef struct SteadyOptions
+    ec0::Float64 = 5.0
+    ec::Float64 = 20.0
+    ec_growth::Float64 = 1.2
+    ev::Float64 = 1e3
+    dtmax::Float64 = 1e3
+    shed::Float64 = 0.3
+    ramp0::Float64 = 0.05
+    growth::Float64 = 1.5
+    grow_outer::Int = 3
+    forcing::Float64 = 0.3
+    turb_formed::Float64 = 1e5
+    visc_newton::Float64 = 1.0
+    accept::Float64 = 30.0
+    dt_continuity::Float64 = 2.5e-4
+    dt_turb::Float64 = 2.5
+    theta_tol::Float64 = 1e-6
+    theta_ref::Float64 = 1e-3
+    n_outer_max::Int = 5
+    cpl_abs::Float64 = 0.3
+    cpl_maxit::Int = 400
+    turb_relax::Float64 = 1.0
+    vortex_every::Int = 1
+    vortex_relax::Float64 = 0.5
+    anderson::Int = 30
+    anderson_reset::Float64 = 10.0
+    anderson_start::Float64 = 0.05
+    turb_relax0::Float64 = 1.0
+    turb_relax_low::Float64 = 0.5
+    turb_stall::Int = 15
+    closing::Int = 2
+    load_tol::Float64 = 0.0
+    load_window::Int = 50
+    max_rejections::Int = 12
+    blowup::Float64 = 100.0
+    blowup_ref::Float64 = 1.0
+    max_restarts::Int = 3
+end
+
+"The height of the blunt edge the flow separates from: the base's, or the flap's if larger (0: a closed trailing edge)."
+function bluff_height(m::PBMesh)
+    s = _host(m.bSmag); max(sum(s[_host(m.base)]; init=0.0), 0.5*sum(s[_host(m.baffle)]; init=0.0))
+end
+"""
+    lifting_circulation(mesh, bc, cfg, fs; work, nk=4) -> G
+
+The circulation of the potential start: `kutta_circulation`'s with a closed trailing edge; behind a base or a flap the one that makes the
+velocity equal on the two sides of the wake over `nk` columns from one base (or flap) height downstream. A start only: the march finds the
+circulation of the solution.
+"""
+function lifting_circulation(m::PBMesh, bc::BCSet, cfg, fs::FreeStream; work, nk::Integer=4)
+    h = bluff_height(m); h > 0 || return kutta_circulation(m, bc, cfg, fs; work, nk)[1]
+    b = _host(m.base); xc = _host(m.xc); yc = _host(m.yc); xb = sum(_host(m.bxf)[b])/length(b); yb = sum(_host(m.byf)[b])/length(b)
+    up(n) = (m.NIW + m.NIF + n - 1)*m.NJ + 1; lo(n) = (m.NIW - n)*m.NJ + 1
+    n0 = something(findfirst(n -> hypot(xc[up(n)] - xb, yc[up(n)] - yb) >= h, 1:m.NIW-nk+1), 1)
+    _smooth_wake_circulation(m, bc, cfg, fs, [(up(n), lo(n)) for n in n0:min(n0+nk-1, m.NIW)]; work)[1]
+end
+
+"A copy of a PBConfig with some fields replaced."
+with_config(cfg::PBConfig; kw...) = PBConfig(; (f => getfield(cfg, f) for f in fieldnames(PBConfig))..., kw...)
+
+# ---- snapshots on the device ------------------------------------------------------------------------
+const STEADY_SNAP_FIELDS = (:rho, :ux, :uy, :p, :F, :Fb, :rk, :rw, :mut)
+"Copy the committed level into the snapshot `s` (a tuple of device vectors) or into a new one; returns (fields, G)."
+function _steady_snapshot(st::PBState, G::Float64, old=nothing)
+    if old === nothing
+        return (map(f -> copy(lev(getfield(st, f), 2)), STEADY_SNAP_FIELDS), G)
+    end
+    foreach((d, f) -> copyto!(d, lev(getfield(st, f), 2)), old[1], STEADY_SNAP_FIELDS)
+    (old[1], G)
+end
+"Every time level set to the snapshot's fields."
+function _steady_restore!(st::PBState, x)
+    for (k, f) in enumerate(STEADY_SNAP_FIELDS), L in 1:NTIME; copyto!(lev(getfield(st, f), L), x[k]); end
+    st
+end
+@kernel function _k_lincomb!(y, a::Float64, x, b::Float64)
+    i = @index(Global)
+    @inbounds y[i] = b*y[i] + a*x[i]
+end
+
+# ---- Anderson acceleration of the whole pseudo-step ------------------------------------------------------------------------
+# One pseudo-step is a fixed-point map x -> g(x) of the state (flow, k, omega, circulation). Its slow part is a handful of modes: k's
+# growth in the few wall-layer cells where the boundary layer turns turbulent, lagged against the flow (measured 23 Dec 2026: 34 of
+# 4,608 cells). Anderson's method (type II) starts the next step from sum_j a_j g(x_j), the a_j (sum 1) minimising |sum_j a_j f_j|,
+# f = g(x) - x: GMRES on the fixed point, which removes a few outlying modes in as many steps, with no Jacobian of the coupling.
+# THE MEASURE of f: u and v over U, p over rho U^2, k and omega by their change in ln, one weight per cell, so that a cell of the wall
+# layer counts as much as one of the far field; the combination of k and omega is formed in ln (positive), of the face flux linearly
+# (as divergence-free as its members). The converged state is not touched: f = 0 there.
+@kernel function _k_logratio!(y, a, b, off::Int32)
+    i = @index(Global)
+    @inbounds y[off + i] = (a[i] > 0 && b[i] > 0) ? log(a[i]/b[i]) : 0.0
+end
+@kernel function _k_scaled_diff!(y, a, b, s::Float64, off::Int32)
+    i = @index(Global)
+    @inbounds y[off + i] = s*(a[i] - b[i])
+end
+@kernel function _k_logcomb!(y, a::Float64, x)
+    i = @index(Global)
+    @inbounds y[i] += a*log(max(x[i], 1e-300))
+end
+@kernel function _k_exp!(y)
+    i = @index(Global)
+    @inbounds y[i] = exp(y[i])
+end
+mutable struct AndersonWork
+    m::Int
+    g::Vector{Any}                # the steps' results (snapshots), oldest first
+    f::Vector{Any}                # their scaled changes
+    G::Vector{Float64}            # their circulations
+    D::Matrix{Float64}            # the changes' dot products
+    pool::Vector{Any}
+    x0::Any                       # the state the current step starts from
+    y::Any                        # the combination, before it is accepted
+    resets::Int; used::Int
+end
+AndersonWork(m::Integer) = AndersonWork(Int(m), Any[], Any[], Float64[], zeros(0, 0), Any[], nothing, nothing, 0, 0)
+function _anderson_clear!(A::AndersonWork, keep::Integer=0)
+    while length(A.f) > keep
+        push!(A.pool, (popfirst!(A.g), popfirst!(A.f))); popfirst!(A.G); A.D = A.D[2:end, 2:end]
+    end
+    A
+end
+"Remember the state a step starts from (level 2)."
+_anderson_start!(A::AndersonWork, st) = (A.x0 = _steady_snapshot(st, 0.0, A.x0); nothing)
+"The step's result (level 2) and its scaled change join the window; the change's norm."
+function _anderson_push!(A::AndersonWork, st::PBState, m::PBMesh, cfg, G::Float64)
+    be = cfg.backend; nc = m.nc; o = A.x0[1]
+    s, f = isempty(A.pool) ? (nothing, KernelAbstractions.zeros(be, Float64, 5nc)) : pop!(A.pool)
+    s = _steady_snapshot(st, 0.0, s); n = s[1]
+    _launch!(_k_scaled_diff!, be, nc, f, n[2], o[2], 1/cfg.U_ref, Int32(0)); _launch!(_k_scaled_diff!, be, nc, f, n[3], o[3], 1/cfg.U_ref, Int32(nc))
+    _launch!(_k_scaled_diff!, be, nc, f, n[4], o[4], 1/(cfg.rho_l*cfg.U_ref^2), Int32(2nc))
+    if cfg.turbulence === :sst
+        _launch!(_k_logratio!, be, nc, f, n[7], o[7], Int32(3nc)); _launch!(_k_logratio!, be, nc, f, n[8], o[8], Int32(4nc))
+    end
+    pb_sync(be)
+    length(A.f) >= A.m && _anderson_clear!(A, A.m - 1)
+    push!(A.g, s); push!(A.f, f); push!(A.G, G); q = length(A.f); D = zeros(q, q); D[1:q-1, 1:q-1] = A.D
+    for j in 1:q; D[j, q] = D[q, j] = pb_dot(A.f[j], f; backend=be); end
+    A.D = D
+    sqrt(D[q, q])
+end
+"The coefficients a (sum 1) that minimise |sum_j a_j f_j|: least squares on the differences to the last change, small directions dropped."
+function _anderson_coefficients(D::Matrix{Float64})
+    q = size(D, 1); q == 1 && return [1.0]
+    M = [D[i, j] - D[i, q] - D[q, j] + D[q, q] for i in 1:q-1, j in 1:q-1]; b = [D[q, q] - D[i, q] for i in 1:q-1]
+    s = [M[i, i] > 0 ? 1/sqrt(M[i, i]) : 0.0 for i in 1:q-1]
+    E = eigen(Symmetric(s .* M .* s')); lam = E.values; c = E.vectors'*(s .* b); lmax = maximum(lam)
+    lmax > 0 || return vcat(zeros(q - 1), 1.0)
+    y = s .* (E.vectors*[lam[i] > 1e-10*lmax ? c[i]/lam[i] : 0.0 for i in 1:q-1])
+    a = vcat(y, 1 - sum(y))
+    all(isfinite, a) && sum(abs, a) < 1e4 ? a : vcat(zeros(q - 1), 1.0)
+end
+"""Set every time level to the combination of the window's results; false, state untouched, if it is not finite or its density is not the
+uniform one that the SST model requires (`scr`: a cell array to work in)."""
+function _anderson_apply!(A::AndersonWork, a, st::PBState, cfg, scr)
+    be = cfg.backend; A.y === nothing && (A.y = map(similar, A.g[1][1])); y = A.y
+    for (k, f) in enumerate(STEADY_SNAP_FIELDS)
+        fill!(y[k], 0.0); lg = f in (:rk, :rw) && cfg.turbulence === :sst; n = length(y[k])
+        for j in eachindex(a)
+            a[j] == 0 && continue
+            lg ? _launch!(_k_logcomb!, be, n, y[k], a[j], A.g[j][1][k]) : _launch!(_k_lincomb!, be, n, y[k], a[j], A.g[j][1][k], 1.0)
+        end
+        lg && _launch!(_k_exp!, be, n, y[k])
+    end
+    pb_sync(be)
+    all(k -> isfinite(pb_maxabs(y[k]; backend=be)), eachindex(y)) || return false
+    if cfg.turbulence === :sst
+        _launch!(_k_rho_dev!, be, length(y[1]), scr, y[1], cfg.rho_l); pb_sync(be)
+        pb_maxabs(scr; backend=be) <= SST_THETA_MAX || return false
+    end
+    for (k, f) in enumerate(STEADY_SNAP_FIELDS), L in 1:NTIME; copyto!(lev(getfield(st, f), L), y[k]); end
+    true
+end
+
+"""The circulation in force after step n is that step's entry in the vortex record: a checkpoint is accepted only if its last entry is the
+state's circulation."""
+_vortex_record!(v, n::Integer) = (!isempty(v.hist) && v.hist[end][1] == n ? (v.hist[end] = (Int(n), v.G)) : push!(v.hist, (Int(n), v.G)); nothing)
+"The pressure hierarchy's refusal of a pivot, which ends a march as :NOT_REACHED (pbcav_run!'s rule); any other error is passed on."
+_mg_refusal(e) = e isa ArgumentError && occursin("pivot", e.msg) && occursin("refused", e.msg)
+
+# ---- the march ---------------------------------------------------------------------------------------------------------
+"""
+    freeair_steady!(st, mesh, bc, cfg, fs; opt=SteadyOptions(), wall_cap, vortex, max_steps, steady_tol, turb_steady_tol, ...)
+
+The free-air run in the steady mode, from the state `st` (level 2) to the time march's own steady rule. Keywords and the
+returned tuple are `freeair_run!`'s, with `steady` (accepted pseudo-steps, closing steps, Krylov iterations, accelerated steps, window resets,
+returns to the start by the guard, the ec it ended with, the steps taken with d mu_t/dS in the matrix, and the least momentum step).
+`t` counts the continuity step and is no physical time. Outcomes: :STEADY (the rule holds after the closing steps), :SETTLED
+(opt.load_tol only: the loads settled, the rule NOT met), :INCOMPLETE (wall cap), :REACHED (max_steps), :STOPPED (request),
+:NOT_REACHED (refused steps, or a march that kept diverging: then the state is the start's). The state returned is always the result of an
+accepted step or the start, never a combination that no step has followed.
+"""
+freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream; kw...) =
+    with_speed_modes(() -> _freeair_steady!(st, m, bc, cfg, fs; kw...), cfg)
+function _freeair_steady!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream; opt::SteadyOptions=SteadyOptions(),
+                          wall_cap::Real, vortex=nothing, max_steps::Integer=typemax(Int), steady_tol::Real=1e-6,
+                          vortex_tol::Real=1e-6, turb_steady_tol=nothing, history=nothing, work=nothing,
+                          ledger::PBLedger=PBLedger(), on_step=nothing, control=nothing, stop_requested=nothing)
+    fs.rho == cfg.rho_l || throw(ArgumentError("freeair_steady!: FreeStream.rho differs from PBConfig.rho_l"))
+    cfg.coupling === :coupled || throw(ArgumentError("freeair_steady!: coupling = :coupled only"))
+    (wall_cap > 0 && isfinite(wall_cap)) || throw(ArgumentError("freeair_steady!: a wall cap (> 0 s) is required"))
+    steady_tol > 0 || throw(ArgumentError("freeair_steady!: steady_tol must be > 0"))
+    sst = cfg.turbulence === :sst
+    sst && check_turb_steady_tol(cfg, turb_steady_tol)
+    be = cfg.backend; w = work === nothing ? pbwork(m, bc, cfg) : work; lw = LoadsWork(m; backend=be)
+    ledger.nsteps == 0 && ledger_init!(ledger, m, st, w, cfg)
+    history === nothing || println(history, LOADS_HISTORY_HEADER)
+    base = with_config(cfg; pseudo_dtmax=opt.dtmax, mom_accept=opt.accept, dt_turb=opt.dt_turb, extrapolate=false, predict_reject=false,
+                       n_outer_max=opt.n_outer_max, cpl_eta=1e-10, cpl_abs=opt.cpl_abs, cpl_maxit=opt.cpl_maxit,
+                       turb_mut=:frozen, turb_mut_base=:committed, turb_step_relax=opt.turb_relax)
+    goal_floor = 0.1*steady_tol; dtfloor = opt.shed*bluff_height(m)/fs.U
+    recs = NamedTuple[]; tally = Dict{Symbol,Int}(); t0 = time(); n0 = st.nstep
+    fac = opt.ramp0; nrej = 0; closing = false; nclose = 0; nlin = 0
+    outcome = :REACHED; refusal = ""; reason = :none; stalled = :none
+    AA = AndersonWork(opt.anderson); accel = false; ecn = min(opt.ec0, opt.ec); nback = 0; sref = NaN
+    start = _steady_snapshot(st, vortex === nothing ? 0.0 : vortex.G)                # the guard's way back
+    mixed = false                                                                    # the committed state is a combination, not a step's result
+    function back!(x, G)                                                             # to a stored state and its circulation
+        _steady_restore!(st, x)
+        vortex === nothing || (vortex.G = G; set_farfield!(bc, m, fs, G; backend=be); _vortex_record!(vortex, st.nstep))
+        nothing
+    end
+    relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false; nvn = 0; nmix = 0
+    st.dt = opt.dt_continuity; restore_level!(st); steady = steady_residual(st, m, bc, w, cfg); sk = NaN; sw = NaN
+    isfinite(steady) || throw(ArgumentError("freeair_steady!: the start state has no finite steady residual")); steady0 = steady
+    while length(recs) < max_steps
+        st.dt = closing ? cfg.dt : opt.dt_continuity
+        limiter = vnewton ? (cpl_visc_newton=opt.visc_newton, turb_mut=:iterate, turb_mut_base=:extrapolated) : (;)
+        cs = with_config(base; limiter..., turb_step_relax=accel ? opt.turb_relax : relax0, pseudo_ec=fac*ecn, pseudo_ev=fac*opt.ev, pseudo_dtmin=fac*dtfloor, mom_tol=max(opt.forcing*steady, goal_floor),
+                         theta_tol=closing ? cfg.theta_tol : opt.theta_tol*min(1.0, steady/opt.theta_ref))
+        accel && _anderson_start!(AA, st)
+        acc, why, info = try
+            pimple_step!(st, m, bc, w, cs)
+        catch e
+            _mg_refusal(e) || rethrow()
+            refusal = e.msg; (false, :mg_refused, nothing)
+        end
+        if info === nothing
+            if mixed                                                  # the combination may be at fault, as below
+                tally[why] = get(tally, why, 0) + 1; ledger.rejections[why] = get(ledger.rejections, why, 0) + 1
+                back!(AA.g[end][1], AA.G[end]); _anderson_clear!(AA); AA.resets += 1; mixed = false; refusal = ""
+                steady = steady_residual(st, m, bc, w, cfg); restore_level!(st); continue
+            end
+            outcome = :NOT_REACHED; reason = :mg_refused; stalled = :linear; break
+        end
+        nlin += sum(info.fcg; init=0)
+        if !acc
+            ledger.rejections[why] = get(ledger.rejections, why, 0) + 1; tally[why] = get(tally, why, 0) + 1
+            ledger.last_rejection = rejection_record(why, info, st, m, bc, w, cs)
+            nrej += 1
+            if nrej > opt.max_rejections
+                outcome = :NOT_REACHED; reason = why; stalled = ledger.last_rejection.stalled
+                refusal = "freeair_steady!: $nrej consecutive rejections, last $why; " * rejection_text(ledger.last_rejection, cs); break
+            end
+            if mixed                                                  # the combination may be at fault: the last step's result, a new window
+                back!(AA.g[end][1], AA.G[end]); _anderson_clear!(AA); AA.resets += 1; mixed = false
+                steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
+                nmix += 1; nmix % 3 == 0 && (fac /= 2)                # one combination after another refused: the step is too large as well
+            else
+                fac /= 2
+            end
+        else
+            mixed && (nmix = 0); vnewton && (nvn += 1)
+            nrej = 0; mixed = false; commit_level!(st); ledger_update!(ledger, m, st, w, cs); closing && (nclose += 1)
+            steady = steady_residual(st, m, bc, w, cfg)
+            sst && ((sk, sw) = turbulence_steady_residual(st, m, bc, w, cfg))
+            if sst && !accel && fac >= 1
+                max(sk, sw) < 0.9*tbest ? (tbest = max(sk, sw); tstall = 0) : (tstall += 1)
+                tstall >= opt.turb_stall && (relax0 = min(relax0, opt.turb_relax_low))
+            end
+            L = airfoil_loads!(lw, st, m, bc, w, cfg, fs); fl = boundary_fluxes(lw, st, m; backend=be)
+            G0 = vortex === nothing ? 0.0 : vortex.G
+            defect = vortex === nothing ? 0.0 : abs(0.5*L.CL*fs.U*fs.chord - G0)
+            r = (step=st.nstep, t=st.t, dt=st.dt_prev, outer=info.outer, linear_its=sum(info.fcg; init=0), steady=steady, L...,
+                 Gamma=G0, flux_far=fl.far, flux_outlet=fl.outlet, flux_net=fl.net, mass_step_err_max=ledger.step_err_max,
+                 Gamma_defect=defect, steady_k=sk, steady_w=sw, ec=fac*ecn, closing=closing, wall=time() - t0)
+            push!(recs, r)
+            history === nothing || (println(history, join((r.step, r.t, r.dt, r.outer, r.linear_its, r.steady, r.CL, r.CD, r.CDp,
+                r.CDf, r.CM, r.Gamma, r.flux_far, r.flux_outlet, r.flux_net, r.mass_step_err_max, r.Gamma_defect, r.steady_k,
+                r.steady_w), ",")); flush(history))
+            on_step === nothing || on_step(st, r, ledger)
+            isnan(sref) && (sref = max(steady0, steady, opt.blowup_ref))
+            if !(isfinite(steady) && isfinite(L.CL) && steady <= opt.blowup*sref)       # diverged: from the start again, half the step
+                if nback == opt.max_restarts
+                    back!(start[1], start[2])
+                    outcome = :NOT_REACHED; reason = :diverged; refusal = "freeair_steady!: the march diverged $(nback + 1) times, last at ec $ecn"; break
+                end
+                nback += 1; ecn = min(opt.ec0, opt.ec)/2^nback; fac = opt.ramp0; closing = false; accel = false; relax0 = opt.turb_relax0; tbest = Inf; tstall = 0; vnewton = false
+                _anderson_clear!(AA); back!(start[1], start[2]); st.dt = opt.dt_continuity; steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
+                @printf("PB STEADY GUARD: diverged at step %d (steady residual %.2e, limit %.2e); back to the start with Ec %.3g\n", r.step, r.steady, opt.blowup*sref, ecn)
+                continue
+            end
+            met = steady <= steady_tol && defect <= vortex_tol && (!sst || (sk <= turb_steady_tol && sw <= turb_steady_tol))
+            met && closing && nclose >= opt.closing && (outcome = :STEADY; break)
+            met && !closing && (closing = true; nclose = 0)      # and stays: the caller's step from here
+            if opt.load_tol > 0 && !closing && length(recs) >= opt.load_window && fac >= 1
+                h = @view recs[end-opt.load_window+1:end]
+                spread(f) = maximum(f, h) - minimum(f, h)
+                if spread(x -> x.CL) <= opt.load_tol*max(abs(L.CL), 0.1) && spread(x -> x.CD) <= opt.load_tol*abs(L.CD) &&
+                        defect <= opt.load_tol*max(abs(L.CL), 0.1)
+                    outcome = :SETTLED; break
+                end
+            end
+            if vortex !== nothing && !met && st.nstep % opt.vortex_every == 0
+                vortex.G += opt.vortex_relax*(0.5*L.CL*fs.U*fs.chord - vortex.G)
+                set_farfield!(bc, m, fs, vortex.G; backend=be); _vortex_record!(vortex, st.nstep)
+            end
+            if !accel && opt.anderson > 0 && fac >= 1 && (!sst || max(sk, sw) <= opt.anderson_start)
+                accel = true
+            elseif accel && !(met && closing)
+                _anderson_push!(AA, st, m, cfg, vortex === nothing ? 0.0 : vortex.G); D = AA.D; nq = size(D, 1)
+                if nq > 1 && D[nq, nq] > opt.anderson_reset^2*minimum(D[j, j] for j in 1:nq)
+                    _anderson_clear!(AA, 1); AA.resets += 1                       # the window no longer describes the map here
+                elseif nq > 1 && (a = _anderson_coefficients(D); _anderson_apply!(AA, a, st, cfg, w.scr))
+                    AA.used += 1; mixed = true
+                    if vortex !== nothing; vortex.G = sum(a .* AA.G); set_farfield!(bc, m, fs, vortex.G; backend=be); _vortex_record!(vortex, st.nstep); end
+                    steady = steady_residual(st, m, bc, w, cfg)            # at the combination, whose mu_t it forms from k, omega and u
+                    sst && foreach(L -> copyto!(lev(st.mut, L), lev(st.mut, 1)), 2:NTIME); restore_level!(st)
+                    if !isfinite(steady)                                   # no use: the step's own result again
+                        back!(AA.g[end][1], AA.G[end]); _anderson_clear!(AA); AA.resets += 1; mixed = false
+                        steady = steady_residual(st, m, bc, w, cfg); restore_level!(st)
+                    end
+                end
+            end
+            fac < 1 && info.outer <= opt.grow_outer && (fac = min(1.0, fac*opt.growth))
+            if sst && accel && !vnewton && opt.visc_newton > 0 && max(sk, sw) <= opt.turb_formed*turb_steady_tol
+                vnewton = true; _anderson_clear!(AA, 1)
+            end
+            accel && fac >= 1 && (ecn = min(opt.ec/2^nback, ecn*opt.ec_growth))
+        end
+        if stop_requested !== nothing && stop_requested(st); outcome = :STOPPED; break; end
+        if time() - t0 >= wall_cap; outcome = :INCOMPLETE; break; end
+    end
+    mixed && back!(AA.g[end][1], AA.G[end]); restore_level!(st)
+    control === nothing || merge!(control, Dict{String,Any}("streak" => 0, "nrej" => 0, "nstall" => 0, "tally" => Dict{String,Int}()))
+    L = airfoil_loads!(lw, st, m, bc, w, cfg, fs); fl = boundary_fluxes(lw, st, m; backend=be)
+    (outcome=outcome, t=st.t, nstep=st.nstep - n0, dt=st.dt, wall=time() - t0, refusal=refusal, tally=copy(ledger.rejections),
+     history=recs, ledger=ledger, marches=1, reason=reason, stalled=stalled, last_rejection=ledger.last_rejection, loads=L, fluxes=fl,
+     hist=recs, vortex=vortex, lw=lw,
+     steady=(steps=length(recs), closing=nclose, krylov=nlin, accelerated=AA.used, resets=AA.resets, restarts=nback, ec=ecn, limiter_steps=nvn, dtfloor))
+end
+
+# ---- the start from the coarsened mesh -----------------------------------------------------------------------------------------------------
+"""
+    coarsen_blocks(b::CBlocks) -> (c, ri, rj, rs)
+
+Every second node in each direction whose cell counts are even (ri along both blocks, rj across the C block, rs across the strip = 2,
+else 1). The coarse nodes are nodes of `b`, so the wall, the trailing edge or base and the far field stay where they are.
+"""
+function coarsen_blocks(b::CBlocks)
+    ri = iseven(b.NIW) && iseven(b.NIF) ? 2 : 1; rj = iseven(b.NJ) ? 2 : 1; rs = b.NS > 0 && iseven(b.NS) ? 2 : 1
+    X = b.X[1:ri:end, 1:rj:end]; Y = b.Y[1:ri:end, 1:rj:end]
+    Xs = b.NS > 0 ? b.Xs[1:ri:end, 1:rs:end] : b.Xs; Ys = b.NS > 0 ? b.Ys[1:ri:end, 1:rs:end] : b.Ys
+    length(b.kind) == b.NI || throw(ArgumentError("coarsen_blocks: one outer-face kind per i-cell expected"))
+    CBlocks(string(b.label, "+coarse"), b.NI ÷ ri, b.NJ ÷ rj, b.NIW ÷ ri, b.NIF ÷ ri, X, Y, b.kind[1:ri:end], b.NS > 0 ? b.NIs ÷ ri : b.NIs, b.NS ÷ rs, Xs, Ys,
+            b.level, (h64(X), h64(Y), b.NS > 0 ? h64(Xs) : "", b.NS > 0 ? h64(Ys) : "")), ri, rj, rs
+end
+"A flap's cuts on the coarsened mesh: the same column, half the faces (rounded up, so that its height is kept to within one coarse cell)."
+coarsen_cuts(cuts, ri, rj) = [BaffleCut(; dir=c.dir, line=(c.line - 1) ÷ ri + 1, lo=(c.lo - 1) ÷ rj + 1, hi=cld(c.hi, rj), plate=c.plate, front=c.front) for c in cuts]
+"""
+    prolong_state!(st, mesh, bc, cfg, fs, G, stc, meshc, ri, rj; work, rs=rj)
+
+Start `st` on `mesh` from the committed state `stc` of its coarsening `meshc`: u, v, p linear in the index space of each block
+(extrapolated in the half cell at its edges), k, omega and mu_t the same on their logarithms; the far field at the circulation G;
+then the face fluxes and one projection, so that the start is divergence-free.
+"""
+function prolong_state!(st::PBState, m::PBMesh, bc::BCSet, cfg, fs::FreeStream, G::Real, stc::PBState, mc::PBMesh, ri::Integer,
+                        rj::Integer; work, rs::Integer=rj)
+    be = cfg.backend; blk = _host(m.cblk); ci = _host(m.ci); cj = _host(m.cj)
+    at(c, r) = r == 1 ? Float64(c) : (c + 0.5)/2
+    function interp(A, logv)
+        B = logv ? log.(max.(A, 1e-300)) : A; out = Vector{Float64}(undef, m.nc)
+        for c in 1:m.nc
+            b = Int(blk[c]); ni = mc.blk_ni[b+1]; nj = mc.blk_nj[b+1]; x = at(ci[c], ri); y = at(cj[c], b == 0 ? rj : rs)
+            i0 = clamp(floor(Int, x), 1, max(ni - 1, 1)); j0 = clamp(floor(Int, y), 1, max(nj - 1, 1))
+            i1 = min(i0 + 1, ni); j1 = min(j0 + 1, nj); tx = ni > 1 ? x - i0 : 0.0; ty = nj > 1 ? y - j0 : 0.0
+            v = (1-tx)*(1-ty)*B[cell_index(mc, b, i0, j0)] + tx*(1-ty)*B[cell_index(mc, b, i1, j0)] +
+                (1-tx)*ty*B[cell_index(mc, b, i0, j1)] + tx*ty*B[cell_index(mc, b, i1, j1)]
+            out[c] = logv ? exp(v) : v
+        end
+        out
+    end
+    set_farfield!(bc, m, fs, G; backend=be)
+    f = map(x -> interp(_host(lev(getfield(stc, x), 2)), false), (:ux, :uy, :p)); n = Ref(0)
+    init_state!(st, m, (x, y) -> (n[] += 1; (f[1][n[]], f[2][n[]], f[3][n[]])); rho_l=cfg.rho_l, backend=be)   # cells in order
+    n[] == m.nc || error("prolong_state!: init_state! no longer visits the cells once, in order")
+    for x in (:rk, :rw, :mut)
+        cfg.turbulence === :sst || break
+        d = _dev(be, interp(_host(lev(getfield(stc, x), 2)), true)); for L in 1:NTIME; copyto!(lev(getfield(st, x), L), d); end
+    end
+    project_start!(st, m, bc, cfg; work, bernoulli=false)
+end
+
+"""
+    steady_coarse_start!(st, mesh, blocks, bc, cfg, fs, vortex; baffle=nothing, work, wall_cap, max_steps, steady_tol=1e-6, turb_steady_tol=1e-7, opt=SteadyOptions(), min_cells=15_000, tol=1e-3) -> NamedTuple
+
+Start `st` from the solution on the mesh's coarsening (every second node each way; `baffle`: the flap's BafflePlan): that mesh is marched by the steady mode from
+its own lifting start until CL and CD vary by less than `tol` over opt.load_window steps, and its state is prolonged. Returns
+(used, why, cells, steps, krylov, wall, CL, CD). `st`, the far field and `vortex` are left as they were, with used = false, when there is
+no coarsening to use: a flap whose plan is not given or whose column has no coarse node, odd cell counts, fewer than `min_cells` cells (4,608 cells at 14 degrees gave a start that cost
+more than it saved; 18,432 were enough for 73,728) or a coarse march that did not settle within `wall_cap` seconds and `max_steps` steps
+(give it a part of the run's own: a flow that never settles must leave the run its time). steady_tol and turb_steady_tol are the run's.
+"""
+function steady_coarse_start!(st::PBState, m::PBMesh, b::CBlocks, bc::BCSet, cfg, fs::FreeStream, vortex; baffle=nothing, work, wall_cap::Real,
+                              max_steps::Integer=typemax(Int), steady_tol::Real=1e-6, turb_steady_tol=nothing,
+                              opt::SteadyOptions=SteadyOptions(), min_cells::Integer=15_000, tol::Real=1e-3, on_step=nothing, stop_requested=nothing)
+    no(why; cells=0, steps=0, krylov=0, wall=0.0, CL=NaN, CD=NaN) = (; used=false, why, cells, steps, krylov, wall, CL, CD)
+    vortex === nothing && return no("no point vortex")
+    isempty(_host(m.baffle)) || baffle !== nothing || return no("a flap without its plan")
+    (iseven(b.NIW) && iseven(b.NIF) && iseven(b.NJ)) || return no("odd cell counts")
+    m.nc ÷ 4 >= min_cells || return no("the coarse mesh would have $(m.nc ÷ 4) cells, fewer than $(min_cells)")
+    be = cfg.backend; bk, ri, rj, rs = coarsen_blocks(b)
+    cuts = baffle === nothing ? nothing : collect(BaffleCut, baffle.cuts)
+    cuts === nothing || all(c -> c.dir === :i && isodd(c.line), cuts) || return no("the flap's column has no coarse node")
+    mc = to_backend(be, build_faces(bk; backend=CPU(), baffle=cuts === nothing ? nothing : coarsen_cuts(cuts, ri, rj))); bcc = freeair_bcset(mc, fs; backend=be)
+    wc = pbwork(mc, bcc, cfg); stc = allocate_state(mc; backend=be)
+    G = try
+        g = lifting_circulation(mc, bcc, cfg, fs; work=wc); vortex_projection_start!(stc, mc, bcc, cfg, fs, g; work=wc); g
+    catch e
+        _mg_refusal(e) || rethrow()
+        return no("the coarse mesh's pressure hierarchy was refused"; cells=mc.nc)
+    end
+    pv = PointVortex(; relax=vortex.relax, every=vortex.every, G)
+    o = SteadyOptions(; (f => getfield(opt, f) for f in fieldnames(SteadyOptions))..., load_tol=Float64(tol))
+    r = freeair_steady!(stc, mc, bcc, cfg, fs; opt=o, wall_cap, max_steps, vortex=pv, steady_tol, turb_steady_tol, work=wc, on_step, stop_requested)
+    d = (cells=mc.nc, steps=r.nstep, krylov=r.steady.krylov, wall=r.wall, CL=r.loads.CL, CD=r.loads.CD)
+    r.outcome in (:SETTLED, :STEADY) || return no("the coarse march ended $(r.outcome)"; d...)
+    prolong_state!(st, m, bc, cfg, fs, pv.G, stc, mc, ri, rj; work, rs); vortex.G = pv.G
+    (; used=true, why="", d...)
+end
+"""The receipt of the steady mode's settings, with the knobs it does not read (they keep their place in PB KNOBS and PB FREEAIR CONFIG, so a
+caller that sets them for the time march is told here)."""
+steady_mode_line(opt::SteadyOptions=SteadyOptions()) = "PB STEADY MODE: " * join((string(f, "=", getfield(opt, f)) for f in fieldnames(SteadyOptions)), " ") *
+    "; not read in this mode: PB_START_DT PB_N_OUTER_MAX PB_CPL_ETA PB_CPL_MAXIT PB_TURB_STEP_RELAX PB_TURB_MUT PB_TURB_MUT_BASE PB_VORTEX_EVERY PB_VORTEX_RELAX; " *
+    "PB_DT and the step tolerances hold in the closing steps"
+"The receipt of a coarse start."
+coarse_start_line(q) = q.used ?
+    @sprintf("PB STEADY START: from %d cells, %d steps, %d Krylov iterations, %.1f s, CL %.6f, CD %.7f", q.cells, q.steps, q.krylov, q.wall, q.CL, q.CD) :
+    "PB STEADY START: on the full mesh (no coarse start: $(q.why))"

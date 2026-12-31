@@ -1,0 +1,3 @@
+using TOML, Serialization, Printf   # case lift upper lower of the stored steady runs, for jx_layer.jl
+for t in ARGS; f = joinpath(@__DIR__, "../stall_test_set_20261227/results/runs_m", t*".toml"); d = TOML.parsefile(f); cl = Float64(deserialize(joinpath(@__DIR__, "../../TEMP_DELETEABLE/sweep_fields", t*".jls")).cl)
+    g(d, k) = (for (a, b) in d; b isa AbstractDict && (r = g(b, k); r === nothing || return r); a == k && !(b isa AbstractDict) && return b; end; nothing); u, l = g(d, "upper"), g(d, "lower"); println(split(t, '_')[1], " ", @sprintf("%.3f", cl), " ", something(u, .05), " ", something(l, .05)); end

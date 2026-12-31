@@ -1,0 +1,32 @@
+# Record the display-only contrast improvement without changing solver sources.
+using SHA,HTTP
+const priv=realpath(joinpath(@__DIR__,"../.."))
+const pub=realpath(joinpath(priv,"../01_PUBLIC_PROJECT_REPOSITORY"))
+const stage=joinpath(priv,"TEMP_DELETEABLE/section_evidence/candidate")
+const name="apps/airfoil_web/static/styles/engineering.css"
+const receipt=joinpath(@__DIR__,"installed.sha256")
+const before=joinpath(@__DIR__,"installed_before_contrast.sha256")
+const old=joinpath(@__DIR__,"before_contrast.css")
+const file=joinpath(pub,name)
+const src=joinpath(stage,name)
+const digest(p)=bytes2hex(sha256(read(p)))
+@assert !ispath(old) && !ispath(before)
+for line in eachline(receipt)
+    sha,path=split(line," *";limit=2)
+    @assert sha==digest(joinpath(pub,path))
+    path==name || @assert sha==digest(joinpath(stage,path))
+end
+orig=read(file,String)
+updated=read(src,String)
+prefix="#evidence .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:12px;color:#a34810}"
+@assert occursin(prefix,orig) && occursin("--measured-ink",updated)
+@assert replace(orig,prefix=>"")==replace(updated,r"#evidence\{--measured-ink:[^\n]+\n#evidence .plot circle[^\n]+\n#evidence .legend\{[^\n]+"=>"")
+cp(receipt,before)
+cp(file,old)
+@assert digest(old)==digest(file)
+write(file,updated)
+@assert digest(src)==digest(file)
+write(receipt,replace(read(before,String),digest(old)*" *"*name=>digest(file)*" *"*name))
+println("CSS ",digest(file))
+@assert HTTP.get("http://127.0.0.1:8058/static/styles/engineering.css").body==read(file)
+println("Served exact stylesheet")

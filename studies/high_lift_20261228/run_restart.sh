@@ -1,0 +1,6 @@
+#!/bin/bash
+# run_restart.sh : does a restart that begins with the full pseudo-time step (ramp0 1.0, since adopted in run_me.jl) find the flow of a fresh start? Two cases that were refused with the small first step; takes the card between the runs of run_flap7.sh
+cd "$(dirname "$0")"; T=$PWD/../../TEMP_DELETEABLE; export OPENBLAS_NUM_THREADS=1 AIRFOIL_GPU_LOCK_MAX_WAIT=28800 BACKEND=cuda WALL=400 TAG=_r1; echo "$(date '+%F %T') Madrid run_restart.sh bash MSYS $$ Windows $(cat /proc/$$/winpid)" >> pids.txt; R=$(cygpath -m "$T/me1")
+go(){ FROM=$(cygpath -m "$T/hl_meshes/$2.flow") julia --startup-file=no --threads=3 --project=$R/solvers/pbcav_s1030/src/pbcav hybrid/run_me.jl $R "$(cygpath -m "$T/lam_s")" "$(cygpath -m "$PWD/inputs/std.toml")" "$(cygpath -m "$T/hl_meshes/$1.jls")" $3 > results/hybrid/me_$1$TAG.log 2>&1 < /dev/null & P=$!; sleep 2
+  echo "$(date '+%F %T') Madrid run_me_r1.jl $1$TAG $3 (me1) julia MSYS $P Windows $(cat /proc/$P/winpid) threads 3 OPENBLAS 1" >> pids.txt; wait $P; echo "$1$TAG ended $(date '+%F %T')" >> results/hybrid/done.txt; }
+go gaw30_g02s gaw30_g02s_+05.30 10.4; go gaw1_40s gaw1_40s_+00.00 4; echo "ended: run_restart $(date '+%F %T')" >> results/hybrid/done.txt

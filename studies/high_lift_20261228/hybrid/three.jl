@@ -1,0 +1,2 @@
+# three.jl a b c : value at three levels (coarse, standard, fine; spacing ratio 1.5): observed order and the value at zero spacing
+a,b,c=parse.(Float64,ARGS);r=(a-b)/(b-c);p=log(abs(r))/log(1.5);println("changes ",round(b-a;sigdigits=3)," ",round(c-b;sigdigits=3),"  ratio ",round(r;digits=2),"  order ",r>0 ? round(p;digits=2) : "none (changes of opposite sign)","  at zero spacing ",r>1 ? round(c+(c-b)/(r-1);sigdigits=5) : "no estimate")

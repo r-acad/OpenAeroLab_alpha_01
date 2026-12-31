@@ -1,0 +1,7 @@
+# Independent review of the startup time-step comparison
+
+**Accepted** for registration and the six diagnostic CPU trials with check.sh in the repository src environment. No reviewer jobs. Compared water.jl with METHOD.md, the prior fidelity_2d driver, the two-block free-stream fixture and the solver time-cap API.
+
+The driver starts fresh on the same mesh at CFL 0.30 and sigma 0.8. The 240-step 0.99 baseline defines the duration and maximum accepted step for both margins. The remaining five trials use either no extra cap or Float32 half and quarter caps, limited by remaining time and 2400 accepted steps. It checks each accepted interval against the cap, enforces the registered relative time tolerance, and retains the interface, state, vapor, mass and species checks. Logs and summaries are distinct, and the final source receipt is rechecked.
+
+The run flag establishes numerical admission and matching duration. For interpretation require the recorded maximum and mean steps to demonstrate effective refinement and compare CL, CD and maximum vapor fraction with the finest trial of each margin. A cap with no actual reduction is inconclusive. Keep incomplete trials and failed ledgers visible. The reason histogram records only the last rejection of each affected step. The fixture's original aggregate retry smoke check applies to its 60-step test. Preserve the native per-step safeguards. No inference about runtime savings, steady cavitation, full-scale performance or default settings follows from this short startup.

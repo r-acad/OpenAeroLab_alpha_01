@@ -1,0 +1,6 @@
+# read_trip.jl [folder]: rule D3 with the final code (results/final_trip_*): drag with the tunnel's strips against measured at equal lift
+using Printf; include("cases.jl"); mean(x) = sum(x)/length(x); G = Dict("xfoil" => Float64[], "rfoil" => Float64[]); M = [split(l, ",") for l in eachline("../stall_test_set_20261227/measured_drag_tripped.csv") if !startswith(l, "#")]
+for c in ("nlf0416", "naca4412", "618", "s805", "s814"); _, _, _, tag, sec = TRIPS[c]; @printf("%-9s", c); for e in ("xfoil", "rfoil"); P = [parse.(Float64, split(l, ",")) for l in readlines("results/final_trip_$(c)_$e.csv")[2:end]]; P = [p for p in P if p[7] == 1]; P = P[1:argmax([p[2] for p in P])]; R = Float64[]
+    for r in M; (r[1] == sec && occursin(tag, join(r[8:end], ","))) || continue; cl, cd = parse.(Float64, r[6:7]); k = findfirst(p -> p[2] >= cl, P); (k === nothing || k == 1) && continue; a, b = P[k-1], P[k]; push!(R, 100((a[3] + (cl - a[2])/(b[2] - a[2])*(b[3] - a[3]))/cd - 1)); end
+    append!(G[e], R); @printf(" | %s %2d points: %+.1f %%", e, length(R), mean(R)); end; println(); end
+for e in ("xfoil", "rfoil"); @printf("%s: %d points, mean %+.1f %%, mean size %.1f %%\n", e, length(G[e]), mean(G[e]), mean(abs.(G[e]))); end

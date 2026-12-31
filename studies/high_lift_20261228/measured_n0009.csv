@@ -1,0 +1,9 @@
+# NACA TN 1517 (Spearman 1948), Fig. 3, NACA 0009, 0.25c plain flap, gap sealed; read by eye from the figure, +-0.02 in lift, +-1 degree; test Re 1.34e6 (effective 2.58e6 / turbulence factor 1.93)
+control_deg,cl_max,alpha_at_cl_max,cl_at_alpha_0,cl_min
+0,0.92,10,0.00,-1.10
+5,0.99,12,0.23,-0.91
+10,1.11,8,0.47,-0.84
+15,1.17,9,0.67,-0.66
+20,1.25,10,0.80,-0.48
+25,1.32,9,0.83,-0.50
+30,1.38,10,0.84,-0.50

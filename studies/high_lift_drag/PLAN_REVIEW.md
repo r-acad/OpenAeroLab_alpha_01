@@ -1,0 +1,21 @@
+# Independent review of HL1 before registration
+
+23 December 2026, Madrid. Independent Codex review of the initial PLAN.md. **Revise the A2-M identity check before registration.** The engineering question, four angle sample, scope of the XFOIL test and choice to spend the new CFD budget at 14° are sound. I read the handovers, earlier protocols, published records and implementation. I did not launch a job, inspect outcomes from the second archived series or compute a score.
+
+## Required correction
+
+The fine and standard presets share a mesh. The proposed second mesh really does change resolution. However, the current generator uses a C1 cubic on nonuniform knots. Its surface interpolation changed since the October A2 registration. See [the earlier comparison driver](../pbcav_cross_20261210/mesh_pb.jl) lines 85–104 and the public solver's src/cmesh/cmesh_gen.jl at line 196. Call the current mesh **A2-M\***, as in the December cross-check. Requiring October A2-M hashes would stop correct work.
+
+Freeze the current generator, DAT and exact settings. Require two independent mesh-only checks, 73,728 versus 127,232 cells, no failed current mesh gates, different grids, and unchanged grid identities between each preflight and its own march. Use each preflight's actual remapped coordinate hashes as current references. For any historical comparison distinguish October's hashes and the current ones. A dated December A2-M* reference is also suitable if the source and hashing convention match.
+
+The worker's mesh_x_sha256 and mesh_y_sha256 refer to **parent** coordinates. Remapping carries those hashes through unchanged in src/pbcav/mesh_remap.jl line 759. Use the x_sha256 and y_sha256 fields from the unique PB MESH REMAP receipt printed by the worker for the final coordinates, with zero subdivision. Retain the parent pair too. For the archive comparison check actual remapped coordinates or identical full mesh payloads in addition to parent identifiers. An unavailable or uncertain match cannot establish an isolated inlet change.
+
+## Scope and implementation advice
+
+- [A2 addenda](../../memory/project_docs/_records/2026-10-23_a2/ADDENDA.md), section M, document the coarse spacing exception and the earlier skew metric. Keep C as explicitly qualified historical context under its own exception, with C to F diagnostic only. Use M to F for the main historical sensitivity. Current freeair.jl lines 901–915 use skew_OF. Preserve all current mesh gates.
+- A2's 15° MB rows are the correct triplet. Use only raw CL. An A2 result and a current result at different inlet settings, angles or revisions cannot isolate a mesh effect. The app archive comparison should verify the actual previous-angle source, same controls and completed starts. If only one member qualifies, retain individual readings without a paired conclusion.
+- The 24 XFOIL target count is correct. The installed backend will generate ordinary 0012 if kind is naca4 unless geometry_override is supplied. Check recorded source identities by arm. Retain transition flags, early onset, pressure warnings, attempts and missing rows. SectionFidelity uses an allowance of 1e-5 for reported transition. The strict comparison screen is separate from the executable's native convergence decision. Do not compare XFOIL's pressure drag split directly to integrated CFD skin friction.
+- Fix pair direction before scoring. Suggested order is default to lower inlet turbulence, C or M to F, Lab to A2-M*, earlier to later trip limit at fixed Mach, 0 to 0.15 Mach at fixed limit, 0.05 to natural at 0.15, and sharp to finite at 0.15 and 0.05. Use an inclusive absolute 2% change for review. A change in the two equal-lift errors is a percentage-point change, possibly at different achieved CL. It does not show two computed drags at an identical required load.
+- Keep each grit decision visible even when the primary passes. A different grit result or unavailable bracket is useful to a designer. Missing support must remain unresolved. No further mesh sweep or software default change is justified by this protocol alone.
+
+No separate physical blocker was identified. Freeze the corrected protocol, implementation, local data and source identities after review. Keep earlier historical readings unchanged.

@@ -1,0 +1,4 @@
+# d1.jl <case>: the free polar of the study with XFOIL's equations and the new check, against results/free_<case>_base.csv (today's full check)
+using JXfoil, Printf; cd(@__DIR__); const c = ARGS[1]; include("cases.jl"); file, re, xu, xl = CASES[c][1:4]; f = JXfoil.Airfoil(c, pts(file)...); B = [parse.(Float64, split(l, ",")) for l in readlines("results/free_$(c)_base.csv")[2:end]]
+o = open("results/d1_$c.csv", "w"); println(o, "alpha,cl_full,cd_full,conv_full,cl,cd,conv,seconds_full,seconds"); go(a, s) = solve_coupled_case_viscal(f, a; reynolds = re, ncrit = 9., xtr_top = min(xu, 1.), xtr_bot = min(xl, 1.), model = BLModelParams(equations = :xfoil), continuation_seed = s); go(1., nothing); let seed = nothing
+for b in B; t = time(); r = go(b[1], seed); s = time() - t; r.provenance.converged && (seed = r); @printf(o, "%.2f,%.5f,%.6f,%d,%.5f,%.6f,%d,%.2f,%.2f\n", b[1], b[2], b[3], b[7], r.cl, r.cd, r.provenance.converged, b[8], s); flush(o); end; end

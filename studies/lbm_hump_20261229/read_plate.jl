@@ -1,0 +1,8 @@
+# read_plate.jl <name> [from] : check K2 of PLAN.md: friction 1 chord behind the inflow against the flat-plate law (Nagib) at the layer's own momentum thickness, and the shear stress carried by eddies at 0.3 of the layer
+using Printf; include("read_hump.jl")
+r = load(ARGS[1]); T1 = r.nb*r.blk; S, W = means(r, length(ARGS) > 1 ? parse(Float64, ARGS[2]) : T1/2, T1); nu = r.nu; U = r.U; M = r.M
+@printf("%s, %.1f to %.1f chords of travel\n   x   friction x 1000   law x 1000  ratio   Re(theta)   layer    shear at 0.3 / friction   speed at 0.1 0.3 0.6 of the layer (wall law with wake)\n", ARGS[1], length(ARGS) > 1 ? parse(Float64, ARGS[2]) : T1/2, T1)
+for x in .05:.15:(r.nx/M - .2)
+    I = [i for i in 1:r.nx if abs((i - .5)/M - x) < .02]; cf = 2sum(W[I])/length(I)/U^2; K = [k for k in 3:r.nz if r.vol[I[1], k] > .999]; d = [k - .5 - r.base for k in K]; q(m) = [sum(S[I, k, m])/length(I) for k in K]; u = q(1); w = q(3); uw = -(q(8) .- u .* w); Ue = maximum(u[d .< .2M]); n = findfirst(>=(.99Ue), u); del = d[n-1] + (d[n] - d[n-1])*(.99Ue - u[n-1])/(u[n] - u[n-1]); th = .5*d[1]*(u[1]/Ue)*(1 - u[1]/Ue) + sum(.5*((u[k]/Ue)*(1 - u[k]/Ue) + (u[k+1]/Ue)*(1 - u[k+1]/Ue))*(d[k+1] - d[k]) for k in 1:n); Re = Ue*th/nu; law = 2/(log(Re)/.384 + 4.127)^2; cfe = cf*(U/Ue)^2
+    ut = sqrt(cfe/2)*Ue; @printf("%5.2f  %8.3f        %8.3f   %5.3f   %7.0f   %.4f      %.2f                    %s\n", x, 1000cfe, 1000law, cfe/law, Re, del/M, lin(d, uw, .3del)/ut^2, join([@sprintf("%.3f", lin(d, u, a*del)/Ue) for a in (.1, .3, .6)], " ")); end
+_, f, _ = (include("hbox_layer.jl"); layer(U, nu, .1M)); println("   given at the inflow, speeds at 0.1 0.3 0.6: ", join([@sprintf("%.3f", f(a*.1M)/U) for a in (.1, .3, .6)], " "))

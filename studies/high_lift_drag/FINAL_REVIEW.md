@@ -1,0 +1,13 @@
+# Independent final desk review of HL1
+
+23 December 2026, Madrid. **Accepted for the stated engineering screening scope.** I checked the reading and process log against the registered rules, generated tables, recorded seals, process and admission logs, solver outcomes, costs and transition evidence. No additional job, independent rescore or chart layout assessment was performed.
+
+One transcription error was found and resolved. The first log draft omitted the admission digest. The corrected [study log](STUDY_LOG.md) now matches the two-file [admission receipt](admission.out), 9a2cfde19c52d874c7d5594ef47abab983b85d80de0786eb990ce0a93b729080. The first case qualified at 01:34:08, before the second launch at 01:34:15 and the first case's experimental reading at 01:34:42. No scientific result changed.
+
+- Both meshes passed the current checks. The Lab march reached STEADY in 2,083 steps and 2,424 s. The primary drag errors of +14.17% at angle and +12.81% at equal lift agree with the sealed force table. All three grit readings require review at 14°.
+- The refined march reached its wall limit in 1,298 steps and about 7,201 s. Its native outcome and residuals exclude it despite the worker's normal exit. The three dense rows retain diagnostic loads but have no experimental scores. The current-grid contrast is ineligible for every grit and has no imputed drag change. The reported wall distances, rejection counts and final 100-step medians match the descriptive cost and solver records. They identify a numerical problem without assigning a physical cause.
+- The four archived inlet pairs match the recorded controls. Their changes are below 0.3% in magnitude. The 12° decision depends on surface preparation. The 14° and 16° misses persist. The A2 medium-to-fine changes of −0.88% at 10° and −0.55% at 15° stay within their historical family. Coarse-mesh exceptions are disclosed.
+- All 24 panel targets converged natively. Eleven fail the lower-surface transition check, leaving 13 usable targets and nine paired contrasts. The cited stagnation warnings, the 14° continuation, Mach sensitivities, geometry contrast and equal-lift errors agree with the records. The failed trip comparison remains unresolved.
+- The combined counts are 28 of 40 cases and 17 of 33 pairs, including two context-only contrasts. The later check2.out also reports 211 of 211 delivery checks. These are implementation checks. They do not broaden the physical conclusions.
+
+The recommendation to preserve defaults and isolate linear-solver cost before another full refined run follows from these records. The mesh effect in the current 14° configuration is still unknown. No remaining reporting discrepancy identified.

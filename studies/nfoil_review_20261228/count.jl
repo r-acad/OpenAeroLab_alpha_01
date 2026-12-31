@@ -1,0 +1,3 @@
+# count.jl: how close the held-out cases come, from results/read_held.txt
+L = readlines("results/read_held.txt"); for (n, k) in (("xfoil", 1), ("rfoil", 2)); e = Float64[]; d = Float64[]; for l in L; m = match(r"at ([\d.]+), [\d.]+ \| (.*)$", l); m === nothing && continue; q = match(r"^>?([\d.]+)\s+([+-][\d.]+) at\s+(\d+)", strip(split(m[2], " | ")[k])); q === nothing && continue; push!(e, parse(Float64, q[2])); push!(d, parse(Float64, q[3]) - parse(Float64, m[1])); end
+    println(n, ": ", length(e), " cases; within 5 %: ", count(x -> abs(x) <= 5, e), ", within 10 %: ", count(x -> abs(x) <= 10, e), ", range ", extrema(e), "; angle of the largest lift less the measured: mean ", round(sum(d)/length(d), digits=1), ", range ", round.(extrema(d), digits=1)); end

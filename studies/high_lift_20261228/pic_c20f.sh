@@ -1,0 +1,4 @@
+#!/bin/bash
+# the page's case before (transition from the pressure alone, not settled) and now (with the wall friction)
+cd "$(dirname "$0")/../.."; W=$(cygpath -m $PWD); A=$W/$(ls -d TEMP_DELETEABLE/fx/ctl_page/priv/results/airfoil_runs/20261229_165829*/lowspeed/001*); B=$W/$(ls -d validation/high_lift_20261228/results/page_points/c20f/lowspeed/001*)
+timeout 115 julia --startup-file=no --project=TEMP_DELETEABLE/nf1/third_party/JXfoil validation/high_lift_20261228/picture_control.jl $W/TEMP_DELETEABLE/nf1 $W/validation/high_lift_20261228/pictures/c20f_flow.png "NACA 2412, control 20 degrees down, 4 degrees incidence" "$A" "Before (did not settle)" "$B" "Now (settled)" "Before: transition was read from the surface pressure alone and stood inside the bubble. Now it is read from the wall friction as well."

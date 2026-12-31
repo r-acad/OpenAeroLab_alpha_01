@@ -1,0 +1,1 @@
+include(joinpath(@__DIR__,"..","steady_solver","crlf_rep.jl"));rep(joinpath(ARGS[1],"tools","tests","lowspeed_sweep.jl"),"worker: test; pid \$(getpid()); started now"=>"worker: test; pid \\\$(getpid()); started now")

@@ -1,0 +1,16 @@
+# Design Studio pre-measurement review
+
+Independent Codex review, 22 December 2026 Madrid. Reviewed PLAN.md SHA-256 ff08719e0910313586006b9dfa1f473416605c900c81209e05702d6b648acabc against the producer code and archive layout. No solver launch or numerical reading.
+
+**Hold for the following pre-data clarifications.** Once recorded, the programme is suitable for engineering screening. The implementation and evidence need a separate check before adoption.
+
+- Replace “consecutive steps” in the archive test with consecutive scheduled diagnostics. KS/drive_case.jl runs with every=2. cmesh_steady_newton_ka.jl writes steps 1, 2, 4, … plus an odd final step if needed. Require this schedule, ending at levels[end].steps. Use the last 40 actual rows, two windows of 20. A short history cannot earn a positive result. Define the relative reference explicitly, for example the final absolute load bounded below by the specified floor.
+- Require the relevant final level, loads_stable, finite raw residuals and final summary, and apply mass, load and lift checks also to that summary. The fixed-lift cl_hold callback can adjust incidence after a row, so compare summary and tail within the registered load tolerances. Report diagnostics as such. Histories lack full field, moment, angle and Cp stability evidence. Never imply those checks were performed. Match the fixed-lift pairs by conditions.cl_target, Mach, Re, settings, level and family identity. Use alpha_flow_deg for achieved incidence. Include all 14 shared requests per family, including m0734_cl0880_L2. Do not rank incomplete envelopes.
+- Freeze the starting guesses, retry order and practical scale. The default guess is the inviscid incidence in operating_modes.jl. Count actual distinct successful guesses. An incomplete required check or disagreement must preclude eligibility. Keep provenance.selection including accepted_plateau_state and failed attempts. A cl_not_reached result may carry plausible loads. Reject it. At fixed W incidence check achieved incidence and report the load mismatch instead of requiring a lift match.
+- Include nominal geometry as well as requested thickness extremes. Require all samples and accepted restarts to clear the strict pressure band. Define worst drag units and compare ties to the best eligible value. Treat minimum pressure across both sides as the primary comparison because JXfoil's stagnation split need not coincide with a geometric leading-edge split. Preserve the difference between design thresholds and physical measurements.
+
+No amendment to W, B, C or SF1 and no physical validation are implied.
+
+## Resolution before measurement
+
+**Accepted for private screening** with PROTOCOL.md SHA-256 a120c7edc905c951f0fbccb3fe34d56d4c369448449ef6222bec6423fb92d6fc read alongside the reviewed plan. No remaining pre-measurement blocker. Confirmed KS/queue_od_rae_{s,g}.txt specifies S stock, G optimized, and Foil Desk prepare.jl checks B zero-pitch against W. Treat a replacement positive start after a failed negative start as recovered, with the original negative failure visible. Do not describe that outcome as successful confirmation on both sides. Show the units for the worst drag objective and use the best eligible result as the reference for ties. This review covers the protocol, independent of the later implementation checks.

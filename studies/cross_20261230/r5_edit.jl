@@ -1,0 +1,7 @@
+using Dates
+f = joinpath(@__DIR__, "..", "ks_paper_20261114", "stage21_design", "jx_separation.jl"); s = read(f, String); t = Dates.format(now(), "HH:MM")
+one(s, a, b) = (length(findall(a, s)) == 1 || error("found $(length(findall(a, s))): $a"); replace(s, a => b))
+s = one(s, "# first version, the hinge at mid-thickness); from the environment variable JXFLAP_ARC (default xfoil: runs started before it).\n", "# first version, the hinge at mid-thickness); from the environment variable JXFLAP_ARC. Default inscribed since 30 Dec 2026 (the user: a control's leading\n# edge is ALWAYS round; the same outline as the app's, cross_20261230/r5_nose.jl). The readings of 2 Dec before the round nose used xfoil: name it to repeat them.\n")
+s = one(s, "get(ENV, \"JXFLAP_ARC\", \"xfoil\")", "get(ENV, \"JXFLAP_ARC\", \"inscribed\")"); write(f, s)
+g = joinpath(@__DIR__, "..", "..", "memory", "project_docs", "2026-11-28_CROSS_TRANSFER_PLAN.md"); p = read(g, String); a = "| **Third round** (section 5.8, R1 to R9) | registered |"
+write(g, one(p, a, "| R5 round control nose in the transonic design tools | **ADOPT, default changed** | 30 Dec $t Madrid | `jx_separation.jl` takes the round nose (`inscribed`) without being asked; outline identical to the app's on NLF(1)-0416 and NACA 0012 at +30, +10, -30 deg (`validation/cross_20261230/r5_nose.jl`); XFOIL's old arc is up to 7e-4 chord off. The design scripts (rcl, tm, tmf) had asked for it by hand, so no delivered design changes |\n" * a)); println("ok")

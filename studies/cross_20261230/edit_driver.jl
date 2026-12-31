@@ -1,0 +1,6 @@
+# edit_driver.jl : drive_case.jl gets the opt-in key EN_RULE (stop, the default: the reader as it was; low: transition_en/en_low.jl)
+f = joinpath(@__DIR__, "..", "ks_paper_20261114", "drive_case.jl"); s = read(f, String)
+function swap(s, a, b, n=1); length(findall(a, s)) == n || error("found $(length(findall(a, s))) times: $a"); replace(s, a => b); end
+s = swap(s, "TRANS==\"en\"&&include(joinpath(HERE,\"transition_en\",\"en_bl.jl\"))\n", "TRANS==\"en\"&&include(joinpath(HERE,\"transition_en\",\"en_bl.jl\"))\n# EN_RULE (30 Dec 2026, opt-in; cross_20261230/R3.md): stop (default, the reading as before) or low (the low-speed solver's laminar march: fine steps, the waves grow on behind a separation; analysis only)\nconst EN_RULE=env(\"EN_RULE\",\"stop\");EN_RULE in (\"stop\",\"low\")||error(\"EN_RULE must be stop or low\")\nTRANS==\"en\"&&EN_RULE==\"low\"&&include(joinpath(HERE,\"transition_en\",\"en_low.jl\"))\nen_reading(a...;k...)=EN_RULE==\"low\" ? en_transition_low(a...;k...) : en_transition(a...;k...)\n")
+s = swap(s, "w=wall_loads(M,s,nd.X,nd.Y);r=en_transition(", "w=wall_loads(M,s,nd.X,nd.Y);r=en_reading("); s = swap(s, "r_=en_transition(", "r_=en_reading(")
+s = swap(s, "\"model\"=>\"en_rans\",", "\"model\"=>(EN_RULE==\"low\" ? \"en_rans_low\" : \"en_rans\"),"); write(f, s); println("ok")

@@ -1,0 +1,16 @@
+# E00: build the reference solver from the saved baseline mesh, load the 515-step state, time the pieces.
+nodes=deserialize(SAVED_MESH)
+println("mesh NI=",nodes.NI," NJ=",nodes.NJ," NIW=",nodes.NIW," NIF=",nodes.NIF," cells=",nodes.NI*nodes.NJ)
+println("GPU free before ",CUDA.free_memory()/2^30," GiB")
+t0=time();s=lab_solver(nodes);lab_sync(s);println("solver build s ",round(time()-t0;digits=2))
+LABSTATE[:nodes]=nodes;LABSTATE[:s]=s
+lab_load_state!(s)
+t0=time();d=M.steady_airfoil_diagnostics_ka(s;corrected_wall_metric=true);lab_sync(s)
+println("diagnostics first call s ",round(time()-t0;digits=2))
+println("flow_l2 ",d.flow_l2);println("flow_linf ",d.flow_linf)
+println("k/w eq l2 ",d.turb_k_equation_l2," ",d.turb_omega_equation_l2)
+println("CL ",d.cl," CD ",d.cd," mass ",d.normalized_mass_imbalance)
+println("residual eval s ",lab_time(()->M._raw_residual_ka!(s,Int32(2),Int32(1)),s))
+println("applyBC s ",lab_time(()->M.applyBC_ka!(s,Int32(2)),s))
+println("loads s ",lab_time(()->M.loads_ka(s),s))
+println("GPU free after ",CUDA.free_memory()/2^30," GiB")

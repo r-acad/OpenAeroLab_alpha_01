@@ -1,0 +1,6 @@
+# stripes.jl <run> ... : ripples from cell to cell where the flow should be smooth (0.18 to 0.3 above the floor): size of the two-cell wave along the stream and upward, in the mean and in the last flow, and of all short waves (2 to 8 cells) of the last flow; per cent of the stream's speed
+include("read_hump.jl")
+for n in ARGS; r = load(n); S, _ = means(r, max(0., r.nb*r.blk - 15), r.nb*r.blk*1.); k1 = round(Int, .18r.M + r.base); k2 = round(Int, .3r.M + r.base); println(n, ", ", r.M, " cells a chord:   x from-to   mean: along, upward   last flow: along, upward   waves of 2 to 8 cells: along, upward")
+    for (a, b) in ((-.9, -.4), (0., .3), (.35, .65), (.7, 1.), (1.1, 1.6)); i1 = round(Int, (a - r.x0)*r.M); i2 = round(Int, (b - r.x0)*r.M); rms(v) = 100sqrt(sum(abs2, v)/length(v))/r.U
+        odd(F, di, dk) = rms([(F[i-2di, k-2dk] - 4F[i-di, k-dk] + 6F[i, k] - 4F[i+di, k+dk] + F[i+2di, k+2dk])/16 for i in i1:i2, k in k1:k2]); high(F, di, dk) = rms([F[i, k] - sum(F[i+q*di, k+q*dk] for q in -4:4)/9 for i in i1:i2, k in k1:k2]); m = S[:, :, 1]; l = r.mid[:, :, 1]
+        @printf("   %5.2f %5.2f      %6.3f %6.3f        %6.3f %6.3f        %6.3f %6.3f\n", a, b, odd(m, 1, 0), odd(m, 0, 1), odd(l, 1, 0), odd(l, 0, 1), high(l, 1, 0), high(l, 0, 1)); end; end

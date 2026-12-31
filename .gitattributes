@@ -8,3 +8,6 @@
 /apps/airfoil_web/data/references/*.dat -text
 /apps/airfoil_web/data/references/*.gen -text
 /apps/airfoil_web/data/references/*.csv -text
+# The studies: kept as they were written, and left out of GitHub's ZIP download, which the app's users fetch.
+/studies/** -text
+/studies export-ignore

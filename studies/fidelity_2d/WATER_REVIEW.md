@@ -1,0 +1,9 @@
+# Water startup diagnostic review
+
+**Accepted for a private CPU startup comparison.** Independent Codex source review, 22 December 2026 Madrid. No solver run, parse execution or new measurement by the reviewer.
+
+Reviewed WATER.md SHA-256 d25cd6f0350702ef08f64c55b775c370c69c22e4e8d09a36c805d0bbf64c5267, water.jl c1868f5db0a6eb548b3961d1945516c1479f2fcf3be7c274c65a624ee82d1348 and cmesh_species_ch_freestream.jl 121cff04a3102255673aec2fd66358b0a4e0f470d6aa206e09d3c5c7e7df9165.
+
+The fixture prefix ends after mesh creation and includes the required definitions. The driver reuses the same mesh with a fresh pair for each margin. The solver accepts all three margins, the Float32 time cap and deferred admission. Its rejection record exposes stage, reason and dt. The stage observer, combined load calculation, inventory and three balance limits follow the fixture. The time cap limits a proposal to the remaining interval while leaving the solver's own stage checks and retry budget intact. I found no Julia syntax or call-signature blocker by inspection. Run registration then the SHA-checked comparison with the repository src project.
+
+Interpret results only at matching elapsed simulation time and with all stated checks satisfied. Report the 0.99 baseline retry total against the fixture's separate smoke-test check of at most 60 total retries over 60 accepted steps. The diagnostic's ok flag checks the conservation and state tests without imposing that aggregate threshold on runs with different step counts. The solver's per-step retry limit remains unchanged. The reason histogram counts the last rejection per affected accepted step. Compare accepted steps plus retries as an attempt count only. This experiment cannot establish runtime savings, a production setting, physical cavitation accuracy or an AC75 result.

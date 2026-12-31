@@ -1,0 +1,8 @@
+# vplug.jl: tests of the conservative wall. (1) a uniform stream along frictionless walls at slopes 0, 1/4, 1/2, 1 and three places among the cells is kept; (2) mass, and momentum less the law's friction, are kept in a disturbed flow with friction; (3) long smooth sideways waves do not grow
+using KernelAbstractions, Printf, Random; include("vbox.jl"); using .VBox; const T = Float64
+geo(S, off; H0=10, nx=S == 0 ? 8 : 16) = (c = 1/sqrt(1 + S^2); nz = round(Int, 2H0/c) + 4; (((2. + off, S, 1), (nz - 2. + off, S, -1)), (nx=nx, ny=4, nz=nz, sh=mod(round(Int, nx*S), nz)), (c, 0., c*S)))
+for S in (0., .25, .5, 1.), off in (0., .23, .5)
+    w, g, t = geo(S, off); U = .08; s = VBox.setup(w; g..., nu=1e-3, friction=false, sgs=:none, mix=0., sw=1., u0=(x, y, z) -> U .* t, T); V = sum(s.vol); c = t[1]; m0 = VBox.mass(s); VBox.step!(s, 1000); u = Array(s.ua); N = s.N
+    e = maximum(sqrt(sum(abs2, (u[a], u[a+N], u[a+2N]) .- U .* t)) for a in 1:N if s.vol[a] > 0)/U
+    Random.seed!(1); n = (-t[3], 0., t[1]); r = VBox.setup(w; g..., nu=1e-4, F=(1e-6, 2e-6, 0.), sgs=:wale, mix=2., sw=1., u0=(x, y, z) -> U .* t .+ .1U .* (randn(), randn(), randn()), T); m1 = VBox.mass(r); p1 = VBox.momentum(r); q = zeros(3); for _ in 1:300; VBox.step!(r); q .+= vec(sum(Array(r.wm); dims=2)); end; p2 = VBox.momentum(r); d = p2 .- p1 .- 300 .* (1e-6, 2e-6, 0.) .* sum(r.vol) .+ Tuple(q)
+    @printf("slope %.2f off %.2f: volume/exact %.9f, smallest cell %.1e; stream changed by %.1e of itself; disturbed: mass %.1e, momentum along the wall %.1e and across the stream %.1e of the friction taken\n", S, off, V/(2*(g.nz - 4)/2*g.nx*g.ny), minimum(v for v in s.vol if v > 0), e, VBox.mass(r)/m1 - 1, (d[1]*t[1] + d[3]*t[3])/sqrt(sum(abs2, q)), d[2]/sqrt(sum(abs2, q))); end
