@@ -34,7 +34,7 @@ const TESTS = vcat(
 const HELPERS = ("run_all", "aero_case_file_keys", "q19_octree_geometry_helpers")                                          # read by tests, none themselves
 const GROUPS = unique(t.group for t in TESTS)
 # package sets that a group's tests reach beside their own: the app loads the lattice solver and starts the others as programs of their own
-const BESIDE = Dict("app" => [LATTICE, LOWSPEED, SOLVERS], "lattice" => [SOLVERS])
+const BESIDE = Dict("app" => [LATTICE, LOWSPEED, SOLVERS], "lattice" => [SOLVERS], "solvers" => [LATTICE])
 packages(tests) = unique(vcat([t.project for t in tests], (get(BESIDE, g, String[]) for g in unique(t.group for t in tests))...))
 
 "What the tables of a log say: (checks in all, those that failed or broke off, those skipped or known to fail, tables). A column's number ends below its title."
