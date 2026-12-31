@@ -4,7 +4,7 @@ These programs work on the compressible solver of the app (`src/compressible`, `
 
 | Folder or program | What it does |
 |---|---|
-| `drive_case.jl` | marches one section to a steady flow; settings are environment variables `JOB_...`, explained in its head |
+| `drive_case.jl` | marches one section to a steady flow; settings are environment variables `JOB_...`, explained in its head. For the largest lift raise the angle slowly from an attached flow, e.g. `JOB_ALPHA=10 JOB_MESH_ALPHA=16 JOB_ALPHA_RAMP=14.5:0.1,19.5:0.03 JOB_CL_START=100`: near the stall a cold start stalls on its coarse meshes and may stay stalled |
 | `exact/` | the exact matrix of a steady flow; its check; derivatives of lift and drag with angle, Mach number and shape |
 | `design/` | lowers the drag of a section at a fixed lift, with bounds on thickness, moment, nose radius, largest lift at low speed and buffet; exports STEP |
 | `unsteady/` | disturbances that grow or decay about a steady flow (buffet), and time-accurate runs started from them |

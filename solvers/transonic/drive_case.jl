@@ -124,14 +124,37 @@ const LE_DS=parse(Float64,env("LE_DS","NaN"))
 const CL_TARGET=num("CL_TARGET",NaN);const CL_START=round(Int,num("CL_START",40));const CL_EVERY=round(Int,num("CL_EVERY",10))
 const CL_SLOPE=num("CL_SLOPE",0.4);const CL_MAXSTEP=num("CL_MAXSTEP",0.1)
 const ALPHA_FLOW=Ref(C.alpha);const LAST_SOLVER=Ref{Any}(nothing);const CL_LAST=Ref(-1)
+# ALPHA_RAMP (31 Dec 2026, opt-in; unset: the march at fixed incidence, as before): the largest lift by raising the incidence slowly
+# from an attached flow. A list angle:step, e.g. 15:0.1,19.5:0.03: on the last level, from its step CL_START and then every CL_EVERY
+# steps, the incidence rises by 0.1 deg up to 15, then by 0.03 deg up to 19.5, and stays there. A cold start near the stall is no
+# measure of it: the coarse levels stall several degrees too early and may hand a stalled flow to the last one. ALPHA is then the
+# starting angle, which must be low enough for the coarse levels to stay attached. MESH_ALPHA (default ALPHA): the angle the mesh's
+# wake lines are drawn for, e.g. the expected angle of largest lift. alpha_flow_deg in summary.toml is the angle at the end.
+const ALPHA_RAMP=[Tuple(parse.(Float64,split(p,':'))) for p in split(env("ALPHA_RAMP",""),',';keepempty=false)]
+const MESH_ALPHA=num("MESH_ALPHA",C.alpha)
+all(p->length(p)==2&&p[2]>0,ALPHA_RAMP)&&issorted(ALPHA_RAMP;by=first)||error("JOB_ALPHA_RAMP must be a list angle:step with rising angles and steps above 0, e.g. 15:0.1,19.5:0.03")
+isempty(ALPHA_RAMP)||!isfinite(CL_TARGET)||error("JOB_ALPHA_RAMP and JOB_CL_TARGET both move the incidence: set one")
+"Turns the free stream of solver s to a degrees."
+function turn_to!(s,a)
+    ALPHA_FLOW[]=a
+    U=hypot(s.uxi,s.uyi);s.ca=oftype(s.ca,cosd(a));s.sa=oftype(s.sa,sind(a));s.uxi=U*s.ca;s.uyi=U*s.sa
+    return
+end
+"on_row of newton_cold_run with ALPHA_RAMP: the next step of the incidence (last level only)."
+function alpha_ramp(k,f,row)
+    (k==length(LEVELS)&&row.step>=CL_START)||return
+    (CL_LAST[]<0||row.step-CL_LAST[]>=CL_EVERY)||return
+    i=findfirst(p->ALPHA_FLOW[]<p[1]-1e-9,ALPHA_RAMP);i===nothing&&return
+    CL_LAST[]=row.step;a0=ALPHA_FLOW[];turn_to!(LAST_SOLVER[],min(a0+ALPHA_RAMP[i][2],ALPHA_RAMP[i][1]))
+    @printf("  (angle ramp: step %d, incidence %.4f deg gave CL %.7f CD %.7f; now %.4f deg)\n",row.step,a0,row.cl,row.cd,ALPHA_FLOW[]);flush(stdout)
+end
 "on_row of newton_cold_run in a fixed-lift march: the incidence update described above (last level only)."
 function cl_hold(k,f,row)
     (isfinite(CL_TARGET)&&k==length(LEVELS)&&row.step>=CL_START)||return
     (CL_LAST[]<0||row.step-CL_LAST[]>=CL_EVERY)||return
     s=LAST_SOLVER[];CL_LAST[]=row.step
     da=clamp((CL_TARGET-row.cl)/CL_SLOPE,-CL_MAXSTEP,CL_MAXSTEP)
-    a=ALPHA_FLOW[]+da;ALPHA_FLOW[]=a
-    U=hypot(s.uxi,s.uyi);s.ca=oftype(s.ca,cosd(a));s.sa=oftype(s.sa,sind(a));s.uxi=U*s.ca;s.uyi=U*s.sa
+    a=ALPHA_FLOW[]+da;turn_to!(s,a)
     @printf("  (fixed lift: step %d, CL %.7f against %.7f: incidence %.6f deg)\n",row.step,row.cl,CL_TARGET,a);flush(stdout)
 end
 "on_row of newton_cold_run with TRANS=en: the trips moved towards the e^N reading of the current wall pressure (see the key's note)."
@@ -220,7 +243,7 @@ function job_mesh()
         kle=maximum(abs(cond.curvature[k]) for k in eachindex(cond.curvature) if ca.x[k]<=xm+0.02)
         lekw=(le_ds_factor=LE_DS*max(kle,1.0),)
     end
-    built=CMeshGen.marched_airfoil_mesh(af;n_foil=NFOIL,n_wake=NWAKE,n_normal=NNORMAL,dn1,alpha_deg=C.alpha,far=FAR,wake_aspect=WAKE_ASPECT,lawkw...,lekw...)
+    built=CMeshGen.marched_airfoil_mesh(af;n_foil=NFOIL,n_wake=NWAKE,n_normal=NNORMAL,dn1,alpha_deg=MESH_ALPHA,far=FAR,wake_aspect=WAKE_ASPECT,lawkw...,lekw...)
     isfinite(LE_DS)&&abs(built.info.le_ds-LE_DS)>1e-6*LE_DS&&error("LE_DS=$LE_DS: the generator drew a nose spacing of $(built.info.le_ds) (clamped to [8 dn1, 0.001] = [$(8dn1), 0.001], or a different nose reading)")
     m=built.mesh
     m.strip===nothing||error("blunt trailing edge: this driver is single-block; use drive_pair.jl")
@@ -315,7 +338,7 @@ function job()
     nl=length(LEVELS);pick(t)=ntuple(k->t[k+length(t)-nl],nl)       # the settings of the last nl levels
     r=M.newton_cold_run(nodes,job_solver;levels=LEVELS,outdir=OUT,cflmax=ntuple(_->CFLMAX,nl),lintol=LINTOL,maxit=MAXIT,blocks=BLOCKS,delta=DELTA,growth=GROWTH,
         load_tol=pick(LOAD_TOLS),window=ntuple(_->20,nl),nsteps=pick(NSTEPS),every=2,vortex_relax=VORTEX,res_tol=RES_TOL,
-        on_row=TRANS=="en" ? ((k,f,row)->(cl_hold(k,f,row);en_hold(k,f,row))) : isfinite(CL_TARGET) ? cl_hold : nothing)
+        on_row=TRANS=="en" ? ((k,f,row)->(cl_hold(k,f,row);en_hold(k,f,row))) : isfinite(CL_TARGET) ? cl_hold : isempty(ALPHA_RAMP) ? nothing : alpha_ramp)
     SAVE_LEVELS&&save_levels()
     s=r.s;g=s.g
     interior(a)=Array(a)[g+1:g+s.NI,g+1:g+s.NJ]
@@ -340,6 +363,7 @@ function job()
         end
     end
     serialize(joinpath(OUT,"final_state.jls"),(;conditions=isfinite(CL_TARGET) ? (Mach=C.mach,Re=C.re,alpha=C.alpha,alpha_flow=ALPHA_FLOW[],cl_target=CL_TARGET) :
+                                             !isempty(ALPHA_RAMP) ? (Mach=C.mach,Re=C.re,alpha=C.alpha,alpha_flow=ALPHA_FLOW[]) :
                                                                            (Mach=C.mach,Re=C.re,alpha=C.alpha),gam_vortex=Float64(s.gam),
         fields=merge(Dict(string(n)=>Array(getproperty(s,n)) for n in (:rho,:ux,:uy,:T,:tk,:tom,:nut)),
                      TRANS=="aft" ? Dict("aft_n"=>Array(M._NEWTON_AFT[s].n),"aft_g"=>Array(M._NEWTON_AFT[s].g)) : Dict{String,Any}())))
@@ -374,7 +398,9 @@ function job()
     sm["case"]=CASE;sm["label"]=C.label
     sm["conditions"]=Dict("foil"=>string(C.foil),"foil_file"=>FOIL_FILE,"Mach"=>C.mach,"Re"=>C.re,"alpha_deg"=>C.alpha,"trip"=>C.trip,"trip_upper"=>(TRANS=="en" ? EN_TRIPS[][1] : TRIPU),"trip_lower"=>(TRANS=="en" ? EN_TRIPS[][2] : TRIPL),"production_ramp_station"=>(C.trip>0 ? C.trip : TRIP0),"viscosity"=>string(C.viscosity),
                           "cells"=>nodes.NI*nodes.NJ,"NI"=>nodes.NI,"NJ"=>nodes.NJ,"far_chords"=>FAR,"dn1"=>dn1)
-    isfinite(CL_TARGET)&&(sm["conditions"]["alpha_flow_deg"]=ALPHA_FLOW[];sm["conditions"]["cl_target"]=CL_TARGET)
+    isempty(ALPHA_RAMP)||(sm["conditions"]["alpha_flow_deg"]=ALPHA_FLOW[];sm["conditions"]["alpha_ramp"]=env("ALPHA_RAMP",""))
+MESH_ALPHA==C.alpha||(sm["conditions"]["mesh_alpha_deg"]=MESH_ALPHA)
+isfinite(CL_TARGET)&&(sm["conditions"]["alpha_flow_deg"]=ALPHA_FLOW[];sm["conditions"]["cl_target"]=CL_TARGET)
     isfinite(LE_DS)&&(sm["conditions"]["le_ds"]=LE_DS)
     sm["settings"]=Dict("limiter"=>LIMITER,"kappa"=>Float64(KAPPA),"cflmax"=>CFLMAX,"lintol"=>LINTOL,"vortex_relax"=>VORTEX,"growth"=>GROWTH,
                         "wake_aspect"=>WAKE_ASPECT,"tu_inf"=>TU,"mu_t_ratio"=>MUT,"load_tols"=>collect(LOAD_TOLS),"nsteps"=>collect(NSTEPS),

@@ -14,6 +14,14 @@ job = joinpath(WORK, "results", "small")
     @test isfile(joinpath(job, "final_state.jls")) && isfile(joinpath(job, "surface.csv"))
 end
 
+@testset "the angle raised slowly ends in the same flow" begin
+    small = (JOB_CASE="naca0012", JOB_MACH="0.7", JOB_ALPHA="1", JOB_NFOIL="192", JOB_NWAKE="32", JOB_NNORMAL="48", JOB_LEVELS="2,1", JOB_LOAD_TOLS="1e-5,1e-5", JOB_NSTEPS="200,400")
+    ok, text = program("drive_case.jl"; small..., JOB_TAG="ramp", JOB_MESH_ALPHA="2", JOB_ALPHA_RAMP="1.5:0.1,2:0.25", JOB_CL_START="20"); @test ok; println(match(r"JOB DONE.*", text).match)
+    @test isapprox(number(text, r"JOB DONE.*CL=([-\d.]+)"), 0.31336; atol=5e-4); @test isapprox(number(text, r"JOB DONE.*CD=([-\d.]+)"), 0.01091; atol=3e-5); @test count("angle ramp", text) == 7
+    c = TOML.parsefile(joinpath(WORK, "results", "ramp", "summary.toml"))["conditions"]; @test c["alpha_flow_deg"] == 2 && c["alpha_deg"] == 1 && c["mesh_alpha_deg"] == 2
+    for bad in ((; JOB_ALPHA_RAMP="2:0.1", JOB_CL_TARGET="0.3"), (; JOB_ALPHA_RAMP="2:0"), (; JOB_ALPHA_RAMP="3:0.1,2:0.1")); @test !first(program("drive_case.jl"; small..., JOB_TAG="bad", bad...)); end
+end
+
 @testset "the exact matrix against differences" begin
     mkpath(joinpath(HERE, "exact", "work")); ok, text = program("exact/check_jacobian.jl", job, "1"); @test ok; e = [parse(Float64, m[1]) for m in eachmatch(r"\| all ([-\d.e]+)", text)]; println("relative errors: ", e); @test length(e) >= 3 && maximum(e) < 1e-5
 end
