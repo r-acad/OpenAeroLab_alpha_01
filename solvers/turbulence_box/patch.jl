@@ -1,0 +1,83 @@
+# patch.jl: patches of finer cells inside the box of hbox.jl, each half the cell size and half the time step of the one around it (README.md, 30 December). Each patch is a box of hbox.jl of its own, with its own walls and tables.
+# What passes between the two cell sizes is what src/octree_q19/coupling.jl passes: density, speed and the stress out of balance, the stress rescaled by tau_f/(2 tau_c), and the populations rebuilt from them (of a collision that keeps nothing else, so nothing is lost).
+#   in:  the two outermost columns at each end and the two top layers of the patch (one cell of the box around it), from the cell around them and a straight slope through its neighbours; old and new state blended for the half step
+#   out: every cell of the box under the patch gets the mean of its eight children by their fluid volumes; so the box holds the whole flow
+# Lengths of a patch: i0, k0: the columns and layers of the box around it that lie before the patch's first; the patch's cell (i, j, k) lies in the box's cell (i0 + (i+1)/2, (j+1)/2, k0 + (k+1)/2).
+module Patches
+using KernelAbstractions, Printf, LinearAlgebra
+using ..HBox; using ..HBox.VBox.LBMBox: populations, moments, pineq, at, Q
+mutable struct Level{S}; s::S; parent::Int; i0::Int; k0::Int; ic::Int; kc::Int; tin; tout; w; om::NTuple{2,Float64}; kernels; fl; end      # ic, kc: how many cells of the box around it lie under the patch, along and up (the ring not counted)
+"The ten moments of a cell: density, speed, stress out of balance (after the collision)."
+@inline function ten(f, c, N)
+    dv, mx, my, mz, P = moments(ntuple(q -> (@inbounds f[c + N*(q - 1)]), Val(Q))); T = typeof(dv); r = one(T) + dv; a = one(T)/r; ux = mx*a; uy = my*a; uz = mz*a; (dv, ux, uy, uz, pineq(dv, r, ux, uy, uz, P)...); end
+@inline blend(a, b, w::T) where T = ntuple(m -> (one(T) - w)*a[m] + w*b[m], Val(10))
+@inline mix(a, b, c, w) = ntuple(m -> a[m] + w*(b[m] - c[m]), Val(10))
+# The moments of the box's cell c (its place in the first row) in row j, periodic across the span, at the time t between the old state fo and the new one fn. Functions of their own, not local ones in the kernel: a local function carries the number type as data, which the card's compiler refuses
+@inline inrow(c, j, nx, ny) = c + nx*((j < 1 ? j + ny : j > ny ? j - ny : j) - 1)
+@inline function between(fo, fn, c, j, nx, ny, N, t::T) where T
+    o = inrow(c, j, nx, ny); t == one(T) ? ten(fn, o, N) : t == zero(T) ? ten(fo, o, N) : blend(ten(fo, o, N), ten(fn, o, N), t)
+end
+# one cell of the ring: from the cell around it (gc: its place in the first row) and four neighbours in the plane (gn, weights gw), two across the span
+@kernel function ringfill!(ff, uf, @Const(fo), @Const(fn), @Const(gc), @Const(gi), @Const(gn), @Const(gw), nxc, nyc, Nc, nxf, Nf, t::T, scale::T, keep::T) where T
+    g, j = @index(Global, NTuple)
+    @inbounds begin
+        jc = (j + 1) ÷ 2; a0 = between(fo, fn, Int(gc[g]), jc, nxc, nyc, Nc, t); a = a0
+        Base.Cartesian.@nexprs 4 m -> if gw[m, g] != zero(T); a = mix(a, between(fo, fn, Int(gn[m, g]), jc, nxc, nyc, Nc, t), a0, gw[m, g]); end
+        w = isodd(j) ? -T(0.125) : T(0.125); a = mix(a, between(fo, fn, Int(gc[g]), jc + 1, nxc, nyc, Nc, t), between(fo, fn, Int(gc[g]), jc - 1, nxc, nyc, Nc, t), w)
+        c = Int(gi[g]) + nxf*(j - 1); z = scale; o = populations(a[1], one(T) + a[1], a[2], a[3], a[4], (z*a[5], z*a[6], z*a[7], z*a[8], z*a[9], z*a[10]), keep)
+        Base.Cartesian.@nexprs 19 q -> ff[c + Nf*(q - 1)] = o[q]
+        uf[c] = a[2]; uf[c+Nf] = a[3]; uf[c+2Nf] = a[4]; uf[c+3Nf] = a[1]
+    end
+end
+# one cell of the box under the patch: the mean of its children (rc: its place in the first row; ri: the place of the first of four in the patch's first row; rw: their weights)
+@kernel function undermean!(fc, uc, @Const(ff), @Const(rc), @Const(ri), @Const(rw), nxc, Nc, nxf, nyf, Nf, scale::T, keep::T) where T
+    g, j = @index(Global, NTuple)
+    @inbounds begin
+        a = ntuple(_ -> zero(T), Val(10)); r = zero(T)
+        for dk in 0:1, di in 0:1; w = T(0.5)*rw[1 + di + 2dk, g]; w > zero(T) || continue
+            for dj in 0:1; c = Int(ri[g]) + di + nxf*(2j - 2 + dj + nyf*dk); b = ten(ff, c, Nf); d = one(T) + b[1]; r += w*b[1]; a = (a[1], a[2] + w*d*b[2], a[3] + w*d*b[3], a[4] + w*d*b[4], a[5] + w*b[5], a[6] + w*b[6], a[7] + w*b[7], a[8] + w*b[8], a[9] + w*b[9], a[10] + w*b[10]); end; end
+        i = one(T)/(one(T) + r); ux = a[2]*i; uy = a[3]*i; uz = a[4]*i; z = scale; o = populations(r, one(T) + r, ux, uy, uz, (z*a[5], z*a[6], z*a[7], z*a[8], z*a[9], z*a[10]), keep); c = Int(rc[g]) + nxc*(j - 1)
+        Base.Cartesian.@nexprs 19 q -> fc[c + Nc*(q - 1)] = o[q]
+        uc[c] = ux; uc[c+Nc] = uy; uc[c+2Nc] = uz; uc[c+3Nc] = r
+    end
+end
+"""
+    add!(levels, i1, i2, k2, wall; kw...) -> Level
+
+A patch over the columns i1 to i2 and up to the layer k2 of the last box of `levels` (cells of that box, the ring not counted). wall(x): the lower wall's height at x, both in that box's cells. kw: what HBox.setup takes besides sizes, walls and viscosity.
+"""
+function add!(levels, i1, i2, k2, wall; u2, kw...)
+    P = levels[end].s; T = eltype(P.fa); i0 = i1 - 2; X(i) = i0 + i/2; nx = 2*(i2 - i1 + 3); z = [wall(X(i)) for i in 0:nx]; k0 = floor(Int, minimum(z)) - 1; k0 >= 0 && i1 >= 3 && i2 <= Int(P.p.nx) - 2 || error("the patch leaves its box")
+    lid = 2*(k2 + 1 - k0); nz = lid + 2; zl = [2*(a - k0) for a in z]; maximum(zl) < lid - 6 || error("the patch is lower than its wall"); nu = 2*Float64(P.p.nu); ny = 2*Int(P.p.ny); be = P.be
+    s = HBox.setup(; nx, ny, nz, zl, zu=fill(float(lid), nx + 1), nu, open=true, ends=false, um=nothing, u2=(x, y) -> u2(i0 + x/2, k0 + y/2), backend=be, T, kw...)
+    nxc = Int(P.p.nx); nyc = Int(P.p.ny); nzc = Int(P.p.nz); cc(i, k) = i + nxc*nyc*(k - 1); cf(i, k) = i + nx*ny*(k - 1); V(i, k) = 1 <= k <= nzc ? P.vol[clamp(i, 1, nxc), k] : 0.; ctr(i, k) = (i - 1 + P.loc[1, i, k], k - 1 + P.loc[3, i, k])
+    # the ring: the straight slope through the neighbours that hold fluid, by least squares over their centroids; without walls +-1/8 of the difference across the cell
+    gc = Int32[]; gi = Int32[]; gn = NTuple{4,Int32}[]; gw = NTuple{4,Float64}[]; nb = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    for k in 1:lid, i in 1:nx; (i <= 2 || i > nx - 2 || k > lid - 2) && s.vol[i, k] > 0 || continue; ip = i0 + (i + 1) ÷ 2; kp = k0 + (k + 1) ÷ 2
+        V(ip, kp) > 0 || ((ip, kp) = (ip, kp + 1)); V(ip, kp) > 0 || error("a ring cell without a cell around it"); c = ctr(ip, kp); d = (X(0) + (i - 1 + s.loc[1, i, k])/2 - c[1], k0 + (k - 1 + s.loc[3, i, k])/2 - c[2]); A = zeros(2, 2); r = [(0., 0.) for _ in 1:4]
+        for (m, (a, b)) in enumerate(nb); V(ip + a, kp + b) > 0 || continue; r[m] = ctr(ip + a, kp + b) .- c; A .+= [r[m][1]^2 r[m][1]*r[m][2]; r[m][1]*r[m][2] r[m][2]^2]; end
+        g = pinv(A)*[d...]; push!(gc, cc(ip, kp)); push!(gi, cf(i, k)); push!(gn, ntuple(m -> V(ip + nb[m][1], kp + nb[m][2]) > 0 ? cc(ip + nb[m][1], kp + nb[m][2]) : cc(ip, kp), 4)); push!(gw, ntuple(m -> r[m][1]*g[1] + r[m][2]*g[2], 4)); end
+    rc = Int32[]; ri = Int32[]; rw = NTuple{4,Float64}[]; for k in k0+1:k2, i in i1:i2; V(i, k) > 0 || continue; a = 2*(i - i0) - 1; b = 2*(k - k0) - 1; v = (s.vol[a, b], s.vol[a+1, b], s.vol[a, b+1], s.vol[a+1, b+1]); sum(v) > 0 || continue; push!(rc, cc(i, k)); push!(ri, cf(a, b)); push!(rw, v ./ sum(v)); end
+    up(x) = (y = KernelAbstractions.allocate(be, eltype(x), size(x)); copyto!(y, x); y); mat(v) = T[r[m] for m in 1:length(v[1]), r in v]; imat(v) = Int32[r[m] for m in 1:4, r in v]
+    push!(levels, Level(s, length(levels), i0, k0, i2 - i1 + 1, k2 - k0, (up(gc), up(gi), up(imat(gn)), up(mat(gw)), length(gc)), (up(rc), up(ri), up(mat(rw)), length(rc)), nothing, (1/(3*Float64(P.p.nu) + .5), 1/(3nu + .5)), (ringfill!(be), undermean!(be)), Array(s.flag))); ring!(levels, length(levels), 1); levels[end]
+end
+first_level(s) = Any[Level(s, 0, 0, 0, 0, 0, nothing, nothing, nothing, (0., 0.), nothing, Array(s.flag))]
+"Fills the ring of patch l at the time t of the last step of the box around it (0: before it, 1: after it)."
+function ring!(L, l, t)
+    a = L[l]; f = a.s; c = L[a.parent].s; T = eltype(f.fa); (oc, of) = a.om; g = a.tin; z = 1/of/(2/oc)/(1 - oc)
+    a.kernels[1](f.fa, f.ua, c.fb, c.fa, g[1], g[2], g[3], g[4], Int(c.p.nx), Int(c.p.ny), c.N, Int(f.p.nx), f.N, T(t), T(z), T(1 - of); ndrange=(g[5], Int(f.p.ny)))
+end
+"The means of the patch l into the cells under it."
+function under!(L, l)
+    a = L[l]; f = a.s; c = L[a.parent].s; T = eltype(f.fa); (oc, of) = a.om; g = a.tout; z = (2/oc)/(1/of)/(1 - of)
+    a.kernels[2](c.fa, c.ua, f.fa, g[1], g[2], g[3], Int(c.p.nx), c.N, Int(f.p.nx), Int(f.p.ny), f.N, T(z), T(1 - oc); ndrange=(g[4], Int(c.p.ny)))
+end
+"One step of box l and two of each patch inside."
+function step!(L, l=1; before=nothing)
+    HBox.step!(L[l].s, 1; before, wait=false); l == length(L) && return
+    step!(L, l + 1); ring!(L, l + 1, 0.5); step!(L, l + 1); under!(L, l + 1); ring!(L, l + 1, 1)
+end
+steps!(L, n; before=nothing) = (for _ in 1:n; step!(L; before); end; KernelAbstractions.synchronize(L[1].s.be); L)
+"The state at the start: the patches' means into the boxes, then the rings."
+start!(L) = (for l in length(L):-1:2; under!(L, l); end; for l in 2:length(L); ring!(L, l, 1); end; L)
+end

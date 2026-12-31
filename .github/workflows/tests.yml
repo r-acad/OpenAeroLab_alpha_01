@@ -31,6 +31,7 @@ jobs:
           - { group: lattice, packages: lattice, store: lattice-2, jobs: 1 }
           - { group: transonic, packages: transonic, store: transonic, jobs: 1 }
           - { group: lowspeed, packages: lowspeed, store: lowspeed, jobs: 1 }
+          - { group: solvers, packages: solvers, store: solvers, jobs: 1 }
           - { group: march, packages: lowspeed, store: lowspeed, jobs: 1 }
           - { group: transition, packages: lowspeed, store: lowspeed, jobs: 1 }
     defaults:

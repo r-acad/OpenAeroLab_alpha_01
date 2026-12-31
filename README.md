@@ -74,6 +74,17 @@ optional. Matched experimental comparisons and the two cavitation reference
 presets require those datasets. The XFOIL executable is also optional; set
 `AIRFOIL_XFOIL_EXE` to its installed path. JXfoil runs from the bundled source.
 
+## Solvers beyond the app, and a design
+
+[solvers/README.md](solvers/README.md) lists every solver, what it computes and how far
+it is proven. These are started from a command line:
+[hydrofoil](solvers/hydrofoil/README.md) (water with vapour, and design),
+[transonic](solvers/transonic/README.md) (exact derivatives, drag minimisation, buffet),
+[turbulence_box](solvers/turbulence_box/README.md) (eddies near walls) and
+[low_speed_stability](solvers/low_speed_stability/README.md).
+[designs/hydrofoil_C](designs/hydrofoil_C/README.md) is a hydrofoil section made with them,
+with its drawing files and what is known about it.
+
 ## Workbench workflow
 
 Both apps have a setup pane and a large viewport, and neither has menus.

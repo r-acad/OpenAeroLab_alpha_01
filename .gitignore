@@ -6,6 +6,13 @@
 !/CASES/TEMPLATE_starter/
 /apps/airfoil_web/runs/
 /TEMP_DELETEABLE/
+/solvers/hydrofoil/results/
+/solvers/hydrofoil/designs/
+/solvers/transonic/results/
+/solvers/transonic/design/runs/
+/solvers/transonic/exact/work/
+/solvers/transonic/unsteady/results*/
+/solvers/low_speed_stability/runs/
 *.log
 *.pid
 __pycache__/
