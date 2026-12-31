@@ -34,7 +34,7 @@ end
 """Inverse iteration about `lam` (shift moved off it by `off` of its magnitude): the right vector from `v`, and with `left`
 the left vector (w^H (J + lambda M) = 0, normalised to w^H M v = 1). Returns (lambda, v, w, right residual, left residual)."""
 function refine(J, Mm, lam, v; its=6, off=1e-3, scale=ones(length(v)), left=true, seed=1)
-    sigma = lam * (1 + off); F = lu(J + sigma * Mm); v = v ./ norm(v ./ scale)
+    sigma = lam * (1 + off); F = direct_lu(J + sigma * Mm); v = v ./ norm(v ./ scale)
     for _ in 1:its
         y = F \ (Mm * v); v = y ./ norm(y ./ scale)
     end
@@ -108,7 +108,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     Jvv = Jf * v; dd = dirder(Lf, x, v, h)
     @printf("Jf v by differences against the matrix: relative difference %.1e; phi = %.2e (zero for an exact pair; scale %.2e)\n",
         norm(dd .- Jvv) / norm(Jvv), abs(phi(Lf, x, v, w, lam, h)), abs(lam)); flush(stdout)
-    t0 = time(); g = gradient_phi(Lv, xv, Lf, v, w, lam, e); Fv = lu(Jv)
+    t0 = time(); g = gradient_phi(Lv, xv, Lf, v, w, lam, e); Fv = direct_lu(Jv)
     psi = complex.(Fv' \ real.(g), Fv' \ imag.(g))
     @printf("gradient of phi (four Jacobians) and the adjoint solve: %.0f s; |Jv' psi - g| / |g| = %.1e\n", time() - t0, norm(transpose(Jv) * psi .- g) / norm(g)); flush(stdout)
 

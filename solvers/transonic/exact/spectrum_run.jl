@@ -61,7 +61,7 @@ function scan(J, Ms, shifts, unit, N, m)
     allv = Tuple{ComplexF64,Float64,Float64}[]; vecs_keep = Dict{ComplexF64,Vector{ComplexF64}}()
     for sh in shifts
         t0 = time(); sig0 = sh * unit
-        Flu = lu(J - sig0 * Ms)
+        Flu = direct_lu(J - sig0 * Ms)
         theta, vecs, res = arnoldi(v -> Flu \ (Ms * v), N, m)
         nconv = 0
         for (k, th) in enumerate(theta)

@@ -140,7 +140,7 @@ function adjoints(C::Cav, q::Array{Float64,3}; names=(:cl, :cd, :vapour, :cpmin)
     Jt = sparse(transpose(J[keep, keep]))
     xs = adjoint_reuse(Jt, g, names, keep)                        # (lsolve: GMRES with the march's kept factorisation; nothing otherwise)
     psi = if xs === nothing
-        F = lu(Jt)
+        F = direct_lu(Jt)
         sol = b -> (x = zeros(size(J, 1)); x[keep] = F \ b[keep]; x)
         NamedTuple{names}(Tuple(sol(getfield(g, nm)) for nm in names))
     else

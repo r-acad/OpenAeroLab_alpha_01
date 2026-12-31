@@ -534,7 +534,7 @@ function trimmed_flow(Lprev, nd, x0, alpha0; conv=true, target=CLT)
     for cyc in 1:(TRIMCHORD ? (TRIMHALVE > 0 ? 40 : 24) : 12)
         cl, _ = loads(L, x)
         abs(cl - target) < TRIMTOL && break
-        J, _ = jacobian(L, x; verbose=false); Fl = lu(J)
+        J, _ = jacobian(L, x; verbose=false); Fl = direct_lu(J)
         Ga, cla, _ = alpha_partials(L, x); gl, _ = load_gradient(L, x)
         dcl = cla + dot(gl, -(Fl \ Ga))                                                  # the total dC_L/dalpha (tangent solve)
         da = clamp((target - cl) / dcl, -0.1, 0.1)
@@ -1099,7 +1099,7 @@ if MP_ON                                                                        
             # (10 Dec 2026, development notes 148) the Newton-path trim of opt_mp_rae's point 2 used its 12 cycles and stopped at C_L
             # 0.823998601 (target 0.824). Only where the check below would refuse: one bordered chord iteration on this state's
             # factorisation (the trials' path), started at the tangent's incidence, then the same check.
-            tq = time(); J2, _ = jacobian(L2, x2; verbose=false); F2 = lu(J2); Ga2, cla2, _ = alpha_partials(L2, x2); gl2, _ = load_gradient(L2, x2)
+            tq = time(); J2, _ = jacobian(L2, x2; verbose=false); F2 = direct_lu(J2); Ga2, cla2, _ = alpha_partials(L2, x2); gl2, _ = load_gradient(L2, x2)
             dcl2 = cla2 + dot(gl2, -(F2 \ Ga2)); trq = Float64[]
             rq = bordered_solve(L2, L2.nodes, x2, L2.alpha + (ptcl(p) - cl2) / dcl2, F2, Ga2, gl2, cla2; trace=trq, wfloor=1e-5, clt=ptcl(p))
             say(@sprintf("      (%s: the trim ended at C_L %.9f; chord iteration from %.5f deg: %s; %.0f s)", ptname(k), cl2, L2.alpha,
@@ -1346,7 +1346,7 @@ function enfd_nested(Lb, nd, x0, alpha, t0, C; target="")
                 # does not carry the flow there), else at the start state; the solve repeated from that iterate
                 xj = (isfinite(f.w6) && f.w6 < 1e-4 && all(isfinite, f.x)) ? copy(f.x) : copy(xs)
                 en_set!(cond, (t[1], t[2])); Ls = lin_on_nodes(Lb, nd); set_alpha!(Ls, xj, alpha)
-                J, _ = jacobian(Ls, xj; verbose=false); F = lu(J); J = nothing; k += 1; nref += 1
+                J, _ = jacobian(Ls, xj; verbose=false); F = direct_lu(J); J = nothing; k += 1; nref += 1
                 f = enfd_chord(Lb, nd, xj, alpha, (t[1], t[2]), (Fl=F,); frozen=true); npass += f.passes + 1
             end
             f.ok || return fail(@sprintf("the flow with the trips frozen at %.10f / %.10f did not converge (residual %.1e)", t..., f.w6), it)
@@ -1492,7 +1492,7 @@ function en_fdcheck(L, x, alpha)
     t_st = en_trips(L.cond); cl0, cd0 = loads(L, x); r0 = en_read(L, x)
     say(@sprintf("enfdcheck: start state C_L %.12f C_D %.12f at %.5f deg, residual %.1e; trips %.8f / %.8f, their reading %.8f (%s) / %.8f (%s); variables %s, steps %s x (%.1e chord, %.1e deg), tolerance %.0e and %.0e chord",
         cl0, cd0, alpha, worst(L, x), t_st..., r0.upper, r0.how_upper, r0.lower, r0.how_lower, join(vars, " "), join(facs, ","), hs, ha, ENFD_TOL, ENFD_TTOL))
-    tb0 = time(); J0, _ = jacobian(L, x; verbose=false); U0, V0 = enfd_coupling(L, x); C0 = enfd_context(lu(J0), U0, V0)
+    tb0 = time(); J0, _ = jacobian(L, x; verbose=false); U0, V0 = enfd_coupling(L, x); C0 = enfd_context(direct_lu(J0), U0, V0)
     b = enfd_solve(L, L.nodes, x, alpha, t_st, C0); J0 = nothing; C0 = nothing
     say("enfdcheck: base at the fixed point: ", enfd_line(b), @sprintf("; the trips moved %+.2e / %+.2e from the stored ones (%.0f s with the matrices)", (b.t .- t_st)..., time() - tb0))
     b.ok || error("enfdcheck: the base did not reach the fixed point of flow and trips")
@@ -1918,7 +1918,7 @@ end                                                                             
             # the factorisation of the last accepted design does not carry even this small step: a Jacobian is taken on the
             # trial mesh at the old state, and the chord iteration repeated with it (one more factorisation)
             res = try
-                L2 = lin_on_nodes(L, ndq); set_alpha!(L2, x, alpha); J2, _ = jacobian(L2, x; verbose=false); F2 = lu(J2)
+                L2 = lin_on_nodes(L, ndq); set_alpha!(L2, x, alpha); J2, _ = jacobian(L2, x; verbose=false); F2 = direct_lu(J2)
                 Ga2, cla2, _ = alpha_partials(L2, x); gl2, _ = load_gradient(L2, x); tr = Float64[]
                 bordered_solve(L, ndq, x, alpha, F2, Ga2, gl2, cla2; trace=tr)
             catch err

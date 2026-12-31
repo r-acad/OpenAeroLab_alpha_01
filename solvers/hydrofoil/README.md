@@ -14,6 +14,8 @@ From the repository's folder. The first time: `julia --project=src -e "using Pkg
 julia --startup-file=no --threads=8 --project=src solvers/hydrofoil/run_case.jl first mesh=marched foil=solvers/hydrofoil/data/naca0012_tmr_sharp.dat nfoil=96 nwake=32 nnormal=48 dn1=1e-5 far=15 re=3e6 mach=0.15 alpha=4 sigma=12 wet=1 turb=sa wdiag=1 vortex=0.3 tupdate=log cfl=20 cflramp=1e4 cflmax=1e8 tol=1e-9
 ```
 
+For flows and designs on real meshes also install the faster direct solver, once: `julia --project=solvers/shared/linear -e "using Pkg; Pkg.instantiate()"` (400 MB, optional).
+
 This small flow without vapour takes about three minutes and gives a lift coefficient of 0.4407. The state, loads and history go to `solvers/hydrofoil/results/first` (or to the folder named by `HYDROFOIL_RESULTS`). The head of `run_case.jl` explains every key; `sigma` is the cavitation number, and `start=<run>` continues from an earlier run.
 
 | Program | What it does |
@@ -25,6 +27,10 @@ This small flow without vapour takes about three minutes and gives a lift coeffi
 | `design.jl` | improves one section for several operating points, with a flap if wanted; its head explains the problem and the keys |
 | `mesh_report.jl`, `cavity_report.jl` | figures about a mesh or a cavity |
 | `checks/` | checks on saved flows |
+
+## How long a design takes
+
+`design.jl` settles the flow of each new shape by full Newton steps from the state predicted for it (`fquick=1`, the default); the slower march runs only if that fails. The operating points run side by side, so give it many threads (`--threads=12` or more). On the six-point hydrofoil of `designs/hydrofoil_C97` (448 x 128 cells for each point), one iteration of the design took 3 minutes with 12 threads on a Ryzen 9 5950X. Before January 2027 it took 43 minutes with 6 threads, one point after the other, and ended in the same figures.
 
 ## How far it is proven
 

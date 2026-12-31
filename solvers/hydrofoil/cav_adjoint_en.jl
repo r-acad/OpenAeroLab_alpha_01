@@ -60,7 +60,7 @@ Sherman-Morrison-Woodbury matrix I + U'Z, active: which trips follow the reading
 function adjoints_en(C::Cav, q::Array{Float64,3}; names=(:cl, :cd), wet=false, ncrit=9.0, mach=0.02, h=1e-3)
     J = jacobian(C, q); g = functional_gradients(C, q); N = size(J, 1)
     keep = wet ? [k for k in 1:N if (k - 1) % NQ + 1 != 4] : collect(1:N)       # wet: no vapour unknown, no vapour row (as adjoints)
-    Jt = sparse(transpose(J[keep, keep])); F = lu(Jt)
+    Jt = sparse(transpose(J[keep, keep])); F = direct_lu(Jt)
     sol(b) = (x = zeros(N); x[keep] = F \ b[keep]; x)
     t = (TRIP_UPPER[], TRIP_LOWER[]); act = [0.005 + 1e-9 < t[m] < 1.0 - 1e-9 for m in 1:2]
     U = en_dRdt(C, q; h=h); V = en_dtdq(C, q; ncrit=ncrit, mach=mach)

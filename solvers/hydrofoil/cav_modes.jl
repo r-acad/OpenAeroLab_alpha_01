@@ -21,7 +21,7 @@ scale = vec(vcat(max.(abs.(qv[1:1, :]), 1.0), fill(U, 2, size(qv, 2)), ones(1, s
 
 "Shift-invert Arnoldi (global_modes.jl): m steps of (J + sigma M)^(-1) M; eigenvalues nearest sigma first, residuals on row-equilibrated equations, vectors, Arnoldi estimates."
 function modes_near(J, Mm, sigma; m=60, nev=8, seed=1, scale=ones(size(J, 1)))
-    N = size(J, 1); F = lu(J + sigma * Mm)
+    N = size(J, 1); F = direct_lu(J + sigma * Mm)
     rng = MersenneTwister(seed); V = zeros(ComplexF64, N, m + 1); H = zeros(ComplexF64, m + 1, m)
     v = randn(rng, ComplexF64, N); V[:, 1] = v ./ norm(v)
     for k in 1:m

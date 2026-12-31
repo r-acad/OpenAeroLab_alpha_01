@@ -27,7 +27,7 @@
 #         cl (per point: a number, or base: the baseline's), cpmin (per point: a number, base: the baseline's smooth minimum, x<f>: f times it,
 #         or none: no limit at that point), iters (15), upper and lower (bump centres x/c), tstations (0.1,0.3,0.5,0.7,0.9),
 #         tfrac (1.0), beta (200), box (0.25), sbump (1e-3 chord), spitch (5e-3 rad), tol (1e-9), decay (0.5), fcfl (1e3),
-#         fgrowth (3), fsteps (25), vtol (1e-3), parallel (1: the points as concurrent tasks), resume (<run tag>:<iteration>); options of the baselines' runs may be overridden
+#         fgrowth (3), fsteps (25), fquick (1: flows without vapour by full Newton steps first, cav_lin.jl settle!; 0: by the march alone), vtol (1e-3), parallel (1: the points as concurrent tasks), resume (<run tag>:<iteration>); options of the baselines' runs may be overridden
 #         fcflmax (1e6; 11 Dec 2026, lead): the WETTED flows' largest pseudo-time CFL number (newton!'s default 1e6, unchanged by default). At
 #               1e6 the design flows contract by about 0.72 a step near the end (development notes, vt03 / vt10: 39-50 steps a flow); the baselines'
 #               finishes (cflmax 1e8) went superlinear past it,
@@ -164,7 +164,7 @@ const WET = [get(saved_options(S), "wet", "0") == "1" for S in SS]         # wet
 foreach(println, apply_options!(merge(saved_options(SS[something(findfirst(!, WET), 1)]), kv))); KS_BETA[] = num("beta", 200.0)   # the first cavitating point's options for all
 out = joinpath(DESIGNS, tag); mkpath(out); logio = open(joinpath(out, "log.txt"), "a"); say(s...) = (println(s...); println(logio, s...); flush(stdout); flush(logio))
 tolf = num("tol", 1e-9); decay = num("decay", 0.5); sb = num("sbump", 1e-3); sp = num("spitch", 5e-3)
-const FCFL = num("fcfl", 1e3); const FCFLMAX = num("fcflmax", 1e6); const FGROWTH = num("fgrowth", 3.0); const FSTEPS = Int(num("fsteps", 25)); const NN = NQ * ncell(CC0[1])
+const FCFL = num("fcfl", 1e3); const FCFLMAX = num("fcflmax", 1e6); const FGROWTH = num("fgrowth", 3.0); const FSTEPS = Int(num("fsteps", 25)); const FQUICK = num("fquick", 1) > 0; const NN = NQ * ncell(CC0[1])
 const VTOL = num("vtol", 1e-3)                                            # feasibility tolerance on the scaled constraint violation
 # gradh (8 Dec 2026): the step of the gradients' mesh derivative in the scaled variables (1e-3: with sbump 1e-3 a bump height of 1e-6 chord, the
 # form of every design before this date; the adjoint check of 8 Dec found that step straddling a switch of the velocities' slope limiter at one cell)
@@ -599,27 +599,22 @@ function morphflow!(C, z, k, q, ref, tk)
     _, hist = newton!(C, q; steps=CSTEPS, cfl=MDT, growth=MGROWTH, cflmax=1e4, cflmin=min(MDT, MCFLMIN), cflramp=MDT, floorstop=8, trust=:mix, tol=tk, ref, verbose=FVERB, tupdate=:log, tlim=3.0, timestep=:global, wdiag=WDIAG, abound=ABOUND, pupdate=PUPDATE, pkeep=PKEEP, tcorr=(MTN > 0 ? 1 : 0), tutol=(MTN > 0 ? MTUTOL : Inf), tnewton=MTN, tdamp=MTDAMP, tlocal=MTLOCAL, tabound=MTABOUND, tshort=MTSHORT, tfloor=MTFLOOR, turel=MTUREL, tkap=MTKAP)
     hist
 end
-"""(10 Dec 2026, the start failure of ac75a) cav_lin.jl's far-field vortex strength VORTEX_G is ONE global: each flow's Newton march
-sets it at entry (0.5 U C_L of its state) and relaxes it towards its own lift after every step, and every residual and Jacobian
-reads it. Six points with different lifts marching as concurrent tasks pulled that one far field between their lifts, and five of
-them could not converge (from 2e-8 to 1e-5 in 23 steps). So with a vortex (key vortex > 0) and more than one point the points run
-in turn, and each converged state keeps its own strength (VGOF, keyed by the state array, as TRIPOF), restored before that state's
-residual work (gradients, tancheck). Without a vortex, or with one point, the run is as before (the strength restored is the one
-the last flow left)."""
-const VGOF = IdDict{Any,Float64}()
-vg_serial() = VORTEX[] > 0 && K > 1
-"(10 Dec 2026, lead) The points run in turn also when the linear solves keep a factorisation (cav_lin.jl lsolve=reuse|reusemf): its
-record LS_KEEP is one global that each march renews and the adjoint reads, so concurrent tasks would share (and release) one
-another's factors. Default lsolve=direct: unchanged."
-pts_serial() = vg_serial() || (LSOLVE[] !== :direct && K > 1)
-vg_restore!(q) = (VORTEX[] > 0 && haskey(VGOF, q) && (VORTEX_G[] = VGOF[q]); nothing)
+"""The strength of the far field's vortex (cav_lin.jl VORTEX_G) follows each flow's own lift: flows that run side by side have one each
+(own_vortex), and each converged state keeps its own (VGOF, keyed by the state array, as TRIPOF), restored before that state's residual work
+(gradients, tancheck). (10 Dec 2026: with one strength for all, six flows side by side pulled it between their lifts and five could not converge;
+until 31 Dec they ran in turn.)"""
+const VGOF = IdDict{Any,Float64}(); const VGLOCK = ReentrantLock()
+"The points run in turn when the linear solves keep a factorisation (cav_lin.jl lsolve=reuse|reusemf): there is one record, LS_KEEP, that each march renews and the adjoint reads."
+pts_serial() = K > 1 && LSOLVE[] !== :direct
+vg_restore!(q) = (VORTEX[] > 0 && (g = lock(() -> get(VGOF, q, nothing), VGLOCK); g === nothing || (VORTEX_G[] = g)); nothing)
 "Converge the flow of point k (wetted, or with its cavity) on the design's mesh from the state q (changed in place)."
 function flow!(z, k, q)
     C = on_mesh(CC0[k], mesh(z, k)); ref = reference(C); t = time(); rows = WET[k] ? [1, 2, 3, 5, 6] : collect(1:NQ); tk = WET[k] ? tolf : CTOL
     TRANS && settrips!(tripsof(k, q))
-    vg_serial() && (VORTEX_G[] = 0.5 * C.P.U * loads(C, q).cl)            # the start residual with this state's own far field (as newton! sets it)
+    VORTEX[] > 0 && K > 1 && (VORTEX_G[] = 0.5 * C.P.U * loads(C, q).cl)            # the start residual with this state's own far field (as newton! sets it)
     r0 = maximum(norms(C, residual(C, q))[rows] ./ ref[rows])
-    march() = (MORPH > 0 && !WET[k]) ? (nothing, morphflow!(C, z, k, q, ref, tk)) : WET[k] ? newton!(C, q; steps=FSTEPS, cfl=FCFL, growth=FGROWTH, cflmax=FCFLMAX, tol=tk, ref, verbose=false, tupdate=:log, tlim=3.0, wet=true, wdiag=WDIAG) :
+    slowly() = newton!(C, q; steps=FSTEPS, cfl=FCFL, growth=FGROWTH, cflmax=FCFLMAX, tol=tk, ref, verbose=false, tupdate=:log, tlim=3.0, wet=true, wdiag=WDIAG)[2]
+    march() = (MORPH > 0 && !WET[k]) ? (nothing, morphflow!(C, z, k, q, ref, tk)) : WET[k] ? (nothing, FQUICK ? settle!(slowly, C, q; tol=tk, ref, verbose=false, tupdate=:log, tlim=3.0, wdiag=WDIAG) : slowly()) :
               newton!(C, q; steps=CSTEPS, cfl=CCFL, growth=CGROWTH, cflramp=CRAMP, trust=:mix, tol=tk, ref, verbose=FVERB, tupdate=:log, tlim=3.0, wdiag=WDIAG, abound=ABOUND, linesearch=LSEARCH, merit=(LSEARCH ? :l2 : :max), lsraise=LSEARCH, pupdate=PUPDATE, lsfree=LSFREE, lsfail=LSFAIL, tprec=TPREC, cflfeed=CFLFEED, pkeep=PKEEP)
     _, hist = march(); gap = 0.0
     if TRANS                                                               # trips and flow to the fixed point of the e^N reading
@@ -641,14 +636,15 @@ function flow!(z, k, q)
         serialize(joinpath(out, "failed_$k.jls"), (; q=copy(q), par=PP[k], X=C.G.X, Y=C.G.Y, NIW=GG[k].NIW, NIF=GG[k].NIF, kind=GG[k].kind, loads=loads(C, q), hist=Float64[],
             args=vcat([tag * "_failed_$k"], runargs(k))))
     end
-    VORTEX[] > 0 && (VGOF[q] = VORTEX_G[])                                # the strength this state's last residual was evaluated with
+    VORTEX[] > 0 && lock(() -> VGOF[q] = VORTEX_G[], VGLOCK)              # the strength this state's last residual was evaluated with
     C, r < tk && gap < ENTOL, length(hist), r, time() - t, r0
 end
 """All points: the solver objects, whether every flow converged, and one line of numbers per point. The points are independent
 (each has its own mesh, state and work arrays), so with more than one they run as concurrent tasks (key parallel=0: in turn)."""
 function flows!(z, qs)
+    FastLU.SHARE[] = PARALLEL && K > 1 && !pts_serial() ? K : 1          # the factorisations of the points at once share the threads
     res = if PARALLEL && K > 1 && !pts_serial()
-        tasks = [Threads.@spawn flow!(z, k, qs[k]) for k in 1:K]; [fetch(tk) for tk in tasks]
+        tasks = [Threads.@spawn own_vortex(() -> flow!(z, k, qs[k])) for k in 1:K]; [fetch(tk) for tk in tasks]
     else
         [flow!(z, k, qs[k]) for k in 1:K]
     end
@@ -679,22 +675,24 @@ end
 (vgrad) With dg, the residual's derivative with respect to the far field's vortex strength, the rows are the vortex-consistent ones (see the header)."""
 function point_gradients(z, k, C, q, h; dg=nothing)
     TRANS && settrips!(tripsof(k, q)); vg_restore!(q)
-    keep = KEEPK[k]; t1 = time(); J = jacobian(C, q); g = functional_gradients(C, q); Ft = lu(sparse(transpose(J[keep, keep])))
+    keep = KEEPK[k]; t1 = time(); J = jacobian(C, q); g = functional_gradients(C, q); Ft = direct_lu(sparse(transpose(J[keep, keep])))
     sol0(b) = (x = zeros(NN); x[keep] = Ft \ b[keep]; x)
     cpl = TRANS ? en_coupling(C, q, Ft, keep) : nothing; sol(b) = cpl === nothing ? sol0(b) : cpl.couple(sol0(b))
     fsol(b) = cpl === nothing ? Ft' \ b : cpl.fwd(b)                      # the forward solve on the kept unknowns (coupled with free transition)
     pcl, pcd, pcp = sol(g.cl), sol(g.cd), sol(g.cpmin); pv = WET[k] ? zeros(NN) : sol(g.vapour); ta = time() - t1
     ucl, ucd, ucp, uv = cpl === nothing ? (zeros(2), zeros(2), zeros(2), zeros(2)) : (cpl.U' * pcl, cpl.U' * pcd, cpl.U' * pcp, cpl.U' * pv)   # psi~ . U
     vars = FLAPVAR ? vcat(1:NS, NS + k, NS + K + k) : vcat(1:NS, NS + k); DR = zeros(length(keep), length(vars)); gfk = zeros(n); rcl = zeros(n); rcp = zeros(n); rv = zeros(n); DW = zeros(2, length(vars))
-    for (m, i) in enumerate(vars)
+    on_own(z1) = (G1 = mesh(z1, k); Cav(G1, CC0[k].P, Work{Float64}(G1), CC0[k].wd, CC0[k].plan))      # (its own work arrays: the variables run side by side)
+    function moved(m, i)
         zp = copy(z); zp[i] += h; zm = copy(z); zm[i] -= h
-        Cp = on_mesh(CC0[k], mesh(zp, k)); Rp = residual(Cp, q); Fp = functionals(Cp, q)
-        Cm = on_mesh(CC0[k], mesh(zm, k)); Rm = residual(Cm, q); Fm = functionals(Cm, q); dR = vec(Rp .- Rm) ./ (2h)
+        Cp = on_own(zp); Rp = residual(Cp, q); Fp = functionals(Cp, q)
+        Cm = on_own(zm); Rm = residual(Cm, q); Fm = functionals(Cm, q); dR = vec(Rp .- Rm) ./ (2h)
         dW = cpl === nothing ? zeros(2) : cpl.dtW(Cp, Cm, h); DW[:, m] = dW  # free transition: the reading's change at fixed flow, W e
         rv[i] = WET[k] ? 0.0 : (Fp.vapour - Fm.vapour) / (2h) - dot(pv, dR) - dot(uv, dW)          # d V_k / d z_i
         gfk[i] = wts[k] * ((Fp.cd - Fm.cd) / (2h) - dot(pcd, dR) - dot(ucd, dW)) + (WET[k] ? 0.0 : VWT[k] * FB[k].cd / FB[k].vapour * rv[i]); rcl[i] = (Fp.cl - Fm.cl) / (2h) - dot(pcl, dR) - dot(ucl, dW)
         rcp[i] = (Fp.cpmin - Fm.cpmin) / (2h) - dot(pcp, dR) - dot(ucp, dW); DR[:, m] = cpl === nothing ? dR[keep] : dR[keep] .+ cpl.U[keep, :] * dW   # with free transition: R_X e + U W e
     end
+    if cpl === nothing; Threads.@threads for m in eachindex(vars); moved(m, vars[m]); end; else; foreach(m -> moved(m, vars[m]), eachindex(vars)); end   # (the reading of free transition uses shared settings)
     pred = d -> (x = zeros(NN); xk = fsol(-(DR * d[vars])); x[keep] = xk;                           # J dq = -dR/dz . d (coupled with free transition)
         cpl === nothing || (dt = cpl.Vk' * xk .+ DW * d[vars]; DTPRED[k] = (dt[1], dt[2])); reshape(x, size(q)))
     # cpcell: d Cp_i / d z for every foil cell, from the state's sensitivity to each variable (J dq/dz = -dR/dz) and the wall
@@ -704,8 +702,9 @@ function point_gradients(z, k, C, q, h; dg=nothing)
         G = C.G; P = C.P; cols = G.NIW+1:G.NIW+G.NIF
         pr = [eos(P, Dn(q[1, i, 1], 1.0), Dn(q[4, i, 1], 0.0))[1].d for i in cols]; pa = [eos(P, Dn(q[1, i, 1], 0.0), Dn(q[4, i, 1], 1.0))[1].d for i in cols]
         Dpw = wall_keys() ? wall_flux_jacobian(C, q).pw[1:NWALL, :] : nothing   # (W1.12 step 2, cav_lin.jl wall_keys) the residual's wall pressure: its derivatives over
+        XS = cpl === nothing ? Ft' \ (-DR) : nothing                             # all variables' solves together
         for (m, i) in enumerate(vars)                                           # its whole stencil, and its own dependence on the mesh (wall_cp on the displaced meshes)
-            x = zeros(NN); x[keep] = fsol(-DR[:, m])
+            x = zeros(NN); x[keep] = XS === nothing ? fsol(-DR[:, m]) : view(XS, :, m)
             if Dpw !== nothing
                 zp = copy(z); zp[i] += h; zm = copy(z); zm[i] -= h
                 cpp = wall_cp(on_mesh(CC0[k], mesh(zp, k)), q)[1]; cpm = wall_cp(on_mesh(CC0[k], mesh(zm, k)), q)[1]; dx = Dpw * x
@@ -752,8 +751,9 @@ the linear predictors of the flows, d -> the change of each point's q along the 
 transposed Jacobian and three solves; per point and variable that moves its mesh one central difference of the residual."""
 function gradients(z, Cs, qs; h=GRADH)
     t = time(); DG = VGRAD ? vortex_dR(Cs, qs) : fill(nothing, K)         # (vgrad) the residuals' derivatives in the vortex strength
+    FastLU.SHARE[] = PARALLEL && K > 1 && !pts_serial() ? K : 1
     res = if PARALLEL && K > 1 && !pts_serial()
-        tasks = [Threads.@spawn point_gradients(z, k, Cs[k], qs[k], h; dg=DG[k]) for k in 1:K]; [fetch(tk) for tk in tasks]
+        tasks = [Threads.@spawn own_vortex(() -> point_gradients(z, k, Cs[k], qs[k], h; dg=DG[k])) for k in 1:K]; [fetch(tk) for tk in tasks]
     else
         [point_gradients(z, k, Cs[k], qs[k], h; dg=DG[k]) for k in 1:K]
     end
@@ -1003,8 +1003,7 @@ if haskey(kv, "geocheck")
     end
     say("END ", tag, ": geometry check only"); close(logio); exit()
 end
-vg_serial() && say("the far field carries a point vortex and there are ", K, " points: they run in turn, each state with its own vortex strength (cav_lin.jl's VORTEX_G is one global; 10 Dec 2026)")
-(!vg_serial() && pts_serial() && PARALLEL) && say("the linear solves keep a factorisation (lsolve=", LSOLVE[], "; one global record): the ", K, " points run in turn")
+(pts_serial() && PARALLEL) && say("the linear solves keep a factorisation (lsolve=", LSOLVE[], "; one global record): the ", K, " points run in turn")
 Cs, ok, note = flows!(z, qs); ok || error("the start states do not converge: " * note)
 if SPLINE
     say(@sprintf("=== %s: %d points on %d x %d cells, %d variables (%d control points, %d pitches%s); thickness at x/c %s >= %s; sharpness of the smooth minimum %.0f",
@@ -1094,7 +1093,7 @@ function fd_chord!(zt, qt, Fk; tol=FDTOL, maxit=40)
             R = residual(C, q); rn = maximum(norms(C, R)[rows] ./ ref[rows]); L = loads(C, q)
             (rn < tol && abs(L.cd - Lp.cd) < 3e-15 && abs(L.cl - Lp.cl) < 3e-14) && (conv = true; break)
             (rn > 0.5 * rprev && rn > 1e-10) ? (nslow += 1) : (nslow = 0)
-            nslow >= 2 && (F = lu(jacobian(C, q)[keep, keep]); nfac += 1; nslow = 0)
+            nslow >= 2 && (F = direct_lu(jacobian(C, q)[keep, keep]); nfac += 1; nslow = 0)
             qv[keep] .-= F \ vec(R)[keep]; rprev = rn; Lp = L
         end
         VORTEX[] > 0 && (VGOF[q] = VORTEX_G[])
@@ -1108,7 +1107,7 @@ function fdcheck(list)
     gf, A, = gradients(z, Cs, qs); _, fb, cb = evaluate(z, Cs, qs)   # cb: the constraint values at the state (rows as A's)
     usechord = FDCHORD && all(WET) && !TRANS
     FDCHORD && !usechord && error("fdchord=1 is for wetted points without free transition (review B3: newton! flows at steps of 1e-4 are not a reference)")
-    Fk = usechord ? [(vg_restore!(qs[k]); lu(jacobian(Cs[k], qs[k])[KEEPK[k], KEEPK[k]])) for k in 1:K] : nothing
+    Fk = usechord ? [(vg_restore!(qs[k]); direct_lu(jacobian(Cs[k], qs[k])[KEEPK[k], KEEPK[k]])) for k in 1:K] : nothing
     fb1, cb1 = fb, cb                                                # (review B9) with fdchord, the one-sided lines use the chord-converged base
     if usechord
         qb = [copy(q) for q in qs]; Cb, okb, noteb = fd_chord!(copy(z), qb, Fk); _, fb1, cb1 = evaluate(copy(z), Cb, qb)
@@ -1173,7 +1172,7 @@ central difference of two re-converged flows compares with (D+ - D-) / 2 of (b).
 function tancheck(list)
     for k in 1:K
         WET[k] && continue
-        C = Cs[k]; q = qs[k]; G = C.G; vg_restore!(q); J = jacobian(C, q); g = functional_gradients(C, q); F = lu(J); a = vec(q[4, :, :]); nc = length(a)
+        C = Cs[k]; q = qs[k]; G = C.G; vg_restore!(q); J = jacobian(C, q); g = functional_gradients(C, q); F = direct_lu(J); a = vec(q[4, :, :]); nc = length(a)
         on0 = findall(x -> x <= 1e-12, a); on1 = findall(x -> x >= 1 - 1e-12, a)
         say(@sprintf("   point %d: %d cells, composition exactly on 0 in %d, on 1 in %d, strictly inside in %d (below 1e-6: %d; above 1 - 1e-6: %d)", k, nc, length(on0), length(on1),
             nc - length(on0) - length(on1), count(x -> 1e-12 < x < 1e-6, a), count(x -> 1 - 1e-6 < x < 1 - 1e-12, a)))
@@ -1198,7 +1197,7 @@ function tancheck(list)
                     end
                     rhs = -s .* dR
                     for c in 1:nc; held[c] && (A2[NQ * (c - 1) + 4, NQ * (c - 1) + 4] = 1.0; rhs[NQ * (c - 1) + 4] = 0.0); end
-                    xa = lu(A2) \ rhs
+                    xa = direct_lu(A2) \ rhs
                 end
                 res[(s, :held)] = der(xa); hc = findall(held)
                 hrows = [NQ * (c - 1) + 4 for c in hc]; miss = isempty(hrows) ? 0.0 : norm(J[hrows, :] * xa .+ s .* dR[hrows]); allv = norm((J * x)[4:NQ:end])
@@ -1238,7 +1237,7 @@ function zsweep(item)
     t = split(item, ':'); i = parse(Int, t[1]); st = parse(Float64, t[2]); nn = parse(Int, t[3]); k = 1; wv = VWT[k] * FB[k].cd / FB[k].vapour; rows = Any[]
     ivs = vcat(i, haskey(kv, "zvars") ? parse.(Int, split(kv["zvars"], ',')) : Int[])        # zvars=<j,...>: the slopes with respect to these variables too, at every point
     slopes(zt, C, q) = begin
-        J = jacobian(C, q); g = functional_gradients(C, q); h = GRADH; Fl = lu(J); res = NTuple{4,Float64}[]
+        J = jacobian(C, q); g = functional_gradients(C, q); h = GRADH; Fl = direct_lu(J); res = NTuple{4,Float64}[]
         for iv in ivs
             zp = copy(zt); zp[iv] += h; zm = copy(zt); zm[iv] -= h
             Cp = on_mesh(CC0[k], mesh(zp, k)); Rp = residual(Cp, q); Fp = functionals(Cp, q); Cm = on_mesh(CC0[k], mesh(zm, k)); Rm = residual(Cm, q); Fm = functionals(Cm, q)

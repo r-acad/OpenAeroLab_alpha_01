@@ -28,16 +28,26 @@ end
 
 @testset "exact derivatives against flows settled again" begin
     # without the far field's vortex: its strength follows the lift from step to step, which the derivatives do not hold (design.jl: vgrad)
-    keep = VORTEX[]; VORTEX[] = 0.0; b = copy(q); settle!(D, p) = newton!(D, p; steps=30, cfl=1e6, growth=3.0, cflmax=1e12, cflramp=1e12, tol=1e-12, ref=reference(D), tupdate=:log, tlim=3.0, wet=true, verbose=false)[2][end]
-    @test settle!(C, b) < 1e-11; psi, res = adjoints(C, b; names=(:cl, :cd, :cpmin), wet=true); @test maximum(values(res)) < 1e-8
+    keep = VORTEX[]; VORTEX[] = 0.0; b = copy(q); converge!(D, p) = newton!(D, p; steps=30, cfl=1e6, growth=3.0, cflmax=1e12, cflramp=1e12, tol=1e-12, ref=reference(D), tupdate=:log, tlim=3.0, wet=true, verbose=false)[2][end]
+    @test converge!(C, b) < 1e-11; psi, res = adjoints(C, b; names=(:cl, :cd, :cpmin), wet=true); @test maximum(values(res)) < 1e-8
     vx, vy = bump(G, 0.3, :upper); d = shape_derivative(C, b, psi, vx, vy); h = 1e-5
-    F = map((1, -1)) do s; D = on_mesh(C, displaced(G, s * h .* vx, s * h .* vy)); p = copy(b); @test settle!(D, p) < 1e-11; functionals(D, p); end
+    F = map((1, -1)) do s; D = on_mesh(C, displaced(G, s * h .* vx, s * h .* vy)); p = copy(b); @test converge!(D, p) < 1e-11; functionals(D, p); end
     VORTEX[] = keep
     for name in (:cl, :cd, :cpmin)
         exact = getfield(d, name).total; difference = (getfield(F[1], name) - getfield(F[2], name)) / 2h
         @printf("d %-6s per chord of bump height: exact %+.7e, difference %+.7e\n", name, exact, difference); flush(stdout)
         @test isapprox(exact, difference; rtol=2e-3)
     end
+end
+
+@testset "a flow near by, by full steps at once" begin
+    # each angle by the march, by full steps alone, and by full steps with the other angle's flow at the same time: the same flow
+    at(alpha) = Cav(G, make_par(; sigma=12.0, alpha_deg=alpha, Re=3e6, mach=0.15)); quick(D, p; slow=() -> error("the march should not be needed"), kw...) = settle!(slow, D, p; tol=1e-11, ref=reference(D), tupdate=:log, tlim=3.0, verbose=false, kw...)
+    angles = (3.8, 4.1); p = [copy(q) for _ in angles]; n = [length(quick(at(a), x)) for (a, x) in zip(angles, p)]; println("full steps: ", n); @test all(<=(10), n)
+    m = [(x = copy(q); D = at(a); newton!(D, x; steps=80, cfl=1e3, growth=1.5, cflmax=1e8, cflramp=1e12, vrelax=1.0, tol=1e-11, ref=reference(D), tupdate=:log, tlim=3.0, wet=true, verbose=false); functionals(D, x)) for a in angles]; F = [functionals(at(a), x) for (a, x) in zip(angles, p)]
+    for k in 1:2; @printf("angle %.1f: lift %.8f by full steps, %.8f by the march; drag %.9f and %.9f\n", angles[k], F[k].cl, m[k].cl, F[k].cd, m[k].cd); @test isapprox(F[k].cl, m[k].cl; atol=1e-7) && isapprox(F[k].cd, m[k].cd; atol=1e-9); end
+    s = [copy(q) for _ in angles]; g = VORTEX_G[]; foreach(fetch, [Threads.@spawn own_vortex(() -> quick(at(a), x)) for (a, x) in zip(angles, s)]); @test VORTEX_G[] == g && all(isapprox(functionals(at(a), x).cl, f.cl; atol=1e-10) for (a, x, f) in zip(angles, s, F))
+    x = copy(q); called = Ref(false); quick(at(4.1), x; ceiling=1e-12, slow=() -> (called[] = x == q; [0.0])); @test called[]      # the march takes over, from the same start
 end
 
 @testset "a cavity grows where the pressure falls below the vapour's" begin

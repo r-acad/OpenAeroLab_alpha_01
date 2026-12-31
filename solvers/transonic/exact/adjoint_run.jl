@@ -24,7 +24,7 @@ out = get(kv, "out", tag)
 R0 = residual(L, x); six = collect(residual_norms(L, R0)) ./ st.ref
 @printf("state residual six/cold %s\n", string(round.(six; sigdigits=3)))
 t0 = time(); J, _ = jacobian(L, x; verbose=false); tj = time() - t0
-t0 = time(); Flu = lu(J); tf = time() - t0
+t0 = time(); Flu = direct_lu(J); tf = time() - t0
 @printf("Jacobian %.0f s (%d nonzeros); LU %.0f s\n", tj, nnz(J), tf); flush(stdout)
 
 # A-0: dot-product test, (J^-1 u) . w = u . (J^-T w)

@@ -18,6 +18,8 @@ JOB_TAG=small JOB_CASE=naca0012 JOB_MACH=0.7 JOB_ALPHA=2 JOB_NFOIL=192 JOB_NWAKE
 julia --startup-file=no --threads=4 --project=src solvers/transonic/design/optimize_airfoil.jl results/small tag=try level=1 cl=0.3 mach=0.7 iters=2 method=sqp
 ```
 
+For real meshes install the faster direct solver first, once: `julia --project=solvers/shared/linear -e "using Pkg; Pkg.instantiate()"` (400 MB, optional).
+
 Together they take about five minutes. The two steps lower the drag by 0.63 % at a lift coefficient of 0.300000000. This mesh is far too coarse for a real design: it only shows that the chain works. Flows go to `results`, designs to `design/runs` (or to the folders named by `TRANSONIC_RESULTS` and `TRANSONIC_DESIGNS`).
 
 ## What to know

@@ -22,6 +22,7 @@
 # Derivatives: forward-mode dual numbers (type Dn below) with the cell colouring of the steady campaign's direct tool: one
 # residual evaluation per colour and unknown, exact to round-off, no step size.
 using LinearAlgebra, SparseArrays, Printf, Serialization
+isdefined(Main, :FastLU) || include(joinpath(@__DIR__, "..", "shared", "linear", "fast_lu.jl")); using .FastLU          # direct_lu: the factors of the exact matrix
 const CAV_HERE = @__DIR__
 const CAV_REPO = normpath(joinpath(CAV_HERE, "..", ".."))
 const RESULTS = get(ENV, "HYDROFOIL_RESULTS", joinpath(CAV_HERE, "results"))      # a folder for each run (tag)
@@ -52,6 +53,41 @@ Base.:^(a::Dn, x::Float64) = Dn(a.v^x, a.d == 0 ? 0.0 : x * a.v^(x - 1) * a.d)
 Base.:<(a::Dn, b::Dn) = a.v < b.v; Base.:<=(a::Dn, b::Dn) = a.v <= b.v; Base.:(==)(a::Dn, b::Dn) = a.v == b.v; Base.isless(a::Dn, b::Dn) = a.v < b.v
 Base.max(a::Dn, b::Dn) = a.v >= b.v ? a : b; Base.min(a::Dn, b::Dn) = a.v <= b.v ? a : b
 val(x::Float64) = x; val(x::Dn) = x.v
+"""A number with six derivatives at once, each by the arithmetic of `Dn`, digit for digit: one vector of eight, the value first, then the
+derivatives (one place unused). A sum, product or quotient is one or two instructions of the processor's vector unit on all of them, and
+powers, roots and exponentials are taken once. The exact matrix carries the six unknowns of a cell (jacobian_dual)."""
+struct Dv <: Real
+    x::NTuple{8,VecElement{Float64}}
+end
+const Dual = Union{Dn,Dv}; const V8 = NTuple{8,VecElement{Float64}}
+for (op, ir) in ((:vadd, "fadd"), (:vsub, "fsub"), (:vmul, "fmul"), (:vdiv, "fdiv"))
+    @eval @inline $op(a::V8, b::V8) = Base.llvmcall($("%r = $ir <8 x double> %0, %1\nret <8 x double> %r"), V8, Tuple{V8,V8}, a, b)
+end
+@inline vall(s::Float64) = Base.llvmcall("%a = insertelement <8 x double> undef, double %0, i32 0\n%r = shufflevector <8 x double> %a, <8 x double> undef, <8 x i32> zeroinitializer\nret <8 x double> %r", V8, Tuple{Float64}, s)
+@inline vfirst(a::V8, s::Float64) = Dv(Base.llvmcall("%r = insertelement <8 x double> %0, double %1, i32 0\nret <8 x double> %r", V8, Tuple{V8,Float64}, a, s))      # the value put in its place
+@inline val(a::Dv) = a.x[1].value
+@inline deriv(a::Dv, m::Int) = @inbounds a.x[m+1].value
+@inline Dv(v::Float64, d::NTuple{6,Float64}) = Dv((VecElement(v), VecElement(d[1]), VecElement(d[2]), VecElement(d[3]), VecElement(d[4]), VecElement(d[5]), VecElement(d[6]), VecElement(0.0)))
+@inline Dv(x::Float64) = vfirst(vall(0.0), x); @inline Dv(x::Real) = Dv(Float64(x)); @inline Dv(x::Dv) = x
+@inline chain(v::Float64, g::Float64, a::Dv) = isfinite(g) ? vfirst(vmul(a.x, vall(g)), v) : vfirst(map(e -> VecElement(e.value == 0 ? 0.0 : g * e.value), a.x), v)      # the value v, the derivatives times g (nothing times an infinite slope is nothing)
+Base.convert(::Type{Dv}, x::Dv) = x; @inline Base.convert(::Type{Dv}, x::Real) = Dv(x); Base.promote_rule(::Type{Dv}, ::Type{<:Real}) = Dv
+@inline Base.zero(::Type{Dv}) = Dv(0.0); @inline Base.one(::Type{Dv}) = Dv(1.0); @inline Base.zero(::Dv) = Dv(0.0); @inline Base.one(::Dv) = Dv(1.0)
+Base.float(x::Dv) = x; Base.isfinite(x::Dv) = all(e -> isfinite(e.value), x.x); Base.isnan(x::Dv) = any(e -> isnan(e.value), x.x)
+@inline Base.:+(a::Dv, b::Dv) = Dv(vadd(a.x, b.x)); @inline Base.:-(a::Dv, b::Dv) = Dv(vsub(a.x, b.x)); @inline Base.:-(a::Dv) = Dv(vmul(a.x, vall(-1.0)))
+@inline Base.:*(a::Dv, b::Dv) = (av = val(a); bv = val(b); vfirst(vadd(vmul(a.x, vall(bv)), vmul(vall(av), b.x)), av * bv))
+@inline Base.:/(a::Dv, b::Dv) = (bv = val(b); q = val(a) / bv; vfirst(vdiv(vsub(a.x, vmul(vall(q), b.x)), vall(bv)), q))
+@inline Base.sqrt(a::Dv) = (s = sqrt(val(a)); s > 0 ? vfirst(vdiv(a.x, vall(2s)), s) : chain(s, 1 / (2s), a))
+@inline Base.abs(a::Dv) = val(a) >= 0 ? a : -a
+@inline Base.tanh(a::Dv) = (t = tanh(val(a)); vfirst(vmul(a.x, vall(1 - t * t)), t))
+@inline Base.exp(a::Dv) = (e = Base.exp(val(a)); vfirst(vmul(a.x, vall(e)), e)); @inline Base.log(a::Dv) = (v = val(a); vfirst(vdiv(a.x, vall(v)), Base.log(v)))
+@inline Base.:^(a::Dv, n::Integer) = n == 0 ? one(Dv) : (v = val(a); chain(v^n, n * v^(n - 1), a))
+@inline Base.:^(a::Dv, y::Float64) = (v = val(a); chain(v^y, y * v^(y - 1), a))
+# with a plain number, whose derivatives are nothing: the same digits by one instruction instead of four
+@inline Base.:*(a::Dv, s::Float64) = Dv(vmul(a.x, vall(s))); @inline Base.:*(s::Float64, a::Dv) = Dv(vmul(vall(s), a.x)); @inline Base.:/(a::Dv, s::Float64) = Dv(vdiv(a.x, vall(s)))
+@inline Base.:+(a::Dv, s::Float64) = vfirst(a.x, val(a) + s); @inline Base.:+(s::Float64, a::Dv) = vfirst(a.x, s + val(a)); @inline Base.:-(a::Dv, s::Float64) = vfirst(a.x, val(a) - s); @inline Base.:-(s::Float64, a::Dv) = vfirst((-a).x, s - val(a))
+for op in (:+, :-, :*, :/), I in (:Int64, :Int32); @eval @inline Base.$op(a::Dv, s::$I) = $op(a, Float64(s)); op === :/ || @eval @inline Base.$op(s::$I, a::Dv) = $op(Float64(s), a); end
+@inline Base.:<(a::Dv, b::Dv) = val(a) < val(b); @inline Base.:<=(a::Dv, b::Dv) = val(a) <= val(b); @inline Base.:(==)(a::Dv, b::Dv) = val(a) == val(b); @inline Base.isless(a::Dv, b::Dv) = val(a) < val(b)
+@inline Base.max(a::Dv, b::Dv) = val(a) >= val(b) ? a : b; @inline Base.min(a::Dv, b::Dv) = val(a) <= val(b) ? a : b
 
 # ---- parameters -------------------------------------------------------------------------------------------------------------------
 Base.@kwdef mutable struct Par
@@ -655,7 +691,11 @@ b = sqrt(1 - M^2), and the far-field pressure by Bernoulli; the strength G is re
 (0.3 in the transonic solver). Reason: on the free-air marched mesh (far field 30 c) the uniform far field loses lift (0.6 % at M 0.76 in the
 transonic record). Default 0: the uniform far field."""
 const VORTEX = Ref(0.0)
-const VORTEX_G = Ref(0.0)
+const VORTEX_OWN = Base.ScopedValues.ScopedValue(Ref(0.0))
+struct VortexStrength end; Base.getindex(::VortexStrength) = VORTEX_OWN[][]; Base.setindex!(::VortexStrength, g) = (VORTEX_OWN[][] = g)
+const VORTEX_G = VortexStrength()                              # the strength of the flow at work
+"Runs f with a vortex strength of its own: flows that settle side by side (design.jl) each follow their own lift."
+own_vortex(f) = Base.ScopedValues.with(f, VORTEX_OWN => Ref(VORTEX_G[]))
 "The far field's velocity and pressure at (x, y) with the point vortex of strength VORTEX_G[] (see VORTEX); the free stream's without it."
 @inline function far_state(P::Par, x, y)
     VORTEX[] > 0 || return (P.uinf, P.vinf, P.pref)
@@ -787,6 +827,7 @@ made the pattern of level 2 unsymmetric enough for UMFPACK's automatic choice to
 NACA step 4 to 5 times slower than level 1's: 120 to 166 s against 30 s)."""
 @inline frz(x::Real) = x
 @inline frz(x::Dn) = KW_LAG[] > 0 ? Dn(x.v, 1e-30 * x.d) : x
+@inline frz(x::Dv) = KW_LAG[] > 0 ? vfirst(vmul(x.x, vall(1e-30)), val(x)) : x
 """Opt-in (run_case.jl key comp_bound=<eps>): the composition's limited slope is multiplied by a(1 - a) / (a(1 - a) + eps), so that
 no composition leaves a cell that sits at a bound (pure liquid, pure vapour) through a reconstructed face. Without it the
 limiter's smoothing lets a slope through at a local minimum, vapour flows out of an empty cell, and the steady equations
@@ -885,11 +926,11 @@ const RAMPABLE = Dict("mix_first" => MIX_FIRST, "src_smooth" => SRC_SMOOTH, "upw
     Pk = lam ? zero(kk) : min(nut0 * Sp2, 10 * 0.09 * kk * w)
     gp == 1.0 || (Pk = gp * Pk)
     Pw = gam * min(Sp2, (10 * 0.09 / 0.31) * w * sst_lmax(0.31 * w, S * F2))
-    if k isa Dn && KW_LAG[] > 0 && lagc
+    if k isa Dual && KW_LAG[] > 0 && lagc
         # the march's lagged turbulence matrix (see KW_LAG): the same values as below, other derivatives
         gd = SST_GUARD[] > 0
         cd = gd ? 2 * (1 - F1) * 0.856 / sqrt(w * w + P.winf * P.winf) * (SST_GUARD[] >= 2 ? 0.5 * (gkw + sqrt(gkw * gkw + 1e-20)) : gkw) : 2 * (1 - F1) * 0.856 / w * gkw
-        cdl = cd.v >= 0 ? frz(cd) : frz(cd / w) * w                  # a source held; a sink implicit in omega
+        cdl = val(cd) >= 0 ? frz(cd) : frz(cd / w) * w                  # a source held; a sink implicit in omega
         skl = frz(Pk) - 0.09 * frz(w) * k + (gd ? 0.09 * P.kinf * P.winf : 0.0)
         swl = frz(Pw) - frz(beta) * w * w + (gd ? frz(beta) * P.winf * P.winf : zero(w)) + cdl
         # level 4 (28 Nov 2026): level 2's turbulence rows (production lagged, destruction implicit, the turbulent diffusivities of k and
@@ -905,8 +946,8 @@ const RAMPABLE = Dict("mix_first" => MIX_FIRST, "src_smooth" => SRC_SMOOTH, "upw
             # limited branch grows with omega). Reason (28 Nov 2026): levels 1 and 2 stagnate at 2.2e-4 on the NACA (n12L5_1_a,
             # n12L5_2_a): in an equilibrium boundary layer P_k / k = beta* omega, so a matrix without the production's derivative is
             # stiffer than the equations by the destruction itself and a step removes only a sliver of that error.
-            Pk.v <= 0.09 * w.v * k.v && (skl = Pk - 0.09 * w * k + (gd ? 0.09 * P.kinf * P.winf : 0.0))
-            Sp2.v <= ((10 * 0.09 / 0.31) * w.v * sst_lmax(0.31 * w.v, S.v * F2.v)) && (swl = Pw - beta * w * w + (gd ? beta * P.winf * P.winf : zero(w)) + cd)
+            val(Pk) <= 0.09 * val(w) * val(k) && (skl = Pk - 0.09 * w * k + (gd ? 0.09 * P.kinf * P.winf : 0.0))
+            val(Sp2) <= ((10 * 0.09 / 0.31) * val(w) * sst_lmax(0.31 * val(w), val(S) * val(F2))) && (swl = Pw - beta * w * w + (gd ? beta * P.winf * P.winf : zero(w)) + cd)
         end
         KW_LAG[] >= 2 && return frz(nut), frz(sigk * nut), frz(sigw * nut), skl, swl
         return nut, sigk * nut, sigw * nut, skl, swl
@@ -1386,7 +1427,7 @@ function affected(NI, NJ, NIW, NIF, i, j, r)
         im = NI + 1 - i
         for jj in 1:(r + 1 - j), ii in max(1, im - r):min(NI, im + r); push!(out, ii + NI * (jj - 1)); end
     end
-    unique!(out)
+    unique!(sort!(out))
 end
 function colour_plan(C::Cav; r::Int=2)
     C.plan[] === nothing || return C.plan[]
@@ -1417,26 +1458,51 @@ function jacobian(C::Cav, q::Array{Float64,3}; lag::Int=0)
         KW_LAG[] = 0
     end
 end
-function jacobian_dual(C::Cav, q::Array{Float64,3})
-    G = C.G; n = ncell(C); plan = colour_plan(C); tasks = [(c, m) for c in 1:plan.ncol for m in 1:NQ if !isempty(plan.cells[c])]
-    nt = length(C.wd); parts = [(Int[], Int[], Float64[]) for _ in 1:nt]
-    Threads.@threads for t in 1:nt
-        W = C.wd[t]; I, Jc, V = parts[t]; qd = Dn.(q); Rd = zeros(Dn, NQ, G.NI, G.NJ); qv = reshape(qd, NQ, n); Rv = reshape(Rd, NQ, n)
-        for id in t:nt:length(tasks)
-            c, m = tasks[id]; cells = plan.cells[c]
-            for pc in cells; qv[m, pc] = Dn(qv[m, pc].v, 1.0); end
-            residual!(Rd, qd, W, G, C.P)
-            for pc in cells
-                col = m + NQ * (pc - 1)
-                for qc in plan.aff[pc], mm in 1:NQ
-                    d = Rv[mm, qc].d
-                    d == 0 || (push!(I, mm + NQ * (qc - 1)); push!(Jc, col); push!(V, d))
-                end
-                qv[m, pc] = Dn(qv[m, pc].v, 0.0)
+"""Work arrays of the matrix's passes, shared by all flows: a pass takes a set and gives it back, so there are never more sets than threads,
+however many flows build their matrices at once."""
+const DUAL_WORK = Dict{NTuple{3,Int},Vector{Any}}(); const DUAL_LOCK = ReentrantLock()
+function dual_work(f, G::Geo)
+    key = (G.NI, G.NJ, max(length(G.walls), G.NIF)); T = Dv
+    w = @lock DUAL_LOCK (l = get!(DUAL_WORK, key) do; Any[]; end; isempty(l) ? nothing : pop!(l))
+    w === nothing && (w = (W=Work{T}(G), q=zeros(T, NQ, G.NI, G.NJ), R=zeros(T, NQ, G.NI, G.NJ)))
+    try
+        f(w.W, w.q, w.R)
+    finally
+        @lock DUAL_LOCK push!(DUAL_WORK[key], w)
+    end
+end
+"One pass: the columns of all cells of one colour, the six unknowns of a cell at once. `col[c+1]`: the entries of column c; `at[c]`: the pass and the place they are kept in."
+function jacobian_pass!(Ic, Vc, col, at, id, C::Cav, plan, colour, W, qd::Array{T,3}, Rd::Array{T,3}) where {T}
+    n = ncell(C); cells = plan.cells[colour]::Vector{Int32}; aff = plan.aff::Vector{Vector{Int32}}; qv = reshape(qd, NQ, n); Rv = reshape(Rd, NQ, n)
+    sizehint!(Ic, 60 * NQ * length(cells)); sizehint!(Vc, 60 * NQ * length(cells))
+    for pc in cells, m in 1:NQ; qv[m, pc] = T(val(qv[m, pc]), ntuple(mm -> mm == m ? 1.0 : 0.0, Val(NQ))); end
+    residual!(Rd, qd, W, C.G, C.P)
+    @inbounds for pc in cells
+        for m in 1:NQ
+            c = m + NQ * (pc - 1); o = length(Ic); at[c] = (id, o)
+            for qc in aff[pc], mm in 1:NQ
+                d = deriv(Rv[mm, qc], m)
+                d == 0 || (push!(Ic, mm + NQ * (qc - 1)); push!(Vc, d))
             end
+            col[c+1] = length(Ic) - o
+        end
+        for m in 1:NQ; qv[m, pc] = T(val(qv[m, pc])); end
+    end
+end
+function jacobian_dual(C::Cav, q::Array{Float64,3})
+    n = ncell(C); plan = colour_plan(C); colours = [c for c in 1:plan.ncol if !isempty(plan.cells[c])]
+    col = zeros(Int, NQ * n + 1); at = Vector{NTuple{2,Int}}(undef, NQ * n); parts = [(Int[], Float64[]) for _ in colours]; next = Threads.Atomic{Int}(1)
+    @sync for _ in 1:min(length(C.wd), length(colours))
+        Threads.@spawn dual_work(C.G) do W, qd, Rd
+            qd .= Dv.(q)
+            while (id = Threads.atomic_add!(next, 1)) <= length(colours); jacobian_pass!(parts[id]..., col, at, id, C, plan, colours[id], W, qd, Rd); end
         end
     end
-    sparse(reduce(vcat, first.(parts)), reduce(vcat, getindex.(parts, 2)), reduce(vcat, last.(parts)), NQ * n, NQ * n)
+    col[1] = 1; cumsum!(col, col); rows = Vector{Int}(undef, col[end] - 1); vals = Vector{Float64}(undef, col[end] - 1)      # (the cells a cell acts on are in rising order: so are a column's rows)
+    Threads.@threads for c in 1:NQ*n
+        k, o = at[c]; Ic, Vc = parts[k]; len = col[c+1] - col[c]; copyto!(rows, col[c], Ic, o + 1, len); copyto!(vals, col[c], Vc, o + 1, len)
+    end
+    SparseMatrixCSC(NQ * n, NQ * n, col, rows, vals)
 end
 "Directional derivative dR/dq . dq by one dual evaluation (the reference of the Jacobian check)."
 function directional(C::Cav, q::Array{Float64,3}, dq::Array{Float64,3})
@@ -1661,7 +1727,7 @@ The converged state is the same (the residual and its test are untouched); the p
 newton! and adjoints unchanged, bitwise."""
 const LSOLVE = Ref(:direct); const LS_ETA = Ref(1e-3); const LS_ITS = Ref(50); const LS_ATOL = Ref(1e-12); const LS_ETAMIN = 1e-7
 mutable struct LSKeep
-    F::Any                  # the kept factorisation (UMFPACK), or nothing
+    F::Any                  # the kept factorisation, or nothing
     nr::Int                 # the size of the system it was made for
     tfac::Float64           # what it cost: the factorisation (with the Jacobian when only the factorisation needed it)
     cost::Float64           # the linear cost of the steps since it was made, its own included
@@ -1677,7 +1743,7 @@ ls_fits(K::LSKeep, nr::Int) = K.F !== nothing && K.nr == nr
 "Factorise the step matrix and keep it (the old factors are released first); `textra`: time spent only for this (the Jacobian of a matrix-free step)."
 function ls_factor!(K::LSKeep, Ar::SparseMatrixCSC{Float64,Int}, control, textra::Float64)
     K.F = nothing
-    t = @elapsed F = lu(Ar; control)
+    t = @elapsed F = direct_lu(Ar; control)
     K.F = F; K.nr = size(Ar, 1); K.tfac = t + textra; K.cost = K.tfac; K.nuse = 1; K.renew = false; K.nfac += 1; K.tf += t
     F
 end
@@ -1785,7 +1851,7 @@ end
 Jacobian every step, a direct sparse solve; a trust region on the step, a per-cell limit on the change of k and omega, a in [0, 1].
 The CFL number grows by `growth` up to `cflramp`, then follows the residual. Returns q and the history.
 (lsolve = :reuse / :reusemf, opt-in since 10 Dec 2026: the steps' linear systems by GMRES preconditioned by a kept factorisation; see LSOLVE.)"""
-function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cflmax=1e6, tol=1e-10, ref=nothing, verbose=true, log=nothing, blowup=20.0, cflmin=1e-3, cflramp=20.0, tlim=3.0, tupdate=:clamp, linesearch=false, trust=:rel, merit=:max, lustrategy=0, wet=false, timestep=:local, luordering=0, lureuse=false, onstep=nothing, lulag=0, lutol=1e-10, luits=40, tscale=1.0, tscheme=:euler, tcorr=0, series=nothing, tclock=nothing, tutol=Inf, floorstop=0, tnewton=0, wdiag=false, pupdate=false, plim=1.0, abound=false, lsraise=false, lsfree=0, stalltol=0.0, lsfail=0, tprec=0.0, cflfeed=false, sigtarget=NaN, sigstep=0.0, maxacc=0, pkeep=0.0, tdiag=false, tdamp=0, twdiag=false, tfree=false, tshort=false, pramp=nothing, tcell=0.0, tlocal=false, tabound=false, tfloor=1.0, tdump=nothing, prate=false, turel=0.0, tkap=0.0, kwdiag=0.0, kwtol=1e-4, kwlag=0, kwexact=1e-6, lsolve=LSOLVE[], lseta=LS_ETA[], lsits=LS_ITS[])
+function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cflmax=1e6, tol=1e-10, ref=nothing, verbose=true, log=nothing, blowup=20.0, ceiling=Inf, vrelax=VORTEX[], cflmin=1e-3, cflramp=20.0, tlim=3.0, tupdate=:clamp, linesearch=false, trust=:rel, merit=:max, lustrategy=0, wet=false, timestep=:local, luordering=0, lureuse=false, onstep=nothing, lulag=0, lutol=1e-10, luits=40, tscale=1.0, tscheme=:euler, tcorr=0, series=nothing, tclock=nothing, tutol=Inf, floorstop=0, tnewton=0, wdiag=false, pupdate=false, plim=1.0, abound=false, lsraise=false, lsfree=0, stalltol=0.0, lsfail=0, tprec=0.0, cflfeed=false, sigtarget=NaN, sigstep=0.0, maxacc=0, pkeep=0.0, tdiag=false, tdamp=0, twdiag=false, tfree=false, tshort=false, pramp=nothing, tcell=0.0, tlocal=false, tabound=false, tfloor=1.0, tdump=nothing, prate=false, turel=0.0, tkap=0.0, kwdiag=0.0, kwtol=1e-4, kwlag=0, kwexact=1e-6, lsolve=LSOLVE[], lseta=LS_ETA[], lsits=LS_ITS[])
     G = C.G; P = C.P; n = ncell(C); VORTEX[] > 0 && (VORTEX_G[] = 0.5 * P.U * loads(C, q).cl)   # (see VORTEX)
     R = residual(C, q); r0 = ref === nothing ? norms(C, R) : ref; hist = Float64[]
     lam = [(hypot(G.Six[i, j], G.Siy[i, j]) + hypot(G.Six[i+1, j], G.Siy[i+1, j]) + hypot(G.Sjx[i, j], G.Sjy[i, j]) + hypot(G.Sjx[i, j+1], G.Sjy[i, j+1])) / 2 for i in 1:G.NI, j in 1:G.NJ]
@@ -1805,7 +1871,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
     # luordering (opt-in): UMFPACK's fill-reducing ordering, 0 its default (AMD here), 3 METIS (nested dissection: about half the work
     # of AMD on these matrices, lu_ordering.jl, at three times the symbolic time, which lureuse then pays once)
     luordering > 0 && (lucontrol[SparseArrays.UMFPACK.JL_UMFPACK_ORDERING] = luordering)
-    luF = nothing; lupat = nothing; lucol = Int[]; lurow = Int[]; nsym = 0; lagF = nothing; lagage = 0; tphys = 0.0
+    lukeep = Ref{Any}(nothing); lukeep2 = Ref{Any}(nothing); luF = nothing; lupat = nothing; lucol = Int[]; lurow = Int[]; nsym = 0; lagF = nothing; lagage = 0; tphys = 0.0
     # lsolve (opt-in, 10 Dec 2026; see LSOLVE): the kept factorisation's record, matrix-free products or not, the solved system's size and its row weights
     lsolve in (:direct, :reuse, :reusemf) || error("lsolve must be direct, reuse or reusemf; got $lsolve")
     LK = lsolve === :direct ? nothing : ls_keeper(); lsmf = lsolve === :reusemf; nrs = wet ? length(keep) : NQ * n
@@ -1985,9 +2051,9 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
             xs_ = luF \ (wet ? rhs[keep] : rhs)
             wet ? (x = zeros(NQ * n); x[keep] = xs_; reshape(x, NQ, G.NI, G.NJ)) : reshape(xs_, NQ, G.NI, G.NJ)
         elseif wet
-            x = zeros(NQ * n); x[keep] = lu(A[keep, keep]; control=lucontrol) \ rhs[keep]; reshape(x, NQ, G.NI, G.NJ)
+            x = zeros(NQ * n); x[keep] = direct_lu(A[keep, keep]; control=lucontrol, keep=lukeep) \ rhs[keep]; reshape(x, NQ, G.NI, G.NJ)
         else
-            Fd = lu(A; control=lucontrol); csolve = b -> Fd \ b; reshape(Fd \ rhs, NQ, G.NI, G.NJ)
+            Fd = direct_lu(A; control=lucontrol, keep=lukeep); csolve = b -> Fd \ b; reshape(Fd \ rhs, NQ, G.NI, G.NJ)
         end
         # abound (opt-in, 25 Nov 2026): an active set for the composition's bounds. The residual takes the composition of a face's two
         # sides cut to [0, 1], so it is flat for a composition above 1 (or below 0), while the Jacobian at a cell that sits exactly
@@ -2034,7 +2100,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
                 for c in 1:n
                     isheld[c] && (A2[NQ * (c - 1) + 4, NQ * (c - 1) + 4] = 1.0; rhs2[NQ * (c - 1) + 4] = atarget[c])
                 end
-                local FA = lu(A2; control=lucontrol); dq = reshape(FA \ rhs2, NQ, G.NI, G.NJ)
+                local FA = direct_lu(A2; control=lucontrol); dq = reshape(FA \ rhs2, NQ, G.NI, G.NJ)
                 local hrows = [NQ * (c - 1) + 4 for c in 1:n if isheld[c]]
                 csolve = b -> (b2 = copy(b); b2[hrows] .= 0.0; FA \ b2)
             end
@@ -2203,7 +2269,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
         rmax = max(rmax, tlocal ? rell(R, q) : rn)
         # (26 Nov 2026, rx2_0910: with iterated time steps, tutol finite, the guard is left to the step's own residual: the steady residual after the
         # first solve may rise fifty times where a cell empties, and the iterations that follow are what deals with it)
-        if !isfinite(rnn) || (!(tacc && isfinite(tutol)) && (tlocal ? rell(Rn, qn) : rnn) > blowup * rmax)
+        if !isfinite(rnn) || rnn > ceiling || (!(tacc && isfinite(tutol)) && (tlocal ? rell(Rn, qn) : rnn) > blowup * rmax)      # (ceiling: see settle!)
             cfl = max(cfl / 4, cflmin); line = @sprintf("%3d  refused (residual %.2e -> %.2e), cfl -> %.3g", it, rn, rnn, cfl)
             verbose && (println(line); flush(stdout)); log === nothing || (println(log, line); flush(log))
             continue
@@ -2257,7 +2323,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
                 A === nothing && (J = jacobian(C, q; lag=klag); A = J + lsD)   # (lsolve = :reusemf: the step's matrix, built for this rare path)
                 dgK0 = abs.(diag(A)); rhsK0 = -vec(R)
                 for kK0 in (tkap, 10 * tkap)
-                    dK0 = reshape(lu(A + kK0 * Diagonal(dgK0); control=lucontrol) \ rhsK0, NQ, G.NI, G.NJ)
+                    dK0 = reshape(direct_lu(A + kK0 * Diagonal(dgK0); control=lucontrol) \ rhsK0, NQ, G.NI, G.NJ)
                     qK0 = stepfrom(q, dK0, 1.0); RK0 = residual(C, qK0); rK0 = relu(reshape(Fu(qK0, RK0), NQ, G.NI, G.NJ), qK0)
                     if isfinite(rK0) && rK0 < ru
                         qn = qK0; Rn = RK0; ru = rK0; nkap += 1
@@ -2322,7 +2388,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
                     DxN = (bdf ? ca : 1.0) * Diagonal(dtinv ./ s) * Mn; kwvec === nothing || (DxN = DxN + Diagonal(kwvec)); lswN === nothing || (DxN = DxN + Diagonal(lswN)); DxN
                 end : nothing
                 if lsolve === :direct
-                    Fn = lu(An; control=lucontrol)
+                    Fn = direct_lu(An; control=lucontrol, keep=lukeep2)
                     dN = reshape(Fn \ (-Fu(qn, Rn)), NQ, G.NI, G.NJ)
                 else
                     # lsolve (see LSOLVE): the iteration by GMRES with the kept factors, to eta = min(lseta, the step's own residual); factorised (and kept) when it misses
@@ -2357,7 +2423,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
                         for cN in 1:n
                             heldN[cN] && (A2N[NQ * (cN - 1) + 4, NQ * (cN - 1) + 4] = 1.0; rhs2N[NQ * (cN - 1) + 4] = targN[cN])
                         end
-                        dN = reshape(lu(A2N; control=lucontrol) \ rhs2N, NQ, G.NI, G.NJ)
+                        dN = reshape(direct_lu(A2N; control=lucontrol) \ rhs2N, NQ, G.NI, G.NJ)
                     end
                 end
                 # tcell = d (opt-in, 26 Nov 2026): each cell's own update of an iteration is shortened so that its composition moves by at most d
@@ -2396,7 +2462,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
                     An === nothing && (Jn = jacobian(C, qn; lag=klag); An = Jn + DnN)   # (lsolve = :reusemf: the matrix, built for this rare path)
                     dgK = abs.(diag(An)); rhsK = -Fu(qn, Rn)
                     for kK in (tkap, 10 * tkap)
-                        dK = reshape(lu(An + kK * Diagonal(dgK); control=lucontrol) \ rhsK, NQ, G.NI, G.NJ)
+                        dK = reshape(direct_lu(An + kK * Diagonal(dgK); control=lucontrol) \ rhsK, NQ, G.NI, G.NJ)
                         qK = stepfrom(qn, dK, 1.0); RK = residual(C, qK); rK = relu(reshape(Fu(qK, RK), NQ, G.NI, G.NJ), qK)
                         if isfinite(rK) && rK < ru
                             qc = qK; Rc = RK; rc = rK; nkap += 1; break
@@ -2457,7 +2523,7 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
         end
         q .= qn; R = Rn; rn = rnn; push!(hist, rn); L = loads(C, q); sigadv = true
         if VORTEX[] > 0                                          # (see VORTEX: the far field's vortex follows the lift; the residual is taken anew)
-            VORTEX_G[] += VORTEX[] * (0.5 * P.U * L.cl - VORTEX_G[]); R = residual(C, q); rn = rel(R)
+            VORTEX_G[] += vrelax * (0.5 * P.U * L.cl - VORTEX_G[]); R = residual(C, q); rn = rel(R)
         end
         prate && (sig_acc = P.sigma; (pramp !== nothing && hasproperty(pramp, :commit!)) && pramp.commit!()); ru1 = 0.0; nn1 = 0
         freeleft > 0 && (freeleft -= 1; lin *= @sprintf("; free step (%d left)", freeleft))
@@ -2488,6 +2554,20 @@ function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cf
         verbose && (println(line); flush(stdout)); log === nothing || (println(log, "# ", line); flush(log))
     end
     q, hist
+end
+
+"""The flow without vapour from a state near its answer (a design's next shape): full Newton steps at once, the outer vortex set to each new lift
+(the lift answers that circulation with 0.007 of it), and the residual may rise up to `ceiling` on the way, as Newton's does when the
+start is nearly in balance. Only if this has not settled in `steps` steps does `slow` (the march with a growing time step) run, from the same
+start; returns the history of the residual, with the quick steps before the slow ones.
+Reason (31 Dec 2026, hydrofoil section, 448 x 128 cells, the angle changed by 0.1 degrees): the march from 1e3 cell times refused the first
+step for its rise from 8e-7 to 8e-5, and at medium time steps a slowly growing disturbance of this flow then gained a factor 1.3 a step: not
+settled in 25 steps. Full steps: 5e-4, 1e-5, 8e-7, ..., 2e-11 in seven."""
+function settle!(slow, C::Cav, q::Array{Float64,3}; tol, ref, steps=12, ceiling=1e-2, kw...)
+    q0 = copy(q); rows = [1, 2, 3, 5, 6]; left() = maximum(norms(C, residual(C, q))[rows] ./ ref[rows])
+    _, h = newton!(C, q; steps, tol, ref, ceiling, vrelax=1.0, cfl=1e9, cflmin=1e9, cflmax=1e12, growth=3.0, blowup=Inf, floorstop=1, wet=true, kw...)
+    all(isfinite, q) && left() < tol && return h
+    q .= q0; append!(h, slow())
 end
 
 # ---- the opt-in switches by name, and the reference of the residual ----------------------------------------------------------------

@@ -16,6 +16,7 @@
 #   include("exact_lin.jl") after setting ENV; L = load_job("results/<tag>"; level = 1 | 2 | 4)
 using Printf, Serialization, TOML, LinearAlgebra, SparseArrays, Statistics
 using KernelAbstractions, StaticArrays
+isdefined(Main, :FastLU) || include(joinpath(@__DIR__, "..", "..", "shared", "linear", "fast_lu.jl")); using .FastLU          # direct_lu: the factors of the exact matrix
 const LBM_F = Float32
 const CAMPAIGN = normpath(joinpath(@__DIR__, ".."))
 const REPO_PUBLIC = normpath(joinpath(CAMPAIGN, "..", ".."))
@@ -478,7 +479,7 @@ function direct_newton!(L::Lin, x; steps=20, tol=1e-12, cfl=Inf, growth=10.0, cf
         q = reshape(view(y, 1:nvl*ncell(L)), nvl, s.NI, s.NJ); q[5, :, :] .= max.(q[5, :, :], ntmin)
     end; y)
     meritA(R) = (aftp || ntc) ? worst6(R) : merit(R)
-    d0 = similar(s.dtf); dvec = zeros(N); J = nothing; fresh = false; forced = 0
+    lukeep = Ref{Any}(nothing); d0 = similar(s.dtf); dvec = zeros(N); J = nothing; fresh = false; forced = 0
     for it in 1:steps
         m0 = merit(R); mA0 = meritA(R); six = collect(residual_norms(L, R)) ./ ref
         best && it > 1 && (w6b = worst6(R); w6b < wbest && (wbest = w6b; xbest .= x))   # best=true: the smallest residual visited after the first step
@@ -499,7 +500,7 @@ function direct_newton!(L::Lin, x; steps=20, tol=1e-12, cfl=Inf, growth=10.0, cf
             L.vortex && (dvec[N] = 0.0)
             A = J + spdiagm(0 => dvec) * mass_matrix(L, x)
         end
-        Alu = lu(A); dq = -(Alu \ R)
+        Alu = direct_lu(A; keep=lukeep); dq = -(Alu \ R)
         sc = scale_vector(L, x); snorm(v) = sqrt(sum(abs2, v ./ sc) / N); nd = snorm(dq)
         a = 1.0; ok = false; Rn = R; nd2 = Inf
         for _ in 0:halvings

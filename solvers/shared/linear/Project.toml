@@ -1,0 +1,5 @@
+[deps]
+MKL_jll = "856f044c-d86e-5d09-b602-aeab76dc8ba7"
+
+[compat]
+MKL_jll = "2025"

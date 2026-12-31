@@ -112,7 +112,7 @@ xy=true (param=spline, 30 Nov 2026; default false, unchanged): the sensitivities
 and sM their normal projections per unit surface length."""
 function gradients(L, x; eps=1e-7, P=8, moment=false, xy=false)
     s = L.s; nd = L.nodes; N = nunk(L); NI, NJ, NIW, NIF = s.NI, s.NJ, s.NIW, s.NIF; uinf = hypot(Float64(s.uxi), Float64(s.uyi))
-    J, _ = jacobian(L, x; verbose=false); Fl = lu(J)
+    J, _ = jacobian(L, x; verbose=false); Fl = direct_lu(J)
     gl, gd = load_gradient(L, x); lamL = Fl' \ gl; lamD = Fl' \ gd
     lamM = moment ? Fl' \ cm_gradient(L, x) : zeros(0)
     # (4 Dec 2026, trans=en: opt_transition.jl) the adjoint of the coupled flow and e^N trips, and the trips' node terms
