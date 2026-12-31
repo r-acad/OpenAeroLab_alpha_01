@@ -27,3 +27,7 @@ Together they take about five minutes. The two steps lower the drag by 0.63 % at
 - Always repeat a design's result on a finer mesh than the one it was made on. The largest lift above all must be read on the fine mesh.
 - The angle at which buffet starts depends on the turbulence model. Name the model with the figure.
 - The bound on the largest lift at low speed uses the panel method JXfoil. It is a guide, not a proof.
+
+## An option that is off: the stall correction
+
+`LUDWIG_SST_SEPARATION=griffin2026` (read when the code is loaded) switches on the separation correction of the SST model that the low-speed solver also offers (Griffin et al. 2026: a1 0.275 instead of 0.31 where the pressure rises strongly for the local layer, only over a wall). It is not shown to help in this solver. NACA 0012, Mach 0.15, Re 6 million, turbulent from the nose, 197,000 cells, angle raised slowly: largest lift 1.583 at 17.1 degrees with it, 1.620 at 17.9 without; the wind tunnel (grit at 5 % of the chord) has 1.623 at 17.2. At 10 degrees the lift stays the same (+0.02 %) and the drag falls by 1.0 %.
