@@ -380,6 +380,7 @@ STEPRULE = get(kv, "steprule", "double"); STEPRULE in ("double", "quad") || erro
 OUT = joinpath(get(ENV, "TRANSONIC_DESIGNS", joinpath(@__DIR__, "runs")), tag); mkpath(OUT)
 logio = open(joinpath(OUT, "log.txt"), "a")
 say(args...) = (s = string(args...); println(s); println(logio, s); flush(stdout); flush(logio))
+MP_ON || say("NOTE: one design point. The gain can be lost beside it: name neighbouring points with mp=<mach>:<lift>:<weight>,... and check the result at other Mach numbers and lifts.")
 
 # ---- the job, its mesh settings and the generator -----------------------------------------------------------------------------
 L0 = load_job(jobdir; level, vortex=true)
