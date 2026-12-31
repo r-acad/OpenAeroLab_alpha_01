@@ -175,7 +175,7 @@ end
     @Const(tk),@Const(tom),@Const(nut),@Const(rho),@Const(T),@Const(ux),@Const(uy),
     @Const(Six),@Const(Siy),@Const(Sjx),@Const(Sjy),@Const(vol),@Const(wdist),@Const(gammat),
     @Const(mxxi),@Const(myxi),@Const(mxet),@Const(myet),@Const(dE),@Const(dW),@Const(dN),@Const(dS),
-    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32)
+    nu_inf,rho_inf,suth,air_sutherland::Int32,NI::Int32,NJ::Int32,g::Int32,NIW::Int32,NIF::Int32)
     i,j=@index(Global,NTuple)
     @inbounds if i<=NI&&j<=NJ
         βs=0.09f0;a1=SST_A1
@@ -203,7 +203,8 @@ end
         arg1=min(arg1,4.0f0);F1=tanh(arg1^4)
         arg2=min(max(2.0f0*sqk/(βs*w0*d),500.0f0*nu/(d*d*w0)),4.0f0);F2=tanh(arg2^2)
         slim=SST_VARIANT==1 ? Ω : Ssr
-        nut_t=a1*k0/_sst_limiter_max(a1*w0,slim*F2)
+        sF=_sst_separated(slim*F2,w0,nu,ux[ia,ja],uy[ia,ja],dudx,dudy,dvdx,dvdy,wdist,Sjx,Sjy,xxi,yxi,xet,yet,J,i,j,NI,NJ,NIW,NIF,Int32(1))   # LUDWIG_SST_SEPARATION; without it slim*F2
+        nut_t=a1*k0/_sst_limiter_max(a1*w0,sF)
         pkcap=(SST_VARIANT==1 ? 20.0f0 : 10.0f0)*βs*k0*w0
         Pk=min(nut_t*(SST_VARIANT==1 ? S2 : Ssr*Ω),pkcap)*gammat[i,j]
         σk=F1*σk1+(1.0f0-F1)*σk2;σw=F1*σw1+(1.0f0-F1)*σw2
@@ -233,14 +234,14 @@ end
         prodw=γc/max(nut_t,1.0f-10)*Pk
         dw[i,j]=2.0f0*βc*w0+(cross<0 ? -cross/w0 : zero(cross))
         sw[i,j]=prodw+βc*w0*w0+(cross>0 ? cross : zero(cross))
-        sf2[i,j]=slim*F2
+        sf2[i,j]=sF
     end
 end
 function newton_pair_sst_coeffs!(s::KSol,c::NewtonSST,q::NewtonPairSSTGeo)
     _k_newton_pair_sst_coeffs!(s.backend)(c.akW,c.akE,c.akS,c.akN,c.awW,c.awE,c.awS,c.awN,c.dk,c.sk,c.dw,c.sw,c.sf2,
         s.tk,s.tom,s.nut,s.rho,s.T,s.ux,s.uy,s.Six,s.Siy,s.Sjx,s.Sjy,s.vol,s.wdist,s.gammat,
         q.xxi,q.yxi,q.xet,q.yet,q.dE,q.dW,q.dN,q.dS,s.nu_lam,s.rho_inf,s.suth,s.air_sutherland,
-        Int32(s.NI),Int32(s.NJ),Int32(s.g);ndrange=(s.NI,s.NJ))
+        Int32(s.NI),Int32(s.NJ),Int32(s.g),Int32(s.NIW),Int32(s.NIW==0 ? 0 : s.NIF);ndrange=(s.NI,s.NJ))      # the strip (NIW = 0) lies behind the base, over no wall
 end
 
 mutable struct NewtonPairState

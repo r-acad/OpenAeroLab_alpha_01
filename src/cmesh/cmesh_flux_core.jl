@@ -293,6 +293,55 @@ end
     δ = oftype(a, SST_LIMITER_BAND_F64); r = b / a
     r <= 1 - δ ? a : r >= 1 + δ ? b : a * (1 + (r - 1 + δ)^2 / (4δ))
 end
+# Development switch (environment LUDWIG_SST_SEPARATION at load; 31 Dec 2026): the separation correction of the low-speed solver
+# (solvers/pbcav_s1030/src/pbcav/turbulence.jl, PB_SST_SEPARATION). Plain SST leaves the wall too late near the stall, so the
+# largest lift comes out too high. Griffin, Lee, Vijayakumar, Savino, Bornhoft, Shende and Whitmore (2026, arXiv 2610.33268)
+# lower the limiter's a1 from 0.31 to 0.275 where the limiter acts (a1 omega < S F2, decided with the uncorrected a1) and the
+# pressure rises strongly for the local layer, lambda < G Re_d^(3/4), with
+#     lambda = clamp(-7.57e-3 (du_n/dn) d^2/nu + 0.0128, -1, 1),   Re_d = d u_s/nu,   G = -5e-4;
+# n points away from the wall, u_n and u_s are the velocity along n and across it. As in the low-speed solver it acts only in
+# cells that lie over a wall (within 30 degrees of its normal), not in the wake: a limit of ours, not the paper's.
+# Unset, empty or "off": none, bit for bit as before. "griffin2026": the published numbers. "a1,G,width": others; a width > 0
+# spreads the change of a1 in proportion over lambda/(G Re_d^(3/4)) = 1 - width/2 to 1 + width/2. In the implicit SST kernels and
+# the explicit sweep of the KA solver, as LUDWIG_SST_A1. The paper is on incompressible flow: with shocks it is untested.
+const SST_SEPARATION = let v = lowercase(strip(get(ENV, "LUDWIG_SST_SEPARATION", "")))
+    if v in ("", "off"); (0.0, 0.0, 0.0)
+    elseif v == "griffin2026"; (0.275, -5e-4, 0.0)
+    else
+        x = tryparse.(Float64, split(v, ','))
+        length(x) == 3 && all(!isnothing, x) && 0.1 <= x[1] <= SST_A1_F64 && -1 <= x[2] < 0 && 0 <= x[3] <= 2 ||
+            throw(ArgumentError("LUDWIG_SST_SEPARATION must be off, griffin2026 or a1,G,width with 0.1 <= a1 <= $SST_A1_F64, -1 <= G < 0 and 0 <= width <= 2, got \"$v\""))
+        (x[1], x[2], x[3])
+    end
+end
+"The share (0 to 1) of the separation correction at a cell: 1 where the pressure-gradient number lies below its criterion. (nx, ny): unit vector away from the wall."
+@inline function _sst_separation_share(d, nu, u, v, dudx, dudy, dvdx, dvdy, nx, ny)
+    T = typeof(dudx)
+    un = u*nx + v*ny; us = sqrt((u - un*nx)^2 + (v - un*ny)^2)
+    dun = nx*(dudx*nx + dudy*ny) + ny*(dvdx*nx + dvdy*ny)
+    q = sqrt(d*us/nu); crit = T(SST_SEPARATION[2])*(q*sqrt(q))
+    lambda = clamp(T(-7.57e-3)*dun*(d*d/nu) + T(0.0128), -one(T), one(T))
+    s = T(SST_SEPARATION[3])*abs(crit); x = crit - lambda
+    s > 0 ? clamp(x/s + T(0.5), zero(T), one(T)) : (x > 0 ? one(T) : zero(T))
+end
+# The limiter's strain S F2 (`sf`) with the correction. nu_t = a1 k / max(a1 omega, S F2), so where S F2 is the larger, a lower a1
+# is S F2 times a1 over the lower one: every place that reads S F2 keeps its formula. The direction away from the wall is the
+# gradient of the wall distance on the same index metrics as the velocity's.
+@inline function _sst_separated(sf, w, nu, u, v, dudx, dudy, dvdx, dvdy, wdist, Sjx, Sjy, xxi, yxi, xet, yet, J,
+                                i, j, NI, NJ, NIW, NIF, corrected_wall_metric::Int32)
+    SST_SEPARATION[1] == 0 && return sf
+    NIW < i <= NIW + NIF && SST_A1*w < sf || return sf
+    @inbounds begin
+        d = wdist[i,j]; T = typeof(sf)
+        below = j > 1 ? wdist[i,j-1] : corrected_wall_metric == Int32(1) ? -d : d
+        dxi = T(0.5)*(wdist[min(i+1,NI),j] - wdist[max(i-1,1),j]); det = T(0.5)*(wdist[i,min(j+1,NJ)] - below)
+        nx = (dxi*yet - det*yxi)/J; ny = (-dxi*xet + det*xxi)/J; a = sqrt(nx*nx + ny*ny)
+        sx = Sjx[i,1]; sy = Sjy[i,1]
+        a > 0 && nx*sx + ny*sy >= T(0.8660254037844386)*a*sqrt(sx*sx + sy*sy) || return sf
+        share = _sst_separation_share(max(d, oftype(d, 1.0f-8)), nu, u, v, dudx, dudy, dvdx, dvdy, nx/a, ny/a)
+        return T(sf*(T(SST_A1_F64)/(T(SST_A1_F64) + share*T(SST_SEPARATION[1] - SST_A1_F64))))
+    end
+end
 # Development switch (environment LUDWIG_TURB_ADVECTION at load): the scheme of the turbulence model's advection in the
 # implicit model equations of the Newton march (SST, one block and two blocks, and Spalart-Allmaras). Unset, empty or
 # "upwind": first-order upwind added to the diffusion coefficient, D + max(-U, 0), bit for bit as before. "exponential":

@@ -378,7 +378,7 @@ function job()
     isfinite(LE_DS)&&(sm["conditions"]["le_ds"]=LE_DS)
     sm["settings"]=Dict("limiter"=>LIMITER,"kappa"=>Float64(KAPPA),"cflmax"=>CFLMAX,"lintol"=>LINTOL,"vortex_relax"=>VORTEX,"growth"=>GROWTH,
                         "wake_aspect"=>WAKE_ASPECT,"tu_inf"=>TU,"mu_t_ratio"=>MUT,"load_tols"=>collect(LOAD_TOLS),"nsteps"=>collect(NSTEPS),
-                        "turbulence"=>TURB,"transition"=>TRANS,"sa_ratio"=>SA_RATIO,"sa_cb2"=>string(SA_CB2),"sa_comp"=>SA_COMP)
+                        "turbulence"=>TURB,"transition"=>TRANS,"sa_ratio"=>SA_RATIO,"sa_cb2"=>string(SA_CB2),"sa_comp"=>SA_COMP,"sst_a1"=>CMeshSolverKA.SST_A1_F64,"sst_separation"=>collect(CMeshSolverKA.SST_SEPARATION))
     sm["vortex_circulation"]=Float64(s.gam);sm["gas_cs2"]=cs2;sm["threads"]=Threads.nthreads()
     # W1.14 a3 (A3_TEXT T1, T19): the md5 of final_state.jls (written above), the tree's archived commit and the run's JOB_ keys
     sm["final_state_md5"]=md5file(joinpath(OUT,"final_state.jls"));sm["tree_commit"]=get(ENV,"JOB_TREE_COMMIT","unset");sm["tree_root"]=REPO

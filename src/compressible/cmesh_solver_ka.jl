@@ -2926,12 +2926,14 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
         local nut_t, pkcap
         # SST_VARIANT (cmesh_flux_core.jl): 1 = the TMR "SST" (Menter 1994) forms, as the Newton SST kernels
         slim = SST_VARIANT == 1 ? Ω : Ssr
+        sF = _sst_separated(slim*F2, w0, nu, ux[ia,ja], uy[ia,ja], dudx, dudy, dvdx, dvdy, wdist, Sjx, Sjy, xxi, yxi, xet, yet, J,
+                            i, j, NI, NJ, NIW, NIF, corrected_wall_metric)      # LUDWIG_SST_SEPARATION; without it slim*F2
         if keps > 0.0f0
             e0    = w0                                    # `tom` holds epsilon in this branch
             nut_t = KE_CMU*k0*k0/max(e0, 1.0f-12)
             pkcap = 10.0f0*e0                             # epsilon already carries units of k/time
         else
-            nut_t = a1*k0/_sst_limiter_max(a1*w0, slim*F2)
+            nut_t = a1*k0/_sst_limiter_max(a1*w0, sF)
             pkcap = (SST_VARIANT == 1 ? 20.0f0 : 10.0f0)*βs*k0*w0
         end
         Pk = min(nut_t*((SST_VARIANT == 1 && keps <= 0.0f0) ? Ssr*Ssr : Ssr*Ω), pkcap) * gammat[i,j]
@@ -3088,7 +3090,7 @@ include(joinpath(@__DIR__, "..", "cmesh", "cmesh_sst_nonorth.jl"))
         end
         # Menter SST eddy-viscosity DEFINITION nut = a1·k/max(a1·ω, S·F2) — the limiter must gate
         # the EXPORTED nut, not just production (mirrors the plain solver line-for-line)
-        nueq = a1*kn/_sst_limiter_max(a1*wn, (keps <= 0.0f0 ? slim : Ssr)*F2)
+        nueq = a1*kn/_sst_limiter_max(a1*wn, keps <= 0.0f0 ? sF : Ssr*F2)
         nutl[ia,ja] = nueq
         if lag == Int32(1)
             # LAG equation (Olsen-Coakley): D nu_hat/Dt = a0*omega*(nu_eq - nu_hat), a0=0.35 —

@@ -23,7 +23,7 @@ const TESTS = vcat(
     list("transition", LOWSPEED, "pbcav_transition"; threads=4, minutes=240),
     list("transonic", SOLVERS, "ch_transonic_features", "cmesh_geometric_muscl", "cmesh_kinetic_entropy_floor", "cmesh_kinetic_flux_variants", "cmesh_marched_mesh", "cmesh_metrics_precision", "cmesh_newton_cfl_adapt",
         "cmesh_newton_res_tol", "cmesh_newton_sa", "cmesh_newton_unsteady", "cmesh_newton_unsteady_pair", "cmesh_sa_comp", "cmesh_shear_floor_levels", "cmesh_species_ch_freestream", "cmesh_sst_a1", "cmesh_sst_limiter_band",
-        "cmesh_sst_raw_equations", "cmesh_steady_blocks", "cmesh_steady_newton", "cmesh_steady_newton_pair", "cmesh_thermal_precision", "cmesh_turb_advection", "rans_acceleration", "rans_checkpoint",
+        "cmesh_sst_raw_equations", "cmesh_sst_separation", "cmesh_steady_blocks", "cmesh_steady_newton", "cmesh_steady_newton_pair", "cmesh_thermal_precision", "cmesh_turb_advection", "rans_acceleration", "rans_checkpoint",
         "sst_metric_defaults", "thermal_fv", "transonic_fixed_mesh_bc"; threads=4, minutes=60),
     list("lattice", LATTICE, "q19_cavity_sealing", "q19_config_hash", "q19_kernel", "q19_octree_generator", "q19_octree_geometry", "q19_octree_lattice", "q19_octree_levels", "q19_octree_poiseuille", "q19_octree_step",
         "q19_octree_symmetry", "q19_octree_uniform_init", "q19_parallel_extrema", "q19_positivity", "q19_refinement_start", "q19_wall_model", "q19_wall_surface", "q19_wall_vtp"; threads=4, minutes=60),

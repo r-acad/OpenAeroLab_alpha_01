@@ -438,7 +438,7 @@ function _newton_worker(cfg_path::AbstractString)
             # the flux and SST form this process has loaded (development switches of the solver included)
             "kinetic_flux"=>flux.name,"kinetic_shear_floor"=>flux.shear_floor,"kinetic_shear_floor_levels"=>flux.shear_floor_levels,
             "sst_variant"=>M.SST_VARIANT==1 ? "tmr1994" : "default","sst_a1"=>M.SST_A1_F64,
-            "sst_limiter_band"=>M.SST_LIMITER_BAND_F64,"turbulence_advection"=>M.TURB_ADVECTION_EXP ? "exponential" : "upwind",
+            "sst_limiter_band"=>M.SST_LIMITER_BAND_F64,"sst_separation"=>collect(M.SST_SEPARATION),"turbulence_advection"=>M.TURB_ADVECTION_EXP ? "exponential" : "upwind",
             "res_tol"=>res_tol,"res_tol_scope"=>"fine level: the largest of the four flow residuals over its cold value; the coarse levels stop on settled loads alone",
             "levels"=>[Dict{String,Any}("coarsening"=>Int(l["coarsening"]),"cells"=>Int(l["cells"]),"steps"=>Int(l["steps"]),
                 "step_budget"=>nsteps[k],"loads_stable"=>l["loads_settled"]===true,"loads_settled_step"=>Int(l["settled_step"]),
