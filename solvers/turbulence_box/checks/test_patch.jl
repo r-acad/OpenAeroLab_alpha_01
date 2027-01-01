@@ -11,6 +11,9 @@ function uniform()
     u3(x, z) = (.05 + .02sin(2pi*x/32), .02cos(2pi*x/32), .01sin(2pi*x/16)*sin(pi*(z - 2)/16), .01); s = flat(32, 6, 20; nu=.01, u2=u3); HBox.step!(s, 20); e = 0.; f = s.fa
     for k in 1:20, j in 1:6, i in 1:32; s.vol[i, k] > 0 || continue; c = i + 32*(j - 1 + 6*(k - 1)); a = PT.ten(f, c, s.N); o = B.populations(a[1], 1 + a[1], a[2], a[3], a[4], a[5:10], 1.); e = max(e, maximum(abs(o[q] - f[c + s.N*(q - 1)]) for q in 1:19)); end
     @printf("P1 populations rebuilt from ten moments: largest difference %.1e  %s\n", e, e < 1e-13 ? "MET" : "MISSED")
+    # a patch that begins and ends as close to the ends of the patch around it as it may, in a stream that quickens along the box: after a step its outer columns must hold the stream of their own place
+    u4(x, z) = (.08x/40, 0., 0., 0.); L = pair(40, 6, 24, 6, 34, 14; nu=.01, u2=u4); m = Int(L[2].s.p.nx); PT.add!(L, 3, m - 2, 12, x -> L[2].s.zl[1]; u2=(x, z) -> u4(L[2].i0 + x/2, z), friction=(false, false), sgs=:none, mix=0.); PT.start!(L); PT.steps!(L, 1); v = vel(L[3].s, 1); q = Int(L[3].s.p.nx); worst = 0.
+    for i in (1, 2, q - 1, q), k in 8:12; worst = max(worst, maximum(abs, v[i, :, k] .- .08*(L[2].i0 + L[3].i0/2 + (i - .5)/4)/40)/.08); end; @printf("P7 patch at the edge of a patch, after one step: outer columns off by %.4f of the stream  %s\n", worst, worst < .005 ? "MET" : "MISSED")
 end
 function shear()
     nz = 36; H = nz - 4.; k = pi/H; A = .02; nu = .02; prof(z) = A*cos(k*(z - 2)); u2(x, z) = (prof(z), 0., 0., 0.); n = round(Int, .7/(nu*k^2)); s = flat(24, 4, nz; nu, u2); HBox.step!(s, n)
