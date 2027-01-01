@@ -10,72 +10,88 @@
 # soft: 1 lets pressure waves leave through the inflow: its speed along the stream gives way to the density's departure from its own slow mean (rate rin a step) as in a wave running out, u = given - soft*cs*(density - mean). 0: the given speeds are kept and every wave is thrown back into the box.
 module HBox
 using KernelAbstractions, Printf, LinearAlgebra
-include("vbox.jl"); using .VBox: cut, sweep, dot3, cross3, dfq, P3; using .VBox.LBMBox: populations, collide, subgrid, pfd_of, near_wall, utau_of, uplus, at, Q, CX, CY, CZ, WT, OPP
+include("vbox.jl"); using .VBox: cut, sweep, dot3, cross3, dfq, P3; using .VBox.LBMBox: ISO, populations, collide, subgrid, pfd_of, near_wall, utau_of, uplus, at, Q, CX, CY, CZ, WT, OPP
 const MD = 12                                                                                        # directions a facet may hold
 struct Par{T}; nx::Int32; ny::Int32; nz::Int32; ns::Int32; nw::Int32; nu::T; sigma::T; sgs::Int32; csgs::T; Fx::T; Fy::T; Fz::T; tf::T; hm::T; sw::T; sp::T; soft::T; rin::T; end
+# the corrections of a particle's number for a change of speed (d) and density (dr), from the direction's own numbers instead of its place in a table
+@inline dfc(cx::T, cy::T, cz::T, wt::T, is::T, u, d) where T = T(3)*wt*((cx*d[1] + cy*d[2] + cz*d[3])*(one(T) + T(3)*(cx*u[1] + cy*u[2] + cz*u[3])) - (u[1]*d[1] + u[2]*d[2] + u[3]*d[3])) + (ISO ? is*((one(T) - cx*cx)*u[1]*d[1] + (one(T) - cy*cy)*u[2]*d[2] + (one(T) - cz*cz)*u[3]*d[3]) : zero(T))
+@inline iso(q) = CX[q]^2 + CY[q]^2 + CZ[q]^2 == 2 ? 1/12 : -1/6
+@inline dfcp(cx::T, cy::T, cz::T, wt::T, u, dr) where T = wt*dr*(one(T) + T(3)*(cx*u[1] + cy*u[2] + cz*u[3]))
+@inline wrap32(r::Int32, n::Int32) = r < one(Int32) ? r + n : r > n ? r - n : r
 @inline row(ik, dj, j, nx, ny) = (r = j + Int(dj); r < 1 && (r += ny); r > ny && (r -= ny); Int(ik) + nx*(r - 1))      # cell of the table (named in the first row) in row j + dj
 @inline wrap(r, ny) = r < 1 ? r + ny : r > ny ? r - ny : r
-@inline gdr(gw, w, x, y, z) = @inbounds (gw[1, w]*x + gw[5, w]*y + gw[9, w]*z, gw[2, w]*x + gw[6, w]*y + gw[10, w]*z, gw[3, w]*x + gw[7, w]*y + gw[11, w]*z)
-@inline gdp(gw, w, x, y, z) = @inbounds gw[4, w]*x + gw[8, w]*y + gw[12, w]*z
+@inline gdr(gw, w, x, y, z) = @inbounds (gw[w, 1]*x + gw[w, 5]*y + gw[w, 9]*z, gw[w, 2]*x + gw[w, 6]*y + gw[w, 10]*z, gw[w, 3]*x + gw[w, 7]*y + gw[w, 11]*z)
+@inline gdp(gw, w, x, y, z) = @inbounds gw[w, 4]*x + gw[w, 8]*y + gw[w, 12]*z
 @inline dfp(q, u, dr, ::Type{T}) where T = T(WT[q])*dr*(one(T) + T(3)*(T(CX[q])*u[1] + T(CY[q])*u[2] + T(CZ[q])*u[3]))
 
-@kernel function bulk!(fb, ub, @Const(fa), @Const(ua), @Const(flag), @Const(near), @Const(wut), @Const(so), p::Par{T}, N) where T
-    c = @index(Global, Linear)
-    nx, ny, nz = Int(p.nx), Int(p.ny), Int(p.nz); c0 = c - 1; i = c0 % nx + 1; j = (c0 ÷ nx) % ny + 1; k = c0 ÷ (nx*ny) + 1
+# the neighbours' offsets: one comparison a side instead of six a direction; 32-bit places (19 N must stay below 2^31: 113 million cells a box)
+@inline offs(i::Int32, n::Int32, d::Int32) = (ifelse(i == n, (one(Int32) - n)*d, d), ifelse(i == one(Int32), (n - one(Int32))*d, -d))
+@inline from(q, x, y, z) = (@inbounds (CX[q] == 1 ? x[2] : CX[q] == -1 ? x[1] : zero(Int32)) + (CY[q] == 1 ? y[2] : CY[q] == -1 ? y[1] : zero(Int32)) + (CZ[q] == 1 ? z[2] : CZ[q] == -1 ? z[1] : zero(Int32)))
+@inline onto(q, x, y, z) = (@inbounds (CX[q] == 1 ? x[1] : CX[q] == -1 ? x[2] : zero(Int32)) + (CY[q] == 1 ? y[1] : CY[q] == -1 ? y[2] : zero(Int32)) + (CZ[q] == 1 ? z[1] : CZ[q] == -1 ? z[2] : zero(Int32)))
+@inline quot(a::Int32, b::Int32) = Core.Intrinsics.sdiv_int(a, b)
+@kernel function bulk!(fb, ub, @Const(fa), @Const(ua), @Const(flag), @Const(near), @Const(wut), @Const(so), p::Par{T}, N::Int32) where T
+    c64 = @index(Global, Linear)
+    c = c64 % Int32; o1 = one(Int32); nx, ny, nz = p.nx, p.ny, p.nz; c0 = c - o1; r = quot(c0, nx); i = c0 - r*nx + o1; l = quot(r, ny); j = r - l*ny + o1; k = l + o1
     @inbounds fl = flag[i, k]
     @inbounds if fl == 0x01 || fl > 0x02
-        f = ntuple(q -> fa[at(i - CX[q], j - CY[q], k - CZ[q], nx, ny, nz, 0) + N*(q - 1)], Val(Q))
-        xp = at(i+1, j, k, nx, ny, nz, 0); xm = at(i-1, j, k, nx, ny, nz, 0); yp = at(i, j+1, k, nx, ny, nz, 0); ym = at(i, j-1, k, nx, ny, nz, 0); zp = at(i, j, k+1, nx, ny, nz, 0); zm = at(i, j, k-1, nx, ny, nz, 0); h = T(0.5)
-        g = (h*(ua[xp] - ua[xm]), h*(ua[xp+N] - ua[xm+N]), h*(ua[xp+2N] - ua[xm+2N]), h*(ua[yp] - ua[ym]), h*(ua[yp+N] - ua[ym+N]), h*(ua[yp+2N] - ua[ym+2N]), h*(ua[zp] - ua[zm]), h*(ua[zp+N] - ua[zm+N]), h*(ua[zp+2N] - ua[zm+2N]))
-        nr = Int(near[i, k]); tau = T(3)*(p.nu + so[2, i] + subgrid(p.sgs, g, p.csgs) + near_wall(fl, g, p.hm, nr > 0 ? wut[nr + Int(p.ns)*(j - 1)] : zero(T))) + h
+        x = offs(i, nx, o1); y = offs(j, ny, nx); z = offs(k, nz, nx*ny); N2 = N + N; N3 = N2 + N
+        f = Base.Cartesian.@ntuple 19 q -> fa[c + from(q, x, y, z) + N*(q - 1)%Int32]
+        xp = c + x[1]; xm = c + x[2]; yp = c + y[1]; ym = c + y[2]; zp = c + z[1]; zm = c + z[2]; h = T(0.5)
+        g = (h*(ua[xp] - ua[xm]), h*(ua[xp+N] - ua[xm+N]), h*(ua[xp+N2] - ua[xm+N2]), h*(ua[yp] - ua[ym]), h*(ua[yp+N] - ua[ym+N]), h*(ua[yp+N2] - ua[ym+N2]), h*(ua[zp] - ua[zm]), h*(ua[zp+N] - ua[zm+N]), h*(ua[zp+N2] - ua[zm+N2]))
+        nr = near[i, k] % Int32; tau = T(3)*(p.nu + so[2, i] + subgrid(p.sgs, g, p.csgs) + near_wall(fl, g, p.hm, nr > zero(Int32) ? wut[nr + p.ns*(j - o1)] : zero(T))) + h
         out, dv, _, ux, uy, uz = collide(f, one(T)/tau, p.sigma, pfd_of(g, one(T), tau), (p.Fx, p.Fy, p.Fz)); s = so[1, i]*dv; u = (ux, uy, uz)
-        Base.Cartesian.@nexprs 19 q -> fb[c + N*(q - 1)] = out[q] - dfp(q, u, s, T)
-        ub[c] = ux; ub[c+N] = uy; ub[c+2N] = uz; ub[c+3N] = dv - s
+        Base.Cartesian.@nexprs 19 q -> fb[c + N*(q - 1)%Int32] = out[q] - dfp(q, u, s, T)
+        ub[c] = ux; ub[c+N] = uy; ub[c+N2] = uz; ub[c+N3] = dv - s
     end
 end
 # gradients of the speeds and of the density in the wall cells, by least squares over the neighbours' centroids
-@kernel function grad!(gw, @Const(ua), @Const(wi), @Const(wk), @Const(lw), p::Par{T}, N) where T
-    w, j = @index(Global, NTuple)
+@kernel function grad!(gw, @Const(ua), @Const(wi), @Const(wk), @Const(lw), p::Par{T}, N::Int32) where T
+    w64, j64 = @index(Global, NTuple)
     @inbounds begin
-        nx, ny, nz = Int(p.nx), Int(p.ny), Int(p.nz); i = Int(wi[w]); k = Int(wk[w]); c = i + nx*(j - 1 + ny*(k - 1)); a1 = ua[c]; a2 = ua[c+N]; a3 = ua[c+2N]; a4 = ua[c+3N]; W = w + Int(p.nw)*(j - 1)
+        w = w64 % Int32; j = j64 % Int32; o1 = one(Int32); nx, ny, nz = p.nx, p.ny, p.nz; i = wi[w]; k = wk[w]; c = i + nx*(j - o1 + ny*(k - o1)); N2 = N + N; N3 = N2 + N; ox = offs(i, nx, o1); oy = offs(j, ny, nx); oz = offs(k, nz, nx*ny); a1 = ua[c]; a2 = ua[c+N]; a3 = ua[c+N2]; a4 = ua[c+N3]; W = w + p.nw*(j - o1)
         Base.Cartesian.@nexprs 12 m -> g_m = zero(T)
-        for q in 2:Q; x = lw[1, q, w]; y = lw[2, q, w]; z = lw[3, q, w]; (x == zero(T) && y == zero(T) && z == zero(T)) && continue; o = at(i + CX[q], j + CY[q], k + CZ[q], nx, ny, nz, 0); d1 = ua[o] - a1; d2 = ua[o+N] - a2; d3 = ua[o+2N] - a3; d4 = ua[o+3N] - a4
-            g_1 += x*d1; g_2 += x*d2; g_3 += x*d3; g_4 += x*d4; g_5 += y*d1; g_6 += y*d2; g_7 += y*d3; g_8 += y*d4; g_9 += z*d1; g_10 += z*d2; g_11 += z*d3; g_12 += z*d4; end
-        Base.Cartesian.@nexprs 12 m -> gw[m, W] = (m % 4 == 0 ? p.sp : p.sw)*g_m
+        Base.Cartesian.@nexprs 18 n -> begin; x = lw[w, 1, n+1]; y = lw[w, 2, n+1]; z = lw[w, 3, n+1]
+            if !(x == zero(T) && y == zero(T) && z == zero(T)); o = c + onto(n+1, ox, oy, oz); d1 = ua[o] - a1; d2 = ua[o+N] - a2; d3 = ua[o+N2] - a3; d4 = ua[o+N3] - a4
+                g_1 += x*d1; g_2 += x*d2; g_3 += x*d3; g_4 += x*d4; g_5 += y*d1; g_6 += y*d2; g_7 += y*d3; g_8 += y*d4; g_9 += z*d1; g_10 += z*d2; g_11 += z*d3; g_12 += z*d4; end; end
+        Base.Cartesian.@nexprs 12 m -> gw[W, m] = (m % 4 == 0 ? p.sp : p.sw)*g_m
     end
 end
 # one facet: what reaches it, the law's friction at the sampled speed, and what leaves. sn: normal (3), two directions along the wall (6), inverse of the sliding speed's matrix (3), area, friction yes (1) or no (0), given stress along the first direction (used if sn[14] = 2), mean of the directions along the wall, weighted by what reaches the facet (2; zero on a straight wall): every direction is counted from it, so that at a bend the sliding adds no mass and an even pressure does not push along the wall
-@kernel function facet!(gs, wut, wm, sg, @Const(gw), @Const(fa), @Const(ua), @Const(fp), @Const(fi), @Const(fj), @Const(fg), @Const(fw), @Const(fr), @Const(fv), @Const(fq), @Const(fcn), @Const(sn), @Const(ws), @Const(wsw), @Const(ex), p::Par{T}, sample::T, N) where T
-    s, j = @index(Global, NTuple)
+@kernel function facet!(gs, wut, wm, sg, @Const(gw), @Const(fa), @Const(ua), @Const(fp), @Const(fi), @Const(fj), @Const(fg), @Const(fw), @Const(fr), @Const(fv), @Const(fo), @Const(fc), @Const(fcn), @Const(sn), @Const(ws), @Const(wsw), @Const(ex), p::Par{T}, sample::T, N::Int32) where T
+    s64, j64 = @index(Global, NTuple)
     @inbounds begin
-        nx, ny = Int(p.nx), Int(p.ny); S = s + Int(p.ns)*(j - 1); nw = Int(p.nw); b1 = (sn[4, s], sn[5, s], sn[6, s]); b2 = (sn[7, s], sn[8, s], sn[9, s]); r1 = zero(T); r2 = zero(T); A = sn[13, s]
-        if sn[14, s] == one(T)
-            v1 = zero(T); v2 = zero(T); v3 = zero(T); Base.Cartesian.@nexprs 4 m -> (o = row(ws[m, s], 0, j, nx, ny); z = wsw[m, s]; v1 += z*ua[o]; v2 += z*ua[o+N]; v3 += z*ua[o+2N])
+        s = s64 % Int32; j = j64 % Int32; o1 = one(Int32); nx, ny, nw = p.nx, p.ny, p.nw; N2 = N + N; S = s + p.ns*(j - o1); b1 = (sn[s, 4], sn[s, 5], sn[s, 6]); b2 = (sn[s, 7], sn[s, 8], sn[s, 9]); r1 = zero(T); r2 = zero(T); kind = sn[s, 14]
+        if kind == one(T)
+            v1 = zero(T); v2 = zero(T); v3 = zero(T); Base.Cartesian.@nexprs 4 m -> (o = ws[s, m] + nx*(j - o1); z = wsw[s, m]; v1 += z*ua[o]; v2 += z*ua[o+N]; v3 += z*ua[o+N2])
             w1 = v1*b1[1] + v2*b1[2] + v3*b1[3]; w2 = v1*b2[1] + v2*b2[2] + v3*b2[3]; U = sqrt(w1*w1 + w2*w2) + T(1e-12); ut = utau_of(U, sample, p.nu, wut[S]); wut[S] = ut; r1 = -ut*ut*w1/U; r2 = -ut*ut*w2/U; if ex[s] != zero(T); r1 -= ex[s]; wut[S] = max(ut, sqrt(abs(r1))); end
-        elseif sn[14, s] == T(2); r1 = -sn[15, s]; end
-        wm[1, S] = -r1; wm[2, S] = -r2
-        e1 = Int(fp[1, s]); e2 = Int(fp[MD+1, s]) - 1
-        for d in 1:12; a = zero(T); for e in e1:e2; a += fv[e]*gw[d, Int(fg[e]) + nw*(wrap(j + Int(fj[e]), ny) - 1)]; end; sg[d, S] = a; end
-        for d in 0:2; a = zero(T); for e in e1:e2; a += fv[e]*ua[row(fi[e], fj[e], j, nx, ny) + d*N]; end; sg[13+d, S] = a; end
-        for m in 1:MD; q = Int(fq[m, s]); g = zero(T); q == 0 && continue
-            for e in Int(fp[m, s]):Int(fp[m+1, s])-1; o = row(fi[e], fj[e], j, nx, ny); G = Int(fg[e]) + nw*(wrap(j + Int(fj[e]), ny) - 1); u = (ua[o], ua[o+N], ua[o+2N]); x = fr[1, e]; y = fr[2, e]; z = fr[3, e]; g += fw[e]*(fa[o + N*(OPP[q] - 1)] + dfq(OPP[q], u, gdr(gw, G, x, y, z), T) + dfp(OPP[q], u, gdp(gw, G, x, y, z), T)); end
-            gs[m, S] = g; cx = T(CX[q]); cy = T(CY[q]); cz = T(CZ[q]); a = T(2)*fcn[m, s]*g; r1 -= a*(cx*b1[1] + cy*b1[2] + cz*b1[3] - sn[16, s]); r2 -= a*(cx*b2[1] + cy*b2[2] + cz*b2[3] - sn[17, s]); end
-        x1 = sn[10, s]*r1 + sn[11, s]*r2; x2 = sn[11, s]*r1 + sn[12, s]*r2; x = x1*b1[1] + x2*b2[1]; y = x1*b1[2] + x2*b2[2]; z = x1*b1[3] + x2*b2[3]; a = x1*sn[16, s] + x2*sn[17, s]
-        for m in 1:MD; q = Int(fq[m, s]); q > 0 || continue; gs[m, S] += T(6)*T(WT[q])*(T(CX[q])*x + T(CY[q])*y + T(CZ[q])*z - a); end
+        elseif kind == T(2); r1 = -sn[s, 15]; end
+        wm[1, S] = -r1; wm[2, S] = -r2; t1 = sn[s, 16]; t2 = sn[s, 17]
+        Base.Cartesian.@nexprs 15 d -> a_d = zero(T)
+        e = fp[s, 1]
+        for m in o1:Int32(MD); e2 = fp[s, m+o1]; e < e2 || break; cx = fc[s, m, 1]; cy = fc[s, m, 2]; cz = fc[s, m, 3]; wt = fc[s, m, 4]; is = fc[s, m, 5]; of = fo[s, m]; g = zero(T)
+            while e < e2; r = wrap32(j + fj[e], ny) - o1; o = fi[e] + nx*r; G = fg[e] + nw*r; v = fv[e]; x = fr[e, 1]; y = fr[e, 2]; z = fr[e, 3]; u = (ua[o], ua[o+N], ua[o+N2])
+                Base.Cartesian.@nexprs 12 d -> (h_d = gw[G, d]; a_d += v*h_d)
+                a_13 += v*u[1]; a_14 += v*u[2]; a_15 += v*u[3]
+                g += fw[e]*(fa[o + of] + dfc(-cx, -cy, -cz, wt, is, u, (h_1*x + h_5*y + h_9*z, h_2*x + h_6*y + h_10*z, h_3*x + h_7*y + h_11*z)) + dfcp(-cx, -cy, -cz, wt, u, h_4*x + h_8*y + h_12*z)); e += o1; end
+            gs[S, m] = g; a = T(2)*fcn[s, m]*g; r1 -= a*(cx*b1[1] + cy*b1[2] + cz*b1[3] - t1); r2 -= a*(cx*b2[1] + cy*b2[2] + cz*b2[3] - t2); end
+        Base.Cartesian.@nexprs 15 d -> sg[S, d] = a_d
+        x1 = sn[s, 10]*r1 + sn[s, 11]*r2; x2 = sn[s, 11]*r1 + sn[s, 12]*r2; x = x1*b1[1] + x2*b2[1]; y = x1*b1[2] + x2*b2[2]; z = x1*b1[3] + x2*b2[3]; a = x1*t1 + x2*t2
+        for m in o1:Int32(MD); fp[s, m] < fp[s, m+o1] || break; gs[S, m] += T(6)*fc[s, m, 4]*(fc[s, m, 1]*x + fc[s, m, 2]*y + fc[s, m, 3]*z - a); end
     end
 end
 # one cell cut by a wall or next to one: what comes from the neighbours by its share (wth), and from the facets (cp: entries by direction; cs: place in gs; cj: row of the facet; cw: share; cr: distance from the facet's mean point)
-@kernel function wall!(fb, ub, @Const(fa), @Const(ua), @Const(gs), @Const(wut), @Const(wi), @Const(wk), @Const(wth), @Const(cp), @Const(cs), @Const(cj), @Const(cw), @Const(cr), @Const(wd), @Const(wx), @Const(wnr), @Const(gw), @Const(sg), @Const(wg), @Const(wr), @Const(so), p::Par{T}, N) where T
-    w, j = @index(Global, NTuple)
+@kernel function wall!(fb, ub, @Const(fa), @Const(ua), @Const(gs), @Const(wut), @Const(wi), @Const(wk), @Const(wth), @Const(cp), @Const(cs), @Const(cm), @Const(cj), @Const(cw), @Const(cr), @Const(wd), @Const(wx), @Const(wnr), @Const(gw), @Const(sg), @Const(wg), @Const(wr), @Const(so), p::Par{T}, N::Int32) where T
+    w64, j64 = @index(Global, NTuple)
     @inbounds begin
-        nx, ny, nz, ns, nw = Int(p.nx), Int(p.ny), Int(p.nz), Int(p.ns), Int(p.nw); i = Int(wi[w]); k = Int(wk[w]); c = i + nx*(j - 1 + ny*(k - 1))
-        f = ntuple(Val(Q)) do q; t = wth[q, w]; a = zero(T)
-            if t > zero(T); o = at(i - CX[q], j - CY[q], k - CZ[q], nx, ny, nz, 0); a = fa[o + N*(q - 1)]; G = Int(wg[q, w]); if G > 0; G += nw*(wrap(j - CY[q], ny) - 1); u = (ua[o], ua[o+N], ua[o+2N]); x = wr[1, q, w]; y = wr[2, q, w]; z = wr[3, q, w]; a += dfq(q, u, gdr(gw, G, x, y, z), T) + dfp(q, u, gdp(gw, G, x, y, z), T); end; a *= t; end
-            for e in Int(cp[q, w]):Int(cp[q+1, w])-1; r = wrap(j + Int(cj[e]), ny) - 1; S = (Int(cs[e]) - 1) ÷ MD + 1 + ns*r; u = (sg[13, S], sg[14, S], sg[15, S]); x = cr[1, e]; y = cr[2, e]; z = cr[3, e]; a += cw[e]*(gs[Int(cs[e]) + MD*ns*r] + dfq(q, u, gdr(sg, S, x, y, z), T) + dfp(q, u, gdp(sg, S, x, y, z), T)); end; a; end
-        d = wd[w]; ut = wnr[w] > 0 ? wut[Int(wnr[w]) + ns*(j - 1)] : zero(T); l = p.hm > zero(T) ? T(0.4)*d*exp(-T(2)*(d/p.hm)^2)*ut : zero(T); l += wx[w]; tau = T(3)*(p.nu + so[2, i] + l) + T(0.5); a0 = ntuple(_ -> zero(T), Val(6))
+        w = w64 % Int32; j = j64 % Int32; o1 = one(Int32); nx, ny, nz, ns, nw = p.nx, p.ny, p.nz, p.ns, p.nw; i = wi[w]; k = wk[w]; c = i + nx*(j - o1 + ny*(k - o1)); N2 = N + N; N3 = N2 + N; ox = offs(i, nx, o1); oy = offs(j, ny, nx); oz = offs(k, nz, nx*ny); e = cp[w, 1]
+        Base.Cartesian.@nexprs 19 q -> begin; t = wth[w, q]; a = zero(T); cx = T(CX[q]); cy = T(CY[q]); cz = T(CZ[q]); wt = T(WT[q]); is = T(iso(q))
+            if t > zero(T); o = c + from(q, ox, oy, oz); a = fa[o + N*(q - 1)%Int32]; G = wg[w, q]; if G > zero(Int32); G += nw*(wrap32(j - CY[q]%Int32, ny) - o1); u = (ua[o], ua[o+N], ua[o+N2]); x = wr[w, 1, q]; y = wr[w, 2, q]; z = wr[w, 3, q]; a += dfc(cx, cy, cz, wt, is, u, gdr(gw, G, x, y, z)) + dfcp(cx, cy, cz, wt, u, gdp(gw, G, x, y, z)); end; a *= t; end
+            e2 = cp[w, q+1]; while e < e2; S = cs[e] + ns*(wrap32(j + cj[e], ny) - o1); u = (sg[S, 13], sg[S, 14], sg[S, 15]); x = cr[e, 1]; y = cr[e, 2]; z = cr[e, 3]; a += cw[e]*(gs[S, cm[e]] + dfc(cx, cy, cz, wt, is, u, gdr(sg, S, x, y, z)) + dfcp(cx, cy, cz, wt, u, gdp(sg, S, x, y, z))); e += o1; end; f_q = a; end
+        f = Base.Cartesian.@ntuple 19 f
+        d = wd[w]; nr = wnr[w]; ut = nr > zero(Int32) ? wut[nr + ns*(j - o1)] : zero(T); l = p.hm > zero(T) ? T(0.4)*d*exp(-T(2)*(d/p.hm)^2)*ut : zero(T); l += wx[w]; tau = T(3)*(p.nu + so[2, i] + l) + T(0.5); a0 = ntuple(_ -> zero(T), Val(6))
         out, dv, _, ux, uy, uz = collide(f, one(T)/tau, one(T), a0, (p.Fx, p.Fy, p.Fz)); s = so[1, i]*dv; uc = (ux, uy, uz)
-        Base.Cartesian.@nexprs 19 q -> fb[c + N*(q - 1)] = out[q] - dfp(q, uc, s, T)
-        ub[c] = ux; ub[c+N] = uy; ub[c+2N] = uz; ub[c+3N] = dv - s
+        Base.Cartesian.@nexprs 19 q -> fb[c + N*(q - 1)%Int32] = out[q] - dfp(q, uc, s, T)
+        ub[c] = ux; ub[c+N] = uy; ub[c+N2] = uz; ub[c+N3] = dv - s
     end
 end
 # inflow (first column): given speeds um + up, density of the next column; outflow (last column): copy of the one before
@@ -155,17 +171,18 @@ function setup(; nx, ny, nz, zl, zu, nu, F=(0., 0., 0.), friction=(true, false),
     up(x) = (z = KernelAbstractions.allocate(backend, eltype(x), size(x)); copyto!(z, x); z); zer(d...) = (z = KernelAbstractions.allocate(backend, T, d); fill!(z, zero(T)); z); m3(v) = T[r[d] for d in 1:3, r in v]
     p = Par{T}(nx, ny, nz, ns, nw, nu, sigma, Dict(:none => 0, :wale => 1, :vreman => 2)[sgs], csgs, F..., tf, mix, sw, sp, soft, rin); so = zeros(T, 2, nx); for i in 1:nx; so[:, i] .= sponge(i - .5); end
     v2 = zeros(T, 4, nx, nz); for k in 1:nz, i in 1:nx; P[i, k] > 0 && (v2[:, i, k] .= u2(i - 1 + C[1, i, k], k - 1 + C[3, i, k])); end; noise = T.(randn(100003)); wut = zer(ns*ny); fill!(wut, T(1e-3))
-    tab = (fp=up(fp), fi=up(fi), fj=up(fj), fg=up(fg), fw=up(T.(fw)), fr=up(m3(fr)), fv=up(T.(fv)), fq=up(fq), fcn=up(T.(fcn)), sn=up(T.(sn)), ws=up(ws), wsw=up(T.(wsw)), wi=up(Int32[a[1] for a in W]), wk=up(Int32[a[2] for a in W]), wth=up(T.(wth)), cp=up(cp), cs=up(cs), cj=up(cj), cw=up(T.(cw)), cr=up(m3(cr)), wd=up(T[max(dist[a...], thin) for a in W]), wx=up(T[(near[a...] == 0 ? top : 0.) + slim*max(0., 1 - 2P[a...]) for a in W]), wnr=up(Int32[near[a...] for a in W]), wg=up(wg), wr=up(T.(wr)), lw=up(T.(lsw)))
+    tr(x) = permutedims(x); N*Q < 2^31 || error("too many cells for 32-bit places"); all(all(diff(findall(>(0), fq[:, s])) .== 1) && fq[1, s] > 0 for s in 1:ns if any(>(0), fq[:, s])) || error("gaps among a facet's directions")
+    tab = (fp=up(tr(fp)), fi=up(fi), fj=up(fj), fg=up(fg), fw=up(T.(fw)), fr=up(tr(m3(fr))), fv=up(T.(fv)), fq=up(fq), fcn=up(tr(T.(fcn))), fo=up(Int32[fq[m, s] > 0 ? N*(OPP[fq[m, s]] - 1) : 0 for s in 1:ns, m in 1:MD]), fc=up(T[(q = fq[m, s]; q == 0 ? 0 : (CX[q], CY[q], CZ[q], WT[q], iso(q))[d]) for s in 1:ns, m in 1:MD, d in 1:5]), sn=up(tr(T.(sn))), ws=up(tr(ws)), wsw=up(tr(T.(wsw))), wi=up(Int32[a[1] for a in W]), wk=up(Int32[a[2] for a in W]), wth=up(tr(T.(wth))), cp=up(tr(cp)), cs=up(Int32[(a - 1) ÷ MD + 1 for a in cs]), cm=up(Int32[(a - 1) % MD + 1 for a in cs]), cj=up(cj), cw=up(T.(cw)), cr=up(tr(m3(cr))), wd=up(T[max(dist[a...], thin) for a in W]), wx=up(T[(near[a...] == 0 ? top : 0.) + slim*max(0., 1 - 2P[a...]) for a in W]), wnr=up(Int32[near[a...] for a in W]), wg=up(tr(wg)), wr=up(permutedims(T.(wr), (3, 1, 2))), lw=up(permutedims(T.(lsw), (3, 1, 2))))
     fl = up(flag); fa = zer(N*Q); ua = zer(4N); init!(backend)(fa, ua, up(v2), fl, up(noise), length(noise), p, N; ndrange=(nx, ny, nz)); fb = copy(fa); ub = copy(ua); kk = (bulk!(backend), grad!(backend), facet!(backend), wall!(backend), ends!(backend), tally!(backend), tallyw!(backend))
-    State{T}(p, N, fa, fb, ua, ub, fl, up(near), wut, zer(2, ns*ny), zer(MD, ns*ny), zer(15, ns*ny), zer(12, nw*ny), tab, up(so), zer(ny, nz), up(um === nothing ? zeros(T, nz) : T.(um)), zer(ny, nup, 3), nup, zer(nx, nz, 8), zer(ns), 0, P, dist, C, backend, 0, kk, T(sample), collect(float.(zl)), collect(float.(zu)), ends, zer(ns))
+    State{T}(p, N, fa, fb, ua, ub, fl, up(near), wut, zer(2, ns*ny), zer(ns*ny, MD), zer(ns*ny, 15), zer(nw*ny, 12), tab, up(so), zer(ny, nz), up(um === nothing ? zeros(T, nz) : T.(um)), zer(ny, nup, 3), nup, zer(nx, nz, 8), zer(ns), 0, P, dist, C, backend, 0, kk, T(sample), collect(float.(zl)), collect(float.(zu)), ends, zer(ns))
 end
 function step!(s::State, n=1; before=nothing, wait=true)
     t = s.tab; p = s.p; N = s.N; ny = Int(p.ny); nw = Int(p.nw); ns = Int(p.ns); kb, kg, kf, kw, ke, _, _ = s.k
     for _ in 1:n
-        (p.sw > 0 || p.sp > 0) && kg(s.gw, s.ua, t.wi, t.wk, t.lw, p, N; ndrange=(nw, ny))
-        kf(s.gs, s.wut, s.wm, s.sg, s.gw, s.fa, s.ua, t.fp, t.fi, t.fj, t.fg, t.fw, t.fr, t.fv, t.fq, t.fcn, t.sn, t.ws, t.wsw, s.ex, p, s.sample, N; ndrange=(ns, ny))
-        kb(s.fb, s.ub, s.fa, s.ua, s.flag, s.near, s.wut, s.so, p, N; ndrange=N)
-        kw(s.fb, s.ub, s.fa, s.ua, s.gs, s.wut, t.wi, t.wk, t.wth, t.cp, t.cs, t.cj, t.cw, t.cr, t.wd, t.wx, t.wnr, s.gw, s.sg, t.wg, t.wr, s.so, p, N; ndrange=(nw, ny))
+        (p.sw > 0 || p.sp > 0) && kg(s.gw, s.ua, t.wi, t.wk, t.lw, p, Int32(N); ndrange=(nw, ny))
+        kf(s.gs, s.wut, s.wm, s.sg, s.gw, s.fa, s.ua, t.fp, t.fi, t.fj, t.fg, t.fw, t.fr, t.fv, t.fo, t.fc, t.fcn, t.sn, t.ws, t.wsw, s.ex, p, s.sample, Int32(N); ndrange=(ns, ny))
+        kb(s.fb, s.ub, s.fa, s.ua, s.flag, s.near, s.wut, s.so, p, Int32(N); ndrange=N)
+        kw(s.fb, s.ub, s.fa, s.ua, s.gs, s.wut, t.wi, t.wk, t.wth, t.cp, t.cs, t.cm, t.cj, t.cw, t.cr, t.wd, t.wx, t.wnr, s.gw, s.sg, t.wg, t.wr, s.so, p, Int32(N); ndrange=(nw, ny))
         if s.ends; before === nothing || before(s); ke(s.fb, s.ub, s.dm, s.um, s.up, s.flag, s.nup, p, N; ndrange=(ny, Int(p.nz))); end
         s.fa, s.fb = s.fb, s.fa; s.ua, s.ub = s.ub, s.ua; s.step += 1
     end; wait && KernelAbstractions.synchronize(s.be); s

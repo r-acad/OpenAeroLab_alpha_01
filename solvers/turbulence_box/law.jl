@@ -9,7 +9,7 @@ function thin(uh, h, P, I, NU; n=60, r=1.12, KA=.41)
 held(t, u) = u >= 0 ? max(t, 0.) : min(t, 0.)      # friction may vanish, but never push the way the fluid already goes (w100b: at the hump's edge it did, and held the flow on the wall)
 mutable struct Law; ws::Matrix{Int}; wk::Matrix{Int}; z::Matrix{Float64}; bx::Vector{Float64}; bz::Vector{Float64}; kp::Vector{Int}; ds::Vector{Float64}; h::Float64; M::Float64; U::Float64; NU::Float64; half::Int; fade::Vector{Float64}; tau::Float64; t::Float64; uh::Vector{Float64}; p::Vector{Float64}; last::Array{Float32,3}; n::Int; ex::Vector{Float64}; end
 function Law(s, M, U, NU; width=.02, tau=5., fade=x -> 1.)
-    nx = Int(s.p.nx); ny = Int(s.p.ny); c = Array(s.tab.ws)[:, 1:nx]; w = Float64.(Array(s.tab.wsw)[:, 1:nx]); sn = Float64.(Array(s.tab.sn)[:, 1:nx])
+    nx = Int(s.p.nx); ny = Int(s.p.ny); c = permutedims(Array(s.tab.ws))[:, 1:nx]; w = Float64.(permutedims(Array(s.tab.wsw))[:, 1:nx]); sn = Float64.(permutedims(Array(s.tab.sn))[:, 1:nx])
     Law([(c[m, i] - 1) % nx + 1 for m in 1:4, i in 1:nx], [(c[m, i] - 1) ÷ (nx*ny) + 1 for m in 1:4, i in 1:nx], w, sn[4, :], sn[6, :], [findfirst(>(.5), s.vol[i, :]) for i in 1:nx], sn[13, :] ./ M, Float64(s.sample)/M, M, U, NU, max(1, round(Int, width*M)), [fade((i - .5)/M) for i in 1:nx], tau, 0., zeros(nx), zeros(nx), zeros(Float32, nx, Int(s.p.nz), 8), 0, zeros(nx)); end
 blur(v, m) = (n = length(v); [sum(@view v[max(1, i-m):min(n, i+m)])/(min(n, i+m) - max(1, i-m) + 1) for i in 1:n])
 slope(v, ds, m) = (n = length(v); a = [0.; cumsum((ds[1:n-1] .+ ds[2:n]) ./ 2)]; [(v[min(n, i+m)] - v[max(1, i-m)])/(a[min(n, i+m)] - a[max(1, i-m)]) for i in 1:n])

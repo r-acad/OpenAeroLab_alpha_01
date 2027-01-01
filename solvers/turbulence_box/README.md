@@ -25,6 +25,8 @@ julia --startup-file=no --threads=4 --project=<repo>/solvers/pbcav_s1030/src/pbc
 
 This takes under a minute and only shows that it works: 40 cells a chord are far too few. The runs of the study have 300 to 600 cells a chord on a card (leave out `device=cpu`); the keys stand at the top of `hump.jl`. `channel.jl` compares with the channel of Lee and Moser (J. Fluid Mech. 774, 395, 2015). Their profile is not included: save `LM_Channel_2000_mean_prof.dat` from https://turbulence.oden.utexas.edu in `data/`.
 
+Cost: the 19.7 million cells of the hump's box with its two patches take 40 ms a step on an RTX 3080 (71 ms before 1 January 2027; on the processor the results are the same bit for bit), about 1.7 hours for 40 chords of travel.
+
 ## How far it is proven
 
 - **Channel:** with one and the same setting it passes flat walls and walls tilted by 14, 27 and 45 degrees: the bulk speed within 2.1 % of the reference (the rule allowed 5 %).
