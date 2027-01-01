@@ -43,16 +43,22 @@ Margin: how far the lowest pressure coefficient stays above the limit at which t
 | 5 | 0.18 | -5.790 | -0.33 | 0.0132 | 0.0100 | 0.007275 |
 | 6 | 0.13 | -7.514 | -0.32 | 0.0396 | 0.0196 | 0.007226 |
 
-The second solver (`solvers/hydrofoil`) was run at the two conditions with the least room. It reads the lowest pressure about 0.007 lower than the first:
+The second solver (`solvers/hydrofoil`) was run at all six conditions. The section holds there too, with less room: it reads the lowest pressure 0.007 to 0.009 lower than the first at the design angle, and 2 to 3.5 % more drag at conditions 1, 2, 4 and 6.
 
 | Condition | Margin | Margin, angle +0.25° | Section C, angle +0.25° |
 |---|---:|---:|---:|
+| 1 | 0.0063 | 0.0017 | not computed |
+| 2 | 0.0050 | 0.0017 | not computed |
 | 3 | 0.0063 | 0.0032 | -0.0039 |
+| 4 | 0.0088 | 0.0054 | not computed |
 | 5 | 0.0065 | 0.0034 | 0.0002 |
+| 6 | 0.0330 | 0.0240 | not computed |
+
+**Mesh check (1 January 2027).** Conditions 1, 3 and 5 were computed with the low-speed solver on meshes of 56,000, 127,000 (the one used above) and 288,000 cells. The remaining uncertainty of the lowest pressure is 0.0008 or less, far below the margins in the first table. In the second solver a finer mesh raised the margin of section C at condition 3 by 0.0006 to 0.0017; section C97 was not repeated on it.
 
 ## What to know before using it
 
-- **The room is small.** By the second solver 0.0032 is left at condition 3 with the angle 0.25° too high. That is less than the difference between the two solvers. Any one of these uses it up: 0.1 m less depth, 0.25 knots more speed, the flap about 0.15° off, or waves in the surface of a few hundredths of a millimetre over 50 mm.
+- **The room is small.** By the second solver only 0.0017 is left at conditions 1 and 2 with the angle 0.25° too high, and 0.0032 at condition 3. That is less than the difference between the two solvers. At condition 1, 0.06 knots more speed or 3 cm less depth uses it up; at condition 2, 0.1 knots or 4.5 cm; at condition 3, 0.25 knots, 0.1 m, or the flap about 0.15° off. Waves in the surface of a few hundredths of a millimetre over 50 mm do the same.
 - **The water surface is close.** At 0.3 m (0.6 of the chord) a fast foil gives less lift at the same angle than in deep water, by something like a tenth. The pitch or the flap must make up for it, and that takes room. It is not in the figures.
 - A third method, the panel method JXfoil, gives margins of the same size at conditions 2 to 6 and 2 to 5 % more drag. At condition 1 it sees the limit passed at the nose. It is known to ask for too much angle on sections like this one, so this is a warning and not a finding.
 - These are two-dimensional computations. The foil's tips, the strut, the free surface, waves, roughness, quick changes of angle and how the foil bends are not in them.
