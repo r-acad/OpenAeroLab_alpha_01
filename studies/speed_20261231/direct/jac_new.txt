@@ -1,0 +1,5 @@
+saved        1.04 s, 13324823 entries, norm 2.642905210167442e+03
+disturbed    1.11 s, 14372870 entries, norm 9.162559237055520e+04
+lagged       1.15 s, 14372870 entries, norm 9.162559237055520e+04
+two-equation 1.14 s, 18517693 entries, norm 2.522017752394889e+05
+two-eq. lag  1.11 s, 18517693 entries, norm 2.521915481127846e+05

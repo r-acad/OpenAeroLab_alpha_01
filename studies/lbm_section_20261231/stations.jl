@@ -1,0 +1,13 @@
+# stations.jl: our stored RANS flow on the hot-wire lines of Coles and Wadcock beside the tunnel and NASA's code (same reader as ../drag_deficit_20261228/profiles.jl), and the two streamlines that bound the box (results/lines.csv)
+include("field.jl"); using Printf
+let s = read(joinpath(@__DIR__, "../drag_deficit_20261228/profiles.jl"), String); a = first(findfirst("const D =", s)); b = first(findfirst("E = zones", s)); include_string(Main, s[a:b-1]); end
+E = zones(joinpath(D, "exp.profiles.new.dat")); C = zones(joinpath(D, "n4412_cfl3d_vel_sst.dat")); far = at(-8., -2., :u, :v); @printf("far stream %.4f %.4f: angle %.2f, speed %.4f\n", far..., atand(far[2], far[1]), hypot(far...))
+println("station: tunnel displacement, momentum x 1000, slowest | NASA SST | ours (difference from the tunnel in displacement, momentum %)"); mt = Float64[]
+for ((x, P), (_, Q)) in zip(E, C); hm = hypot(P[end][1] - P[1][1], P[end][2] - P[1][2]); a, b = layer(P, hm), layer(Q, hm); O = [i == 1 ? [p[1], p[2], 0., 0.] : [p[1], p[2], at(p[1], p[2], :u, :v)...] for (i, p) in enumerate(P)]; c = layer(O, hm); push!(mt, c.t/a.t - 1)
+    @printf("  %.4f  %6.2f %6.2f %+.3f | %6.2f %6.2f %+.3f (%+5.1f %+5.1f) | %6.2f %6.2f %+.3f (%+5.1f %+5.1f)  edge speed tunnel %.3f ours/0.93 %.3f\n", x, 1e3a.d, 1e3a.t, a.rev, 1e3b.d, 1e3b.t, b.rev, 100(b.d/a.d - 1), 100(b.t/a.t - 1), 1e3c.d, 1e3c.t, c.rev, 100(c.d/a.d - 1), 100(c.t/a.t - 1), a.ue, c.ue/.93); end
+@printf("ours, mean of the last three: momentum %+.1f %%\n", 100sum(mt[4:6])/3)
+srf = [parse.(Float64, split(l, ','))[3:7] for l in Iterators.drop(eachline(joinpath(RD, "surface.csv")), 1)]; up = sort([s for s in srf if s[2] > 0 || s[1] < .001]; by=first); ys(x) = (i = clamp(searchsortedlast([u[1] for u in up], x), 1, length(up)-1); up[i][2] + (up[i+1][2] - up[i][2])*(x - up[i][1])/(up[i+1][1] - up[i][1]))
+i = findfirst(n -> up[n][5] < 0 && up[n][1] > .3 || up[n][1] > .99, 1:length(up)); println("friction changes sign on the upper side near x ", [round(up[n][1], digits=4) for n in 2:length(up) if up[n][1] > .3 && up[n][5]*up[n-1][5] < 0])
+t = @elapsed begin; W = line(1.002, -.0002, .9, 1.9); T = line(.45, ys(.45) + .35, .4, 1.9); end; open("results/lines.csv", "w") do io; println(io, "wall,x,y"); foreach(p -> println(io, "tail,", p[1], ",", p[2]), W); foreach(p -> println(io, "top,", p[1], ",", p[2]), T); end
+f(L, x) = (i = clamp(searchsortedlast(first.(L), x), 1, length(L)-1); L[i][2] + (L[i+1][2] - L[i][2])*(x - L[i][1])/(L[i+1][1] - L[i][1]))
+println("x, lower wall, upper wall, height (", round(t, digits=1), " s)"); for x in (.45, .6, .8, .9, 1., 1.05, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8); lo = x <= 1 ? ys(x) : f(W, x); @printf("  %.2f %+.4f %+.4f %.4f\n", x, lo, f(T, x), f(T, x) - lo); end

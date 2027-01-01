@@ -1,0 +1,11 @@
+  1  res/ref 3.556e-10  cfl 3e+06  step 1.00  CL 0.50000  CD 0.009412  vapour 0.000e+00  21 s
+  1  res/ref 5.014e-04  cfl 7e+05  step 1.00  CL 0.51039  CD 0.009470  vapour 0.000e+00  6 s
+  2  res/ref 1.776e-05  cfl 2.1e+06  step 1.00  CL 0.51045  CD 0.009443  vapour 0.000e+00  11 s
+  3  res/ref 2.417e-06  cfl 6.3e+06  step 1.00  CL 0.51046  CD 0.009442  vapour 0.000e+00  15 s
+  4  res/ref 6.252e-07  cfl 1.89e+07  step 1.00  CL 0.51047  CD 0.009441  vapour 0.000e+00  20 s
+  5  res/ref 5.136e-07  cfl 5.67e+07  step 1.00  CL 0.51048  CD 0.009441  vapour 0.000e+00  25 s
+  6  res/ref 1.965e-07  cfl 1.7e+08  step 1.00  CL 0.51048  CD 0.009441  vapour 0.000e+00  29 s
+  7  res/ref 5.437e-09  cfl 5.1e+08  step 1.00  CL 0.51048  CD 0.009440  vapour 0.000e+00  34 s
+  8  res/ref 2.320e-10  cfl 1.53e+09  step 1.00  CL 0.51048  CD 0.009440  vapour 0.000e+00  38 s
+vortex 0.3 direct fast         flow  38.3 s, 7 steps (5.48 s each), residual 5.0e-04 to 2.3e-10; C_L 0.510482464973 C_D 0.009440323850
+vortex 0.3 direct fast         derivatives 6.4 s; left 6.4e-13 1.1e-13 4.2e-13; projections -1.907634693167e+10 -1.303578350978e+08 1.097428145408e+10

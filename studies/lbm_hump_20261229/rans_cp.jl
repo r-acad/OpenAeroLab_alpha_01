@@ -1,0 +1,4 @@
+# rans_cp.jl <run> [from] [to] : pressure at the tunnel's taps, NASA's standard methods beside ours, the same mean square as read_hump.jl (taps from -0.6 to 1.6), all and only over the separated zone (0.6 to 1.2)
+include("read_hump.jl"); e(x, p, a, b) = (o = sortperm(x); T = [t for t in TAP if a < t[1] < b]; sqrt(sum((lin(x[o], p[o], t[1]) - t[2])^2 for t in T)/length(T)))
+for f in filter(n -> occursin("cfl3d_cp", n), readdir("reference")); C = [parse.(Float64, split(l)) for l in eachline("reference/$f") if occursin(r"^\s*-?\d", l)]; x = [c[1] for c in C]; p = [c[2] for c in C]; @printf("%-44s all %.3f, zone %.3f\n", f, e(x, p, -.6, 1.6), e(x, p, .6, 1.2)); end
+r = load(ARGS[1]); S, _ = means(r, parse(Float64, ARGS[2]), parse(Float64, ARGS[3])); x, p = pressure(r, S); @printf("%-44s all %.3f, zone %.3f\n", ARGS[1], e(x, p, -.6, 1.6), e(x, p, .6, 1.2))

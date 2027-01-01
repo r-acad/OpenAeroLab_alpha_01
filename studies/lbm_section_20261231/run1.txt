@@ -1,0 +1,3 @@
+# card runs of the trial (PLAN.md): at most three. First a tiny run that only shows that the code works on the card (not one of the three), then the first: 250 cells a chord, 1000 in the layer; 20 chords of travel, the last 14 read
+c60 m=60 units=0.5 block=0.25 every=5
+s250 m=250 units=20

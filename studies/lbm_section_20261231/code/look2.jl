@@ -1,0 +1,7 @@
+# look2.jl: the hand-over between cell sizes behind the inflow: mean over the span of the speed along x in the first columns of every box of cells, at a few heights, after some steps; and what the ring should hold
+const SRC = read(joinpath(@__DIR__, "section.jl"), String); const EX = copy(ARGS); empty!(ARGS); append!(ARGS, ["look2", "m=100", "x1=0.8", "fine=0.72:0.2,0.68:0.135", "span=0.06", "law=0"]); append!(ARGS, EX)
+include_string(Main, replace(SRC, "\nmain()\n" => "\n", "include(\"../field.jl\")" => "include(\"$(replace(joinpath(@__DIR__, "../field.jl"), '\\' => '/'))\")", "    Patches.steps!(L, 2); tr = time();" => "    return s, L, X0, Z0, level!\n    tr = time();"), joinpath(@__DIR__, "section.jl"))
+s, L, X0, Z0, level! = Base.invokelatest(main)
+function show_(t); println("after $t steps (box 2 starts at $(round(X0[2], digits=4)), box 3 at $(round(X0[end], digits=4)))"); for l in eachindex(L); o = L[l].s; (nx, ny, nz) = Int.((o.p.nx, o.p.ny, o.p.nz)); m = M*2^(l - 1); u = reshape(Array(o.ua), nx, ny, nz, 4); for h in (.008, .018, .026, .032, .045); k = ceil(Int, (HI + h)*m + Z0[l]); k > nz - 4 && continue
+        println("  box $l height $(round((k - .5 - Z0[l])/m - HI, digits=4)): u ", join([string(round(sum(u[i, :, k, 1])/ny/U, digits=4)) for i in 1:6], " "), " | density ", join([string(round(sum(u[i, :, k, 4])/ny/1.5/U^2, digits=3)) for i in 1:6], " ")); end; end; end
+const HI = at1(LOW, .458); show_(0); for t in (1, 1, 2, 16, 180); for _ in 1:max(1, t÷5); Patches.steps!(L, min(t, 5)); Base.invokelatest(level!); end; show_(s.step); end

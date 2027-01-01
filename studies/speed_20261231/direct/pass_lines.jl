@@ -1,0 +1,5 @@
+include(joinpath(ARGS[1], "solvers", "hydrofoil", "cav_lin.jl")); using Profile
+S = deserialize(ARGS[2]); P = S.par; G = Geo(S.X, S.Y, S.NIW, S.NIF, S.kind); C = Cav(G, P); q = copy(S.q); apply_options!(saved_options(S)); T = Dv; W = Work{T}(G); q6 = T.(q); R6 = similar(q6); residual!(R6, q6, W, G, P)
+Profile.init(delay=0.0005, n=10^7); Profile.clear(); @profile (for _ in 1:10; residual!(R6, q6, W, G, P); end); io = IOBuffer(); Profile.print(IOContext(io, :displaysize => (3000, 230)); format=:flat, sortedby=:count, mincount=15, C=true)
+src = readlines(joinpath(ARGS[1], "solvers", "hydrofoil", "cav_lin.jl")); own = Tuple{Int,String}[]; for l in split(String(take!(io)), "\n"); m = match(r"^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+|\?)\s+(.*)$", l); m === nothing && continue; o = parse(Int, m[2]); ln = tryparse(Int, m[4]); o > 14 && push!(own, (o, rpad(basename(replace(m[3], "\\" => "/")), 14) * " " * m[4] * " " * first(m[5], 40) * (occursin("cav_lin", m[3]) && ln !== nothing ? " | " * first(strip(src[ln]), 120) : ""))); end
+println("time inside each line itself (samples):"); for (o, t) in first(sort(own; rev=true), 45); println(lpad(o, 6), " ", t); end

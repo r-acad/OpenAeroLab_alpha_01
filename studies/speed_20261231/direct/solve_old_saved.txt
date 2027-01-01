@@ -1,0 +1,12 @@
+adjoint: GMRES with the kept factorisation (transposed) missed 1.0e-12 for cl in 50 iterations; J^T factorised
+ERROR: LoadError: syntax: unexpected semicolon in tuple around <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\validation\speed_20261231\direct\solve.jl:7
+Stacktrace:
+ [1] top-level scope
+   @ <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\validation\speed_20261231\direct\solve.jl:7
+ [2] include(mod::Module, _path::String)
+   @ Base .\Base.jl:309
+ [3] exec_options(opts::Base.JLOptions)
+   @ Base .\client.jl:344
+ [4] _start()
+   @ Base .\client.jl:577
+in expression starting at <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\validation\speed_20261231\direct\solve.jl:7

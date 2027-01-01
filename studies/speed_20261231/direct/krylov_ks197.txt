@@ -1,0 +1,3 @@
+32-bit factors: ordering 7.2 s, factors 6.0 s
+flow      4 iterations, 2.6 s, true residual 1.6e-15; history 1e-04 2e-08 6e-12 2e-15
+gradient  5 iterations, 1.9 s, true residual 8.2e-13; history 1e-02 2e-06 4e-10 7e-14 1e-16

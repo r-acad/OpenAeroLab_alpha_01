@@ -1,0 +1,4 @@
+# compare.jl <a.bin> <b.bin>: which parts of two results differ: mean fields by quantity, friction by column, last flow
+rd(f) = open(f) do io; nx, nz, done, ny = read!(io, zeros(Int64, 4)); h = read!(io, zeros(6)); zl = read!(io, zeros(nx+1)); zu = read!(io, zeros(nx+1)); vol = read!(io, zeros(Float32, nx, nz)); loc = read!(io, zeros(Float32, 3, nx, nz)); B = read!(io, zeros(Float32, nx, nz, 8, done)); W = read!(io, zeros(Float32, 2nx, done)); mid = read!(io, zeros(Float32, nx, nz, 4)); (; nx, h, vol, B, W, mid); end
+a = rd(ARGS[1]); b = rd(ARGS[2]); db = a.B .!= b.B; dm = a.mid .!= b.mid; dw = findall(vec(any(a.W .!= b.W, dims=2)))
+println(basename(ARGS[1]), ": mean fields: ", count(db), " of ", length(db), " numbers differ; last flow: ", count(dm), " of ", length(dm), "; friction: ", length(dw), " of ", 2a.nx, " columns", isempty(dw) ? "" : " ($(first(dw)) to $(last(dw))), largest difference $(maximum(abs, a.W .- b.W)/maximum(abs, a.W)) of the largest friction")

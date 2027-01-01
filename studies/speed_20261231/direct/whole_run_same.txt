@@ -1,0 +1,24 @@
+20 and 20 iterations
+iteration 43 drag 0.0084096 against 0.0084096, 56 of 56 figures the same
+iteration 44 drag 0.0084224 against 0.0084224, 56 of 56 figures the same
+iteration 45 drag 0.0084276 against 0.0084276, 55 of 56 figures the same
+iteration 46 drag 0.0084344 against 0.0084344, 56 of 56 figures the same
+iteration 47 drag 0.0084405 against 0.0084405, 53 of 56 figures the same
+iteration 48 drag 0.0084497 against 0.0084497, 52 of 56 figures the same
+iteration 49 drag 0.0084495 against 0.0084495, 53 of 56 figures the same
+iteration 50 drag 0.0084470 against 0.0084470, 51 of 56 figures the same
+iteration 51 drag 0.0084455 against 0.0084455, 52 of 56 figures the same
+iteration 52 drag 0.0084452 against 0.0084452, 55 of 56 figures the same
+iteration 53 drag 0.0084441 against 0.0084441, 49 of 56 figures the same
+iteration 54 drag 0.0084429 against 0.0084429, 44 of 56 figures the same
+iteration 55 drag 0.0084423 against 0.0084423, 47 of 56 figures the same
+iteration 56 drag 0.0084421 against 0.0084421, 53 of 56 figures the same
+iteration 57 drag 0.0084421 against 0.0084421, 52 of 56 figures the same
+iteration 58 drag 0.0084419 against 0.0084419, 47 of 56 figures the same
+iteration 59 drag 0.0084416 against 0.0084416, 50 of 56 figures the same
+iteration 60 drag 0.0084414 against 0.0084414, 51 of 56 figures the same
+iteration 61 drag 0.0084412 against 0.0084412, 48 of 56 figures the same
+iteration 62 drag 0.0084412 against 0.0084412, 47 of 56 figures the same
+furthest apart, in units of the last printed digit: (22.999999999999687, "iteration 54: -4.0984 against -4.1007")
+new: END spd_whole: weighted drag 0.0084412 (+1.042 % of the baseline)  point 1: C_D 0.0094889 (+2.169 %) C_L 0.524700 Cp_min -0.5192 (hard -0.5260; bound -0.5260) pitch -1.4212 deg flap +0.4093 deg | point 2: C_D 0.0083830 (+0.911 %) C_L 0.273000 Cp_min -0.3768 (hard -0.3843; bound -0.3843) pitch +1.4489 deg flap -4.3710 deg | point 3: C_D 0.0080922 (+0.663 %) C_L 0.200700 Cp_min -0.3284 (hard -0.3338; bound -0.3338) pitch +1.6588 deg flap -4.6950 deg | point 4: C_D 0.0088758 (+1.345 %) C_L 0.387600 Cp_min -0.4389 (hard -0.4450; bound -0.4450) pitch +0.2425 deg flap -2.3831 deg | point 5: C_D 0.0080826 (+0.583 %) C_L 0.190200 Cp_min -0.3262 (hard -0.3338; bound -0.3338) pitch +1.9722 deg flap -5.2275 deg | point 6: C_D 0.0077245 (+0.354 %) C_L 0.137800 Cp_min -0.2996 (hard -0.3070; bound -0.3237) pitch +2.4776 deg flap -6.0761 deg
+old: END ac75g: weighted drag 0.0084412 (+1.042 % of the baseline)  point 1: C_D 0.0094889 (+2.169 %) C_L 0.524700 Cp_min -0.5192 (hard -0.5260; bound -0.5260) pitch -1.4213 deg flap +0.4094 deg | point 2: C_D 0.0083830 (+0.911 %) C_L 0.273000 Cp_min -0.3768 (hard -0.3843; bound -0.3843) pitch +1.4489 deg flap -4.3710 deg | point 3: C_D 0.0080922 (+0.663 %) C_L 0.200700 Cp_min -0.3284 (hard -0.3338; bound -0.3338) pitch +1.6587 deg flap -4.6949 deg | point 4: C_D 0.0088758 (+1.345 %) C_L 0.387600 Cp_min -0.4389 (hard -0.4450; bound -0.4450) pitch +0.2426 deg flap -2.3833 deg | point 5: C_D 0.0080826 (+0.583 %) C_L 0.190200 Cp_min -0.3262 (hard -0.3338; bound -0.3338) pitch +1.9721 deg flap -5.2275 deg | point 6: C_D 0.0077245 (+0.354 %) C_L 0.137800 Cp_min -0.2996 (hard -0.3070; bound -0.3237) pitch +2.4773 deg flap -6.0757 deg

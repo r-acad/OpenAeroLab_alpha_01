@@ -1,0 +1,3 @@
+include("read_hump.jl"); R = [load("h300qw40"*t) for t in ("", "_2", "_3")]; M = [means(r, 15., 40.)[1] for r in R]
+for x in (.8, .66); println("x $x: height, tunnel, coarse, 1/600, 1/1200 (column's own fluid heights)"); for p in sort(EXP[x]; by=p -> p[2])[1:4:end]; v = [(c = column(R[j], M[j], x, (S, i, k) -> S[i, k, 1]); lin(c[1], c[2], p[2])) for j in 1:3]; @printf("  %.4f %7.3f | %7.3f %7.3f %7.3f\n", p[2], p[3], v...); end
+    for j in 1:3; c = column(R[j], M[j], x, (S, i, k) -> S[i, k, 1]); e = [lin(c[1], c[2], p[2]) - p[3] for p in EXP[x]]; @printf("  off by %.4f; lowest fluid heights %s speeds %s\n", sqrt(sum(abs2, e)/length(e)), join([@sprintf("%.4f", q) for q in c[1][1:4]], " "), join([@sprintf("%.3f", q) for q in c[2][1:4]], " ")); end; end

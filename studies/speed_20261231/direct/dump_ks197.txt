@@ -1,0 +1,1 @@
+results/ausm_n0012_a10_yp025 level 1: Jacobian 49.0 s, 1179649 unknowns, 52374356 entries, zero diagonals 0, smallest diagonal 4.3e-05

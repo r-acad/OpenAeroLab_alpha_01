@@ -1,0 +1,17 @@
+results/oatc_sacomp_m073_re3e6_a350_L2 level 2, 294913 unknowns, SA
+  balances of the stored flow over the cold start: [6.3e-7, 3.5e-6, 4.2e-6, 5.2e-7, 4.2e-6, 1.3e-15]
+  equation 3 of cell 381,1 (x -0.000 y -0.001) by unknown 5: -1.11e-02 of the row's largest
+  equation 3 of cell 443,21 (x 0.114 y 0.070) by unknown 4: -9.65e-03 of the row's largest
+  equation 3 of cell 381,2 (x -0.000 y -0.001) by unknown 5: 8.61e-03 of the row's largest
+  equation 2 of cell 614,1 (x 0.908 y 0.018) by unknown 5: -8.50e-03 of the row's largest
+  equation 3 of cell 443,22 (x 0.113 y 0.076) by unknown 4: 8.45e-03 of the row's largest
+  equation 3 of cell 426,1 (x 0.067 y 0.041) by unknown 5: 7.39e-03 of the row's largest
+  entries that differ by more than 1e-3 of their row's largest: 589 of 11728319
+  Mach 0.730000 angle 3.50100: residual 2.6e-04 to 1.3e-12
+  Mach 0.730000 angle 3.49900: residual 2.6e-04 to 1.1e-11
+d/dalpha differences  lift -2.93041326e-02 (off by 1.5e-03) drag 1.41722726e-02 (off by 9.5e-04)
+d/dalpha exact        lift -2.93003364e-02 (off by 1.4e-03) drag 1.41724929e-02 (off by 9.7e-04)
+  Mach 0.730001 angle 3.50000: residual 2.2e-05 to 4.5e-12
+  Mach 0.729999 angle 3.50000: residual 2.2e-05 to 4.5e-12
+d/dmach  differences  lift -5.60723461e+00 (off by 1.4e-03) drag 2.79825957e-01 (off by 5.3e-04)
+d/dmach  exact        lift -5.60741055e+00 (off by 1.4e-03) drag 2.79818212e-01 (off by 5.5e-04)

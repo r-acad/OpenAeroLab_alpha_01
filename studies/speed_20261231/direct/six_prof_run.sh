@@ -1,0 +1,5 @@
+#!/bin/bash
+# six.sh <repo> <tag> <other keys>...: iteration 43 of the six-point hydrofoil design ac75g, from the design it started from, to compare with its record (ac75g.out: 0.0084096, +0.664 %)
+P=<workspace>/02_PRIVATE_PROJECT_DEVELOPMENT; T=$(cygpath -m $P/TEMP_DELETEABLE/speed); D=$(cygpath -m $P/tools/spline_sections)/naca66mod_t10_f020_a08_sharp_lofted_v2; r=$1; t=$2; shift 2
+export HYDROFOIL_RESULTS=$T/des/results HYDROFOIL_DESIGNS=$T/des/designs OPENBLAS_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=-1; echo "$(date '+%F %T') six.sh $t bash $$ windows $(cat /proc/$$/winpid)" >> $P/validation/speed_20261231/pids.txt
+exec julia --startup-file=no --threads=${TH:-8} --project=$r/src <workspace>/02_PRIVATE_PROJECT_DEVELOPMENT/validation/speed_20261231/direct/grad_prof.jl $r $t points=a75v1,a75v2,a75v3,a75v4,a75v5,a75v6 weights=1,1,1,1,1,1 cl=0.5247,0.2730,0.2007,0.3876,0.1902,0.1378 cpmin=-0.5260,-0.3843,-0.3338,-0.4450,-0.3338,-0.3237 parallel=1 cpcell=1 beta=500 tfrac=1.0 trim=3 soc=1 wdiag=1 boxlearn=1 fsteps=80 lsolve=reusemf bclamp=30 qpsolver=ipm vgrad=1 param=spline tol=1e-11 splinefrom=$D.json gradh=3e-6 "$@"

@@ -1,0 +1,91 @@
+the far field carries a point vortex (Prandtl-Glauert), its strength relaxed by 0.3 per step
+turbulence: Spalart-Allmaras (standard, ft2, the TMR's modified S-tilde), free-stream nt 3 nu; omega held at the free stream's value
+param=spline, splinefrom=<workspace>/02_PRIVATE_PROJECT_DEVELOPMENT/tools/spline_sections/naca66mod_t10_f020_a08_sharp_lofted_v2.json: the definition's base (degree 4, 82 control points, simple knots, C3; its fit report is not in a JSON record) carries the design form (14 control points, 12 variables, 1e-03 chord per unit) embedded exactly by knot refinement; the baseline's 257 wall nodes lie at most 4.46e-16 chord from the base
+   the curve: smallest radius of curvature 0.004485 at x/c 0.0000 (lower), leading edge x -4.568e-05 y +0.00065 (held: an equality row); radius of curvature >= 0.004484 (rmin 0.004484) at the 3 largest peaks of |curvature|
+resumed from ac75f_r1, iteration 42
+the far field carries a point vortex and there are 6 points: they run in turn, each state with its own vortex strength (cav_lin.jl's VORTEX_G is one global; 10 Dec 2026)
+=== spd_prof: 6 points on 448 x 128 cells, 24 variables (12 control points, 6 pitches, 6 flaps); thickness at x/c [0.1, 0.3, 0.5, 0.7, 0.9] >= [0.05823, 0.09274, 0.09922, 0.07964, 0.03338]; sharpness of the smooth minimum 500
+   geometric rows: flap of point 1 <= dmax, flap of point 1 >= -dmax, flap of point 2 <= dmax, flap of point 2 >= -dmax, flap of point 3 <= dmax, flap of point 3 >= -dmax, flap of point 4 <= dmax, flap of point 4 >= -dmax, flap of point 5 <= dmax, flap of point 5 >= -dmax, flap of point 6 <= dmax, flap of point 6 >= -dmax, radius of curvature at peak 1 >= rmin, radius of curvature at peak 2 >= rmin, radius of curvature at peak 3 >= rmin; at the start: flaps +1.8327, -2.3104, -2.4861, -0.5663, -2.9977, -4.0018 deg (|.| <= 8.00); smallest radius of curvature 0.004484 at x/c -0.0000 lower (>= 0.004484); leading edge x -4.86e-05
+   flap: hinge at x/c 0.7500, y +0.01637 (the baseline's camber line), blended over +-0.090 chord, the wake cut following the trailing edge over 1.00 chord; one variable per point (1e-02 rad per unit), |deflection| <= 8.00 deg
+   vgrad: the gradients with the far field's vortex following the lift (G = 0.5 U C_L, relaxation 0.30 in the flows): the frozen-vortex rows corrected per point
+   point 1 (a75v1): incidence 2.580 deg, Reynolds number 3.5e+06, weight 0.167; C_L* 0.52470 (baseline 0.50541); every wall cell's Cp_min >= -0.5260 (baseline smooth -0.8117, hard -0.8261); baseline C_D 0.0092875
+   point 2 (a75v2): incidence 0.060 deg, Reynolds number 5e+06, weight 0.167; C_L* 0.27300 (baseline 0.24058); every wall cell's Cp_min >= -0.3843 (baseline smooth -0.4146, hard -0.4214); baseline C_D 0.0083073
+   point 3 (a75v3): incidence -0.650 deg, Reynolds number 6e+06, weight 0.167; C_L* 0.20070 (baseline 0.16532); every wall cell's Cp_min >= -0.3338 (baseline smooth -0.3846, hard -0.3914); baseline C_D 0.0080390
+   point 4 (a75v4): incidence 1.210 deg, Reynolds number 4e+06, weight 0.167; C_L* 0.38760 (baseline 0.36179); every wall cell's Cp_min >= -0.4450 (baseline smooth -0.4678, hard -0.4741); baseline C_D 0.0087581
+   point 5 (a75v5): incidence -0.750 deg, Reynolds number 6e+06, weight 0.167; C_L* 0.19020 (baseline 0.15453); every wall cell's Cp_min >= -0.3338 (baseline smooth -0.3805, hard -0.3872); baseline C_D 0.0080358
+   point 6 (a75v6): incidence -1.270 deg, Reynolds number 8e+06, weight 0.167; C_L* 0.13780 (baseline 0.09978); every wall cell's Cp_min >= -0.3237 (baseline smooth -0.6244, hard -0.6401); baseline C_D 0.0076972
+start (iteration 42): weighted drag 0.0083706 (+0.197 % of the baseline)  point 1: C_D 0.0093630 (+0.813 %) C_L 0.500000 Cp_min -0.5197 (hard -0.5260; bound -0.5260) pitch -1.6080 deg flap +1.8327 deg | point 2: C_D 0.0083247 (+0.208 %) C_L 0.260000 Cp_min -0.3767 (hard -0.3843; bound -0.3843) pitch +0.9969 deg flap -2.3104 deg | point 3: C_D 0.0080394 (+0.005 %) C_L 0.190000 Cp_min -0.3290 (hard -0.3338; bound -0.3338) pitch +1.1438 deg flap -2.4861 deg | point 4: C_D 0.0088041 (+0.526 %) C_L 0.370000 Cp_min -0.4387 (hard -0.4450; bound -0.4450) pitch -0.1089 deg flap -0.5663 deg | point 5: C_D 0.0080268 (-0.111 %) C_L 0.180000 Cp_min -0.3265 (hard -0.3338; bound -0.3338) pitch +1.4489 deg flap -2.9977 deg | point 6: C_D 0.0076654 (-0.413 %) C_L 0.130000 Cp_min -0.3039 (hard -0.3111; bound -0.3237) pitch +2.0721 deg flap -4.0018 deg  thickness [0.05823, 0.09274, 0.09922, 0.07974, 0.03338]  (flow: point 1: 1 steps from 9.0e-12 to 2.1e-13, 48 s; point 2: 1 steps from 7.4e-12 to 4.8e-13, 7 s; point 3: 1 steps from 8.0e-12 to 5.9e-13, 7 s; point 4: 1 steps from 7.4e-12 to 3.1e-13, 8 s; point 5: 1 steps from 7.3e-12 to 5.6e-13, 7 s; point 6: 1 steps from 7.2e-12 to 7.2e-13, 7 s)
+   flaps +1.8327, -2.3104, -2.4861, -0.5663, -2.9977, -4.0018 deg (|.| <= 8.00); smallest radius of curvature 0.004484 at x/c -0.0000 lower (>= 0.004484); leading edge x -4.86e-05
+      vgrad (the far field's vortex following the lift): point 1: a = 0.5 U dC_L/dG +6.7610e-03 (lift rows x 1.006807), 0.5 U dC_D/dG -5.4366e-04; point 2: a = 0.5 U dC_L/dG +6.8760e-03 (lift rows x 1.006924), 0.5 U dC_D/dG -2.8440e-04; point 3: a = 0.5 U dC_L/dG +6.8982e-03 (lift rows x 1.006946), 0.5 U dC_D/dG -2.0837e-04; point 4: a = 0.5 U dC_L/dG +6.8239e-03 (lift rows x 1.006871), 0.5 U dC_D/dG -4.0338e-04; point 5: a = 0.5 U dC_L/dG +6.8965e-03 (lift rows x 1.006944), 0.5 U dC_D/dG -1.9759e-04; point 6: a = 0.5 U dC_L/dG +6.9207e-03 (lift rows x 1.006969), 0.5 U dC_D/dG -1.4319e-04
+   csfrom: the scales and s_k restored from <workspace>/02_PRIVATE_PROJECT_DEVELOPMENT/TEMP_DELETEABLE/speed/des/designs\ac75f_r1\iter_42.jls (iteration 42 of ac75f_r1); against the ones fixed at this start: largest relative difference 5.686e+00; s_k 4.50411 (here 25.8186), 34.7296 (here 30.7362), 41.9455 (here 34.0252), 12.1305 (here 28.9218), 35.8925 (here 32.6125), 30.2308 (here 32.8066)
+   gradients: 79 s (the factorisations and solves 33 s); constraint scales (1 / gradient norm): C_L [2146.17, 2101.81, 2091.1, 2122.26, 2091.88, 2075.74], Cp_min per wall cell, 4.5 to 42, vapour Float64[], thickness [102834.4, 114362.6, 126480.4, 126253.3, 173471.6]; the C_L scales include the lift rows' weight clw = 100; the leading-edge, thickness and geometric rows' scales include their weight gw = 100
+      scales of the geometric rows: leading edge x 2.41e+05, flap of point 1 <= dmax 1e+04, flap of point 1 >= -dmax 1e+04, flap of point 2 <= dmax 1e+04, flap of point 2 >= -dmax 1e+04, flap of point 3 <= dmax 1e+04, flap of point 3 >= -dmax 1e+04, flap of point 4 <= dmax 1e+04, flap of point 4 >= -dmax 1e+04, flap of point 5 <= dmax 1e+04, flap of point 5 >= -dmax 1e+04, flap of point 6 <= dmax 1e+04, flap of point 6 >= -dmax 1e+04, radius of curvature at peak 1 >= rmin 1.97e+05, radius of curvature at peak 2 >= rmin 5.77e+03, radius of curvature at peak 3 >= rmin 5.13e+03
+      (cpgroup) each point's wall-cell rows share one elastic slack and one scale s_k = 1 / |gradient of its lowest wall cell| (the per-cell scales were 4.65 to 4.04e+03): point 1: s_k 4.50411 (cell 144 of 256, x/c 0.00442, hard Cp_min -0.41747, bound -0.5260); point 2: s_k 34.7296 (cell 184 of 256, x/c 0.25537, hard Cp_min -0.37824, bound -0.3843); point 3: s_k 41.9455 (cell 205 of 256, x/c 0.68547, hard Cp_min -0.31783, bound -0.3338); point 4: s_k 12.1305 (cell 162 of 256, x/c 0.04184, hard Cp_min -0.40097, bound -0.4450); point 5: s_k 35.8925 (cell 206 of 256, x/c 0.70432, hard Cp_min -0.27947, bound -0.3338); point 6: s_k 30.2308 (cell 207 of 256, x/c 0.72256, hard Cp_min -0.20143, bound -0.3237)
+      at the start: (cpgroup) per-point hard shortfall (bound - hard Cp_min, Cp units, 0 when met): point 1 0.00000, point 2 0.00000, point 3 0.00000, point 4 0.00000, point 5 0.00000, point 6 0.00000; the merit's parts: lifts 1.7759e+02, other equalities 1.1586e-13, grouped wall-cell rows 1.2419e-09, other inequality rows 9.3114e-06
+bclamp 30: B's eigenvalues held in [1.526e-04, 1.373e-01] (|g| / box = 4.577e-03 at this start)
+END spd_prof: weighted drag 0.0083706 (+0.197 % of the baseline)  point 1: C_D 0.0093630 (+0.813 %) C_L 0.500000 Cp_min -0.5197 (hard -0.5260; bound -0.5260) pitch -1.6080 deg flap +1.8327 deg | point 2: C_D 0.0083247 (+0.208 %) C_L 0.260000 Cp_min -0.3767 (hard -0.3843; bound -0.3843) pitch +0.9969 deg flap -2.3104 deg | point 3: C_D 0.0080394 (+0.005 %) C_L 0.190000 Cp_min -0.3290 (hard -0.3338; bound -0.3338) pitch +1.1438 deg flap -2.4861 deg | point 4: C_D 0.0088041 (+0.526 %) C_L 0.370000 Cp_min -0.4387 (hard -0.4450; bound -0.4450) pitch -0.1089 deg flap -0.5663 deg | point 5: C_D 0.0080268 (-0.111 %) C_L 0.180000 Cp_min -0.3265 (hard -0.3338; bound -0.3338) pitch +1.4489 deg flap -2.9977 deg | point 6: C_D 0.0076654 (-0.413 %) C_L 0.130000 Cp_min -0.3039 (hard -0.3111; bound -0.3237) pitch +2.0721 deg flap -4.0018 deg
+┌ Warning: Assignment to `f` in soft scope is ambiguous because a global variable by the same name exists: `f` will be treated as a new local. Disambiguate by using `local f` to suppress this warning or `global f` to assign to the existing global variable.
+└ @ <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\validation\speed_20261231\direct\grad_prof.jl:6
+seconds on the main thread, by line
+    0.4 s  cav_lin.jl:1177  aL = a[IL, JL] + W.la[1, iL, jL] * dxL + W.la[2, iL, jL] * dyL; aR = a[IR, JR] + W.la[1, iR, jR] * dxR + W.la[2, iR, jR] * dyR
+    0.4 s  design.jl:621  r0 = maximum(norms(C, residual(C, q))[rows] ./ ref[rows])
+    0.4 s  cav_lin.jl:2538  line = @sprintf("%3d  res/ref %.3e  cfl %.3g  step %.2f  CL %.5f  CD %.6f  vapour %.3e  %.0f s%s", it, rn, cfl, s, L.cl, L.cd, L.v
+    0.4 s  design.jl:1028  line(Fs, z) = join([@sprintf("point %d: C_D %.7f (%+.3f %%) C_L %.6f Cp_min %.4f (hard %.4f%s)%s pitch %+.4f deg", k, Fs[k].cd, 10
+    0.4 s  cav_lin.jl:2522  VORTEX_G[] += VORTEX[] * (0.5 * P.U * L.cl - VORTEX_G[]); R = residual(C, q); rn = rel(R)
+    0.5 s  cav_lin.jl:1178  uL = u[IL, JL] + W.lu[1, iL, jL] * dxL + W.lu[2, iL, jL] * dyL; uR = u[IR, JR] + W.lu[1, iR, jR] * dxR + W.lu[2, iR, jR] * dyR
+    0.5 s  cav_lin.jl:1120  tu = min(tu, lim(gu, u[I, J], umin, umax, P.U)); tv = min(tv, lim(gv, v[I, J], vmin, vmax, P.U))
+    0.5 s  cav_lin.jl:1033  gg(f) = (0.5 * iv * ((f[I, J] + f[I+1, J]) * ex - (f[I, J] + f[I-1, J]) * wx_ + (f[I, J] + f[I, J+1]) * nx - (f[I, J] + f[I, J-1])
+    0.5 s  cav_lin.jl:169  0.5 * (x + s), max(0.5 * dx * (1 + x / s), P.afloor * P.pv / P.rl)
+    0.5 s  cav_lin.jl:1049  ux, uy = gg(u); vx, vy = gg(v); kx, ky = gg(k); ox, oy = gg(w)
+    0.5 s  design.jl:1024  say(@sprintf("   point %d (%s): incidence %.3f deg, Reynolds number %.3g, weight %.3f; C_L* %.5f (baseline %.5f); %s Cp_min %s (ba
+    0.7 s  design.jl:747  VORTEX_G[] = Gk + dG; Rp = residual(Cs[k], qs[k]); VORTEX_G[] = Gk - dG; Rm = residual(Cs[k], qs[k])
+    0.7 s  cav_lin.jl:718  (dp * dp + e2 + 2 * dm * dp) / (dp * dp + 2 * dm * dm + dp * dm + e2)
+    0.7 s  design.jl:756  t = time(); DG = VGRAD ? vortex_dR(Cs, qs) : fill(nothing, K)         # (vgrad) the residuals' derivatives in the vortex strength
+    0.9 s  cav_lin.jl:673  Cav(G::Geo, P::Par) = Cav(G, P, Work{Float64}(G), [Work{Dn}(G) for _ in 1:Threads.nthreads()], Ref{Any}(nothing))
+    0.9 s  cav_lin.jl:663  Work{T}(pad(), pad(), pad(), pad(), pad(), pad(), pad(), pad(), pad(), pad(), pad(), pad(), cel(), cel(), cel(), cel(), g2(), g2()
+    0.9 s  cav_lin.jl:1111  tr = min(tr, lim(gr, r[I, J], rmin, rmax, 1.0)); ta = min(ta, lim(ga, a[I, J], amin, amax, 1.0))
+    0.9 s  cav_lin.jl:168  x, dx = eos_raw(P, rho, a); s = sqrt(x * x + P.psm^2)
+    0.9 s  design.jl:253  set_params!(S, point_params(S, xw, yw)); qx, qy = spline_nodes(S); efit = maximum(hypot.(qx .- xw, qy .- yw))
+    1.0 s  design.jl:618  C = on_mesh(CC0[k], mesh(z, k)); ref = reference(C); t = time(); rows = WET[k] ? [1, 2, 3, 5, 6] : collect(1:NQ); tk = WET[k] ? to
+    1.0 s  cav_lin.jl:1110  lim(g, c, lo, hi, ref) = (dm = g[1] * dx + g[2] * dy; venkat(dm > 0 ? hi - c : lo - c, dm, h3 * ref * ref))
+    1.0 s  cav_lin.jl:1183  md, fx, fy, wl = ausm(P, rL, uL, vL, pL, cL, rR, uR, vR, pR, cR, nx, ny)
+    1.1 s  cav_lin.jl:974  g = r + SA_CW2 * (r^6 - r); fw = g * ((1 + SA_CW3^6) / (g^6 + SA_CW3^6))^(1 / 6)
+    1.1 s  cav_lin.jl:1963  A = J === nothing ? nothing : bdf ? J + ca * Diagonal(dtinv) * Mm : J + Diagonal(dtinv) * Mm; lin = ""
+    1.1 s  cav_lin.jl:2186  update(sf) = stepfrom(q, dq, sf)
+    1.1 s  cav_lin.jl:1182  pL, cL = eos(P, rL, aL); pR, cR = eos(P, rR, aR)
+    1.2 s  design.jl:1316  save(it) = serialize(joinpath(out, @sprintf("iter_%02d.jls", it)), merge((; it, z, qs, Fs, f, c=cu, scale, names=vnames, Xs=[C.G.X
+    1.2 s  design.jl:728  xg = zeros(NN); xg[keep] = fsol(-dg[keep])
+    1.5 s  cav_lin.jl:2187  qn = update(s); Rn = residual(C, qn); rnn = rel(Rn); grew = false; lsfrac = 1.0
+    1.6 s  cav_lin.jl:1057  nt, dkk, dww, sk, sw = SA_ON[] ? sa_cell(P, r[I, J], k[I, J], ux, uy, vx, vy, kx, ky, max(G.wd[i, j], 1e-8), fr, G.xc[i, j] < SST_
+    2.1 s  design.jl:251  ml = ml_from_definition(d); S = SplineDesign(ml.Sf.p, copy(ml.Sf.U), copy(ml.Sf.P))
+    2.1 s  design.jl:242  B = CMeshGen.read_airfoil_spline(path)
+    2.2 s  design.jl:250  d = splinefrom_definition(SPFROM); hasproperty(d, :spline) && hasproperty(d, :design) || error("splinefrom: ", SPFROM, " is not a 
+    2.3 s  cav_lin.jl:1248  F = interior(i, f - 1, i, f, G.Sjx[i, f], G.Sjy[i, f], 0.5 * (G.X[i, f] + G.X[i+1, f]), 0.5 * (G.Y[i, f] + G.Y[i+1, f]))
+    3.8 s  cav_lin.jl:1240  F = interior(f - 1, j, f, j, G.Six[f, j], G.Siy[f, j], 0.5 * (G.X[f, j] + G.X[f, j+1]), 0.5 * (G.Y[f, j] + G.Y[f, j+1]))
+    4.5 s  design.jl:686  cpl = TRANS ? en_coupling(C, q, Ft, keep) : nothing; sol(b) = cpl === nothing ? sol0(b) : cpl.couple(sol0(b))
+    4.5 s  design.jl:685  sol0(b) = (x = zeros(NN); x[keep] = Ft \ b[keep]; x)
+    4.5 s  design.jl:688  pcl, pcd, pcp = sol(g.cl), sol(g.cd), sol(g.cpmin); pv = WET[k] ? zeros(NN) : sol(g.vapour); ta = time() - t1
+    6.6 s  cav_lin.jl:461  Threads.@threads for j in 1:NJ
+    6.7 s  design.jl:345  Geo(X, Y, G.NIW, G.NIF, G.kind)
+    7.0 s  design.jl:324  function displaced_te(G::Geo, vx, vy; decay=0.5, wdecay=1.0)
+    7.3 s  design.jl:361  mesh(z, k) = FLAP ? displaced_te(GG[k], wall(z, k)...; decay, wdecay=FWAKE) : displaced(GG[k], wall(z, k)...; decay)
+    7.8 s  design.jl:693  Cp = on_mesh(CC0[k], mesh(zp, k)); Rp = residual(Cp, q); Fp = functionals(Cp, q)
+    8.1 s  design.jl:694  Cm = on_mesh(CC0[k], mesh(zm, k)); Rm = residual(Cm, q); Fm = functionals(Cm, q); dR = vec(Rp .- Rm) ./ (2h)
+   12.0 s  cav_lin.jl:1408  residual(C::Cav, q::Array{Float64,3}) = residual!(similar(q), q, C.wf, C.G, C.P)
+   20.8 s  design.jl:710  x = zeros(NN); x[keep] = fsol(-DR[:, m])
+   21.9 s  design.jl:687  fsol(b) = cpl === nothing ? Ft' \ b : cpl.fwd(b)                      # the forward solve on the kept unknowns (coupled with free 
+   25.0 s  design.jl:684  keep = KEEPK[k]; t1 = time(); J = jacobian(C, q); g = functional_gradients(C, q); Ft = direct_lu(sparse(transpose(J[keep, keep])))
+   28.2 s  cav_lin.jl:1937  tJ = @elapsed (J = lsJ ? jacobian(C, q; lag=klag) : nothing); Mm = mass_matrix(C, q)
+   30.1 s  cav_lin.jl:2050  x = zeros(NQ * n); x[keep] = direct_lu(A[keep, keep]; control=lucontrol, keep=lukeep) \ rhs[keep]; reshape(x, NQ, G.NI, G.NJ)
+   35.4 s  cav_lin.jl:1491  @sync for _ in 1:min(length(C.wd), length(colours))
+   36.3 s  cav_lin.jl:1448  function jacobian(C::Cav, q::Array{Float64,3}; lag::Int=0)
+   36.3 s  cav_lin.jl:1449  lag == 0 && return jacobian_dual(C, q)
+   62.9 s  cav_lin.jl:2566  _, h = newton!(C, q; steps, tol, ref, ceiling, cfl=1e9, cflmin=1e9, cflmax=1e12, growth=3.0, blowup=Inf, floorstop=1, wet=true, kw
+   62.9 s  cav_lin.jl:1850  function newton!(C::Cav, q::Array{Float64,3}; steps=100, cfl=5.0, growth=1.5, cflmax=1e6, tol=1e-10, ref=nothing, verbose=true, lo
+   63.3 s  design.jl:623  march() = (MORPH > 0 && !WET[k]) ? (nothing, morphflow!(C, z, k, q, ref, tk)) : WET[k] ? (nothing, FQUICK ? settle!(slowly, C, q; 
+   63.3 s  cav_lin.jl:2562  function settle!(slow, C::Cav, q::Array{Float64,3}; tol, ref, steps=12, ceiling=1e-2, kw...)
+   67.8 s  design.jl:682  function point_gradients(z, k, C, q, h; dg=nothing)
+   70.0 s  design.jl:760  [point_gradients(z, k, Cs[k], qs[k], h; dg=DG[k]) for k in 1:K]
+   71.1 s  design.jl:755  function gradients(z, Cs, qs; h=GRADH)
+   73.7 s  design.jl:625  _, hist = march(); gap = 0.0
+   75.0 s  design.jl:655  [flow!(z, k, qs[k]) for k in 1:K]

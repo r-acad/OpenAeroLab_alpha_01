@@ -1,0 +1,6 @@
+# inprof.jl <name> <from> <to>: speed along, up and pressure in the columns just behind the inflow, each box of cells by itself, beside the RANS flow
+using Printf, TOML; include("field.jl"); const NAME = ARGS[1]; include("runs.jl"); t1, t2 = parse.(Float64, ARGS[2:3]); const CM = TOML.parsefile("results/runs/$NAME.toml")["cp_mean_end"]
+for l in (length(ARGS) > 3 ? [parse(Int, ARGS[4])] : [length(L), 1]); a = L[l]; S = mean_(a, t1, t2); U = a.U; cols = l < length(L) ? [1, 2, 3, 4, 6, 10] : [1, 2, 3, 4, 6, 10, 20]; println("cells of 1/$(round(Int, a.M)), columns $cols at x ", [round(a.x0 + (i - .5)/a.M, digits=4) for i in cols], ": height over the wall | u box/RANS | v box/RANS | Cp box/RANS")
+    i0 = 3; kw = findfirst(>(0), a.vol[i0, :]); for k in (l < length(L) ? (kw:kw+(l == 1 ? 12 : 22)) : [kw:kw+10; kw+12:3:min(kw+40, a.nz-4)])
+        y = (k - .5 - a.base)/a.M; h = y - ((a.zl[i0] + a.zl[i0+1])/2 - a.base)/a.M; f(d, n, s) = join([a.vol[i, k] > 0 ? @sprintf("%.3f/%.3f", s(S[i, k, d]), at(a.x0 + (i - .5)/a.M, max(y, ((a.zl[i] + a.zl[i+1])/2 - a.base)/a.M + 1e-4), n)[1]) : "   -   " for i in cols], " ")
+        @printf("%.4f | %s | %s | %s\n", h, f(1, :u, v -> v/U), f(3, :v, v -> v/U), f(4, :cp, v -> v/1.5/U^2 + CM)); end; end

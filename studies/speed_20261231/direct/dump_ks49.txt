@@ -1,0 +1,1 @@
+results/lmsf015_n0012_a10_yp025 level 2: Jacobian 17.0 s, 294913 unknowns, 13128012 entries, zero diagonals 0, smallest diagonal 3.2e-07

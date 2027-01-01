@@ -550,3 +550,8 @@ All tests ran on 7d10c4a: all pass but two, both the test's own fault (an old gr
 **2026-12-30 19:53, the user's case through the page with nothing overridden: `c10z` READ, FR4 MET.**
 - NACA 2412, control 10 deg, 4 deg, stall correction, from tr7 (b208a00): STEADY after 1619 steps, CL 1.12177 (0.02 % from `c10x`), CD 0.014163 (0.06 %), stations 0.1028 and 0.6949 with readings 0.1041 and 0.6985 (0.0013 and 0.0036 chord), 1978 s of worker time (limit 1982 s; met by 4 s: the card was shared).
 - So the friction rule works by itself in the page. Next: merge `main` (5dbd3b5) into `transition-rest-early`, the two tests with the old time guards again, push. `main` on the user's word.
+
+**2027-01-01 09:08, GA(W)-1 with aileron, angles repeated with 5400 s instead of 900 to 1800 s (`run_sw.sh`, sweeps `gm20w2`, `g0w2`; with the correction; sweep not finished).**
+- Aileron 20 up, all settled: 0.5952, 0.7961, 0.7659, 0.8473, 0.8869 at 10, 12, 14, 16, 18 degrees (tunnel 0.439, 0.632, 0.833, 0.969, 1.044). Still rising at the last angle; 0.887 is 15.8 % under the tunnel's largest lift, 1.053 at 18.3: GW1 not met there even if 18 were the top.
+- Neutral: 12 degrees 1.3773 and 14 degrees 1.4310, settled. 16 degrees NOT_REACHED after 1088 steps (1276 s, 13 refusals in a row, lift 1.4097 at the end): more time was not the cure for this angle. 18 degrees is running.
+- Provisional, with 1.431 at 14 degrees taken as the neutral section's largest lift (the unsettled 16 degrees is lower): change of the largest lift by the aileron +0.364 at 20 down (tunnel +0.368), +0.214 at 10 down (+0.202), -0.232 at 10 up (-0.245), -0.544 at 20 up (-0.485, top not seen). All four would be inside GW2. Not a verdict: the neutral top is not settled.

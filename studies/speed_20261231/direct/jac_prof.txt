@@ -1,0 +1,50 @@
+LSOLVE reusemf; saved options Dict("cflmax" => "1e8", "nfoil" => "256", "tol" => "2e-9", "sigma" => "12", "steps" => "150", "tupdate" => "log", "order" => "2", "turb" => "sa", "foil" => "ac75f/after/a2/it62/it62_p1_section.json", "nnormal" => "128", "wet" => "1", "cfl" => "1e3", "cflramp" => "1e4", "nwake" => "96", "te_ds" => "5e-4", "vortex" => "0.3", "usemesh" => "1", "from" => "ac75f/after/a3/it62p1/it62_p1_section/state.jls", "wake_aspect" => "100", "alpha" => "0.9909835176714068", "tlim" => "3", "lsolve" => "reusemf", "growth" => "1.5", "dn1" => "2e-6", "mach" => "0.02", "far" => "30", "re" => "3.5e6", "start" => "a75v1_a", "mesh" => "marched", "wdiag" => "1")
+jacobian 3.04 s, 1937 MB, garbage collection 0.16 s
+jacobian 3.12 s, 1937 MB, garbage collection 0.27 s
+jacobian 3.41 s, 1937 MB, garbage collection 0.26 s
+   456         8 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1346 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+   457         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   324 ausm
+   476       476 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl     ? eos
+   492       202 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    47 sqrt
+   499       145 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    54 max
+   513         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   118 eos_raw
+   557         2 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1169 interior
+   563       563 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl     ? residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+   572         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1344 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+   600         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   134 eos
+   604         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   129 eos_raw
+   629         0 @SparseArrays\src\sparsematrix.jl                                                                                       1107 sparse(I::Vector{Int64}, J::Vector{Int64}, V::Vector{Float64}, m::Int64, n::Int64, combine::typeof(+))
+   652         0 @SparseArrays\src\sparsematrix.jl                                                                                       1342 sparse(I::Vector{Int64}, J::Vector{Int64}, V::Vector{Float64}, m::Int64, n::Int64)
+   732        17 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   952 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+   766       130 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    51 ^(a::Dn, n::Int64)
+   780         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1142 interior
+   799         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   316 ausm
+   829         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1440 jacobian_dual(C::Cav, q::Array{Float64, 3})
+   968         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    52 ^
+   982         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   934 sa_cell
+  1008         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    44 -
+  1014       509 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    54 min
+  1261       686 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   323 ausm
+  1430      1408 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl     ? interior
+  1481        11 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1434 macro expansion
+  1573         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1138 interior
+  1736         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    44 +
+  1860       388 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   997 (::var"#gg#residual!##1"{Float64, Float64, Float64, Float64, Float64, Float64, Float64, Float64, Float64, Int64, Int64})(f::Matrix{Dn})
+  1893        33 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1013 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+  2233         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   938 sa_cell
+  2290         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   683 venkat
+  2599       162 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1075 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+  2869        78 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1084 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+  3043         1 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl   133 eos
+  3394         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1147 interior
+  3446         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1146 interior
+  3707         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    46 /
+  3901      1012 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1074 (::var"#lim#residual!##4"{Float64, Float64, Float64})(g::Tuple{Dn, Dn}, c::Dn, lo::Dn, hi::Dn, ref::Float64)
+  4039        25 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1021 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+  4830         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1424 jacobian_dual(C::Cav, q::Array{Float64, 3})
+  5659         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1412 jacobian
+  5659         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1413 jacobian(C::Cav, q::Array{Float64, 3}; lag::Int64)
+  6281         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl    45 *
+  7008         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1204 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+  7987         6 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1212 residual!(R::Array{Dn, 3}, q::Array{Dn, 3}, W::Work{Dn}, G::Geo, P::Par)
+ 35494         0 <workspace>\02_PRIVATE_PROJECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl  1429 macro expansion

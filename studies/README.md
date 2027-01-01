@@ -21,6 +21,7 @@ GitHub's ZIP download leaves this folder out, because the app does not need it. 
 | **Eddies instead of a model** | | |
 | `lbm_box_20261228` | A wall for a lattice-Boltzmann box that works at any angle | `PLAN.md` |
 | `lbm_hump_20261229` | The same box on NASA's hump, where the flow separates (the length is met, the profiles are not) | `PLAN.md` |
+| `lbm_section_20261231` | The same box on the rear of a stalled wing section: not passed, and why | `REPORT.md` |
 | **The low-speed solver** | | |
 | `steady_solver` | From a march in time to a steady solver | `STUDY_LOG.md` |
 | `polar_sweep`, `gpu_start`, `scaling_solver` | Faster sweeps, faster start on the card, larger meshes | `STUDY_LOG.md` |
@@ -32,5 +33,6 @@ GitHub's ZIP download leaves this folder out, because the app does not need it. 
 | `jxfoil_battery_20261211`, `jxfoil_flapfix_20261211`, `jxfoil_wake_check_20261225` | A battery of checks and two faults it led to | `READING.md`, `REPORT.md` |
 | `nfoil_review_20261228` | What NFoil can teach our solvers | `PLAN.md` |
 | **Across the solvers** | | |
+| `speed_20261231` | What makes the solvers faster, what does not, and the times before and after | `SPEED.md` |
 | `cross_20261230` | Good ideas of one solver tried in the others: `R2.md`, `R3.md`, `r4/R4.md`, `r7/R7.md`, `r8/R8.md` | those five |
 | `fidelity_2d`, `section_evidence`, `design_engine` | How far the results for sections can be trusted, against measurements | `READING.md` |

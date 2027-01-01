@@ -1,0 +1,31 @@
+82 settled runs (43060 s), 15 unsettled (21430 s)
+c10f/lowspeed/001_alpha_+4.000
+  STEADY, 834 steps, 761 s; rule fires at 295: CL 1.227000 CD 0.011380, end 1.225933 0.011439 (CD -0.52 %); largest residual after it 1.9e+01
+  
+c10p/lowspeed/001_alpha_+4.000
+  STEADY, 1933 steps, 2443 s; rule fires at 492: CL 1.219858 CD 0.011107, end 1.219045 0.011022 (CD +0.76 %); largest residual after it 3.3e+01
+  
+c10s/lowspeed/001_alpha_+4.000
+  REACHED, 2000 steps, 2044 s; rule fires at 1332: CL 1.129433 CD 0.013543, end 1.122705 0.013568 (CD -0.18 %); largest residual after it 1.6e+03
+  
+c10sf/lowspeed/001_alpha_+4.000
+  REACHED, 2000 steps, 1869 s; rule fires at 626: CL 1.134346 CD 0.013512, end 1.123625 0.014028 (CD -3.68 %); largest residual after it 4.7e+01
+  
+c10v/lowspeed/001_alpha_+4.000
+  REACHED, 2000 steps, 2042 s; rule fires at 1332: CL 1.129433 CD 0.013543, end 1.122705 0.013568 (CD -0.18 %); largest residual after it 1.6e+03
+  
+c10x/lowspeed/001_alpha_+4.000
+  STEADY, 1844 steps, 1616 s; rule fires at 604: CL 1.126618 CD 0.013928, end 1.121602 0.014171 (CD -1.71 %); largest residual after it 6.7e+01
+  
+c10z/lowspeed/001_alpha_+4.000
+  STEADY, 1619 steps, 1638 s; rule fires at 604: CL 1.126618 CD 0.013928, end 1.121770 0.014163 (CD -1.66 %); largest residual after it 6.7e+01
+  
+g0w/lowspeed/008_alpha_+14.000
+  INCOMPLETE, 660 steps, 901 s; rule fires at 584: CL 1.445250 CD 0.048664, end 1.445226 0.048668 (CD -0.01 %); largest residual after it 1.1e-03
+  
+gm20w/lowspeed/008_alpha_+14.000
+  INCOMPLETE, 1046 steps, 1800 s; rule fires at 949: CL 0.786390 CD 0.025585, end 0.786400 0.025585 (CD -0.00 %); largest residual after it 8.0e-04
+  
+gm20w/lowspeed/009_alpha_+16.000
+  INCOMPLETE, 968 steps, 1600 s; rule fires at 857: CL 0.847328 CD 0.034281, end 0.847339 0.034280 (CD +0.00 %); largest residual after it 4.8e-04
+  

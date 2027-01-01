@@ -1,0 +1,2 @@
+direct fast        flow 107.3 s, 21 steps (5.11 s each), residual 9.7e-07 to 3.9e-04; C_L 0.511502414040 C_D 0.009540990672
+direct fast        derivatives 7.4 s; left 7.7e-13 1.0e-13 5.3e-13; projections -1.901751950382e+10 -1.312696262179e+08 1.086107305362e+10

@@ -1,0 +1,2 @@
+using Serialization, SparseArrays
+a = deserialize(ARGS[1]); b = deserialize(ARGS[2]); for k in sort(collect(keys(a))); x = a[k]; y = b[k]; same = x.colptr == y.colptr && x.rowval == y.rowval && x.nzval == y.nzval; print(rpad(k, 14), same ? "identical in every bit" : "DIFFERENT: $(nnz(x)) and $(nnz(y)) entries"); same || (d = x - y; print(", largest difference over the largest entry ", maximum(abs, d.nzval) / maximum(abs, x.nzval), ", entries that differ ", count(!=(0), d.nzval))); println(); end

@@ -1,0 +1,7 @@
+# flux.jl <name> <from> <to>: does the box carry the RANS flow's stream? At several x: the stream through the box (sum of the speed along x over the height), and the speed at equal heights, box beside RANS; pressure at wall and top
+using Printf, TOML; include("field.jl"); const NAME = ARGS[1]; include("runs.jl"); t1, t2 = parse.(Float64, ARGS[2:3]); const CM = TOML.parsefile("results/runs/$NAME.toml")["cp_mean_end"]
+S = [mean_(a, t1, t2) for a in L]; a = L[1]; U = a.U
+for x in (.455, .47, .5, .55, .6753, .8, 1., 1.2, 1.4, 1.47, 1.55, 1.6)
+    i = clamp(ceil(Int, (x - a.x0)*a.M), 1, a.nx); K = [k for k in 1:a.nz if a.vol[i, k] > 0]; xc = a.x0 + (i - .5)/a.M; y(k) = (k - 1 + a.loc[3, i, k] - a.base)/a.M; q = sum(a.vol[i, k]*S[1][i, k, 1]*(1 + S[1][i, k, 4]) for k in K)/a.M/U; u0 = sum(a.vol[i, k]*S[1][i, k, 1] for k in K)/a.M/U; r = sum(a.vol[i, k]*at(xc, y(k), :u)[1] for k in K)/a.M
+    lo, hi = y(K[1]), y(K[end]); f = (.03, .1, .2, .3, .5, .75, .95); kk = [argmin(abs.([y(k) for k in K] .- (lo + t*(hi - lo)))) for t in f]; cpb(k) = S[1][i, K[k], 4]/1.5/U^2 + CM; rr(k, n) = at(xc, y(K[k]), n)[1]
+    @printf("x %.3f stream: box %.4f (with density %.4f) RANS %.4f | u box/RANS at 3 to 95 %% of the height: %s | Cp box/RANS: %s\n", xc, u0, q, r, join([@sprintf("%.2f/%.2f", S[1][i, K[k], 1]/U, rr(k, :u)) for k in kk], " "), join([@sprintf("%.2f/%.2f", cpb(k), rr(k, :cp)) for k in (kk[1], kk[4], kk[7])], " ")); end

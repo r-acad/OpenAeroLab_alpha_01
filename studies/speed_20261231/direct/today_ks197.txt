@@ -1,0 +1,1 @@
+UMFPACK, 4 BLAS threads, ordering 0: factors 90.7 s (1485 million entries), solve 3.02 s, transposed 1.61 s, residual 1.4e-12

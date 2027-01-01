@@ -1,0 +1,14 @@
+92 runs; columns of the first line: 
+gm10w\lowspeed\010_alpha_+18.000                   986 steps   1277 s (1.30 s a step); last above its limit: momentum   983, k   986, omega   839; from 1e-2:   659 s, from 1e-3:   547 s
+g10w\lowspeed\002_alpha_+2.000                    1548 steps   1493 s (0.96 s a step); last above its limit: momentum  1547, k  1548, omega  1513; from 1e-2:   685 s, from 1e-3:   502 s
+g20pw\lowspeed\008_alpha_+14.000                   749 steps    876 s (1.17 s a step); last above its limit: momentum   746, k   749, omega   647; from 1e-2:   559 s, from 1e-3:   414 s
+g0pw\lowspeed\010_alpha_+18.000                    555 steps    676 s (1.22 s a step); last above its limit: momentum   552, k   555, omega   409; from 1e-2:   415 s, from 1e-3:   374 s
+g20pw\lowspeed\010_alpha_+18.000                   655 steps    845 s (1.29 s a step); last above its limit: momentum   652, k   655, omega   520; from 1e-2:   520 s, from 1e-3:   368 s
+gm20w\lowspeed\007_alpha_+12.000                   672 steps    941 s (1.40 s a step); last above its limit: momentum   669, k   672, omega   625; from 1e-2:   360 s, from 1e-3:   331 s
+g20w\lowspeed\008_alpha_+14.000                    587 steps    754 s (1.28 s a step); last above its limit: momentum   586, k   587, omega   484; from 1e-2:   367 s, from 1e-3:   315 s
+c10z\lowspeed\001_alpha_+4.000                    1619 steps   1638 s (1.01 s a step); last above its limit: momentum  1618, k  1619, omega  1614; from 1e-2:   329 s, from 1e-3:   313 s
+g0pw\lowspeed\009_alpha_+16.000                    505 steps    604 s (1.20 s a step); last above its limit: momentum   502, k   505, omega   400; from 1e-2:   338 s, from 1e-3:   301 s
+g20pw\lowspeed\009_alpha_+16.000                   517 steps    623 s (1.21 s a step); last above its limit: momentum   514, k   517, omega   416; from 1e-2:   370 s, from 1e-3:   287 s
+gm10w\lowspeed\008_alpha_+14.000                   578 steps    732 s (1.27 s a step); last above its limit: momentum   575, k   578, omega   510; from 1e-2:   296 s, from 1e-3:   257 s
+gm20w\lowspeed\006_alpha_+10.000                   451 steps    556 s (1.23 s a step); last above its limit: momentum   448, k   451, omega   322; from 1e-2:   388 s, from 1e-3:   249 s
+all: 48332 s, from 1e-2 on 17443 s, from 1e-3 on 13548 s; median run 430 s, median tail from 1e-2 159 s, from 1e-3 116 s; tails over 60 s: 79

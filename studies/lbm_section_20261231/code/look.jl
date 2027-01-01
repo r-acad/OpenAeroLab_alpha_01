@@ -1,0 +1,8 @@
+# look.jl: the base box of section.jl alone: checks its tables for numbers that are not finite and steps it one by one until something goes wrong; says where
+const SRC = read(joinpath(@__DIR__, "section.jl"), String); empty!(ARGS); append!(ARGS, ["look", "m=60", "fine=", "eddies=0", "law=0"])
+include_string(Main, replace(SRC, "\nmain()\n" => "\n", "include(\"../field.jl\")" => "include(\"$(replace(joinpath(@__DIR__, "../field.jl"), '\\' => '/'))\")", "    nl = length(L); m =" => "    return s, L\n    nl = length(L); m ="), joinpath(@__DIR__, "section.jl"))
+s, L = Base.invokelatest(main); nx, ny, nz = Int.((s.p.nx, s.p.ny, s.p.nz)); println("box $nx $ny $nz")
+for k in keys(s.tab); a = s.tab[k]; eltype(a) <: AbstractFloat && (all(isfinite, a) || println("table $k: ", count(!isfinite, a), " not finite, first at ", findfirst(!isfinite, a)); println("table $k largest ", maximum(abs, filter(isfinite, a)))); end
+where_(c) = (i = (c - 1) % nx + 1; r = (c - 1) ÷ nx; (i, r % ny + 1, r ÷ ny + 1))
+println("start: fa ", all(isfinite, s.fa), ", ua ", all(isfinite, s.ua), ", largest speed ", maximum(abs, s.ua[1:3s.N]), ", um ", all(isfinite, s.um), " vm ", all(isfinite, s.vm))
+for n in 1:80; HBox.step!(s, 1); u = s.ua; c = argmax(abs.(ifelse.(isfinite.(u), u, 1f9))); v = u[c]; (n in (1, 2, 3, 5, 10, 20, 40, 80) || !(abs(v) < .25)) && (w = where_((c - 1) % s.N + 1); println("step $n: largest $v, quantity ", (c - 1) ÷ s.N + 1, ", at ", w, " flag ", s.flag[w[1], w[3]], " volume ", s.vol[w[1], w[3]], " walls ", round(s.zl[w[1]], digits=2), " ", round(s.zu[w[1]], digits=2))); abs(v) < .25 || break; end

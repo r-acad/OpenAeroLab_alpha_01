@@ -1,0 +1,145 @@
+┌ Warning: Profiling on windows is limited to the main thread. Other threads have not been sampled and will not show in the report
+└ @ Profile <home>\AppData\Local\Programs\Julia-1.13.2\share\julia\stdlib\v1.13\Profile\src\Profile.jl:294
+┌ Warning: There were no samples collected in one or more groups.
+│ This may be due to idle threads, or you may need to run your
+│ program longer (perhaps by running it multiple times),
+│ or adjust the delay between samples with `Profile.init()`.
+└ @ Profile <home>\AppData\Local\Programs\Julia-1.13.2\share\julia\stdlib\v1.13\Profile\src\Profile.jl:1361
+3.99 s a step, 1449 MB a step, garbage collection 0.19 s a step
+Overhead ╎ [+additional indent] Count File:Line  Function
+=========================================================
+Thread 1 (interactive) Total snapshots: 3927. Utilization: 66%
+    ╎3874 @Base\client.jl:577  _start()
+    ╎ 3874 @Base\client.jl:344  exec_options(opts::Base.JLOptions)
+    ╎  3874 @Base\Base.jl:309  include(mod::Module, _path::String)
+    ╎   3874 @Base\loading.jl:3105  _include(mapexpr::Function, mod::Module, _path::String)
+    ╎    3874 @Base\loading.jl:3045  include_string(mapexpr::typeof(identity), mod::Module, code::String, filename::String)
+    ╎     3874 @Base\boot.jl:489  eval(m::Module, e::Any)
+    ╎    ╎ 3874 @Base\timing.jl:699  top-level scope
+ 533╎    ╎  3874 @Profile\src\Profile.jl:60  macro expansion
+    ╎    ╎   49   @Compiler\src\typeinfer.jl:1633  typeinf_ext_toplevel(mi::Core.MethodInstance, world::UInt64, source_mode::UInt8, trim_mode::UInt8)
+    ╎    ╎    43   @Compiler\src\typeinfer.jl:1624  typeinf_ext_toplevel
+    ╎    ╎     43   @Compiler\src\typeinfer.jl:1397  typeinf_ext(interp::Compiler.NativeInterpreter, mi::Core.MethodInstance, source_mode::UInt8)
+    ╎    ╎    ╎ 24   @Compiler\src\abstractinterpretation.jl:4575  typeinf(interp::Compiler.NativeInterpreter, frame::Compiler.InferenceState)
+    ╎    ╎    ╎  17   @Compiler\src\abstractinterpretation.jl:4414  typeinf_local(interp::Compiler.NativeInterpreter, frame::Compiler.InferenceState, nextresult::Compiler.CurrentState)
+    ╎    ╎    ╎   17   @Compiler\src\abstractinterpretation.jl:3865  abstract_eval_basic_statement
+    ╎    ╎    ╎    17   @Compiler\src\abstractinterpretation.jl:3908  abstract_eval_basic_statement
+    ╎    ╎    ╎     17   @Compiler\src\abstractinterpretation.jl:3514  abstract_eval_statement_expr(interp::Compiler.NativeInterpreter, e::Expr, sstate::Compiler.StatementState, sv::Compiler.Inferenc…
+    ╎    ╎    ╎    ╎ 17   @Compiler\src\abstractinterpretation.jl:3158  abstract_eval_call
+    ╎    ╎    ╎    ╎  17   @Compiler\src\abstractinterpretation.jl:3140  abstract_call(interp::Compiler.NativeInterpreter, arginfo::Compiler.ArgInfo, sstate::Compiler.StatementState, sv::Compiler.Inf…
+    ╎    ╎    ╎    ╎   17   @Compiler\src\abstractinterpretation.jl:2980  abstract_call
+    ╎    ╎    ╎    ╎    17   @Compiler\src\abstractinterpretation.jl:2987  abstract_call(interp::Compiler.NativeInterpreter, arginfo::Compiler.ArgInfo, si::Compiler.StmtInfo, sv::Compiler.InferenceSt…
+    ╎    ╎    ╎    ╎     13   @Compiler\src\abstractinterpretation.jl:2881  abstract_call_known(interp::Compiler.NativeInterpreter, f::Any, arginfo::Compiler.ArgInfo, si::Compiler.StmtInfo, sv::Compi…
+    ╎    ╎    ╎ 16   @Compiler\src\abstractinterpretation.jl:4582  typeinf(interp::Compiler.NativeInterpreter, frame::Compiler.InferenceState)
+    ╎    ╎    ╎  13   @Compiler\src\typeinfer.jl:231  finish_nocycle(::Compiler.NativeInterpreter, frame::Compiler.InferenceState, time_before::UInt64)
+    ╎    ╎    ╎   13   @Compiler\src\optimize.jl:1035  optimize(interp::Compiler.NativeInterpreter, opt::Compiler.OptimizationState{Compiler.NativeInterpreter}, caller::Compiler.InferenceResult)
+    ╎    ╎    ╎    13   @Compiler\src\optimize.jl:1062  run_passes_ipo_safe
+    ╎    ╎    ╎     13   @Compiler\src\optimize.jl:1049  run_passes_ipo_safe(ci::Core.CodeInfo, sv::Compiler.OptimizationState{Compiler.NativeInterpreter}, optimize_until::Nothing)
+    ╎    ╎   3292 …JECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1850  kwcall(::@NamedTuple{steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, cflramp::Float64, tol::Fl…
+    ╎    ╎    1344 …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1937  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎     1319 @Base\timing.jl:463  macro expansion
+    ╎    ╎    ╎ 1319 …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1448  jacobian
+    ╎    ╎    ╎  1319 …CT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1449  jacobian(C::Cav, q::Array{Float64, 3}; lag::Int64)
+    ╎    ╎    ╎   1259 …CT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1491  jacobian_dual(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎    1259 @Base\task.jl:663  macro expansion
+    ╎    ╎    ╎     1259 @Base\task.jl:589  sync_end(c::Channel{Any})
+    ╎    ╎    ╎    ╎ 1259 @Base\task.jl:312  _wait(t::Task)
+    ╎    ╎    ╎    ╎  1259 @Base\condition.jl:136  wait
+    ╎    ╎    ╎    ╎   1259 @Base\condition.jl:141  wait(c::Base.GenericCondition{Base.Threads.SpinLock}; first::Bool)
+1259╎    ╎    ╎    ╎    1259 @Base\task.jl:1297  wait()
+    ╎    ╎    ╎   29   …CT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1497  jacobian_dual(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎    29   @Base\boot.jl:648  Array
+  29╎    ╎    ╎     29   @Base\boot.jl:588  GenericMemory
+    ╎    ╎    ╎   30   …CT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1498  jacobian_dual(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎    30   @Base\threadingconstructs.jl:228  macro expansion
+    ╎    ╎    ╎     30   @Base\threadingconstructs.jl:204  threading_run(fun::Any, static::Bool)
+    ╎    ╎    ╎    ╎ 30   @Base\task.jl:312  _wait(t::Task)
+    ╎    ╎    ╎    ╎  30   @Base\condition.jl:136  wait
+    ╎    ╎    ╎    ╎   30   @Base\condition.jl:141  wait(c::Base.GenericCondition{Base.Threads.SpinLock}; first::Bool)
+  30╎    ╎    ╎    ╎    30   @Base\task.jl:1297  wait()
+    ╎    ╎     13   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1519  mass_matrix(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎ 13   @SparseArrays\src\sparsematrix.jl:1342  sparse
+    ╎    ╎    ╎  12   @SparseArrays\src\sparsematrix.jl:1107  sparse(I::Vector{Int64}, J::Vector{Int64}, V::Vector{Float64}, m::Int64, n::Int64, combine::typeof(+))
+    ╎    ╎    77   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1963  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎     72   @SparseArrays\src\sparsematrix.jl:2266  +
+    ╎    ╎    ╎ 72   @SparseArrays\src\higherorderfns.jl:1187  map
+    ╎    ╎    ╎  62   @SparseArrays\src\higherorderfns.jl:184  _noshapecheck_map(f::typeof(+), A::SparseMatrixCSC{Float64, Int64}, Bs::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎   12   @SparseArrays\src\higherorderfns.jl:354  _map_zeropres!(f::typeof(+), C::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, B::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎    12   @Base\array.jl:1020  setindex!
+  12╎    ╎    ╎     12   @Base\array.jl:1025  _setindex!
+    ╎    ╎    ╎   13   @SparseArrays\src\higherorderfns.jl:355  _map_zeropres!(f::typeof(+), C::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, B::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎    13   @Base\array.jl:1020  setindex!
+  10╎    ╎    ╎     13   @Base\array.jl:1025  _setindex!
+   2╎    ╎    1744 …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:2050  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎     179  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:126  \(F::Main.FastLU.Factors{Float64, Float32}, b::Vector{Float64})
+    ╎    ╎    ╎ 24   …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:104  solve(F::Main.FastLU.Factors{Float64, Float32}, g::Vector{Float64}, op::Char)
+    ╎    ╎    ╎  24   @Base\boot.jl:652  Array
+    ╎    ╎    ╎   24   @Base\boot.jl:605  new_as_memoryref
+  24╎    ╎    ╎    24   @Base\boot.jl:588  GenericMemory
+    ╎    ╎    ╎ 136  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:109  solve(F::Main.FastLU.Factors{Float64, Float32}, g::Vector{Float64}, op::Char)
+    ╎    ╎    ╎  116  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:96  near!(F::Main.FastLU.Factors{Float64, Float32}, z::SubArray{Float64, 1, Matrix{Float64}, Tuple{Base.Slice{B…
+ 114╎    ╎    ╎   114  …EVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:43  pardiso!(F::Main.FastLU.Factors{Float64, Float32}, phase::Int64, b::Vector{Float32}, x::Vector{Float32})
+    ╎    ╎    ╎  20   …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:90  times!
+    ╎    ╎    ╎   20   @Base\threadingconstructs.jl:228  macro expansion
+    ╎    ╎    ╎    20   @Base\threadingconstructs.jl:204  threading_run(fun::Any, static::Bool)
+    ╎    ╎    ╎     20   @Base\task.jl:312  _wait(t::Task)
+    ╎    ╎    ╎    ╎ 20   @Base\condition.jl:136  wait
+    ╎    ╎    ╎    ╎  20   @Base\condition.jl:141  wait(c::Base.GenericCondition{Base.Threads.SpinLock}; first::Bool)
+  20╎    ╎    ╎    ╎   20   @Base\task.jl:1297  wait()
+    ╎    ╎     1486 …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:135  kwcall(::@NamedTuple{control::Vector{Float64}, keep::Base.RefValue{Any}}, ::typeof(direct_lu), A::SparseMatr…
+    ╎    ╎    ╎ 1486 …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:137  direct_lu(A::SparseMatrixCSC{Float64, Int64}; control::Vector{Float64}, keep::Base.RefValue{Any}, threads::…
+    ╎    ╎    ╎  457  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:63  fast_lu
+    ╎    ╎    ╎   32   …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:65  fast_lu(A::SparseMatrixCSC{Float64, Int64}; ok::Float64, threads::Int64)
+    ╎    ╎    ╎    21   @SparseArrays\src\sparsematrix.jl:1030  sparse
+    ╎    ╎    ╎     21   @SparseArrays\src\sparsematrix.jl:982  convert
+    ╎    ╎    ╎    ╎ 21   @SparseArrays\src\sparsematrix.jl:926  SparseMatrixCSC
+    ╎    ╎    ╎    ╎  21   @SparseArrays\src\sparsematrix.jl:1476  copy
+    ╎    ╎    ╎    ╎   15   @SparseArrays\src\sparsematrix.jl:1469  ftranspose(A::SparseMatrixCSC{Float64, Int64}, f::Function, eltype::Type{Float64})
+    ╎    ╎    ╎    ╎    14   @SparseArrays\src\sparsematrix.jl:1375  halfperm!(X::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, q::Base.OneTo{Int64}, f::SparseArrays.var"#6#7")
+    ╎    ╎    ╎   424  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:71  fast_lu(A::SparseMatrixCSC{Float64, Int64}; ok::Float64, threads::Int64)
+ 424╎    ╎    ╎    424  …EVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:43  pardiso!(F::Main.FastLU.Factors{Float64, Float32}, phase::Int64, b::Vector{Float32}, x::Vector{Float32})
+    ╎    ╎    ╎  86   …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:77  fast_lu!(F::Main.FastLU.Factors{Float64, Float32}, A::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎   53   …EVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:54  balance(A::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎    53   @Base\array.jl:652  Array
+    ╎    ╎    ╎     28   @Base\abstractarray.jl:1186  copyto_axcheck!
+    ╎    ╎    ╎    ╎ 28   @Base\array.jl:318  copyto!
+    ╎    ╎    ╎    ╎  28   @Base\array.jl:311  _copyto2arg!
+    ╎    ╎    ╎    ╎   28   @Base\array.jl:291  copyto!
+    ╎    ╎    ╎    ╎    28   @Base\array.jl:300  _copyto_impl!
+    ╎    ╎    ╎    ╎     28   @Base\genericmemory.jl:139  unsafe_copyto!
+  28╎    ╎    ╎    ╎    ╎ 28   @Base\cmem.jl:28  memmove
+    ╎    ╎    ╎     25   @Base\boot.jl:661  Array
+    ╎    ╎    ╎    ╎ 25   @Base\boot.jl:648  Array
+  25╎    ╎    ╎    ╎  25   @Base\boot.jl:588  GenericMemory
+    ╎    ╎    ╎   15   …EVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:55  balance(A::SparseMatrixCSC{Float64, Int64})
+    ╎    ╎    ╎  943  …DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:78  fast_lu!(F::Main.FastLU.Factors{Float64, Float32}, A::SparseMatrixCSC{Float64, Int64})
+ 862╎    ╎    ╎   862  …EVELOPMENT\TEMP_DELETEABLE\sp1\solvers\shared\linear\fast_lu.jl:43  pardiso!(F::Main.FastLU.Factors{Float64, Float32}, phase::Int64, b::Vector{Float32}, x::Vector{Float32})
+    ╎    ╎    ╎   76   @SparseArrays\src\sparsematrix.jl:1030  sparse
+    ╎    ╎    ╎    76   @SparseArrays\src\sparsematrix.jl:982  convert
+    ╎    ╎    ╎     76   @SparseArrays\src\sparsematrix.jl:926  SparseMatrixCSC
+    ╎    ╎    ╎    ╎ 76   @SparseArrays\src\sparsematrix.jl:1476  copy
+    ╎    ╎    ╎    ╎  73   @SparseArrays\src\sparsematrix.jl:1469  ftranspose(A::SparseMatrixCSC{Float64, Int64}, f::Function, eltype::Type{Float64})
+    ╎    ╎    ╎    ╎   65   @SparseArrays\src\sparsematrix.jl:1375  halfperm!(X::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, q::Base.OneTo{Int64}, f::SparseArrays.var"#6#7")
+    ╎    ╎    ╎    ╎    12   @SparseArrays\src\sparsematrix.jl:1412  _distributevals_halfperm!(X::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, q::Base.OneTo{Int64}, f::SparseA…
+    ╎    ╎    ╎    ╎     12   @Base\array.jl:1020  setindex!
+  12╎    ╎    ╎    ╎    ╎ 12   @Base\array.jl:1025  _setindex!
+    ╎    ╎    ╎    ╎    35   @SparseArrays\src\sparsematrix.jl:1413  _distributevals_halfperm!(X::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, q::Base.OneTo{Int64}, f::SparseA…
+  25╎    ╎    ╎    ╎     25   @Base\essentials.jl:975  getindex
+    ╎    ╎    ╎    ╎    13   @SparseArrays\src\sparsematrix.jl:1414  _distributevals_halfperm!(X::SparseMatrixCSC{Float64, Int64}, A::SparseMatrixCSC{Float64, Int64}, q::Base.OneTo{Int64}, f::SparseA…
+    ╎    ╎    ╎    ╎     13   @Base\array.jl:1020  setindex!
+  13╎    ╎    ╎    ╎    ╎ 13   @Base\array.jl:1025  _setindex!
+    ╎    ╎     76   @SparseArrays\src\sparsematrix.jl:3128  getindex(A::SparseMatrixCSC{Float64, Int64}, I::Vector{Int64}, J::Vector{Int64})
+    ╎    ╎    ╎ 76   @SparseArrays\src\sparsematrix.jl:2860  getindex_I_sorted(A::SparseMatrixCSC{Float64, Int64}, I::Vector{Int64}, J::Vector{Int64})
+    ╎    ╎    ╎  12   @SparseArrays\src\sparsematrix.jl:3037  getindex_I_sorted_bsearch_I(A::SparseMatrixCSC{Float64, Int64}, I::Vector{Int64}, J::Vector{Int64})
+  12╎    ╎    ╎   12   @Base\essentials.jl:975  getindex
+    ╎    ╎    ╎  15   @SparseArrays\src\sparsematrix.jl:3042  getindex_I_sorted_bsearch_I(A::SparseMatrixCSC{Float64, Int64}, I::Vector{Int64}, J::Vector{Int64})
+    ╎    ╎    ╎   14   @Base\array.jl:1020  setindex!
+  14╎    ╎    ╎    14   @Base\array.jl:1025  _setindex!
+  11╎    ╎    12   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:2124  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎    45   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:2187  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎     40   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1408  residual(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎ 12   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1240  residual!(R::Array{Float64, 3}, q::Array{Float64, 3}, W::Work{Float64}, G::Geo, P::Par)
+    ╎    ╎    43   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:2522  newton!(C::Cav, q::Array{Float64, 3}; steps::Int64, cfl::Float64, growth::Float64, cflmax::Float64, tol::Flo…
+    ╎    ╎     43   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1408  residual(C::Cav, q::Array{Float64, 3})
+    ╎    ╎    ╎ 14   …ECT_DEVELOPMENT\TEMP_DELETEABLE\sp1\solvers\hydrofoil\cav_lin.jl:1240  residual!(R::Array{Float64, 3}, q::Array{Float64, 3}, W::Work{Float64}, G::Geo, P::Par)
+

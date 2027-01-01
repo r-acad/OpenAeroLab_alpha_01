@@ -1,0 +1,6 @@
+MKL false, 8 threads, 448 x 128
+Jacobian 3.98 s, residual 0.040 s
+3 Newton steps 10.7 s (3.57 s each), residual 6.6e-11 to 1.6e-11; C_L 0.499999999385 C_D 0.009411866971
+adjoint: GMRES with the kept factorisation (transposed) to 1.0e-12: 5 iterations, 3.0 s
+adjoint: GMRES with the kept factorisation (transposed) to 1.0e-12: 5, 5, 5 iterations, 6.4 s
+exact derivatives (matrix, factors, three solves) 10.4 s; left 8.2e-13 4.4e-13 3.1e-13; projections -1.89656503131658e+10 -1.37579198437160e+08 9.85003901884647e+09

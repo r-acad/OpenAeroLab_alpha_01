@@ -1,0 +1,7 @@
+# plate_eddies.jl <name> <from>: strength of the resolved eddies over a flat plate (no pressure slope) in units of the friction, over the layer's thickness. Beside it the values of a real layer at about this Reynolds number, rounded, from memory of Schlatter and Orlu 2010 (to be checked before quoting)
+using Printf; include("read_hump.jl")
+r = load(ARGS[1]); T1 = r.nb*r.blk; t0 = parse(Float64, ARGS[2]); S, W = means(r, t0, T1); U = r.U; M = r.M
+@printf("%s, %.0f cells a chord, %.1f to %.1f chords\n    x  layer(cells) friction | height/layer: along up across shear (over friction), shear/k\n", ARGS[1], M, t0, T1)
+for x in (.1, .3, .6, .95, 1.3); x < r.nx/M - .2 || continue
+    I = [i for i in 1:r.nx if abs((i - .5)/M - x) < .02]; cf = 2sum(W[I])/length(I)/U^2; K = [k for k in 3:r.nz if r.vol[I[1], k] > .999]; d = [k - .5 - r.base for k in K]; q(m) = [sum(S[I, k, m])/length(I) for k in K]; u, v, w = q(1), q(2), q(3); uu = q(5) .- u.^2; vv = q(6) .- v.^2; ww = q(7) .- w.^2; uw = -(q(8) .- u .* w); Ue = maximum(u[d .< .2M]); n = findfirst(>=(.99Ue), u); del = d[n-1] + (d[n] - d[n-1])*(.99Ue - u[n-1])/(u[n] - u[n-1]); ut2 = cf/2*U^2
+    at_(a, h) = (k = clamp(searchsortedlast(d, h), 1, length(d)-1); a[k] + (a[k+1] - a[k])*(h - d[k])/(d[k+1] - d[k])); @printf("%5.2f  %5.1f  %.3f |", x, del, 1e3cf); for a in (.15, .3, .5, .7); g = [at_(z, a*del)/ut2 for z in (uu, ww, vv, uw)]; @printf(" %.2f: %.2f %.2f %.2f %.2f, %.2f |", a, g..., 2g[4]/(g[1] + g[2] + g[3])); end; println(); end

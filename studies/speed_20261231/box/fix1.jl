@@ -1,0 +1,6 @@
+s = read("edit_wall.jl", String); one!(o, n; k=1) = (c = count(o, s); c == k || error("$c times: $o"); global s = replace(s, o => n))
+one!("ISO && error(\"the wall's kernels are written for ISO = false\")\n", "")
+one!("@inline dfc(cx::T, cy::T, cz::T, wt::T, u, d) where T = T(3)*wt*((cx*d[1] + cy*d[2] + cz*d[3])*(one(T) + T(3)*(cx*u[1] + cy*u[2] + cz*u[3])) - (u[1]*d[1] + u[2]*d[2] + u[3]*d[3]))", "@inline dfc(cx::T, cy::T, cz::T, wt::T, is::T, u, d) where T = T(3)*wt*((cx*d[1] + cy*d[2] + cz*d[3])*(one(T) + T(3)*(cx*u[1] + cy*u[2] + cz*u[3])) - (u[1]*d[1] + u[2]*d[2] + u[3]*d[3])) + (ISO ? is*((one(T) - cx*cx)*u[1]*d[1] + (one(T) - cy*cy)*u[2]*d[2] + (one(T) - cz*cz)*u[3]*d[3]) : zero(T))\n@inline iso(q) = CX[q]^2 + CY[q]^2 + CZ[q]^2 == 2 ? 1/12 : -1/6")
+one!("wt = fc[s, m, 4]; of", "wt = fc[s, m, 4]; is = fc[s, m, 5]; of"); one!("dfc(-cx, -cy, -cz, wt, u,", "dfc(-cx, -cy, -cz, wt, is, u,"); one!("wt = T(WT[q])\n", "wt = T(WT[q]); is = T(iso(q))\n"); one!("dfc(cx, cy, cz, wt, u, gdr", "dfc(cx, cy, cz, wt, is, u, gdr"; k=2)
+one!("(CX[q], CY[q], CZ[q], WT[q])[d]) for s in 1:ns, m in 1:MD, d in 1:4]", "(CX[q], CY[q], CZ[q], WT[q], iso(q))[d]) for s in 1:ns, m in 1:MD, d in 1:5]")
+write("edit_wall.jl", s)
