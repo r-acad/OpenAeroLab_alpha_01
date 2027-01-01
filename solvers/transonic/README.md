@@ -24,7 +24,7 @@ Together they take about five minutes. The two steps lower the drag by 0.63 % at
 
 ## What to know
 
-- The matrix agrees with differences of the residual to better than one part in a million (`exact/check_jacobian.jl`).
+- The matrix is exact: the solver's own equations run on numbers that carry their derivatives (`exact/exact_lin_dual.jl`). Against differences of the residual it agrees to better than one part in a million, the accuracy of the differences (`exact/check_jacobian.jl`). `STAGE20_JAC=fd` makes it from differences instead, as all runs before January 2027 did, in about three times the time.
 - A section designed at one point can lose its gain at a neighbouring Mach number or lift. Name several points (`mp=<mach>:<lift>:<weight>,...`) and check the result beside them.
 - Always repeat a design's result on a finer mesh than the one it was made on. The largest lift above all must be read on the fine mesh.
 - The angle at which buffet starts depends on the turbulence model. Name the model with the figure.

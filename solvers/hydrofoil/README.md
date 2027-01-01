@@ -30,7 +30,7 @@ This small flow without vapour takes about three minutes and gives a lift coeffi
 
 ## How long a design takes
 
-`design.jl` settles the flow of each new shape by full Newton steps from the state predicted for it (`fquick=1`, the default); the slower march runs only if that fails. The operating points run side by side, so give it many threads (`--threads=12` or more). On the six-point hydrofoil of `designs/hydrofoil_C97` (448 x 128 cells for each point), one iteration of the design took 3 minutes with 12 threads on a Ryzen 9 5950X. Before January 2027 it took 43 minutes with 6 threads, one point after the other, and ended in the same figures.
+`design.jl` settles the flow of each new shape by full Newton steps from the state predicted for it (`fquick=1`, the default); the slower march runs only if that fails. The operating points run side by side, so give it many threads (`--threads=12` or more). On the six-point hydrofoil of `designs/hydrofoil_C97` (448 x 128 cells for each point), twenty iterations of the design took 1.5 hours with 12 threads on a Ryzen 9 5950X that had other work to do. Before January 2027 they took 10.7 hours with 6 threads, one point after the other. The drag of every iteration is the same in all printed digits.
 
 ## How far it is proven
 

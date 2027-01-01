@@ -26,3 +26,8 @@ end
     withenv("SOLVER_LU" => "umfpack") do; F = fast_lu(A); @test isempty(F.low) && left(A, F \ b, b) < 1e-10; end
     @test_throws DimensionMismatch F \ ones(3); @test_throws ErrorException fast_lu(sprandn(4, 5, .5)); @test_throws ErrorException F \ fill(NaN, size(A, 1))
 end
+@testset "factors thrown away while others are made" begin      # the clean-up may not wait for anything: where it did, this broke off within seconds (1 January 2027)
+    As = [sprandn(300 + 50k, 300 + 50k, 0.01) + 10I for k in 1:6]; bs = [randn(size(A, 1)) for A in As]; worst = Threads.Atomic{Float64}(0.0); t0 = time()
+    while time() - t0 < 12; @sync for (A, b) in zip(As, bs); Threads.@spawn for _ in 1:20; Threads.atomic_max!(worst, left(A, fast_lu(A; threads=1) \ b, b)); end; end; GC.gc(false); end
+    @test worst[] < 1e-10; for _ in 1:3; GC.gc(); sleep(0.5); end; @test FastLU.HELD[] == 0 && FastLU.LEAVING[] == 0      # and all of PARDISO's memory has come back
+end

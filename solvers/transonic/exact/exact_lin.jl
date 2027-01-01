@@ -65,10 +65,10 @@ const USTEP = get(ENV, "STAGE20_USTEP", "speed")
 const RELU_DEFAULT = parse(Float64, get(ENV, "STAGE20_RELU", "1e-7"))
 const RELU_LOCAL_MAX = parse(Float64, get(ENV, "STAGE20_RELU_MAX", "1e-6"))
 const OLD_CUT = get(ENV, "STAGE20_OLD_CUT", "0") == "1"
-# STAGE20_JAC (10 Dec 2026, C1 of the cross-transfer plan; opt-in): "dual" assembles the Jacobian (`jacobian`) and the load gradient
-# (`load_gradient`) by forward-mode dual numbers and the same colouring (exact_lin_dual.jl, included below): exact to round-off,
-# no step; the step settings above are then unused. Unset or "fd": the central differences, as before.
-const JAC_MODE = get(ENV, "STAGE20_JAC", "fd")
+# STAGE20_JAC: "dual", the default since 1 Jan 2027, assembles the Jacobian (`jacobian`) and the load gradient (`load_gradient`) by numbers
+# that carry their derivatives and the same colouring (exact_lin_dual.jl, included below): exact to round-off, no step, and about three
+# times faster; the step settings above are then unused. "fd": central differences, which AFT jobs (7 unknowns) take in any case.
+const JAC_MODE = get(ENV, "STAGE20_JAC", "dual")
 JAC_MODE in ("fd", "dual") || error("STAGE20_JAC must be fd or dual, got \"$JAC_MODE\"")
 
 "The linearisation workspace: the solver, the SST coefficient arrays, the job's conditions and settings."
@@ -296,7 +296,7 @@ end
 """Gradient of (C_L, C_D) with respect to the unknowns: two vectors of length nunk. The loads read the first row of wall
 cells only, each face its own cell, so every wall cell is differenced on its own (central, relative step `rel`)."""
 function load_gradient(L::Lin, x; rel=1e-6)
-    JAC_MODE == "dual" && return load_gradient_dual(L, x)            # (STAGE20_JAC=dual: exact, exact_lin_dual.jl)
+    JAC_MODE == "dual" && !aft_on(L) && return load_gradient_dual(L, x)            # (exact, exact_lin_dual.jl)
     s = L.s; g = s.g; N = nunk(L); setq!(L, x)
     gl = zeros(N); gd = zeros(N); u = max(hypot(Float64(s.uxi), Float64(s.uyi)), 1e-3); nvl = nv(L)
     idx(v, i, j) = v + nvl * ((i - 1) + s.NI * (j - 1))
@@ -333,7 +333,7 @@ function affected(NI, NJ, NIW, NIF, i, j, r)
             (OLD_CUT && !(ii <= NIW || ii > NIW + NIF)) || push!(out, ii + NI * (jj - 1))
         end
     end
-    unique!(out)
+    unique!(sort!(out))
 end
 
 "The cells of each colour and their affected-cell lists, checked for conflicts; cached per radius."
@@ -368,7 +368,7 @@ end
 """The Jacobian dG/dq at x as a sparse matrix, by central differences with the block colouring of radius `r`.
 The row of the vortex equation comes from the per-cell load gradient; its column is differenced on its own."""
 function jacobian(L::Lin, x; r::Int=2, rel=1e-6, relu=RELU_DEFAULT, verbose::Bool=true)
-    JAC_MODE == "dual" && return jacobian_dual(L, x; r, verbose)     # (STAGE20_JAC=dual: exact, exact_lin_dual.jl)
+    JAC_MODE == "dual" && !aft_on(L) && return jacobian_dual(L, x; r, verbose)     # (exact, exact_lin_dual.jl)
     s = L.s; n = ncell(L); N = nunk(L); t0 = time()
     plan = colour_plan(L, r); h = vec(fd_steps(L, x; rel, relu))
     I = Int[]; Jc = Int[]; V = Float64[]
@@ -616,5 +616,5 @@ function face_loads(L::Lin)
     cl, cd
 end
 
-# The dual-number route (STAGE20_JAC=dual, C1, 10 Dec 2026): jacobian_dual, load_gradient_dual, dual_directional.
+# The exact route (STAGE20_JAC): jacobian_dual, load_gradient_dual, dual_directional.
 JAC_MODE == "dual" && include(joinpath(@__DIR__, "exact_lin_dual.jl"))

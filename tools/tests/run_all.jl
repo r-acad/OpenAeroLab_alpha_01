@@ -27,7 +27,7 @@ const TESTS = vcat(
         "sst_metric_defaults", "thermal_fv", "transonic_fixed_mesh_bc"; threads=4, minutes=60),
     list("lattice", LATTICE, "q19_cavity_sealing", "q19_config_hash", "q19_kernel", "q19_octree_generator", "q19_octree_geometry", "q19_octree_lattice", "q19_octree_levels", "q19_octree_poiseuille", "q19_octree_step",
         "q19_octree_symmetry", "q19_octree_uniform_init", "q19_parallel_extrema", "q19_positivity", "q19_refinement_start", "q19_wall_model", "q19_wall_surface", "q19_wall_vtp"; threads=4, minutes=60),
-    list("solvers", SOLVERS, "hydrofoil_solver", "shared_curves", "shared_fast_lu", "transonic_design"; threads=4, minutes=90),
+    list("solvers", SOLVERS, "hydrofoil_solver", "shared_curves", "shared_fast_lu", "shared_vector_dual", "transonic_design"; threads=4, minutes=90),
     list("solvers", LOWSPEED, "low_speed_stability", "turbulence_box"; threads=4, minutes=90),
     list("install", APP, "gr_windows_runtime", "install_packages", "windows_installer", "windows_launcher", "windows_setup_scratch", "windows_vcredist"),
     list("gpu", APP, "lowspeed_gpu_code"))

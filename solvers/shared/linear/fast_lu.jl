@@ -8,11 +8,12 @@
 module FastLU
 using SparseArrays, LinearAlgebra
 export fast_lu, fast_lu!, fast_lu_ready, direct_lu
-const LIB = Ref("")
+const LIB = Ref(""); const PARDISO = Ref(C_NULL); const SET_THREADS = Ref(C_NULL)        # the library and its two entries, set once
 const MKL_ID = Base.PkgId(Base.UUID("856f044c-d86e-5d09-b602-aeab76dc8ba7"), "MKL_jll")
 const LOOKED = Ref(false); const LOOK = ReentrantLock(); const AT_WORK = Threads.Atomic{Int}(0)
 const SHARE = Ref(1)                          # how many tasks of the program will factorise at once: each gets its part of the threads
 const HELD = Threads.Atomic{Int}(0)           # bytes PARDISO holds: Julia does not see them and would clear away unused factors too late
+const LEAVING = Threads.Atomic{Int}(0)        # factors nobody holds any more whose memory is being given back
 "Is MKL there? Looked for once, first among the packages of the running project, then in this folder's own project."
 function fast_lu_ready()
     get(ENV, "SOLVER_LU", "") == "umfpack" && return false
@@ -20,7 +21,7 @@ function fast_lu_ready()
         LOOKED[] && return; LOOKED[] = true
         try
             here = @__DIR__; own = !(here in LOAD_PATH); own && push!(LOAD_PATH, here)
-            try; m = Base.require(MKL_ID); LIB[] = Base.invokelatest(getproperty, m, :libmkl_rt_path); finally; own && filter!(!=(here), LOAD_PATH); end
+            try; m = Base.require(MKL_ID); path = Base.invokelatest(getproperty, m, :libmkl_rt_path); lib = Libc.Libdl.dlopen(path); PARDISO[] = Libc.Libdl.dlsym(lib, :pardiso_64); SET_THREADS[] = Libc.Libdl.dlsym(lib, :MKL_Set_Num_Threads_Local); LIB[] = path; finally; own && filter!(!=(here), LOAD_PATH); end
         catch; LIB[] = ""; end
     end
     LIB[] != ""
@@ -35,20 +36,18 @@ mutable struct Factors{T,S}
 end
 # F.threads never changes: PARDISO hangs when one of several factorisations at work goes on with another number of threads than it began with (31 December 2026)
 function pardiso!(F::Factors{T,S}, phase, b, x; sides=1) where {T,S}
-    err = Ref(0); perm = Int[0]; n = size(F.A, 1); Threads.atomic_add!(AT_WORK, 1)
+    err = Ref(0); perm = Int[0]; n = size(F.A, 1); work = phase > 0 ? 1 : 0; Threads.atomic_add!(AT_WORK, work)
     try
         k = F.threads
         # one call into the library sets the threads of this system thread, the next works: nothing between them may move the task
         GC.@preserve F b x perm begin
-            old = @ccall $(sym(:MKL_Set_Num_Threads_Local))(k::Int32)::Int32
-            @ccall gc_safe=true $(sym(:pardiso_64))(F.pt::Ptr{Int}, 1::Ref{Int}, 1::Ref{Int}, F.kind::Ref{Int}, phase::Ref{Int}, n::Ref{Int}, pointer(F.low)::Ptr{Cvoid}, F.At.colptr::Ptr{Int}, F.At.rowval::Ptr{Int}, perm::Ptr{Int}, sides::Ref{Int}, F.iparm::Ptr{Int}, 0::Ref{Int}, pointer(b)::Ptr{Cvoid}, pointer(x)::Ptr{Cvoid}, err::Ref{Int})::Cvoid
-            @ccall $(sym(:MKL_Set_Num_Threads_Local))(old::Int32)::Int32
+            old = @ccall $(SET_THREADS[])(k::Int32)::Int32
+            @ccall gc_safe=true $(PARDISO[])(F.pt::Ptr{Int}, 1::Ref{Int}, 1::Ref{Int}, F.kind::Ref{Int}, phase::Ref{Int}, n::Ref{Int}, pointer(F.low)::Ptr{Cvoid}, F.At.colptr::Ptr{Int}, F.At.rowval::Ptr{Int}, perm::Ptr{Int}, sides::Ref{Int}, F.iparm::Ptr{Int}, 0::Ref{Int}, pointer(b)::Ptr{Cvoid}, pointer(x)::Ptr{Cvoid}, err::Ref{Int})::Cvoid
+            @ccall $(SET_THREADS[])(old::Int32)::Int32
         end
-    finally; Threads.atomic_sub!(AT_WORK, 1); end
+    finally; Threads.atomic_sub!(AT_WORK, work); end
     err[] == 0 || error("PARDISO, phase $phase: error $(err[])"); nothing
 end
-const SYMS = Dict{Symbol,Ptr{Cvoid}}()
-sym(s) = lock(() -> get!(() -> Libc.Libdl.dlsym(Libc.Libdl.dlopen(LIB[]), s), SYMS, s), LOOK)
 function balance(A::SparseMatrixCSC{T}) where T
     m, n = size(A); r = zeros(m); c = zeros(n); v = nonzeros(A); w = rowvals(A)
     for k in eachindex(v); a = abs(v[k]); a > r[w[k]] && (r[w[k]] = a); end; r .= ifelse.(r .> 0, 1 ./ r, 1.)
@@ -67,8 +66,8 @@ function fast_lu(A::SparseMatrixCSC; ok=1e-9, threads=0)
     p[1] = 1; p[2] = 3; p[10] = 13; p[18] = -1; p[21] = 1; p[24] = 1; p[28] = 1       # threaded METIS ordering, small pivots raised instead of exchanged, two-level scheme, 32 bits
     F = Factors{T,S}(B, Bt, r, c, zeros(Int, 64), p, T === Float64 ? 11 : 13, S[], nothing, NaN, 0, 0, threads > 0 ? threads : max(1, Threads.nthreads() ÷ max(SHARE[], 1 + AT_WORK[])), ok, 0)
     if fast_lu_ready()
-        HELD[] > Sys.total_memory() ÷ 10 && GC.gc()
-        F.low = Vector{S}(nonzeros(Bt)); z = zeros(S, 1); finalizer(free!, F)
+        if HELD[] > Sys.total_memory() ÷ 10; GC.gc(); t0 = time(); while LEAVING[] > 0 && time() - t0 < 30; sleep(0.001); end; end
+        F.low = Vector{S}(nonzeros(Bt)); z = zeros(S, 1); finalizer(drop!, F)
         try; pardiso!(F, 12, z, z); F.bytes = 1024*max(p[15], p[16] + p[17]); Threads.atomic_add!(HELD, F.bytes); catch e; e isa ErrorException || rethrow(); free!(F); F.low = S[]; end
     end
     isempty(F.low) && spare!(F); F
@@ -80,6 +79,12 @@ function fast_lu!(F::Factors{T,S}, A::SparseMatrixCSC) where {T,S}
 end
 function free!(F::Factors{T,S}) where {T,S}
     any(!=(0), F.pt) || return nothing; z = zeros(S, 1); try; pardiso!(F, -1, z, z); catch; end; fill!(F.pt, 0); Threads.atomic_sub!(HELD, F.bytes); F.bytes = 0; nothing
+end
+# Julia calls this when nobody holds F any more, in the middle of whatever a thread is doing. Nothing may wait there, and giving PARDISO's memory back can: a task of its own does it.
+# (Until 1 January 2027 it was done here, and a program with several factorisations at once could break off with "val already in a list".)
+function drop!(F::Factors)
+    any(!=(0), F.pt) || return nothing; Threads.atomic_add!(LEAVING, 1)
+    Threads.@spawn try; free!($F); finally; Threads.atomic_sub!(LEAVING, 1); end; nothing
 end
 function spare!(F::Factors)
     F.spare === nothing || return F.spare
