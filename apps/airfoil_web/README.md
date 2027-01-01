@@ -251,11 +251,12 @@ meshes fail at 40 degrees more often, and larger angles usually fail a check. A 
 Fine mesh that fails one is not run, whatever the trailing edge.
 
 Chord, incidence and moment reference stay those of the section itself. Beyond about 15
-degrees the flow often leaves the control; on two sections tested in wind tunnels the
-computed largest lift was then about a quarter or more too high. The gain in largest lift
-from the control was too high as well on the one where it was measured the same way: by 13 %
-at 20 degrees and by 47 % at 10 degrees. Read a control sweep as a comparison between
-shapes, not as a prediction of the largest lift.
+degrees the flow often leaves the control. The largest lift is too high with the control
+neutral as well as deflected: on three sections tested in wind tunnels by 28, 14 or more and
+48 % or more at neutral, and by 9 to 41 % at 20 degrees. The gain in largest lift from the
+control can err either way: on the 65(2)-415 it was 13 % too high at 20 degrees and 47 % at
+10, on the GA(W)-1 at least 13 % too low at 20. Read a control sweep as a comparison between
+shapes, not as a prediction of the largest lift or of the exact gain.
 
 ## Studies
 
