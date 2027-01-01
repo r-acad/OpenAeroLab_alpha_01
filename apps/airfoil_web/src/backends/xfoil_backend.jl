@@ -83,7 +83,8 @@ end
 # A truncated CPWR can still have a recognisable nose and two nonempty faces.
 # The prescribed PPAR N sets the expected record count. Preserve both the file
 # and the polar on rejection, including when a subsequent attempt succeeds.
-function _cp(path;expected=240)
+# `te`: where the section given to XFOIL ends; a turned control brings its trailing edge ahead of x/c 1.
+function _cp(path;expected=240,te=1.)
     missing_curve()=Dict("upper"=>Any[],"lower"=>Any[])
     rows=Dict{String,Any}[]
     isfile(path)||return missing_curve()
@@ -99,7 +100,7 @@ function _cp(path;expected=240)
     length(rows)==expected || return missing_curve()
     le=argmin([r["x"] for r in rows])
     8<=le<=length(rows)-7 && rows[le]["x"]<=.02 &&
-        min(rows[1]["x"],rows[end]["x"])>=.98 || return missing_curve()
+        min(rows[1]["x"],rows[end]["x"])>=te-.02 || return missing_curve()
     # CPWR rounds x. An even, symmetric mesh may straddle the nose with two
     # distinct pressures at the same printed minimum. Keep one on each face.
     minima=findall(r->r["x"]==rows[le]["x"],rows)
@@ -166,7 +167,7 @@ function run_case(case,foil,outdir;log=_->nothing,progress=_->nothing,timeout=45
             command=Cmd(Cmd([exe]);dir=work,windows_hide=true)
             result=_bounded_process(command,input,joinpath(work,"output.log");timeout,max_log_bytes,
                 heartbeat=elapsed->progress(Dict("event"=>"running","alpha_deg"=>alpha,"elapsed_seconds"=>elapsed,"attempt"=>attempt)))
-            candidate=_polar(joinpath(work,"polar.txt"),alpha);candidate_cp=_cp(joinpath(work,"cp.txt"))
+            candidate=_polar(joinpath(work,"polar.txt"),alpha);candidate_cp=_cp(joinpath(work,"cp.txt");te=min(geometry.x[1],geometry.x[end]))
             accepted=isempty(result["stop_reason"]) && result["exit_code"]==0 && candidate!==nothing &&
                 !isempty(candidate_cp["upper"])&&!isempty(candidate_cp["lower"])
             result["complete_pressure_file"]=!isempty(candidate_cp["upper"])&&!isempty(candidate_cp["lower"])

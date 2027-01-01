@@ -221,8 +221,9 @@ of curvature there is the hinge's distance from that surface: 3.14 % of the chor
 both sides of a NACA 2412 with the hinge at 0.75 and midway. Turning carries the nose
 along itself, and the part that comes into view closes the opening side without a corner.
 On the other side the control moves into the fixed part, and the outline has one corner,
-of the angle turned. The plot shows the hinge and the nose inside the section, the note
-under the settings gives the radius, and the run's log records both.
+of the angle turned or, with the hinge near a surface, about that angle. The plot shows
+the hinge and the nose inside the section, the note under the settings gives the radius,
+and the run's log records both.
 
 With the hinge off the middle the two radii differ. When the surface nearer the hinge is
 the one that opens, the larger nose of the other side can come out through that surface at
@@ -235,7 +236,8 @@ nose is round both ways. A hinge on the surface that closes (`height` 0 with the
 edge down, 1 with it up) is accepted.
 
 The outline has close points on both sides of its corner, so that the smooth curve which
-the solvers draw through it stays within 0.001 % of the chord of the exact shape. A corner
+the solvers draw through it stays within 0.001 % of the chord of the exact shape (within
+0.002 % below one degree, where no close points are added). A corner
 that the section itself already has is as sharp as its own points make it. The low-speed
 mesh has a wall node on every such corner of more than 3 degrees. JXfoil lays its straight
 panels along the curve without regard to the corner, and they cut it by up to 0.06 % of the

@@ -16,6 +16,7 @@ const TESTS = vcat(
         "aero_wall_surface", "airfoil_bspline", "airfoil_control_surface", "airfoil_dat_import", "airfoil_experimental_admission", "airfoil_mass_diagnostics", "airfoil_newton_method", "airfoil_nurbs",
         "airfoil_result_locations", "airfoil_workflow_component", "browser_handoff", "job_cancellation", "job_progress", "pbcav_snapshot_guard", "q19_memory_admission", "q19_octree_app", "q19_output_cadence",
         "section_design", "section_evidence", "solver_fidelity", "telegram_client", "timed_snapshots", "wall_sample_plot", "web_markup"),
+    list("panel", APP, "panel_method"; minutes=90),
     list("lowspeed", APP, "lowspeed_auto_geometry", "lowspeed_initial_flow", "lowspeed_native_cache", "lowspeed_steady_mode", "lowspeed_sweep", "lowspeed_transition"; minutes=60),
     list("lowspeed", LOWSPEED, "pbcav_airfoil_geometry", "pbcav_coupled_fgmres", "pbcav_elements", "pbcav_farfield_outflow", "pbcav_hinge", "pbcav_line_split", "pbcav_mesh_refine", "pbcav_native_outputs",
         "pbcav_rans_controls", "pbcav_sensitivity", "pbcav_separation", "pbcav_spalart", "pbcav_sst_inner"; threads=4, minutes=90),

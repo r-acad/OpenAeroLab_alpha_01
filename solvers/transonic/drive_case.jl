@@ -5,9 +5,10 @@
 # Environment (JOB_*):
 #   CASE      a preset below; ALPHA, MACH, RE, TRIP override its values (TRIP 0 = fully turbulent)
 #   NFOIL (1152), NWAKE (192), NNORMAL (128): fine-level cells; FAR (30) chords; WAKE_ASPECT (200); YPLUS (0.7)
-#   LIMITER   unlimited | venkat_chord ; KAPPA its smoothing coefficient (0.2)
+#   LIMITER   unlimited | venkat_chord (the default above Mach 0.3, as in the app); KAPPA its smoothing coefficient (0.2)
 #   LOAD_TOLS (1e-5,1e-5,1e-5): relative steadiness of CL and CD that stops each level; NSTEPS (300,300,400)
 #   TU, MUT: freestream turbulence intensity and eddy-viscosity ratio; CFLMAX (1e3), LINTOL (0.3), VORTEX (0.3), GROWTH (1.5), TAG
+#   The face flux is the app's (flux_default.jl) unless LUDWIG_KINETIC_FLUX names another; summary.toml records it.
 #   RES_TOL (Inf): when finite, settled loads stop a level only once the largest flow residual / cold is below it (17 Nov 2026)
 const JOB_START=parse(Float64,get(ENV,"JOB_START_EPOCH",string(time())))
 using Dates,Printf,Serialization,LinearAlgebra,Statistics,TOML,SparseArrays
@@ -28,7 +29,7 @@ const CASE=env("CASE","naca0012");const C0=CASES[CASE]
 num(k,d)=parse(Float64,env(k,string(d)))
 const C=(;foil=C0.foil,mach=num("MACH",C0.mach),re=num("RE",C0.re),alpha=num("ALPHA",C0.alpha),trip=num("TRIP",C0.trip),
           viscosity=C0.viscosity,temp=C0.temp,label=C0.label)
-const LIMITER=env("LIMITER",C0.limiter);const KAPPA=parse(Float32,env("KAPPA","0.2"))
+const LIMITER=env("LIMITER",C.mach>0.3 ? "venkat_chord" : C0.limiter);const KAPPA=parse(Float32,env("KAPPA","0.2"))
 const CFLMAX=num("CFLMAX",1e3);const LINTOL=num("LINTOL",0.3);const VORTEX=num("VORTEX",0.3);const GROWTH=num("GROWTH",1.5)
 # Linear solver of the Newton march (defaults = every job before 16 Nov 2026): GMRES cap, preconditioner blocks, Roe floor
 const MAXIT=parse(Int,env("MAXIT","60"));const BLOCKS=Symbol(env("BLOCKS","roe"));const DELTA=num("DELTA",0.3)
@@ -188,6 +189,7 @@ function en_hold(k,f,row)
     last_||@printf("  (e^N: level %d step %d: reading upper %.4f (%s) lower %.4f (%s); trips %.4f %.4f -> %.4f %.4f)\n",k,row.step,r.upper,r.how_upper,r.lower,r.how_lower,o...,t...);flush(stdout)
 end
 const OUT=joinpath(get(ENV,"TRANSONIC_RESULTS",joinpath(HERE,"results")),env("TAG",CASE*"_"*Dates.format(now(UTC),"yyyymmdd_HHMMSS")));mkpath(OUT)
+include(joinpath(HERE,"flux_default.jl"));flux_default!(length(LEVELS))      # the app's face flux unless LUDWIG_KINETIC_FLUX names one
 include(joinpath(REPO,"src","collision","lattice.jl"))
 include(joinpath(REPO,"src","cmesh","cmesh_gen.jl"))
 include(joinpath(REPO,"src","cmesh","cmesh_metrics.jl"))
@@ -405,6 +407,7 @@ isfinite(CL_TARGET)&&(sm["conditions"]["alpha_flow_deg"]=ALPHA_FLOW[];sm["condit
     sm["settings"]=Dict("limiter"=>LIMITER,"kappa"=>Float64(KAPPA),"cflmax"=>CFLMAX,"lintol"=>LINTOL,"vortex_relax"=>VORTEX,"growth"=>GROWTH,
                         "wake_aspect"=>WAKE_ASPECT,"tu_inf"=>TU,"mu_t_ratio"=>MUT,"load_tols"=>collect(LOAD_TOLS),"nsteps"=>collect(NSTEPS),
                         "turbulence"=>TURB,"transition"=>TRANS,"sa_ratio"=>SA_RATIO,"sa_cb2"=>string(SA_CB2),"sa_comp"=>SA_COMP,"sst_a1"=>CMeshSolverKA.SST_A1_F64,"sst_separation"=>collect(CMeshSolverKA.SST_SEPARATION))
+    merge!(sm["settings"],flux_record(M))
     sm["vortex_circulation"]=Float64(s.gam);sm["gas_cs2"]=cs2;sm["threads"]=Threads.nthreads()
     # W1.14 a3 (A3_TEXT T1, T19): the md5 of final_state.jls (written above), the tree's archived commit and the run's JOB_ keys
     sm["final_state_md5"]=md5file(joinpath(OUT,"final_state.jls"));sm["tree_commit"]=get(ENV,"JOB_TREE_COMMIT","unset");sm["tree_root"]=REPO

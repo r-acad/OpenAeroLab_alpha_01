@@ -17,7 +17,7 @@ const HINGE = (0.4, 0.95); const ANGLE = 60.0
 "The least distance of the hinge from the surface that opens, as a share of its distances from both: the nose in view is a circle of that radius, and a hinge on the surface has none."
 const ROUND = 0.1
 "Nodes that the outline has at least before the control is turned, and intervals on the arc that closes the opening side (fewer on a tiny nose: none shorter than 2e-5 chords, but for the last four)."
-const NODES = 401; const ARC = 24
+const NODES = 401; const ARC = 24; const SHOWN = 20.0
 
 _number(c, key, default) = (v = get(c, key, default); v isa Real && !(v isa Bool) && isfinite(v) ? Float64(v) : throw(ArgumentError("control.$key must be a number")))
 "The control of a request: nothing, or its hinge station (chords), angle (degrees, trailing edge down positive) and hinge height (0 lower surface, 1 upper)."
@@ -54,13 +54,13 @@ function gap(a, b)
     max(away(a, b), away(b, a))
 end
 
-"The outline with nodes added on its own spline between the given ones (which all stay), so that the corner at the hinge stays local."
-function refined(x, y; nodes=NODES)
-    m = cld(nodes - 1, length(x) - 1); m == 1 && return collect(Float64, x), collect(Float64, y)
+"The outline with nodes added on its own spline between the given ones (which all stay), so that the corner at the hinge stays local: `nodes` in all at least, and no interval longer than `longest`."
+function refined(x, y; nodes=NODES, longest=0.0085)
+    share = cld(nodes - 1, length(x) - 1); parts = [max(share, ceil(Int, hypot(x[i+1] - x[i], y[i+1] - y[i])/longest - 1e-9)) for i in 1:length(x)-1]; all(==(1), parts) && return collect(Float64, x), collect(Float64, y)
     s, xs, ys = JX._geom_spline(x, y); X = Float64[]; Y = Float64[]
-    for i in 1:length(x)-1, k in 0:m-1
+    for i in 1:length(x)-1, k in 0:parts[i]-1
         k > 0 && s[i+1] == s[i] && continue
-        t = s[i] + (s[i+1] - s[i])*k/m; push!(X, k == 0 ? x[i] : JX._seval(t, x, xs, s)); push!(Y, k == 0 ? y[i] : JX._seval(t, y, ys, s))
+        t = s[i] + (s[i+1] - s[i])*k/parts[i]; push!(X, k == 0 ? x[i] : JX._seval(t, x, xs, s)); push!(Y, k == 0 ? y[i] : JX._seval(t, y, ys, s))
     end
     push!(X, x[end]); push!(Y, y[end]); X, Y
 end
@@ -92,14 +92,25 @@ contains(X, Y, u, v) = isodd(count(k -> (j = mod1(k + 1, length(X)); (Y[k] > v) 
 The control's nose, turned with it: the hinge (x, y), the radius of curvature on each side when that side opens (the hinge's distance from that surface of
 the section), whether the nose of the side that closes has to be cut back for this turn, as it would come out of the section, the station that matters on each
 side (of the hinge on the side that opens, of the outline's corner on the other), and, to be drawn, the nose's line on each side from where it touches the
-surface to its foremost point (none for a side that is cut back).
+surface to its foremost point (none for a side that is cut back). With the hinge nearer to one surface the smaller
+circle runs through what the turn shows of it; a tangent and a rounding, which touches the larger circle from inside, close the nose.
 """
 function nose(foil, control)
     f, q, c = deflected(foil, control); d = control["angle_deg"]; H = q.hinge
-    circle(r, foot, front, n) = (a = atan(foot[2] - H[2], foot[1] - H[1]); t = [a + (front - a)*k/n - deg2rad(d) for k in 0:n]; (H[1] .+ r .* cos.(t), H[2] .+ r .* sin.(t)))
+    place(r, t) = (H[1] .+ r .* cos.(t .- deg2rad(d)), H[2] .+ r .* sin.(t .- deg2rad(d))); foot_angle(foot) = atan(foot[2] - H[2], foot[1] - H[1])
+    circle(r, foot, front, n) = (a = foot_angle(foot); place(r, [a + (front - a)*k/n for k in 0:n]))
     up, low = (q.upper_radius, q.upper_foot, pi), (q.lower_radius, q.lower_foot, -pi); closing, opening = d > 0 ? (low, up) : (up, low); at = d > 0 ? (H[1], c[1]) : (c[1], H[1])
     cut = d != 0 && closing[1] > 1.001opening[1] && !all(p -> contains(f.x, f.y, p...), zip(circle(closing[1] - 1e-5, closing[2], closing[3], 10ARC)...))
-    line(side) = side[1] <= 1e-6 || cut && (side[3] > 0) == (d < 0) ? Dict("x"=>Float64[], "y"=>Float64[]) : Dict(zip(("x", "y"), circle(side..., ARC)))
+    none(side) = side[1] <= 1e-6 || cut && (side[3] > 0) == (d < 0)
+    small, large = up[1] < low[1] ? (up, low) : (low, up); s = sign(small[3]); D = large[1] - small[1]; from, to = foot_angle(small[2]), foot_angle(large[2]) + 2pi*s     # s: the sense from the smaller circle's foot over the front to the larger one's
+    shown = deg2rad(max(abs(d) + 10, SHOWN)); turn = clamp(s*(to - from) - shown - deg2rad(40), pi/2, deg2rad(130)); m = -cos(turn)/(1 - cos(turn))*D     # the angle of the rounding; its radius is the smaller circle's plus m
+    function joined(side)
+        side === large && return circle(large[1], large[2], from + s*(shown + turn) - 2pi*s, ARC)
+        q = from + s*shown; e, t = (cos(q), sin(q)), (-s*sin(q), s*cos(q)); X = sqrt(max((D - m)^2 - m^2, 0)); c = X .* t .- m .* e       # the centre of the rounding, seen from the hinge
+        v = vcat([(small[1]*cos(w), small[1]*sin(w)) for w in range(from, q; length=ARC ÷ 2 + 1)], [c .+ (small[1] + m) .* (cos(w), sin(w)) for w in range(q, q + s*turn; length=ARC ÷ 2)]); D > 1e-9 || deleteat!(v, ARC ÷ 2 + 2)
+        ([H[1] + x*cosd(d) + y*sind(d) for (x, y) in v], [H[2] - x*sind(d) + y*cosd(d) for (x, y) in v])
+    end
+    line(side) = none(side) ? Dict("x"=>Float64[], "y"=>Float64[]) : Dict(zip(("x", "y"), none(up) || none(low) ? circle(side..., ARC) : joined(side)))
     Dict{String,Any}("station"=>control["hinge"], "angle_deg"=>d, "height"=>control["height"], "hinge"=>[H...], "station_upper"=>at[1], "station_lower"=>at[2],
         "radius_upper"=>q.upper_radius, "radius_lower"=>q.lower_radius, "cut_back"=>cut, "nose_upper"=>line(up), "nose_lower"=>line(low))
 end

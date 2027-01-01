@@ -13,7 +13,7 @@
 #   half), RESTART (path of a restart file; skips the steady start), TAG.
 #   FRAMES (0; n > 0: every n steps the Mach number of both blocks is appended to frames.bin, for flow-field videos:
 #   rows of Float64 t in c/U, then Float32 Mach of the C block (NI x NJ) and of the strip block; 22 Nov 2026).
-#   Flux and SST from the environment as usual (LUDWIG_KINETIC_FLUX, LUDWIG_KINETIC_SHEAR_FLOOR, LUDWIG_SST_VARIANT).
+#   Flux and SST from the environment (LUDWIG_KINETIC_FLUX, LUDWIG_KINETIC_SHEAR_FLOOR, LUDWIG_SST_VARIANT); unset, the flux is the app's (../flux_default.jl).
 #   TURB (sst; or sa: the Spalart-Allmaras model of the Newton march, set_newton_sa!, free-stream nu-tilde 3 nu; 19 Nov 2026).
 const JOB_START = parse(Float64, get(ENV, "JOB_START_EPOCH", string(time())))
 using Dates, Printf, Serialization, LinearAlgebra, Statistics, TOML
@@ -41,6 +41,7 @@ const TURB = env("TURB", "sst"); TURB in ("sst", "sa") || error("TURB must be ss
 const SA_COMP_KEY = env("SA_COMP", "")
 const TAG = env("TAG", "oat15a_" * Dates.format(now(UTC), "yyyymmdd_HHMMSS"))
 const OUT = joinpath(HERE, "results", TAG); mkpath(OUT)
+include(joinpath(HERE, "..", "flux_default.jl")); flux_default!(length(LEVELS))      # the app's face flux unless LUDWIG_KINETIC_FLUX names one
 include(joinpath(REPO, "src", "collision", "lattice.jl"))
 include(joinpath(REPO, "src", "cmesh", "cmesh_gen.jl"))
 include(joinpath(REPO, "src", "cmesh", "cmesh_metrics.jl"))

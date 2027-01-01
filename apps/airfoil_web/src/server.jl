@@ -922,7 +922,7 @@ function _run_job_controlled(id::String)
             haskey(q,"cm") || (q["cm"] = get(q, "cm_c4", nothing))
             haskey(q,"fields") || (q["fields"] = Dict{String,Any}())
             haskey(q,"status") || (q["status"] = "completed")
-            SectionFidelity.annotate!(q)
+            SectionFidelity.annotate!(q;te=min(foil.x[1],foil.x[end]))
             SectionAssessment.annotate!(q,case)
             alpha = get(q, "alpha_deg", "?")
             if backend == "transonic" && alpha isa Real && get(q,"mesh",nothing) isa AbstractDict

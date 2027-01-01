@@ -27,6 +27,6 @@ Margin: how far the lowest pressure coefficient stays above the limit at which t
 
 ## What to know before using it
 
-- **Condition 3 has next to no room.** The second solver (`solvers/hydrofoil`) reads the lowest pressure about 0.007 lower than the first. By it, condition 3 is short of the limit by 0.0013 at the design angle and by 0.0056 at +0.25°; condition 5 holds with 0.0035 and 0.0002. Therefore the [3 % thinner section](../hydrofoil_C97/README.md) replaces this one.
+- **Condition 3 has next to no room.** The second solver (`solvers/hydrofoil`) reads the lowest pressure about 0.007 lower than the first. By it, condition 3 is short of the limit by 0.0007 at the design angle and by 0.0039 at +0.25° (finer mesh; 0.0013 and 0.0056 on the mesh used for the other figures); condition 5 holds with 0.0035 and 0.0002. Therefore the [3 % thinner section](../hydrofoil_C97/README.md) replaces this one.
 - These are two-dimensional computations. The foil's tips, the strut, the free surface, waves, roughness and how the foil bends are not in them.
 - Nothing has been tested in water. Strength was not computed.

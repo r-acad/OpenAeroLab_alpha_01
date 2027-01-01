@@ -25,7 +25,7 @@ julia --startup-file=no --threads=4 --project=<repo>/solvers/pbcav_s1030/src/pbc
 
 This takes under a minute and only shows that it works: 40 cells a chord are far too few. The runs of the study have 300 to 600 cells a chord on a card (leave out `device=cpu`); the keys stand at the top of `hump.jl`. `channel.jl` compares with the channel of Lee and Moser (J. Fluid Mech. 774, 395, 2015). Their profile is not included: save `LM_Channel_2000_mean_prof.dat` from https://turbulence.oden.utexas.edu in `data/`.
 
-Cost: the 19.7 million cells of the hump's box with its two patches take 40 ms a step on an RTX 3080 (71 ms before 1 January 2027; on the processor the results are the same bit for bit), about 1.7 hours for 40 chords of travel.
+Cost: the 42.9 million cells of the hump's box with its two patches take 40 ms a step on an RTX 3080 (71 ms before 1 January 2027; on the processor the results are the same bit for bit), about 1.7 hours for 40 chords of travel.
 
 ## How far it is proven
 
@@ -41,7 +41,7 @@ Cost: the 19.7 million cells of the hump's box with its two patches take 40 ms a
   | NASA, RANS with SA | +39 % | 0.065 |
   | NASA, wall-resolved large-eddy, 420 million cells | -1.1 % | 0.074 |
   | PowerFLOW, periodic | +10.3 % | 0.082 |
-  | **This box, 19.7 million cells** | **-4.5 %** | **0.084** |
+  | **This box, 42.9 million cells** | **-4.5 %** | **0.084** |
   | NASA, RANS with SST | +42 % | 0.134 |
 
   The mixing just behind the edge is 1.5 to 1.6 times the tunnel's in all four eddy-resolving runs where it was read, NASA's three and this one; further back it is too weak here (0.82 to 0.85 times). The pressure over the zone is off by 0.041 here, by 0.051 with SA and by 0.067 with SST. The layer that arrives at the edge has the tunnel's thickness but is about twice as agitated near the wall.

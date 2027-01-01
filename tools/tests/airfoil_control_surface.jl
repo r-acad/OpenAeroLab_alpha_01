@@ -64,10 +64,16 @@ inside(x,y,p)=isodd(count(k->(j=k==length(x) ? 1 : k+1;(y[k]>p[2])!=(y[j]>p[2]) 
         @test q["cut_back"] || !((h,angle) in ((.1,-20.),(.25,-30.),(.9,20.)));@test !q["cut_back"] || !((h,angle) in ((.4,-30.),(.25,-20.),(.5,20.)))
         for (side,r,opens) in (("nose_upper",up,angle>0),("nose_lower",low,angle<0))
             p=q[side];(r<1e-6 || q["cut_back"] && !opens) && (@test isempty(p["x"]);continue)                              # a nose that is cut back is not drawn
-            @test all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"],p["y"]))                                   # the drawn nose is the circle
+            share=[abs(rem(atand(p["y"][k]-H[2],p["x"][k]-H[1])-atand(p["y"][1]-H[2],p["x"][1]-H[1]),360,RoundNearest)) for k in eachindex(p["x"])]
+            n=isempty(q[side=="nose_upper" ? "nose_lower" : "nose_upper"]["x"]) ? length(share) : count(<=(abs(angle)+1e-6),share)
+            @test n>2 && all(abs(hypot(a-H[1],b-H[2])-r)<1e-12 for (a,b) in zip(p["x"][1:n],p["y"][1:n]))                  # the drawn nose is the circle; with a circle on both sides, through what the turn shows of it
             @test all(inside(x,y,v) || away(x,y,v)<1e-5 for v in zip(p["x"],p["y"]))                                       # it never comes out of the turned section
             opens && @test away(x,y,(p["x"][1],p["y"][1]))<5e-6                                                              # and ends on the control's surface on the side that opens
         end
+        u,l=q["nose_upper"],q["nose_lower"]                                                                                  # the two sides of the drawn nose meet, without a corner
+        isempty(u["x"]) || isempty(l["x"]) || (w=collect(zip(vcat(u["x"],reverse(l["x"])[2:end]),vcat(u["y"],reverse(l["y"])[2:end])));
+            @test hypot(u["x"][end]-l["x"][end],u["y"][end]-l["y"][end])<1e-12;
+            bends=[rem(atand(w[i+1][2]-w[i][2],w[i+1][1]-w[i][1])-atand(w[i][2]-w[i-1][2],w[i][1]-w[i-1][1]),360,RoundNearest) for i in 2:length(w)-1];@test 0<minimum(bends)<maximum(bends)<13) # and bulge out everywhere
         r=C.opening_radius(q);@test r>.005 && arc(x,y,H,r,angle)==C.ARC                                                      # the outline shows that nose, whatever the height of the hinge
         bend=[atand((x[i]-x[i-1])*(y[i+1]-y[i])-(y[i]-y[i-1])*(x[i+1]-x[i]),(x[i]-x[i-1])*(x[i+1]-x[i])+(y[i]-y[i-1])*(y[i+1]-y[i])) for i in 2:length(x)-1 if abs(x[i]-H[1])<.12]
         @test maximum(bend)<abs(angle)/C.ARC+.3                                                                              # and has no corner that sticks out
@@ -97,6 +103,9 @@ module Mesher; include(joinpath(Main.REPOSITORY,"solvers","pbcav_s1030","src","c
     end
     X=0:.05:1;yt(v)=.6*(.2969sqrt(v)-.1260v-.3516v^2+.2843v^3-.1036v^4)*(v<1);few=JX.Airfoil("few",[reverse(X);X[2:end]],[yt.(reverse(X));-yt.(X[2:end])])
     many=JX.Airfoil("many",C.refined(few.x,few.y;nodes=16001)...)
+    w=[parse.(Float64,split(l)) for l in readlines(joinpath(REPOSITORY,"studies","high_lift_20261228","sections","gaw1.dat")) if length(split(l))==2 && all(!isnothing,tryparse.(Float64,split(l)))]
+    far=JX.Airfoil("GA(W)-1",first.(w),last.(w));fine=JX.Airfoil("fine",C.refined(far.x,far.y;nodes=16001)...)                # 401 points, but 2 % of the chord apart at the rear: 0.01 % off there without nodes between them
+    for (h,angle) in ((.9,40.),(.8,20.),(.75,-20.));check(far,fine,h,angle,.5);end
     for (h,angle,height) in ((.75,20.,0.),(.75,-40.,1.),(.4,20.,0.),(.95,-40.,1.));check(few,many,h,angle,height);end          # a point of the section exactly at a hinge on the surface that closes: the corner is there
     flapped(n)=(g=JX.naca4_airfoil(2412;n);JX.deflect_flap(g,minimum(g.x)+.7,15.;arc=:tangent,narc=n>1000 ? 600 : 24,merge=.1))
     for angle in (20.,-30.);check(flapped(C.NODES),flapped(16001),.8,angle,.5,.72);end                                        # a section with a corner of its own just ahead of the hinge

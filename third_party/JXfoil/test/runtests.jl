@@ -681,6 +681,14 @@ end
 end
 
 # (25 Dec 2026) the continuation audit preferred a converged state that loses momentum in the wake (C_D 0.0019) to the right one.
+@testset "The velocities on the panels give the reported lift and moment" begin
+    for (name, alpha) in (("2412", 0.0), ("2412", 8.0), ("2412", 14.0), ("0012", -10.0))                              # the coupled solve moves the stagnation point: 2 panels at 14 degrees
+        r = solve_coupled_case_viscal(naca4_airfoil(parse(Int, name)), alpha; reynolds=3e6, ncrit=9.0)
+        cl, cm = JXfoil._force_coefficients_from_cp(r.inviscid, alpha, 1 .- JXfoil._panel_ue_from_surfaces(r.inviscid, r.upper, r.lower).^2)
+        @test r.provenance.converged && abs(cl - r.cl) < 1e-6 && abs(cm - r.cm_c4) < 1e-6
+    end
+end
+
 @testset "A converged state must keep its momentum in the wake" begin
     r = solve_coupled_case(naca4_airfoil(2412), -2.0; reynolds = 3.0e6, ncrit = 9.0, model = XF)
     @test r.provenance.converged

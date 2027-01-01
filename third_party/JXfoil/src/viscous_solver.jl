@@ -2392,6 +2392,12 @@ function _panel_ue_from_surfaces(
     topology::Union{Nothing,BLTopology} = nothing,
 )
     m = length(inv.xcp)
+    # The coupled solve moves the stagnation point: its stations then no longer lie on the panels of the inviscid split. Without a given
+    # topology the two surfaces' own stations say where they split (the upper one runs from the stagnation point back to the first node).
+    nu, nl = length(upper.ue), length(lower.ue)
+    if isnothing(topology) && nu + nl == m
+        return [abs(Float64(i <= nu ? upper.ue[nu + 1 - i] : lower.ue[i - nu])) for i in 1:m]
+    end
     topo = isnothing(topology) ? _xfoil_bl_topology(inv) : topology
     # Initialize with inviscid velocity for panels not covered by BL stations
     ue = [abs(Float64(inv.qnode[i])) for i in 1:m]

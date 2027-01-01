@@ -11,8 +11,8 @@
 #   last Gamma - 0.5 |u_inf| C_L(q) = 0 (the fixed point of the march's vortex relaxation).
 # Layout of a vector: index (v, i, j) -> v + 6 ((i-1) + NI (j-1)); Gamma last.
 #
-# The flux setting (LUDWIG_KINETIC_FLUX and the floors) and the SST form are read from the environment when the solver
-# module loads, so one Julia process linearises one flux.
+# The flux setting (LUDWIG_KINETIC_FLUX and the floors; unset: the app's, ../flux_default.jl) and the SST form are read from the
+# environment when the solver module loads, so one Julia process linearises one flux. load_job warns when the job ran with another.
 #   include("exact_lin.jl") after setting ENV; L = load_job("results/<tag>"; level = 1 | 2 | 4)
 using Printf, Serialization, TOML, LinearAlgebra, SparseArrays, Statistics
 using KernelAbstractions, StaticArrays
@@ -24,6 +24,7 @@ const REPO_PUBLIC = normpath(joinpath(CAMPAIGN, "..", ".."))
 # unset: the public repository, as before.
 const REPO = normpath(get(ENV, "STAGE20_REPO", REPO_PUBLIC))
 const REFDIR = joinpath(REPO_PUBLIC, "apps", "airfoil_web", "data", "references")
+include(joinpath(@__DIR__, "..", "flux_default.jl")); flux_default!()      # the app's face flux unless LUDWIG_KINETIC_FLUX names one
 include(joinpath(REPO, "src", "collision", "lattice.jl"))
 include(joinpath(REPO, "src", "cmesh", "cmesh_gen.jl"))
 include(joinpath(REPO, "src", "cmesh", "cmesh_metrics.jl"))
@@ -121,7 +122,7 @@ end
 """Load a finished drive_case.jl job: the solver on its mesh coarsened by `level` (1, 2 or 4), with the saved state
 (restricted by averaging the level x level fine cells). `vortex`: treat the far-field vortex strength as an unknown."""
 function load_job(dir; level::Int=1, vortex::Bool=true)
-    sm = TOML.parsefile(joinpath(dir, "summary.toml")); cond = sm["conditions"]; set = sm["settings"]
+    sm = TOML.parsefile(joinpath(dir, "summary.toml")); cond = sm["conditions"]; set = sm["settings"]; flux_compare(M, set, dir)
     nodes = deserialize(joinpath(dir, "mesh_nodes.jls")); fs = deserialize(joinpath(dir, "final_state.jls"))
     nd = M.newton_coarsen_nodes(nodes, level)
     s = make_solver(nd, cond, set)

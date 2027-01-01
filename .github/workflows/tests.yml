@@ -27,6 +27,7 @@ jobs:
       matrix:
         include:
           - { group: app, packages: app, store: app-2, jobs: 2 }
+          - { group: panel, packages: app, store: app-2, jobs: 1 }
           - { group: install, packages: install, store: install, jobs: 1 }
           - { group: lattice, packages: lattice, store: lattice-2, jobs: 1 }
           - { group: transonic, packages: transonic, store: transonic, jobs: 1 }

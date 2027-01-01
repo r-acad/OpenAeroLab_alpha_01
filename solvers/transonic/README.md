@@ -14,16 +14,18 @@ These programs work on the compressible solver of the app (`src/compressible`, `
 From the repository's folder, in a POSIX shell (Git Bash on Windows). The first line marches a small case, the second takes two steps of the design tool from it:
 
 ```
-JOB_TAG=small JOB_CASE=naca0012 JOB_MACH=0.7 JOB_ALPHA=2 JOB_NFOIL=192 JOB_NWAKE=32 JOB_NNORMAL=48 JOB_LEVELS=2,1 JOB_LOAD_TOLS=1e-5,1e-5 JOB_NSTEPS=200,200 julia --startup-file=no --threads=4 --project=src solvers/transonic/drive_case.jl
-julia --startup-file=no --threads=4 --project=src solvers/transonic/design/optimize_airfoil.jl results/small tag=try level=1 cl=0.3 mach=0.7 iters=2 method=sqp
+JOB_TAG=small JOB_CASE=naca0012 JOB_MACH=0.5 JOB_ALPHA=2 JOB_NFOIL=192 JOB_NWAKE=32 JOB_NNORMAL=48 JOB_LEVELS=2,1 JOB_LOAD_TOLS=1e-5,1e-5 JOB_NSTEPS=200,200 julia --startup-file=no --threads=4 --project=src solvers/transonic/drive_case.jl
+julia --startup-file=no --threads=4 --project=src solvers/transonic/design/optimize_airfoil.jl results/small tag=try level=1 cl=0.25 mach=0.5 iters=2 method=sqp
 ```
 
 For real meshes install the faster direct solver first, once: `julia --project=solvers/shared/linear -e "using Pkg; Pkg.instantiate()"` (400 MB, optional).
 
-Together they take about five minutes. The two steps lower the drag by 0.63 % at a lift coefficient of 0.300000000. This mesh is far too coarse for a real design: it only shows that the chain works. Flows go to `results`, designs to `design/runs` (or to the folders named by `TRANSONIC_RESULTS` and `TRANSONIC_DESIGNS`).
+Together they take about five minutes. The two steps lower the drag by 0.25 % at a lift coefficient of 0.250000000. This mesh is far too coarse for a real design: it only shows that the chain works. Flows go to `results`, designs to `design/runs` (or to the folders named by `TRANSONIC_RESULTS` and `TRANSONIC_DESIGNS`).
 
 ## What to know
 
+- **The face flux.** Since 1 January 2027 these programs start with the flux of the app (`lowmach_shear`, `flux_default.jl`); before, they started with the solver's older one (`half_range`), which makes the drag about a fifth too high at Mach 0.15. To repeat an older run that named no flux, set `LUDWIG_KINETIC_FLUX=half_range`, and `JOB_LIMITER=unlimited` for the NACA 0012 preset above Mach 0.3. Each run stores its flux in `summary.toml`, and the tools that read a run warn when theirs is another one.
+- On coarse meshes with a shock the new flux settles slowly: at Mach 0.7 with 384 cells around the section the lift stood still to five figures after 320 steps, while the turbulence equation had fallen by less than three orders after 400. With 192 cells it did not settle. The tool says `loads stable false` when that happens.
 - The matrix is exact: the solver's own equations run on numbers that carry their derivatives (`exact/exact_lin_dual.jl`). Against differences of the residual it agrees to better than one part in a million, the accuracy of the differences (`exact/check_jacobian.jl`). `STAGE20_JAC=fd` makes it from differences instead, as all runs before January 2027 did, in about three times the time.
 - A section designed at one point can lose its gain at a neighbouring Mach number or lift. Name several points (`mp=<mach>:<lift>:<weight>,...`) and check the result beside them.
 - Always repeat a design's result on a finer mesh than the one it was made on. The largest lift above all must be read on the fine mesh.

@@ -1,4 +1,4 @@
-# No flow solve or executable is needed here.
+# The last set solves a few flows with JXfoil, and with XFOIL where it is installed; the others need neither.
 using Test
 const ROOT=normpath(@__DIR__,"../..")
 const PRIVATE=get(ENV,"LUDWIG_PRIVATE_ROOT",joinpath(dirname(ROOT),"02_PRIVATE_PROJECT_DEVELOPMENT"))
@@ -74,6 +74,14 @@ end
     wrong=copy(twin);wrong[70]=wrong[69]
     @test !bothfaces(wrong)
 end
+@testset "A trailing edge that a turned control brings ahead of x/c 1" begin
+    path=joinpath(SCRATCH,"turned.txt");write(path,join([string(.96x," ",1-x) for x in vcat(collect(range(1,0;length=121)),collect(range(1/119,1;length=119)))],"\n"))
+    full(cp)=!isempty(cp["upper"])&&!isempty(cp["lower"])
+    @test !full(X._cp(path)) && full(X._cp(path;te=.9606))
+    p=example("jxfoil");for side in ("upper","lower");p["cp"][side]=[Dict("x"=>.96x,"cp"=>side=="upper" ? x-1 : 1-x) for x in 0:.025:1];end;p["cl"]=.96
+    @test F.check_pressure(p)["status"]=="incomplete" && F.check_pressure(p;te=.9606)["status"]=="consistent"
+    @test F.annotate!(p;te=.9606)["pressure_check"]["status"]=="consistent"
+end
 @testset "Projected panels cannot supply missing viscous station data" begin
     x=collect(0:.025:1)
     bl=Dict(side=>Dict("x"=>copy(x),"ue"=>ones(length(x))) for side in ("upper","lower"))
@@ -82,7 +90,12 @@ end
     bl["lower"]["x"][1]=.021
     @test F.annotate!(p)["station_coverage"]=="incomplete"
     @test p["pressure_check"]["status"]=="consistent"
-    bl["lower"]["x"][1]=0.
+    bl["lower"]["x"]=collect(.045:.025:1)                                                                          # the flow divides at 4 % on the lower side: the upper side runs round the nose
+    bl["lower"]["ue"]=ones(length(bl["lower"]["x"]));bl["upper"]["x"]=[.04;.02;0.;.021;.043;collect(.075:.025:1)];bl["upper"]["ue"]=ones(length(bl["upper"]["x"]))
+    @test F.station_coverage(bl)=="covered"
+    bl["lower"]["x"]=collect(.065:.025:1);bl["lower"]["ue"]=ones(length(bl["lower"]["x"]))
+    @test F.station_coverage(bl)=="incomplete"
+    for side in ("upper","lower");bl[side]["x"]=copy(x);bl[side]["ue"]=ones(length(x));end
     bl["upper"]["ue"][4]=NaN
     @test F.station_coverage(bl)=="incomplete"
     pop!(bl["lower"]["x"])
@@ -144,5 +157,21 @@ end
         p["diagnostics"]["convergence_guard"]["status"]=g
         p["cd"]=NaN
         @test B._next_warm_start(b,p,d,prev,true)===nothing
+    end
+end
+# Review of 1 January 2027: a converged answer on a turned control was thrown away (XFOIL) or marked incomplete (JXfoil), and JXfoil's pressure curve sat on the panels of the
+# flow without friction, whose stagnation point lies a few panels away: the curve then held less lift than the solver reported.
+@testset "Solved flows with a control turned, and at high incidence" begin
+    for (angle,alpha) in ((0.,14.),(20.,0.),(30.,0.),(-30.,0.))
+        request=Dict{String,Any}("kind"=>"naca4","id"=>"2412");angle==0 || (request["control"]=Dict{String,Any}("hinge"=>.75,"angle_deg"=>angle,"height"=>.5))
+        case=A._validated_case(Dict("airfoil"=>request,"backends"=>["jxfoil"],"flow"=>Dict{String,Any}("reynolds"=>3e6,"alpha_deg"=>alpha)))
+        foil=A.AirfoilJXBackend.resolve_airfoil(case["airfoil"]).airfoil;te=min(foil.x[1],foil.x[end])
+        p=only(A.AirfoilJXBackend.solve_sweep(foil,[alpha];reynolds=3e6,ncrit=9.,mach=0.)["points"]);p["backend"]="jxfoil";F.annotate!(p;te)
+        @test p["status"]=="ok" && p["pressure_check"]["status"]=="consistent" && p["station_coverage"]=="covered"
+        @test abs(p["pressure_check"]["difference"])<.005                                                            # 0.13 at 14 degrees and 0.08 at 30 degrees of control with the curve on the wrong panels
+        if isfile(X.executable())
+            q=only(X.run_case(case,foil,joinpath(SCRATCH,"run$angle"))["results"])
+            @test q["converged"] && abs(q["cl"]-p["cl"])<.12 && F.annotate!(q;te)["pressure_check"]["status"]=="consistent"
+        end
     end
 end

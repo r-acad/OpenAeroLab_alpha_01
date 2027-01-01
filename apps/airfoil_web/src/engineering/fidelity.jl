@@ -5,7 +5,8 @@ import ..AirfoilJXBackend, ..AirfoilJobControl
 const JX=AirfoilJXBackend.JXfoil
 good(v)=v isa Real && !(v isa Bool) && isfinite(v)
 
-function curve(data)
+# `te`: where the section ends. A turned control brings its trailing edge ahead of x/c 1.
+function curve(data,te=1.;nose=.02)
     data isa AbstractVector && length(data)>=8 || return nothing
     pairs=Tuple{Float64,Float64}[]
     for p in data
@@ -22,7 +23,7 @@ function curve(data)
     sort!(pairs;by=first)
     gaps=diff(first.(pairs))
     # Co-located values have no unique linear interpolant. Do not silently drop one.
-    all(>(0),gaps) && maximum(gaps)<=.1 && pairs[1][1]<=.02 && pairs[end][1]>=.98 || return nothing
+    all(>(0),gaps) && maximum(gaps)<=.1 && pairs[1][1]<=nose && pairs[end][1]>=te-.02 || return nothing
     pairs
 end
 
@@ -37,7 +38,7 @@ function area(pairs,lo,hi)
     total
 end
 
-function check_pressure(point)
+function check_pressure(point;te=1.)
     backend=get(point,"backend","")
     source=backend=="jxfoil" ? "Reconstructed panels, may include inviscid fill" :
         backend=="xfoil" ? "XFOIL CPWR" : "Recorded CFD surface"
@@ -45,7 +46,7 @@ function check_pressure(point)
         "reason"=>"Need both faces, at least eight finite samples each, leading and trailing edges, and no large gaps.")
     cp=get(point,"cp",nothing)
     cp isa AbstractDict || return result
-    u=curve(get(cp,"upper",nothing));l=curve(get(cp,"lower",nothing))
+    u=curve(get(cp,"upper",nothing),te);l=curve(get(cp,"lower",nothing),te)
     (isnothing(u)||isnothing(l)) && return result
     lo=max(first(u)[1],first(l)[1]);hi=min(last(u)[1],last(l)[1])
     normal=area(l,lo,hi)-area(u,lo,hi)
@@ -136,25 +137,29 @@ function tripped_sweep(foil,alphas,flow;mach=0.,solve=JX.solve_coupled_case_visc
         "status"=>all(p->p["status"]=="ok",points) ? "ok" : "partial")
 end
 
-# Coverage at native viscous stations is separate from the reconstructed panel curve.
-function station_coverage(bl)
+# Coverage at native viscous stations is separate from the reconstructed panel curve. Both sides begin where the flow
+# divides, which at high incidence lies behind the nose: their first stations must be neighbours, and one side must pass the nose.
+function station_coverage(bl;te=1.)
     bl isa AbstractDict || return "incomplete"
+    starts=Float64[];ahead=Inf
     for side in ("upper","lower")
         face=get(bl,side,nothing)
         face isa AbstractDict || return "incomplete"
         x=get(face,"x",nothing);u=get(face,"ue",nothing)
         x isa AbstractVector && u isa AbstractVector && length(x)==length(u) || return "incomplete"
-        isnothing(curve(collect(zip(x,u)))) && return "incomplete"
+        pairs=curve(collect(zip(x,u)),te;nose=.5)
+        isnothing(pairs) && return "incomplete"
+        push!(starts,x[1]);ahead=min(ahead,pairs[1][1])
     end
-    "covered"
+    ahead<=.02 && abs(starts[1]-starts[2])<=.02 ? "covered" : "incomplete"
 end
 
-function annotate!(p)
+function annotate!(p;te=1.)
     backend=p["backend"]
     backend in ("jxfoil","xfoil","lowspeed","transonic","cavitation") || return p
-    p["pressure_check"]=check_pressure(p)
+    p["pressure_check"]=check_pressure(p;te)
     if backend=="jxfoil" && (haskey(p,"boundary_layer") || haskey(p,"viscous_station_cp_min"))
-        p["station_coverage"]=station_coverage(get(p,"boundary_layer",nothing))
+        p["station_coverage"]=station_coverage(get(p,"boundary_layer",nothing);te)
     end
     prov=get(p,"provenance",nothing)
     if backend in ("jxfoil","xfoil") && prov isa AbstractDict && haskey(prov,"trip_upper")
