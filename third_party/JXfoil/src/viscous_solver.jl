@@ -11579,9 +11579,11 @@ function _viscal_pressure_drag(
     cdp = 2.0 * thwake * (uewake / qinf)^(0.5 * (5.0 + shwake))
     speed = uewake / qinf
     if model.wake_drag && speed < 1
-        # Ramanujam et al. 2016: the wake's end has not reached the free-stream speed; h1 is the entrainment shape parameter
+        # Ramanujam et al. 2016: the wake's end has not reached the free-stream speed; h1 is the entrainment shape parameter, a
+        # relation for the kinematic shape factor, which differs from the compressible one above Mach 0 (1 Jan 2027)
         g = Float64(model.gacon)^2 * Float64(model.gbcon) / (2 * 42.0841)
-        h1 = 3.15 + 1.72 / (shwake - 1)
+        hk = max(blkin_state(uewake_raw, thwake, dswake, flow).hk2, 1.01)
+        h1 = 3.15 + 1.72 / (hk - 1)
         cdp *= 1 + (1 - speed) * (speed * (g * h1 - 1) - 1)
     end
     return max(cdp, 0.0)
@@ -15365,6 +15367,10 @@ function _solve_viscal_checked(airfoil::Airfoil, alpha_deg::Real, check::Symbol;
         same(direct, eighth) && return direct
         (same(quarter, eighth) || same(one, eighth)) && return eighth
         same(direct, one) && return direct
+        if good(eighth)                       # (1 Jan 2027) the walk alone found an answer: steps half as long must find it too
+            sixteenth = walk(0.0625)
+            same(eighth, sixteenth) && return sixteenth
+        end
     end
     full = solve(alpha_deg, continuation_seed, true)
     good(full) && return full
@@ -15372,6 +15378,9 @@ function _solve_viscal_checked(airfoil::Airfoil, alpha_deg::Real, check::Symbol;
     # (NACA 0009 at 21 degrees, continued from 20: lift 2.42 with a drag of 0.007).
     second = good(near) ? solve(alpha_deg, near, false) : nothing
     refused = !isnothing(second) && abs(second.cl - full.cl) <= 1.0e-3 && abs(second.cd - full.cd) <= 0.01 * abs(full.cd)
+    # (1 Jan 2027) Nor for one whose lift has grown by more than the frictionless lift does between the two angles (the same section
+    # at 19 degrees: 2.03 after 1.57 at 18, drag 0.020).
+    good(second) && (refused |= sign(alpha_deg - near.alpha_deg) * (second.cl - near.cl) > 1.1 * abs(second.inviscid.cl - near.inviscid.cl))
     return good(second) && !refused ? second : full
 end
 

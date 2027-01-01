@@ -213,7 +213,7 @@ const el = Object.fromEntries([
 // Chart colours follow the theme (workbench.css). A solver keeps its colour in every chart.
 const colors = { jxfoil: "var(--series-1)", xfoil: "var(--series-5)", transonic: "var(--series-2)", cavitation: "var(--series-6)", lowspeed: "var(--series-3)", lbm: "var(--series-4)",
   upper: "var(--series-1)", lower: "var(--series-2)", base: "var(--series-3)", plateFront: "var(--series-4)", plateBack: "var(--series-5)", measured: "var(--text-2)" };
-const backendName = { jxfoil: "JXfoil (Julia clone)", xfoil: "XFOIL executable", transonic: "Compressible CFD", cmesh: "Compressible CFD", cavitation: "Species / cavitation CFD", lowspeed: "Low-speed 2D CFD", lbm: "LBM 3D (LUDWIG)" };
+const backendName = { jxfoil: "JXfoil (panel method)", xfoil: "XFOIL executable", transonic: "Compressible CFD", cmesh: "Compressible CFD", cavitation: "Species / cavitation CFD", lowspeed: "Low-speed 2D CFD", lbm: "LBM 3D (LUDWIG)" };
 function selectedBackends(value) {
   return ({both:["jxfoil","transonic"],cfd_both:["transonic","cavitation"],xfoil_cfd_both:["xfoil","transonic","cavitation"],xfoil_lowspeed:["xfoil","lowspeed"]})[value] || [value];
 }

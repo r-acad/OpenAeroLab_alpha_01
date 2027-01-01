@@ -374,7 +374,7 @@ function _point_payload(result; include_profiles::Bool = true)
         "reynolds" => _finite(result.reynolds), "ncrit" => _finite(result.ncrit),
         "status" => p.converged ? "ok" : "nonconverged",
         "converged" => p.converged,
-        "message" => p.converged ? "JXfoil coupled solve converged." :
+        "message" => p.converged ? "JXfoil coupled solve converged. Its boundary-layer equations are XFOIL's with three published changes." :
             (isempty(p.failure_message) ? "JXfoil did not converge." : p.failure_message),
         "cl" => _finite(result.cl), "cd" => _finite(result.cd),
         "cm" => _finite(result.cm_c4), "cm_c4" => _finite(result.cm_c4),

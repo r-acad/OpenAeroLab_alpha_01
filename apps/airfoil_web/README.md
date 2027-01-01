@@ -753,6 +753,14 @@ source is in `src/`; the compressible and Species cavitation entry modules are i
 `src/compressible/` and `src/cavitation/`. JXfoil is in `third_party/JXfoil/`. The `solvers/`
 directory is a snapshot store, not a catalog of all solver families.
 
+JXfoil is a panel method with boundary layers, as XFOIL is. Since 28 December 2026 it uses
+XFOIL's boundary-layer equations with three published changes, which bring its drag and
+largest lift closer to measurements. Against earlier JXfoil results its drag is 6 to 34 %
+higher (24 cases, lift 0.2 to 1.0) and its largest lift about a tenth lower. A difference
+between JXfoil and the XFOIL executable in the app is therefore mostly a difference of the
+equations, not an error of either program. The sources, the comparison with measurements
+and the limits are in [JXfoil's README](../../third_party/JXfoil/README.md).
+
 ### Native low-speed host compilation
 
 The bundled low-speed environment is also the `PBCavNativeCache` Julia package.

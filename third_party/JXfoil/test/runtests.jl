@@ -5,7 +5,7 @@
 #   julia --project=third_party/JXfoil -e 'using Pkg; Pkg.test()'      (or: julia --project=third_party/JXfoil test/runtests.jl)
 using JXfoil, Test, Printf
 const FD = JXfoil.ForwardDiff
-const XF = BLModelParams(equations = :xfoil)      # XFOIL's own equations, for every comparison with the XFOIL program (the default is RFOIL's since 28 December 2026)
+const XF = BLModelParams(equations = :xfoil)      # XFOIL's own equations, for every comparison with the XFOIL program (the default differs since 28 December 2026)
 
 af = naca4_airfoil(12); n = length(af.x)
 camber = 0.01 .* sin.(pi .* clamp.(af.x, 0, 1))
@@ -722,9 +722,13 @@ end
     q = solve_coupled_case_viscal(s, 21.0; continuation_seed = near, k9...)
     @printf("NACA 0009, 21 deg from 20: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
     @test !(q.provenance.converged && q.cd < 0.05)
+    # (1 Jan 2027) the same section at 19 degrees with the default equations gave lift 2.03 and drag 0.020, between 1.22 at 18.75 and 0.95 at 19.25
+    k9 = (reynolds = 6e6, ncrit = 9.0); near = solve_coupled_case_viscal(s, 18.0; k9...); q = solve_coupled_case_viscal(s, 19.0; continuation_seed = near, k9...)
+    @printf("NACA 0009, 19 deg from 18, default equations: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
+    @test near.provenance.converged && (!q.provenance.converged || (q.cl < near.cl && q.cd > near.cd))
 end
 
-# (28 Dec 2026) RFOIL's constants, its shear-lag law and the drag correction are the default; XFOIL's equations by name.
+# (28 Dec 2026) Three published changes of XFOIL's equations are the default (README); XFOIL's equations by name.
 @testset "The boundary-layer equations (the keyword equations of BLModelParams)" begin
     x = BLModelParams(equations = :xfoil); r = BLModelParams()
     @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag
@@ -740,6 +744,22 @@ end
     g = viscal_derivatives(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(4.0, 2, 2), e; deriv_tol = 1e-4, m...)
     hs = collect(range(-0.02, 0.02; length = 5)); R = [solve_coupled_case_viscal(af, 4.0 + h; m...) for h in hs]
     slope(v) = (hcat(ones(5), hs) \ v)[2]
-    @printf("RFOIL's equations: dC_L/dalpha dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope([q.cl for q in R]))
+    @printf("the default equations: dC_L/dalpha dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope([q.cl for q in R]))
     @test g.converged && isapprox(jx_gradient(g.cl)[2], slope([q.cl for q in R]); rtol = 0.005)
+    # (1 Jan 2027) the drag correction takes the kinematic shape factor: it must not fade with the Mach number (it fell from 9 to 2 % at Mach 0.5)
+    s = naca4_airfoil(12); gain(mach) = (q = [solve_coupled_case_viscal(s, 0.0; model = e, mach = mach, kw...).cd for e in (x, r)]; q[2] / q[1] - 1)
+    g0, g5 = gain(0.0), gain(0.5)
+    @printf("drag of the default over XFOIL's equations, NACA 0012, 0 deg: %+.1f %% at Mach 0, %+.1f %% at Mach 0.5\n", 100g0, 100g5)
+    @test 0.05 < g0 < 0.15 && 0.8 * g0 < g5 < 1.3 * g0
+end
+
+# (1 Jan 2027) XFOIL's own equations on sections of 9 to 24 % thickness: the XFOIL executable on the same coordinates (LOAD, PANE, VISC 3e6), lift and drag at 4 and 12 degrees.
+@testset "XFOIL's equations on five sections" begin
+    for (name, s, ref) in (("0009", naca4_airfoil(9), ((0.4312, 0.00615), (1.2883, 0.01544))), ("23012", xfoil_naca5_airfoil(23012), ((0.5693, 0.00609), (1.4342, 0.01298))),
+            ("2424", naca4_airfoil(2424), ((0.6668, 0.00776), (1.3590, 0.01641))), ("4412", naca4_airfoil(4412), ((0.9329, 0.00576), (1.6310, 0.01746))),
+            ("4421", naca4_airfoil(4421), ((0.9162, 0.00744), (1.5656, 0.01842)))), (alpha, (cl, cd)) in zip((4.0, 12.0), ref)
+        q = solve_coupled_case_viscal(s, alpha; reynolds = 3e6, ncrit = 9.0, model = XF)
+        @printf("NACA %s, %2.0f deg: C_L %.4f (XFOIL %.4f)  C_D %.5f (%.5f)\n", name, alpha, q.cl, cl, q.cd, cd)
+        @test q.provenance.converged && isapprox(q.cl, cl; atol = 1.0e-3) && isapprox(q.cd, cd; rtol = 0.003)
+    end
 end

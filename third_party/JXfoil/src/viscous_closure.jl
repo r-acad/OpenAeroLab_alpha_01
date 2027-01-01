@@ -4,9 +4,10 @@
 The constants of the boundary-layer equations.
 
 - `equations = :rfoil`, the default: XFOIL's with three published changes, made for thick sections and for the approach to the stall: the
-  equilibrium locus with A = 6.75, B = 0.83 (XFOIL: 6.7, 0.75) and the shear-lag constant K = 4.625 - 0.975 tanh(0.8 Hk - 4.48)
-  (XFOIL: 5.6), both of RFOIL (van Rooij, IW-96087R, TU Delft, 1996), and the drag at the wake's end referred to the
-  free stream (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016).
+  equilibrium locus with A = 6.75, B = 0.83 (XFOIL: 6.7, 0.75) and the drag at the wake's end referred to the free stream
+  (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016, as NFoil gives them), and the shear-lag constant
+  K = 4.625 - 0.975 tanh(0.8 Hk - 4.48) (XFOIL: 5.6), TNO's revision of RFOIL's function (report 2025 R12861, equation 3.7).
+  The set is not the program RFOIL, which changes other relations too.
 - `equations = :xfoil`: XFOIL's own (6.97), to reproduce that program.
 
 The other keywords set single constants on top of the chosen set.
@@ -24,7 +25,7 @@ struct BLModelParams
     cffac::Float32
     hvrat::Float32
     gamma::Float32
-    lag_with_shape::Bool   # K of the shear-lag equation from the shape parameter (RFOIL) instead of the constant sccon
+    lag_with_shape::Bool   # K of the shear-lag equation from the shape parameter (TNO) instead of the constant sccon
     wake_drag::Bool        # Ramanujam's correction of the drag at the wake's end
 end
 

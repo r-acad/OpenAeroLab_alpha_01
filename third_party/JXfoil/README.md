@@ -151,7 +151,12 @@ On the free polars of seven sections (144 points) the default takes 98 s and the
 
 ## The boundary-layer equations
 
-`BLModelParams()`, the default, takes XFOIL's equations with three published changes, made for thick sections and for the approach to the stall: RFOIL's equilibrium locus (A = 6.75, B = 0.83) and shear-lag function (van Rooij, IW-96087R, TU Delft, 1996), and a correction of the drag read at the end of the wake (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016). `BLModelParams(equations = :xfoil)` gives XFOIL's own:
+`BLModelParams()`, the default, takes XFOIL's equations with three published changes, made for thick sections and for the approach to the stall:
+
+- the equilibrium locus with A = 6.75, B = 0.83 (XFOIL: 6.7, 0.75), and a correction of the drag read at the end of the wake. Source: Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016, as [NFoil](https://github.com/cayetanomarmur/NFoil) gives them; the article itself was not at hand.
+- a shear-lag function of the shape factor, K = 4.625 - 0.975 tanh(0.8 Hk - 4.48), in place of XFOIL's constant 5.6. Source: equation 3.7 of Turrini, Koodly Ravishankara, Fritz and Boorsma, TNO report 2025 R12861. It is TNO's revision for the flow past the stall; RFOIL's original function of 1996 (van Rooij, IW-96087R, TU Delft), equation 3.6 of the same report, is another one.
+
+The keyword calls this set `:rfoil`, but it is not the program RFOIL, which changes other relations too, and it has not been compared with that program. `BLModelParams(equations = :xfoil)` gives XFOIL's own:
 
 ```julia
 solve_coupled_polar_viscal(af, 0.0:1.0:18.0; reynolds = 3e6, model = BLModelParams(equations = :xfoil))
@@ -169,7 +174,17 @@ Against measurements that had no part in choosing the changes (twelve NACA secti
 | Smallest drag: mean error | -13.2 | -2.2 |
 | Smallest drag: mean size of the error | 13.2 | 3.9 |
 
-The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average.
+The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average. The aim set before the comparison, a mean error of the largest lift within 4 per cent, was missed (+9.4).
+
+An independent review repeated the comparison on ten other sections (21 cases, Reynolds numbers 2 to 6 million, NACA 1408 to 4424, four laminar 6-series sections and the GA(W)-1): mean size of the error of the largest lift 21.3 per cent with XFOIL's equations, 10.4 with the default; of the drag at 94 measured lifts, 16.6 and 5.1.
+
+Where the default is weak or unproven:
+
+- Sections of 24 per cent thickness read 15 to 23 per cent too much largest lift, the thin NACA 1408 14 and 25, the NACA 0006 about 50 at 6 million.
+- All the measured largest lifts at 2 million and above come from one laboratory, Langley (NACA Report 824, NASA TN D-7428).
+- At Reynolds numbers of 100 000 to 300 000 (three sections) the drag is better on average (mean size of the error 18.1 to 12.4 per cent), the largest lift is not. Near zero lift the drag correction is too strong there: it adds 54 per cent to the NACA 0012's drag at 100 000.
+- The drag correction was published for sections below the stall with a trailing edge thinner than 3 per cent of the chord. The program does not enforce either limit.
+- Mach numbers above 0, forced transition and flaps have not been compared with measurements under these equations.
 
 ## Fixed lift and the types
 
