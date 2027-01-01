@@ -182,7 +182,7 @@ Where the default is weak or unproven:
 
 - Sections of 24 per cent thickness read 15 to 23 per cent too much largest lift, the thin NACA 1408 14 and 25, the NACA 0006 about 50 at 6 million.
 - All the measured largest lifts at 2 million and above come from one laboratory, Langley (NACA Report 824, NASA TN D-7428).
-- At Reynolds numbers of 100 000 to 300 000 (three sections) the drag is better on average (mean size of the error 18.1 to 12.4 per cent), the largest lift is not. Near zero lift the drag correction is too strong there: it adds 54 per cent to the NACA 0012's drag at 100 000.
+- At Reynolds numbers of 100 000 to 300 000 (E387, FX 63-137, SD7037; nine cases against the University of Illinois' revised tables of 1997) the drag is better on average (mean size of the error 11.1 to 7.1 per cent), the largest lift is worse (3.9 per cent with XFOIL's equations, 6.1 with the default, eight cases; in the ninth, the E387 at 204 000, the program finds no settled top). Near zero lift the drag correction is too strong there: it adds 54 per cent to the NACA 0012's drag at 100 000.
 - The drag correction was published for sections below the stall with a trailing edge thinner than 3 per cent of the chord. The program does not enforce either limit.
 - Mach numbers above 0, forced transition and flaps have not been compared with measurements under these equations.
 

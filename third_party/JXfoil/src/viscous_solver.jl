@@ -15343,6 +15343,14 @@ function _solve_viscal_walk(near::CoupledCaseResult, airfoil::Airfoil, alpha_deg
     return at
 end
 
+# The same numbers, marked as not converged.
+function _as_unverified(r::CoupledCaseResult, why::AbstractString)
+    p = r.provenance; note = isempty(p.failure_message) ? String(why) : p.failure_message * " " * why
+    return CoupledCaseResult(r.alpha_deg, r.reynolds, r.ncrit, r.cl, r.cd, r.cm_c4, r.top_xtr, r.bot_xtr, r.coupling_iterations, r.coupling_residual, r.upper, r.lower, r.inviscid,
+        _solver_provenance(backend = p.backend, selection = :rejected_unverified_branch, converged = false, status = :unverified_branch, failure_message = note,
+            iterations = p.iterations, selected_iteration = p.selected_iteration, selected_residual = p.selected_residual))
+end
+
 function _solve_viscal_checked(airfoil::Airfoil, alpha_deg::Real, check::Symbol; continuation_seed::Union{Nothing,CoupledCaseResult}, kwargs...)
     check in (:disagreement, :always, :never) || throw(ArgumentError("check: :disagreement, :always or :never, not :$(check)"))
     solve(angle, seed, full) = first(_solve_coupled_case_viscal_impl(airfoil, angle; kwargs..., continuation_seed = seed,
@@ -15373,14 +15381,17 @@ function _solve_viscal_checked(airfoil::Airfoil, alpha_deg::Real, check::Symbol;
         end
     end
     full = solve(alpha_deg, continuation_seed, true)
+    # (1 Jan 2027) Since the neighbour the lift cannot grow by more than the frictionless lift does, unless a separation closes. Here no two of
+    # the solves above agree, so such a jump counts only when the solve from rest gives it too (E387, Reynolds number 203 800, 13 degrees:
+    # lift 1.86 with a drag of 0.008 after 1.45 and 0.064 at 12).
+    jump(r) = good(r) && good(near) && sign(alpha_deg - near.alpha_deg) * (r.cl - near.cl) > 1.1 * abs(r.inviscid.cl - near.inviscid.cl)
+    jump(full) && !same(direct, full) && (full = _as_unverified(full, "lift_jump_from_neighbour=refused"))
     good(full) && return full
     # A converged answer is not given up for one that is not, unless it is the very answer the full check has just refused
     # (NACA 0009 at 21 degrees, continued from 20: lift 2.42 with a drag of 0.007).
     second = good(near) ? solve(alpha_deg, near, false) : nothing
     refused = !isnothing(second) && abs(second.cl - full.cl) <= 1.0e-3 && abs(second.cd - full.cd) <= 0.01 * abs(full.cd)
-    # (1 Jan 2027) Nor for one whose lift has grown by more than the frictionless lift does between the two angles (the same section
-    # at 19 degrees: 2.03 after 1.57 at 18, drag 0.020).
-    good(second) && (refused |= sign(alpha_deg - near.alpha_deg) * (second.cl - near.cl) > 1.1 * abs(second.inviscid.cl - near.inviscid.cl))
+    refused |= jump(second)      # NACA 0009 at 19 degrees: lift 2.03 after 1.57 at 18, drag 0.020
     return good(second) && !refused ? second : full
 end
 

@@ -723,8 +723,12 @@ end
     @printf("NACA 0009, 21 deg from 20: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
     @test !(q.provenance.converged && q.cd < 0.05)
     # (1 Jan 2027) the same section at 19 degrees with the default equations gave lift 2.03 and drag 0.020, between 1.22 at 18.75 and 0.95 at 19.25
-    k9 = (reynolds = 6e6, ncrit = 9.0); near = solve_coupled_case_viscal(s, 18.0; k9...); q = solve_coupled_case_viscal(s, 19.0; continuation_seed = near, k9...)
+    s = xfoil_naca4_airfoil(9); k9 = (reynolds = 6e6, ncrit = 9.0); near = solve_coupled_case_viscal(s, 18.0; k9...); q = solve_coupled_case_viscal(s, 19.0; continuation_seed = near, k9...)
     @printf("NACA 0009, 19 deg from 18, default equations: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
+    @test near.provenance.converged && (!q.provenance.converged || (q.cl < near.cl && q.cd > near.cd))
+    # and the E387 at 13 degrees lift 1.86 with a drag of 0.008, after 1.45 and 0.064 at 12 (coordinates: UIUC Airfoil Coordinates Database)
+    s = load_airfoil(joinpath(@__DIR__, "e387.dat")); near = solve_coupled_case_viscal(s, 12.0; reynolds = 2.038e5); q = solve_coupled_case_viscal(s, 13.0; continuation_seed = near, reynolds = 2.038e5)
+    @printf("E387, 13 deg from 12, Re 203 800: C_L %.4f  C_D %.5f  converged %s\n", q.cl, q.cd, q.provenance.converged)
     @test near.provenance.converged && (!q.provenance.converged || (q.cl < near.cl && q.cd > near.cd))
 end
 
