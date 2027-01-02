@@ -171,6 +171,38 @@ Against measurements that had no part in choosing the changes (twelve NACA secti
 
 The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average.
 
+### A closed trailing edge
+
+When the two sides meet at the trailing edge (opening below 0.0001 chord), XFOIL gives too little lift with friction, and the lift climbs with the number of panels. Its last equation then asks for no velocity at a point just inside the corner of the edge. The sources on the body act on that point and are counted. The sources of the wake, which begin at the edge, act on it too, but XFOIL leaves them out: its source code sets that part to zero, with a remark that belongs to an older form of the equation. Without friction there are no wake sources, and nothing is wrong.
+
+Since 2 January 2027 they are counted here (`edge_wake`, on by default, off with `equations = :xfoil`). Lift at 160 panels, 160 panels with a finer edge, and 320 panels; transition fixed at 0.05 chord:
+
+| | as in XFOIL | wake sources counted | edge opened by 0.0001 chord |
+|---|---|---|---|
+| NACA 0015, 4 degrees, Re 3 million | 0.417, 0.426, 0.430 | 0.440, 0.440, 0.439 | 0.438, 0.440, 0.440 |
+| NACA 0012, 4 degrees, Re 3 million | 0.432, 0.436, 0.438 | 0.444, 0.444, 0.444 | 0.443, 0.444, 0.444 |
+| Hydrofoil C97, first position, Re 8.2 million | 0.342, 0.387, 0.404 | 0.423, 0.425, 0.428 | 0.432, 0.430, 0.430 |
+
+- **Sections with an open edge are not touched**; neither is anything without friction.
+- **Results for closed sections change.** The lift curve turns steeper and its zero moves, so there is more lift at positive load and less at negative. The change grows with the thickness, the camber and the angle of the edge: 1 % on an edge of 4 degrees, 2 to 10 % on NACA 0012 and 0015, 20 to 40 % on 4415 and 23021 with early transition, more on thicker edges. Drag with fixed transition changes by up to 5 % either way. With free transition it can change more (20 % at one setting of C97), because the transition moves with the pressure.
+- **Hinge moments change most, and the largest lift rises.** At 4 degrees the moment of a flap hinged at 0.75 chord doubles on a closed NACA 0012 and changes its sign on a closed 4415; both then agree with a slightly open edge. The largest lift rises by 4.5 and 4.9 % on these two sections, although it is already too high on most sections (see above).
+- With `equations = :xfoil` the way out is an opening of 0.0002 to 0.0005 chord. This is our own advice.
+- **If the solver does not converge**, `solve_coupled_case` may return the values of an older iteration (`provenance.backend` begins with `legacy`). These do not contain `edge_wake` and are not to be used, whatever the edge.
+
+### How many panels
+
+Forty cases were counted with 120 to 480 panels and three panel lengths at the trailing edge (`npan` and `cterat` of `repanel_airfoil`): plain sections, sections with a flap, closed and open edges, transition free and fixed, angles well below the stall. Largest distance of the usual 160 panels, `cterat` 0.15, from the values at 480:
+
+| | lift | drag | lowest pressure coefficient | time |
+|---|---|---|---|---|
+| 160 panels, 17 plain sections | 0.3 % | 0.8 % | 0.005 | 1 |
+| 160 panels, 11 sections with a flap | 1.0 % | 2.7 % | 0.09, too weak at the hinge | 1 |
+| 240 panels, sections with a flap | below 1 % | 1.1 % | 0.06 | 2 |
+| 480 panels, `cterat` 0.6 | below 1 % | below 1 % | below 0.02 | 20 |
+
+- 160 panels are enough for plain sections. With a flap the suction at the hinge comes out too weak: take 480 panels with `cterat = 0.6` where that pressure decides, as for first vapour in water.
+- On a closed edge a last panel shorter than about 0.001 chord need not converge. That happened with 480 panels and `cterat` 1.2 on two of the three closed sections counted, while the other spacings converged and agreed. 160 panels are within 1 % in lift there as well.
+
 ## Fixed lift and the types
 
 XFOIL's `CL` command (find the incidence that gives a lift coefficient) and its `TYPE` command (how the Reynolds and Mach numbers follow the lift) are available as two functions and one keyword.
@@ -222,7 +254,9 @@ jx_gradient(g.cl), g.status
 
 Notes:
 
-- **Finite differences are unreliable.** JXfoil reproduces XFOIL's single-precision arithmetic, which leaves noise of order 1e-5 to 1e-4 in C_L, so finite differences of its results are unreliable. The dual derivatives are those of the computation itself.
+- **Finite differences are unreliable.** JXfoil reproduces XFOIL's single-precision arithmetic, which leaves noise of order 1e-5 to 1e-4 in C_L, so finite differences of its results are unreliable. The dual derivatives are those of the computation itself. Since 2 January 2027 `viscal_derivatives` takes its derivative step in double precision, whatever the plain solve did (with derivatives by incidence alone a part stays in single precision, 2e-5 of the derivative): the lift changes with thickness by the small difference of two large effects, and single precision lost a few per cent of it, in one case 14 %. In a copy of JXfoil wholly in double precision the derivatives by thickness, camber and incidence agree with central differences to 0.001 % (NACA 0012 and 4412, free and forced transition); the delivered ones agree with that copy to 0.01 %. Steps of 1 % in thickness are no check: such a difference was 0.5 to 128 % off, because transition passes stations or because the lift simply bends. A design step of that size sees the same. The lift returned with the derivatives is the double-precision one, up to 2.2e-4 beside the plain solve's.
+- **One kind of derivative at a time.** Section and incidence may carry derivatives together, all directions at once; a derivative inside another one (second derivatives) is refused with an error.
+- **Sometimes there is no derivative.** The function first solves again, from the given result and, if need be, from rest. It takes a solution only if the lift is the same and the flow turns turbulent where that solution and the given result have it. Otherwise it returns `NaN` with the status `:resolve_mismatch`. Until 2 January 2027 it did not start from rest and did not look at the transition: it often had no derivative, and sometimes a wrong one: at 1 point of 17 and at 5 of 69 in two samples (NACA 23018 at 13 degrees, Re 6 million: -0.30 by thickness where -0.47 is right).
 - **Derivatives are local.** Where the transition point or the stagnation panel moves between stations, the results are piecewise smooth, and the derivatives describe the current piece.
 - **Near stall the viscous solution can have several branches.** A very large derivative there indicates a fragile solution, close to a fold.
 - **Tests:** in `test/runtests.jl`.

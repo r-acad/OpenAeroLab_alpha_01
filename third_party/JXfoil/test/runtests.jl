@@ -45,6 +45,38 @@ end
     @test isapprox(jx_gradient(g.cl)[2], slope; rtol = 0.005)
 end
 
+# (2 Jan 2027) By thickness: the small difference of two large effects. The references are central differences (relative steps 1e-5 to 1e-7, equal to six digits) in a copy
+# of the package wholly in double precision, its friction solve converged to 1e-10 (a difference in the delivered single precision is no reference here). The moment and the friction
+# along the surface (integral of c_f over the arc of both sides) come from the same copy: a wrong moment, or a returned state without its derivatives, would not show in the lift.
+@testset "viscous derivatives by thickness, camber and incidence" begin
+    along(s, c) = sum((s[i+1] - s[i]) * (c[i+1] + c[i]) / 2 for i in 1:length(s)-1)
+    friction(g) = sum(along(viscal_side_cf(g.state, k; flow = g.flow)...) for k in 1:2)
+    for (code, re, a, strips, lift, moment, rubbing) in (
+            (12, 6e6, 4.0, false, (0.026162, 0.116485, 0.109737), (-0.00240713, -0.02793722, 0.00046540), (-0.00152000, -0.00078117, -0.00183763)),
+            (4412, 3e6, 2.0, false, (0.018127, 0.116459, 0.111604), (0.00535778, -0.02789511, -0.00002392), (0.00320207, 0.00026764, -0.00070741)),
+            (12, 6e6, 10.0, true, (0.019719, 0.103408, 0.103814), (0.00102355, -0.02575123, 0.00108699), (-0.03865293, -0.00253879, -0.00585751)),
+            (4412, 3e6, 8.0, true, (-0.054749, 0.085691, 0.089413), (0.02172558, -0.02258234, 0.00357138), (-0.01776128, 0.00005909, -0.00265369)))
+        f = naca4_airfoil(code); m = length(f.x); bow = 0.01 .* sin.(pi .* clamp.(f.x, 0, 1))
+        mean(x) = code == 12 ? 0.0 : x < 0.4 ? 0.04 / 0.16 * (0.8x - x^2) : 0.04 / 0.36 * (0.2 + 0.8x - x^2)
+        kw = (; reynolds = re, ncrit = 9.0, (strips ? (xtr_top = 0.1, xtr_bot = 0.1) : (;))...)
+        g = viscal_derivatives(dual_airfoil(f, zeros(m, 2), hcat(f.y .- mean.(f.x), bow); extra = 1), dual_scalar(a, 3, 3), solve_coupled_case_viscal(f, a; kw...); kw...)
+        d = jx_gradient(g.cl); dm = jx_gradient(g.cm); df = jx_gradient(friction(g))
+        @printf("NACA %04d, %.0f deg, %s: dC_L by thickness %.6f (%.6f), camber %.6f (%.6f), incidence %.6f (%.6f)\n", code, a, strips ? "strips" : "free", d[1], lift[1], d[2], lift[2], d[3], lift[3])
+        @printf("    dC_m %.6f (%.6f), %.6f (%.6f), %.6f (%.6f); friction %.6f (%.6f), %.6f (%.6f), %.6f (%.6f)\n", dm[1], moment[1], dm[2], moment[2], dm[3], moment[3], df[1], rubbing[1], df[2], rubbing[2], df[3], rubbing[3])
+        @test g.converged && g.iterations <= 10
+        @test all(isapprox(d[k], lift[k]; rtol = 0.001) for k in 1:3)
+        @test all(isapprox(dm[k], moment[k]; rtol = 0.001, atol = 2e-6) for k in 1:3)
+        @test all(isapprox(df[k], rubbing[k]; rtol = 0.002, atol = 2e-6) for k in 1:3)
+        @test typeof(g.cl) === FD.Dual{JXfoilTag,Float64,3} && eltype(g.state.thet) === FD.Dual{JXfoilTag,Float64,3}
+    end
+    # two kinds of derivative at once, or one inside another, would be added together: refused
+    f = naca4_airfoil(12); m = length(f.x); r = solve_coupled_case_viscal(f, 4.0; reynolds = 6e6); af = dual_airfoil(f, zeros(m, 1), reshape(f.y, m, 1); extra = 1)
+    other = FD.Dual{:another}(4.0, 0.0, 1.0); inner = FD.Dual{:another}(FD.Dual{JXfoilTag}(4.0, 1.0), FD.Dual{JXfoilTag}(1.0, 0.0))
+    @test_throws ArgumentError viscal_derivatives(af, other, r; reynolds = 6e6)
+    @test_throws ArgumentError viscal_derivatives(f, inner, r; reynolds = 6e6)
+    @test viscal_derivatives(af, dual_scalar(4.0, 2, 2), r; reynolds = 6e6).converged
+end
+
 @testset "plain flap (deflect_flap)" begin
     a12 = naca4_airfoil(12)
     @test deflect_flap(a12, 0.7, 0.0) === a12
@@ -150,18 +182,6 @@ include("flap_nose.jl")               # the control surface with a round nose ab
     end
 end
 
-@testset "inviscid derivatives against central differences (verification precision)" begin
-    JXfoil._ptype(::Type{Float32}, ::Type{<:Real}) = Float64
-    JXfoil._ptype(::Type{Float32}, ::Type{FD.Dual{Tg,V,N}}) where {Tg,V,N} = FD.Dual{Tg,Float64,N}
-    for repanel in (false, true), (dx, dy) in ((zeros(n), af.y), (zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
-        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1)), 5.0; repanel = repanel)
-        f(h) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), 5.0; repanel = repanel)
-        h = 1e-4; p = f(h); m = f(-h)
-        @test isapprox(jx_gradient(r.cl)[1], (p.cl - m.cl) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - m.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
-    end
-end
-
 @testset "forced transition (XFOIL's XTR; NACA 0012, Re 3e6)" begin
     # the reference: the XFOIL executable on this section's own coordinates (LOAD, PANE, VISC 3e6, XTR x_upper x_lower): alpha, C_L, C_D
     ref = [((0.1, 0.1), [(0.0, 0.0000, 0.00849), (2.0, 0.2289, 0.00856), (4.0, 0.4570, 0.00878), (6.0, 0.6791, 0.00972)]),
@@ -211,19 +231,6 @@ end
     @printf("forced transition: dC_L/dalpha dual %.6f, scan %.6f;  dC_L/dcamber dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope, jx_gradient(g.cl)[1], shape)
     @test isapprox(jx_gradient(g.cl)[2], slope; rtol = 0.005)
     @test isapprox(jx_gradient(g.cl)[1], shape; rtol = 0.01)
-end
-
-@testset "inviscid derivatives with a Mach number (verification precision)" begin
-    # the Float64 inviscid path of the testset above is still in force here
-    for m in (0.5, 0.7), (dx, dy) in ((zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
-        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1); extra = 1), dual_scalar(3.0, 2, 2); mach = m)
-        f(h, a = 3.0) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), a; mach = m)
-        h = 1e-4; p = f(h); q = f(-h)
-        @test jx_value(r.cl) === f(0.0).cl
-        @test isapprox(jx_gradient(r.cl)[1], (p.cl - q.cl) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - q.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cl)[2], (f(0.0, 3.0 + h).cl - f(0.0, 3.0 - h).cl) / (2h); rtol = 1e-5, atol = 1e-9)
-    end
 end
 
 @testset "Mach number (XFOIL's MACH: the Karman-Tsien correction; NACA 0012)" begin
@@ -342,19 +349,6 @@ end
     @test_throws ArgumentError solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, type = 2, flow = fl)
     @test_throws ArgumentError solve_coupled_case_viscal_cl(af, 0.5; reynolds = 3e6, type = 2, flow = fl)
     @test_throws ArgumentError solve_inviscid_case_cl(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1)), 0.5)
-end
-
-@testset "derivatives of the inviscid hinge moment (verification precision)" begin
-    # derivatives of the inviscid hinge moment (shape and incidence) against central differences
-    for rule in (:xfoil, :surface)
-        g = hinge_moment(solve_inviscid_case(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(3.0, 2, 2)), 0.7; y = 0.0, rule = rule)
-        f(hh, a = 3.0) = hinge_moment(solve_inviscid_case(Airfoil(af.name, af.x, af.y .+ hh .* camber), a), 0.7; y = 0.0, rule = rule)
-        e = 1e-4
-        @test jx_value(g.moment) === f(0.0).moment
-        @test isapprox(jx_gradient(g.moment)[1], (f(e).moment - f(-e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
-        @test isapprox(jx_gradient(g.moment)[2], (f(0.0, 3.0 + e).moment - f(0.0, 3.0 - e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
-        @test isapprox(jx_gradient(g.fy)[1], (f(e).fy - f(-e).fy) / (2e); rtol = 1e-4, atol = 1e-8)
-    end
 end
 
 # Geometry tools (XFOIL's GDES commands and INTE). References: the XFOIL executable on this section written as a file
@@ -724,10 +718,31 @@ end
     @test !(q.provenance.converged && q.cd < 0.05)
 end
 
+# (2 Jan 2027) Closed trailing edge: XFOIL leaves the wake's sources out of the equation for the corner of the edge, and the lift with friction comes out too low. Counted (edge_wake, the default with RFOIL's equations)
+# the lift is close to that of small openings. The figures of XFOIL 6.97 are from its own program, the same outline, PANE, 4 degrees, strips at 0.05.
+@testset "Closed trailing edge with friction (edge_wake)" begin
+    f0 = xfoil_naca4_airfoil(15; npan = 400); nose = argmin(f0.x); own = f0.y[1] - f0.y[end]
+    edge(gap) = Airfoil("NACA 0015, gap $gap", f0.x, [y + (k < nose ? 0.5 : k > nose ? -0.5 : 0.0) * (gap - own) * x for (k, (x, y)) in enumerate(zip(f0.x, f0.y))])
+    kw = (reynolds = 3e6, ncrit = 9.0, xtr_top = 0.05, xtr_bot = 0.05); lift(gap; np = 160, model = BLModelParams()) = (r = solve_coupled_case_viscal(repanel_airfoil(edge(gap); npan = np), 4.0; model, repanel = false, kw...); r.provenance.converged ? r.cl : NaN)
+    c, d, o = lift(0.0), lift(0.0; np = 320), lift(2.0e-4); x = BLModelParams(equations = :xfoil); cx, ox = lift(0.0; model = x), lift(2.0e-4; model = x)
+    @printf("closed edge: lift %.5f (160 panels), %.5f (320), gap 0.0002 %.5f; XFOIL's equations %.5f and %.5f, XFOIL 0.4218 and 0.4419\n", c, d, o, cx, ox)
+    @test isapprox(c, o; rtol = 0.01) && isapprox(c, d; rtol = 0.005)
+    f1 = xfoil_naca5_airfoil(23021; npan = 400); tip = argmin(f1.x); gap1 = f1.y[1] - f1.y[end]                        # a thick section: it also sees a term of the wrong size (80 or 120 %)
+    thick(gap) = (r = solve_coupled_case_viscal(repanel_airfoil(Airfoil("NACA 23021, gap $gap", f1.x, [y + (k < tip ? 0.5 : k > tip ? -0.5 : 0.0) * (gap - gap1) * x for (k, (x, y)) in enumerate(zip(f1.x, f1.y))]); npan = 160), 6.0; repanel = false, kw...); r.provenance.converged ? r.cl : NaN)
+    t = thick(0.0), thick(2.0e-4); @printf("closed edge, NACA 23021 at 6 degrees: lift %.5f, gap 0.0002 %.5f\n", t...); @test isapprox(t...; rtol = 0.01)
+    @test isapprox(cx, 0.4218; atol = 0.002) && isapprox(ox, 0.4419; atol = 0.002)                                   # XFOIL's own behaviour stays with its equations
+    @test lift(2.0e-4; model = BLModelParams(edge_wake = false)) == o && lift(0.0; model = BLModelParams(edge_wake = false)) < 0.98o      # an open edge does not see the setting
+    p = repanel_airfoil(edge(0.0); npan = 160); q = solve_coupled_case_viscal(p, 4.0; repanel = false, kw...); m = length(p.x)
+    half = [(k < argmin(p.x) ? 1 : -1) * 0.1 * sin(pi * clamp(p.x[k], 0, 1)) for k in 1:m]; move(t) = solve_coupled_case_viscal(Airfoil("moved", p.x, p.y .+ t .* half), 4.0; repanel = false, viscal_tol = 1e-6, kw...).cl
+    g = viscal_derivatives(dual_airfoil(p, zeros(m, 1), reshape(half, m, 1)), 4.0, q; reynolds = 3e6, ncrit = 9.0, xtr_top = 0.05, xtr_bot = 0.05); D = [(move(t) - move(-t)) / 2t for t in (0.02, 0.01)]
+    @printf("closed edge: dC_L by thickness dual %.5f, differences %.5f %.5f\n", jx_gradient(g.cl)[1], D...)
+    @test g.converged && isapprox(jx_gradient(g.cl)[1], D[2]; rtol = 0.02, atol = 2e-3)
+end
+
 # (28 Dec 2026) RFOIL's constants, its shear-lag law and the drag correction are the default; XFOIL's equations by name.
 @testset "The boundary-layer equations (the keyword equations of BLModelParams)" begin
     x = BLModelParams(equations = :xfoil); r = BLModelParams()
-    @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag
+    @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag && !x.edge_wake && r.edge_wake
     @test_throws ArgumentError BLModelParams(equations = :other)
     for h in (1.3, 2.0, 3.5, 6.0); d = 1.0e-5; @test isapprox(JXfoil._lag_k_hk(h, r), (JXfoil._lag_k(h + d, r) - JXfoil._lag_k(h - d, r)) / 2d; atol = 1.0e-7); end
     @test Float32(x.gacon) == 6.7f0 && Float32(x.gbcon) == 0.75f0 && JXfoil._lag_k(2.0, x) == 5.6f0 && JXfoil._lag_k_hk(2.0, x) == 0.0
@@ -742,4 +757,63 @@ end
     slope(v) = (hcat(ones(5), hs) \ v)[2]
     @printf("RFOIL's equations: dC_L/dalpha dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope([q.cl for q in R]))
     @test g.converged && isapprox(jx_gradient(g.cl)[2], slope([q.cl for q in R]); rtol = 0.005)
+end
+
+# Last on purpose: the two methods in the next set switch the package to double precision for the rest of the process; the sets behind it need that.
+@testset "inviscid derivatives against central differences (verification precision)" begin
+    JXfoil._ptype(::Type{Float32}, ::Type{<:Real}) = Float64
+    JXfoil._ptype(::Type{Float32}, ::Type{FD.Dual{Tg,V,N}}) where {Tg,V,N} = FD.Dual{Tg,Float64,N}
+    for repanel in (false, true), (dx, dy) in ((zeros(n), af.y), (zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
+        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1)), 5.0; repanel = repanel)
+        f(h) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), 5.0; repanel = repanel)
+        h = 1e-4; p = f(h); m = f(-h)
+        @test isapprox(jx_gradient(r.cl)[1], (p.cl - m.cl) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - m.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
+    end
+end
+
+@testset "inviscid derivatives with a Mach number (verification precision)" begin
+    # the Float64 inviscid path of the testset above is still in force here
+    for m in (0.5, 0.7), (dx, dy) in ((zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
+        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1); extra = 1), dual_scalar(3.0, 2, 2); mach = m)
+        f(h, a = 3.0) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), a; mach = m)
+        h = 1e-4; p = f(h); q = f(-h)
+        @test jx_value(r.cl) === f(0.0).cl
+        @test isapprox(jx_gradient(r.cl)[1], (p.cl - q.cl) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - q.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cl)[2], (f(0.0, 3.0 + h).cl - f(0.0, 3.0 - h).cl) / (2h); rtol = 1e-5, atol = 1e-9)
+    end
+end
+
+@testset "derivatives of the inviscid hinge moment (verification precision)" begin
+    # derivatives of the inviscid hinge moment (shape and incidence) against central differences
+    for rule in (:xfoil, :surface)
+        g = hinge_moment(solve_inviscid_case(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(3.0, 2, 2)), 0.7; y = 0.0, rule = rule)
+        f(hh, a = 3.0) = hinge_moment(solve_inviscid_case(Airfoil(af.name, af.x, af.y .+ hh .* camber), a), 0.7; y = 0.0, rule = rule)
+        e = 1e-4
+        @test jx_value(g.moment) === f(0.0).moment
+        @test isapprox(jx_gradient(g.moment)[1], (f(e).moment - f(-e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
+        @test isapprox(jx_gradient(g.moment)[2], (f(0.0, 3.0 + e).moment - f(0.0, 3.0 - e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
+        @test isapprox(jx_gradient(g.fy)[1], (f(e).fy - f(-e).fy) / (2e); rtol = 1e-4, atol = 1e-8)
+    end
+end
+
+# (2 Jan 2027) viscal_derivatives solves again from the given answer. Here those restarts do not find it, and the function starts from rest; before, it had no derivative for this point.
+# Reference: a copy of JXfoil wholly in double precision, where thickness, a bump and incidence also agree with central differences. And a state whose transition is put one station off must be seen.
+@testset "viscous derivatives where the restart fails; transition where the state has it" begin
+    s = xfoil_naca5_airfoil(23015); m = length(s.x); nose = argmin(s.x); bump = [k < nose ? 0.01 * sin(pi * clamp(s.x[k], 0, 1)^0.6)^3 : 0.0 for k in 1:m]
+    r = solve_coupled_case_viscal(s, -3.0; reynolds = 9e6)
+    g = viscal_derivatives(dual_airfoil(s, zeros(m, 1), reshape(bump, m, 1); extra = 1), dual_scalar(-3.0, 2, 2), r; reynolds = 9e6)
+    @printf("NACA 23015, -3 degrees: status %s, lift %.6f, by a bump %.6f (0.025266), by incidence %.6f (0.112344)\n", g.status, jx_value(g.cl), jx_gradient(g.cl)...)
+    @test g.converged && isapprox(jx_value(g.cl), r.cl; atol = 2e-3) && isapprox(jx_gradient(g.cl)[1], 0.025265650; rtol = 0.01) && isapprox(jx_gradient(g.cl)[2], 0.112344218; rtol = 0.01)
+    @test JXfoil._transition_in_place(g.state, g.flow, 9.0)
+    for is in 1:2, step in (-1, 1)
+        off = deepcopy(g.state); off.itran[is] += step
+        @test !JXfoil._transition_in_place(off, g.flow, 9.0)
+    end
+    # a state that says "laminar to the edge" where the given answer turns turbulent before it (review Q: such states passed)
+    @test JXfoil._transition_in_place(g.state, g.flow, 9.0, r); before = [is for is in 1:2 if g.state.itran[is] < g.state.iblte[is] - 1]; @test !isempty(before)
+    for is in before
+        off = deepcopy(g.state); off.itran[is] = off.iblte[is]; @test !JXfoil._transition_in_place(off, g.flow, 9.0, r)
+    end
 end

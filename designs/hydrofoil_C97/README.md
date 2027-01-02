@@ -60,7 +60,18 @@ The second solver (`solvers/hydrofoil`) was run at all six conditions. The secti
 
 - **The room is small.** By the second solver only 0.0017 is left at conditions 1 and 2 with the angle 0.25° too high, and 0.0032 at condition 3. That is less than the difference between the two solvers. At condition 1, 0.06 knots more speed or 3 cm less depth uses it up; at condition 2, 0.1 knots or 4.5 cm; at condition 3, 0.25 knots, 0.1 m, or the flap about 0.15° off. Waves in the surface of a few hundredths of a millimetre over 50 mm do the same.
 - **The water surface is close.** At 0.3 m (0.6 of the chord) a fast foil gives less lift at the same angle than in deep water, by something like a tenth. The pitch or the flap must make up for it, and that takes room. It is not in the figures.
-- A third method, the panel method JXfoil, gives margins of the same size at conditions 2 to 6 and 2 to 5 % more drag. At condition 1 it sees the limit passed at the nose. It is known to ask for too much angle on sections like this one, so this is a warning and not a finding.
+- **A third method, the panel method JXfoil, leaves less room.** It was computed again on 2 January 2027, because JXfoil (like XFOIL) had given too little lift on sections with a closed trailing edge, as this one has. Transition at 1 % of the chord, 320 panels; 160 panels give the same within 0.002, except at condition 1 with the angle too high (-0.0134):
+
+  | Condition | Margin | Margin, angle +0.25° | Lowest pressure there at |
+  |---|---:|---:|---|
+  | 1 | 0.0173 | -0.0004 | the nose |
+  | 2 | 0.0037 | 0.0001 | 0.84 chord, upper side |
+  | 3 | 0.0032 | -0.0001 | 0.84 chord, upper side |
+  | 4 | 0.0112 | 0.0078 | 0.83 chord, upper side |
+  | 5 | 0.0030 | -0.0005 | 0.84 chord, upper side |
+  | 6 | 0.0281 | 0.0236 | 0.16 chord, upper side |
+
+  At the required lift the section holds at all six conditions in this method too. With the angle 0.25° too high the limit is just reached at conditions 1, 2, 3 and 5: **the full tolerance of 0.25° is shown by two of three methods, not by all.** Its drag is 3 to 5 % higher than in the first table. It is the simplest of the three methods.
 - These are two-dimensional computations. The foil's tips, the strut, the free surface, waves, roughness, quick changes of angle and how the foil bends are not in them.
 - Nothing has been tested in water. Strength was not computed: the lifts above mean 20 to 49 kN on each metre of span. The section is 3 % thinner than section C and so less stiff.
 - The trailing edge is drawn without thickness. The thickness a builder needs there was not computed.

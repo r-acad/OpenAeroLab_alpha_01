@@ -15,14 +15,22 @@ values are the plain solve's bit for bit. Duals of other tags keep ForwardDiff's
 does). Where the code skips work on an exact zero (a sparse right-hand side), the derivative parts are tested explicitly
 (_nonzero_any)."""
 struct JXfoilTag end
-for pred in (:(==), :(<), :(<=), :isless, :isequal)
-    @eval Base.$pred(x::_Dual{JXfoilTag}, y::_Dual{JXfoilTag}) = $pred(ForwardDiff.value(x), ForwardDiff.value(y))
-    for R in ForwardDiff.AMBIGUOUS_TYPES
-        @eval Base.$pred(x::_Dual{JXfoilTag}, y::$R) = $pred(ForwardDiff.value(x), y)
-        @eval Base.$pred(x::$R, y::_Dual{JXfoilTag}) = $pred(x, ForwardDiff.value(y))
+"(2 Jan 2027) The tag of the derivative step of viscal_derivatives. Duals of it are in double precision also where plain numbers run in XFOIL's single precision:
+a change of thickness moves the lift by the small difference of two large effects, and single precision lost a few per cent of it (2.5 % for NACA 4412 at 2 degrees, 14 % for NACA 2412 at 3)."
+struct JXfoilDoubleTag end
+for Tg in (:JXfoilTag, :JXfoilDoubleTag)
+    for pred in (:(==), :(<), :(<=), :isless, :isequal)
+        @eval Base.$pred(x::_Dual{$Tg}, y::_Dual{$Tg}) = $pred(ForwardDiff.value(x), ForwardDiff.value(y))
+        for R in ForwardDiff.AMBIGUOUS_TYPES
+            @eval Base.$pred(x::_Dual{$Tg}, y::$R) = $pred(ForwardDiff.value(x), y)
+            @eval Base.$pred(x::$R, y::_Dual{$Tg}) = $pred(x, ForwardDiff.value(y))
+        end
     end
+    @eval Base.iszero(x::_Dual{$Tg}) = iszero(ForwardDiff.value(x))
 end
-Base.iszero(x::_Dual{JXfoilTag}) = iszero(ForwardDiff.value(x))
+"The number with its derivative parts under another tag; a plain number as it is."
+_retag(::Type{Tg}, x::_Dual) where {Tg} = _Dual{Tg}(ForwardDiff.value(x), ForwardDiff.partials(x))
+_retag(::Type, x::Real) = x
 
 "Whether x or any of its derivative parts is nonzero (the plain test x != 0 for plain numbers)."
 _nonzero_any(x::Real) = x != zero(x)
@@ -30,7 +38,9 @@ _nonzero_any(x::_Dual) = _nonzero_any(ForwardDiff.value(x)) || any(_nonzero_any,
 
 "The number type of precision P carrying the derivative parts of S: P itself for plain numbers, Dual{tag,P,N} for a Dual S."
 _ptype(::Type{P}, ::Type{<:Real}) where {P<:AbstractFloat} = P
-_ptype(::Type{P}, ::Type{_Dual{Tg,V,N}}) where {P<:AbstractFloat,Tg,V,N} = _Dual{Tg,P,N}
+_ptype(::Type{P}, ::Type{_Dual{Tg,V,N}}) where {P<:AbstractFloat,Tg,V,N} = _Dual{Tg,_precision_under(Tg, P),N}
+_precision_under(::Type, ::Type{P}) where {P} = P
+_precision_under(::Type{JXfoilDoubleTag}, ::Type) = Float64
 
 "The promoted number type of the arguments (an array counts by its element type)."
 _ntype(xs...) = promote_type(map(x -> x isa AbstractArray ? eltype(x) : typeof(x), xs)...)
