@@ -232,7 +232,7 @@ const PB_KNOBS = [
     PBKnob("PB_MESH_LEVEL", "0", _parse_int(0, 4; name="PB_MESH_LEVEL"),
            "bilinear subdivisions of the generated mesh (the nested levels of plan 10.1)"),
     PBKnob("PB_MESH_REFINE", "midpoint", _parse_choice(("midpoint", "curve"); name="PB_MESH_REFINE"),
-           "how those levels are made: midpoint, straight between the nodes; curve, smooth, the wall on the section's curve (mesh_refine_curve.jl)"),
+           "how those levels are made: midpoint, straight between the nodes, so the new wall nodes lie off the section (7e-5 chord on a NACA 2412 at Standard's spacing); curve, smooth, the wall on the section's curve (mesh_refine_curve.jl), for any result that is to be quoted"),
     PBKnob("PB_CHANNEL_H", "5.0", _parse_float(1e-3, 1e3; name="PB_CHANNEL_H"),
            "channel height, chords (TOPO_CHANNEL_H; version 2 builds channel meshes only)"),
     PBKnob("PB_CHANNEL_XMIN", "-5.0", _parse_float(-1e3, 0.0; name="PB_CHANNEL_XMIN"),
