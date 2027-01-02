@@ -21,7 +21,7 @@
 - How close the layer comes to leaving the wall depends on the strength of the made-up eddies at the inflow. That strength could be set so that the answer fits. It would then no longer be a prediction, so it was not done.
 
 ## What stays
-- The box is useful where the place of separation is fixed by the shape, as on the wall-mounted hump (separated zone 2 % long by the friction on the finest cells, corrected on 2 January 2027 from "4.5 % short"; RANS about 40 % long), and for channels and flat plates.
+- The box is useful where the place of separation is fixed by the shape, as on the wall-mounted hump (separated zone 2 % long by the friction on the finest cells, 3 % short by the stream at the wall, good to about 5 %; corrected on 2 January 2027 from "4.5 % short"; RANS about 40 % long), and for channels and flat plates.
 - It is not fit to predict stall on a smooth wing section. The way back from the box to the standard solver (steps 3 and 4 of the coupling plan) is not built.
 - For stall the standard solver with the optional stall correction remains the tool.
 

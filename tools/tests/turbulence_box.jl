@@ -16,12 +16,13 @@ printed(text) = (m = collect(eachmatch(r"friction x 1000 at 0\.4: (-?[\d.]+);", 
 module Words; include(joinpath(Main.BOX, "inputs.jl")); end
 module Wall; include(joinpath(Main.BOX, "finest.jl")); end
 "The message with which a list of key=value words is refused; empty when it is taken."
-refusal(words...) = try; Words.inputs!(Dict("geo" => "hump", "law" => "0", "every" => "20", "m" => "300", "plane" => ""), words; words=Dict("geo" => ("hump", "plate")), switches=("law",), whole=("every",), texts=("plane",)); ""; catch err; err.msg; end
+refusal(words...) = try; Words.inputs!(Dict("geo" => "hump", "law" => "0", "every" => "20", "m" => "300", "plane" => ""), words; words=Dict("geo" => ("hump", "plate")), switches=("law",), whole=("every",), texts=("plane",), positive=("m", "every")); ""; catch err; err.msg; end
 @testset "turbulence box" begin
     @testset "words that are not understood are refused by name" begin
         @test refusal("geo=plate", "law=1", "every=5", "m=40.5", "plane=0.1,0.2") == ""
-        for (w, says) in ("geo=humb" => "geo=humb", "law=true" => "law=true", "every=2.5" => "every=2.5", "m=forty" => "m=forty", "m=NaN" => "m=NaN", "unit=1" => "unit", "span" => "span"); @test occursin(says, refusal(w)); end
+        for (w, says) in ("geo=humb" => "geo=humb", "law=true" => "law=true", "every=2.5" => "every=2.5", "m=forty" => "m=forty", "m=NaN" => "m=NaN", "m=-40" => "m=-40", "every=0" => "every=0", "unit=1" => "unit", "span" => "span"); @test occursin(says, refusal(w)); end
         @test_throws ErrorException Words.triple("0.35:1.25", "fine"); @test_throws ErrorException Words.triple("1.25:0.35:0.2", "fine"); @test Words.triple("0.35:1.25:0.2", "fine") == [.35, 1.25, .2]
+        @test Words.numbers("0.1,0.2", "plane") == [.1, .2] && isempty(Words.numbers("", "plane")); @test_throws "plane=abc" Words.numbers("abc", "plane")
         @test_throws ErrorException Words.runname(["m=40"]); @test Words.runname(["try", "m=40"]) == "try"
     end
     @testset "friction is read from the finest cells at each place" begin
@@ -34,8 +35,8 @@ refusal(words...) = try; Words.inputs!(Dict("geo" => "hump", "law" => "0", "ever
     @test passed(program("collision", "checks/test_box.jl", "collision"; BOX_ISO="0"))      # the same collision as the lattice solver of the app
     @test passed(program("laminar", "checks/test_box.jl", "laminar"))
     @test met(fetch(a)); @test met(program("uniform", "checks/test_patch.jl", "uniform")); @test met(program("shear", "checks/test_patch.jl", "shear"))
-    # walls, patch tops, driving force, friction, made-up eddies, inflow, streams across the grid, friction out of balance, stored means: eleven checks, each with a line of its own
-    w = program("wall", "checks/test_wall.jl"); @test met(w); @test [parse(Int, l[1]) for l in eachmatch(r"^P(\d+)"m, w[2])] == [8; 8:18]      # P8 in the box and in a patch
+    # walls, patch tops, driving force, friction, made-up eddies, inflow, streams across the grid, friction out of balance, stored means, that friction acting on the stream, the slope across the span at a patch's edge, the mixing near the wall: fourteen checks, each with a line of its own
+    w = program("wall", "checks/test_wall.jl"); @test met(w); @test [parse(Int, l[1]) for l in eachmatch(r"^P(\d+)"m, w[2])] == [8; 8:21]      # P8 in the box and in a patch
     ok, text = program("words", "hump.jl", "no", "m=40", "units=3"); @test !ok && occursin("units=3", text) && !isdir(joinpath(WORK, "results"))      # refused before anything is computed
     ok, text = program("fast", "hump.jl", "fast", "device=cpu", "m=40", "units=0.5", "block=0.5", "every=5", "U=0.45"); @test !ok && occursin("BLEW UP", text) && occursin("ended, blew up", text)      # a run that fails says so, also to the program that called it
     # the hump with a steep drop and a patch of finer cells from x 0.35 to 1.25: the pressure must pass the patch's front without a jump (0.126 in Cp here with sigma=1, where nothing damps the stress that changes sign from cell to cell)
