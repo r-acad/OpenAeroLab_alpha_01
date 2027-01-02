@@ -34,8 +34,8 @@ refusal(words...) = try; Words.inputs!(Dict("geo" => "hump", "law" => "0", "ever
     @test passed(program("collision", "checks/test_box.jl", "collision"; BOX_ISO="0"))      # the same collision as the lattice solver of the app
     @test passed(program("laminar", "checks/test_box.jl", "laminar"))
     @test met(fetch(a)); @test met(program("uniform", "checks/test_patch.jl", "uniform")); @test met(program("shear", "checks/test_patch.jl", "shear"))
-    # walls, patch tops, driving force, friction, made-up eddies, inflow, streams across the grid, friction out of balance: ten checks, each with a line of its own
-    w = program("wall", "checks/test_wall.jl"); @test met(w); @test [parse(Int, l[1]) for l in eachmatch(r"^P(\d+)"m, w[2])] == [8; 8:17]      # P8 in the box and in a patch
+    # walls, patch tops, driving force, friction, made-up eddies, inflow, streams across the grid, friction out of balance, stored means: eleven checks, each with a line of its own
+    w = program("wall", "checks/test_wall.jl"); @test met(w); @test [parse(Int, l[1]) for l in eachmatch(r"^P(\d+)"m, w[2])] == [8; 8:18]      # P8 in the box and in a patch
     ok, text = program("words", "hump.jl", "no", "m=40", "units=3"); @test !ok && occursin("units=3", text) && !isdir(joinpath(WORK, "results"))      # refused before anything is computed
     ok, text = program("fast", "hump.jl", "fast", "device=cpu", "m=40", "units=0.5", "block=0.5", "every=5", "U=0.45"); @test !ok && occursin("BLEW UP", text) && occursin("ended, blew up", text)      # a run that fails says so, also to the program that called it
     # the hump with a steep drop and a patch of finer cells from x 0.35 to 1.25: the pressure must pass the patch's front without a jump (0.126 in Cp here with sigma=1, where nothing damps the stress that changes sign from cell to cell)

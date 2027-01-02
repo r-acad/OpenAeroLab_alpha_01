@@ -1,5 +1,5 @@
 # test_wall.jl [part ...]: cases with a known answer for what the other checks do not reach: the wall, the ends of a box, the tops of patches, a driving force, the inflow, the friction laws. On the processor, 64 bits. Without a part: all.
-# Parts: mirror, tops, force, friction, tilted, parabola, eddies, wave, streams, law
+# Parts: mirror, tops, force, friction, tilted, parabola, eddies, wave, streams, law, means
 include(joinpath(@__DIR__, "..", "hbox.jl")); using .HBox; include(joinpath(@__DIR__, "..", "patch.jl")); using .Patches; include(joinpath(@__DIR__, "..", "inflow.jl")); include(joinpath(@__DIR__, "..", "law.jl"))
 using Printf, Random, KernelAbstractions; const PT = Patches; const VB = HBox.VBox; const B = VB.LBMBox
 vel(s, d) = reshape(Array(s.ua), Int(s.p.nx), Int(s.p.ny), Int(s.p.nz), 4)[:, :, :, d]
@@ -75,5 +75,11 @@ function law()
     for P in (.5, -.5); for i in 1:nx; s.st[i, :, 1] .= .5U; s.st[i, :, 4] .= 3U^2*P*(i - .5)/M; end; s.nst = 1; l = Law(s, M, U, NU); renew!(l, s, 1., true); y = 3.5/M; w = thin(.5, y, P, -P, NU) - thin(.5, y, 0., 0., NU); push!(r, s.ex[nx÷2]/U^2/w); push!(r, sign(s.ex[nx÷2]) == -sign(P)); end
     say(e < 1e-4 && abs(r[1] - 1) < .01 && abs(r[3] - 1) < .01 && r[2] == r[4] == 1, @sprintf("P17 friction out of balance: laminar answer off by %.1e; extra friction under a rising and a falling pressure %.3f and %.3f of the expected, %s", e, r[1], r[3], r[2] == r[4] == 1 ? "less where the pressure rises" : "WRONG SIGN"))
 end
-const PARTS = ["mirror" => mirror, "tops" => tops, "force" => force, "friction" => friction, "tilted" => tilted, "parabola" => parabola, "eddies" => eddies, "wave" => wave, "streams" => streams, "law" => law]
+"The means over the span that a run stores (speeds, pressure, their squares and the shear u w; wall friction), against sums over the cells worked out here, two steps of a stream with noise in all three directions."
+function means()
+    Random.seed!(2); nx = 12; ny = 6; nz = 16; s = HBox.setup(; nx, ny, nz, level(nx, 2, 14)..., nu=1e-3, u2=(x, z) -> (.05 + .001z, .01, -.02, .02), BARE..., friction=(true, false)); w = zeros(nx, nz, 8); f = zeros(Int(s.p.ns)); HBox.clear!(s)
+    for _ in 1:2; HBox.step!(s, 1); HBox.sample!(s); a = reshape(Array(s.ua), nx, ny, nz, 4); u, v, z, p = (a[:, :, :, d] for d in 1:4); for (m, q) in enumerate((u, v, z, p, u .^ 2, v .^ 2, z .^ 2, u .* z)); w[:, :, m] .+= dropdims(sum(q; dims=2); dims=2)/ny; end; f .+= vec(sum(reshape(Array(s.wm)[1, :], :, ny); dims=2))/ny; end
+    in_air = Array(s.flag) .!= 0; off(m) = maximum(abs.(Array(s.st)[:, :, m] .- w[:, :, m])[in_air])/maximum(abs, w[:, :, m][in_air]); e = [off(m) for m in 1:8]; say(s.nst == 2 && maximum(e) < 1e-12 && maximum(abs, Array(s.sf) .- f) < 1e-12maximum(abs, f) && maximum(abs, f) > 0, @sprintf("P18 stored means of u v w p uu vv ww uw and of the friction: largest error %.1e", maximum(e)))
+end
+const PARTS = ["mirror" => mirror, "tops" => tops, "force" => force, "friction" => friction, "tilted" => tilted, "parabola" => parabola, "eddies" => eddies, "wave" => wave, "streams" => streams, "law" => law, "means" => means]
 for (n, f) in PARTS; (isempty(ARGS) || n in ARGS) && f(); end
