@@ -98,7 +98,7 @@ function viscal_derivatives(
     flowp = _viscal_trip_flow(_xfoil_bl_flow_params(re; minf = mach, model = model, hvrat = mach > 0 ? XFOIL_HVRAT : model.hvrat), re, model, xtr_top, xtr_bot)
     topo = _xfoil_bl_topology_f32(inv)
     upper_init, lower_init, wake_init, wake_trace = _mrchue_initial_march_with_wake(inv, topo; flow = flowp, model = model, ncrit = nc)
-    dij = _qdcalc_full(inv, wake_trace)
+    dij = _qdcalc_full(inv, wake_trace, model.edge_wake)
 
     # 2. the plain re-solve from `result` as continuation seed (the impl's seeded start), keeping the converged state
     seed_case = _validated_continuation_seed(result,
@@ -127,7 +127,7 @@ function viscal_derivatives(
     inv_d = solve_inviscid_case(afd, alpha; mach = mach)
     topo_d = _xfoil_bl_topology_f32(inv_d)
     wake_d = _wake_station_trace(inv_d)
-    dij_d = _qdcalc_full(inv_d, wake_d)
+    dij_d = _qdcalc_full(inv_d, wake_d, model.edge_wake)
     ante_d = _tofp(Float32, _te_gap_geometry(inv_d).ante)
 
     # 4. the converged state on duals; the geometry-dependent parts take their derivatives from the dual geometry

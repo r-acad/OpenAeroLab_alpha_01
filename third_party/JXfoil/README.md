@@ -171,6 +171,24 @@ Against measurements that had no part in choosing the changes (twelve NACA secti
 
 The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average.
 
+### A closed trailing edge
+
+When the two sides meet at the trailing edge (opening below 0.0001 chord), XFOIL gives too little lift with friction, and the lift climbs with the number of panels. Its last equation then asks for no velocity at a point just inside the corner of the edge. The sources on the body act on that point and are counted. The sources of the wake, which begin at the edge, act on it too, but XFOIL leaves them out: its source code sets that part to zero, with a remark that belongs to an older form of the equation. Without friction there are no wake sources, and nothing is wrong.
+
+Since 2 January 2027 they are counted here (`edge_wake`, on by default, off with `equations = :xfoil`). Lift at 160 panels, 160 panels with a finer edge, and 320 panels; transition fixed at 0.05 chord:
+
+| | as in XFOIL | wake sources counted | edge opened by 0.0001 chord |
+|---|---|---|---|
+| NACA 0015, 4 degrees, Re 3 million | 0.417, 0.426, 0.430 | 0.440, 0.440, 0.439 | 0.438, 0.440, 0.440 |
+| NACA 0012, 4 degrees, Re 3 million | 0.432, 0.436, 0.438 | 0.444, 0.444, 0.444 | 0.443, 0.444, 0.444 |
+| Hydrofoil C97, first position, Re 8.2 million | 0.342, 0.387, 0.404 | 0.423, 0.425, 0.428 | 0.432, 0.430, 0.430 |
+
+- **Sections with an open edge are not touched**; neither is anything without friction.
+- **Results for closed sections change.** The lift curve turns steeper and its zero moves, so there is more lift at positive load and less at negative. The change grows with the thickness, the camber and the angle of the edge: 1 % on an edge of 4 degrees, 2 to 10 % on NACA 0012 and 0015, 20 to 40 % on 4415 and 23021 with early transition, more on thicker edges. Drag with fixed transition changes by up to 5 % either way. With free transition it can change more (20 % at one setting of C97), because the transition moves with the pressure.
+- **Hinge moments change most, and the largest lift rises.** At 4 degrees the moment of a flap hinged at 0.75 chord doubles on a closed NACA 0012 and changes its sign on a closed 4415; both then agree with a slightly open edge. The largest lift rises by 4.5 and 4.9 % on these two sections, although it is already too high on most sections (see above).
+- With `equations = :xfoil` the way out is an opening of 0.0002 to 0.0005 chord. This is our own advice.
+- **If the solver does not converge**, `solve_coupled_case` may return the values of an older iteration (`provenance.backend` begins with `legacy`). These do not contain `edge_wake` and are not to be used, whatever the edge.
+
 ## Fixed lift and the types
 
 XFOIL's `CL` command (find the incidence that gives a lift coefficient) and its `TYPE` command (how the Reynolds and Mach numbers follow the lift) are available as two functions and one keyword.
