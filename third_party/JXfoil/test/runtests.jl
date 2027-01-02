@@ -218,19 +218,6 @@ end
     @test isapprox(jx_gradient(g.cl)[1], shape; rtol = 0.01)
 end
 
-@testset "inviscid derivatives with a Mach number (verification precision)" begin
-    # the Float64 inviscid path of the testset above is still in force here
-    for m in (0.5, 0.7), (dx, dy) in ((zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
-        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1); extra = 1), dual_scalar(3.0, 2, 2); mach = m)
-        f(h, a = 3.0) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), a; mach = m)
-        h = 1e-4; p = f(h); q = f(-h)
-        @test jx_value(r.cl) === f(0.0).cl
-        @test isapprox(jx_gradient(r.cl)[1], (p.cl - q.cl) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - q.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cl)[2], (f(0.0, 3.0 + h).cl - f(0.0, 3.0 - h).cl) / (2h); rtol = 1e-5, atol = 1e-9)
-    end
-end
-
 @testset "Mach number (XFOIL's MACH: the Karman-Tsien correction; NACA 0012)" begin
     @test isapprox(sonic_cp(0.5), -2.1327; atol = 1e-3)              # XFOIL prints -2.13
     @test sonic_cp(0.0) == -Inf
@@ -347,19 +334,6 @@ end
     @test_throws ArgumentError solve_coupled_case_viscal(af, 4.0; reynolds = 3e6, type = 2, flow = fl)
     @test_throws ArgumentError solve_coupled_case_viscal_cl(af, 0.5; reynolds = 3e6, type = 2, flow = fl)
     @test_throws ArgumentError solve_inviscid_case_cl(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1)), 0.5)
-end
-
-@testset "derivatives of the inviscid hinge moment (verification precision)" begin
-    # derivatives of the inviscid hinge moment (shape and incidence) against central differences
-    for rule in (:xfoil, :surface)
-        g = hinge_moment(solve_inviscid_case(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(3.0, 2, 2)), 0.7; y = 0.0, rule = rule)
-        f(hh, a = 3.0) = hinge_moment(solve_inviscid_case(Airfoil(af.name, af.x, af.y .+ hh .* camber), a), 0.7; y = 0.0, rule = rule)
-        e = 1e-4
-        @test jx_value(g.moment) === f(0.0).moment
-        @test isapprox(jx_gradient(g.moment)[1], (f(e).moment - f(-e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
-        @test isapprox(jx_gradient(g.moment)[2], (f(0.0, 3.0 + e).moment - f(0.0, 3.0 - e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
-        @test isapprox(jx_gradient(g.fy)[1], (f(e).fy - f(-e).fy) / (2e); rtol = 1e-4, atol = 1e-8)
-    end
 end
 
 # Geometry tools (XFOIL's GDES commands and INTE). References: the XFOIL executable on this section written as a file
@@ -749,7 +723,7 @@ end
     @test g.converged && isapprox(jx_gradient(g.cl)[2], slope([q.cl for q in R]); rtol = 0.005)
 end
 
-# Last on purpose: the two methods below switch the package to double precision for the rest of the process.
+# Last on purpose: the two methods in the next set switch the package to double precision for the rest of the process; the sets behind it need that.
 @testset "inviscid derivatives against central differences (verification precision)" begin
     JXfoil._ptype(::Type{Float32}, ::Type{<:Real}) = Float64
     JXfoil._ptype(::Type{Float32}, ::Type{FD.Dual{Tg,V,N}}) where {Tg,V,N} = FD.Dual{Tg,Float64,N}
@@ -759,5 +733,31 @@ end
         h = 1e-4; p = f(h); m = f(-h)
         @test isapprox(jx_gradient(r.cl)[1], (p.cl - m.cl) / (2h); rtol = 1e-5, atol = 1e-9)
         @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - m.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
+    end
+end
+
+@testset "inviscid derivatives with a Mach number (verification precision)" begin
+    # the Float64 inviscid path of the testset above is still in force here
+    for m in (0.5, 0.7), (dx, dy) in ((zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
+        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1); extra = 1), dual_scalar(3.0, 2, 2); mach = m)
+        f(h, a = 3.0) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), a; mach = m)
+        h = 1e-4; p = f(h); q = f(-h)
+        @test jx_value(r.cl) === f(0.0).cl
+        @test isapprox(jx_gradient(r.cl)[1], (p.cl - q.cl) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - q.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cl)[2], (f(0.0, 3.0 + h).cl - f(0.0, 3.0 - h).cl) / (2h); rtol = 1e-5, atol = 1e-9)
+    end
+end
+
+@testset "derivatives of the inviscid hinge moment (verification precision)" begin
+    # derivatives of the inviscid hinge moment (shape and incidence) against central differences
+    for rule in (:xfoil, :surface)
+        g = hinge_moment(solve_inviscid_case(dual_airfoil(af, zeros(n, 1), reshape(camber, n, 1); extra = 1), dual_scalar(3.0, 2, 2)), 0.7; y = 0.0, rule = rule)
+        f(hh, a = 3.0) = hinge_moment(solve_inviscid_case(Airfoil(af.name, af.x, af.y .+ hh .* camber), a), 0.7; y = 0.0, rule = rule)
+        e = 1e-4
+        @test jx_value(g.moment) === f(0.0).moment
+        @test isapprox(jx_gradient(g.moment)[1], (f(e).moment - f(-e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
+        @test isapprox(jx_gradient(g.moment)[2], (f(0.0, 3.0 + e).moment - f(0.0, 3.0 - e).moment) / (2e); rtol = 1e-4, atol = 1e-8)
+        @test isapprox(jx_gradient(g.fy)[1], (f(e).fy - f(-e).fy) / (2e); rtol = 1e-4, atol = 1e-8)
     end
 end
