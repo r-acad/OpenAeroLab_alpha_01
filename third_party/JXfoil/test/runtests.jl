@@ -45,21 +45,36 @@ end
     @test isapprox(jx_gradient(g.cl)[2], slope; rtol = 0.005)
 end
 
-# (2 Jan 2027) By thickness: the small difference of two large effects. The references are central differences (relative steps 1e-4 to 1e-7, equal to six digits) in a copy
-# of the package wholly in double precision, its friction solve converged to 1e-10 (a difference in the delivered single precision is no reference here).
+# (2 Jan 2027) By thickness: the small difference of two large effects. The references are central differences (relative steps 1e-5 to 1e-7, equal to six digits) in a copy
+# of the package wholly in double precision, its friction solve converged to 1e-10 (a difference in the delivered single precision is no reference here). The moment and the friction
+# along the surface (integral of c_f over the arc of both sides) come from the same copy: a wrong moment, or a returned state without its derivatives, would not show in the lift.
 @testset "viscous derivatives by thickness, camber and incidence" begin
-    for (code, re, a, strips, thickness, camber_, incidence) in ((12, 6e6, 4.0, false, 0.026162, 0.116485, 0.109737), (4412, 3e6, 2.0, false, 0.018127, 0.116459, 0.111604),
-            (12, 6e6, 10.0, true, 0.019719, 0.103408, 0.103814), (4412, 3e6, 8.0, true, -0.054749, 0.085691, 0.089413))
+    along(s, c) = sum((s[i+1] - s[i]) * (c[i+1] + c[i]) / 2 for i in 1:length(s)-1)
+    friction(g) = sum(along(viscal_side_cf(g.state, k; flow = g.flow)...) for k in 1:2)
+    for (code, re, a, strips, lift, moment, rubbing) in (
+            (12, 6e6, 4.0, false, (0.026162, 0.116485, 0.109737), (-0.00240713, -0.02793722, 0.00046540), (-0.00152000, -0.00078117, -0.00183763)),
+            (4412, 3e6, 2.0, false, (0.018127, 0.116459, 0.111604), (0.00535778, -0.02789511, -0.00002392), (0.00320207, 0.00026764, -0.00070741)),
+            (12, 6e6, 10.0, true, (0.019719, 0.103408, 0.103814), (0.00102355, -0.02575123, 0.00108699), (-0.03865293, -0.00253879, -0.00585751)),
+            (4412, 3e6, 8.0, true, (-0.054749, 0.085691, 0.089413), (0.02172558, -0.02258234, 0.00357138), (-0.01776128, 0.00005909, -0.00265369)))
         f = naca4_airfoil(code); m = length(f.x); bow = 0.01 .* sin.(pi .* clamp.(f.x, 0, 1))
         mean(x) = code == 12 ? 0.0 : x < 0.4 ? 0.04 / 0.16 * (0.8x - x^2) : 0.04 / 0.36 * (0.2 + 0.8x - x^2)
         kw = (; reynolds = re, ncrit = 9.0, (strips ? (xtr_top = 0.1, xtr_bot = 0.1) : (;))...)
         g = viscal_derivatives(dual_airfoil(f, zeros(m, 2), hcat(f.y .- mean.(f.x), bow); extra = 1), dual_scalar(a, 3, 3), solve_coupled_case_viscal(f, a; kw...); kw...)
-        d = jx_gradient(g.cl)
-        @printf("NACA %04d, %.0f deg, %s: dC_L by thickness %.6f (%.6f), camber %.6f (%.6f), incidence %.6f (%.6f)\n", code, a, strips ? "strips" : "free", d[1], thickness, d[2], camber_, d[3], incidence)
+        d = jx_gradient(g.cl); dm = jx_gradient(g.cm); df = jx_gradient(friction(g))
+        @printf("NACA %04d, %.0f deg, %s: dC_L by thickness %.6f (%.6f), camber %.6f (%.6f), incidence %.6f (%.6f)\n", code, a, strips ? "strips" : "free", d[1], lift[1], d[2], lift[2], d[3], lift[3])
+        @printf("    dC_m %.6f (%.6f), %.6f (%.6f), %.6f (%.6f); friction %.6f (%.6f), %.6f (%.6f), %.6f (%.6f)\n", dm[1], moment[1], dm[2], moment[2], dm[3], moment[3], df[1], rubbing[1], df[2], rubbing[2], df[3], rubbing[3])
         @test g.converged && g.iterations <= 10
-        @test isapprox(d[1], thickness; rtol = 0.001) && isapprox(d[2], camber_; rtol = 0.001) && isapprox(d[3], incidence; rtol = 0.001)
+        @test all(isapprox(d[k], lift[k]; rtol = 0.001) for k in 1:3)
+        @test all(isapprox(dm[k], moment[k]; rtol = 0.001, atol = 2e-6) for k in 1:3)
+        @test all(isapprox(df[k], rubbing[k]; rtol = 0.002, atol = 2e-6) for k in 1:3)
         @test typeof(g.cl) === FD.Dual{JXfoilTag,Float64,3} && eltype(g.state.thet) === FD.Dual{JXfoilTag,Float64,3}
     end
+    # two kinds of derivative at once, or one inside another, would be added together: refused
+    f = naca4_airfoil(12); m = length(f.x); r = solve_coupled_case_viscal(f, 4.0; reynolds = 6e6); af = dual_airfoil(f, zeros(m, 1), reshape(f.y, m, 1); extra = 1)
+    other = FD.Dual{:another}(4.0, 0.0, 1.0); inner = FD.Dual{:another}(FD.Dual{JXfoilTag}(4.0, 1.0), FD.Dual{JXfoilTag}(1.0, 0.0))
+    @test_throws ArgumentError viscal_derivatives(af, other, r; reynolds = 6e6)
+    @test_throws ArgumentError viscal_derivatives(f, inner, r; reynolds = 6e6)
+    @test viscal_derivatives(af, dual_scalar(4.0, 2, 2), r; reynolds = 6e6).converged
 end
 
 @testset "plain flap (deflect_flap)" begin

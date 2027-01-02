@@ -16,7 +16,7 @@ does). Where the code skips work on an exact zero (a sparse right-hand side), th
 (_nonzero_any)."""
 struct JXfoilTag end
 "(2 Jan 2027) The tag of the derivative step of viscal_derivatives. Duals of it are in double precision also where plain numbers run in XFOIL's single precision:
-a change of thickness moves the lift by the small difference of two large effects, and single precision lost up to 2.5 % of it (NACA 4412, 2 degrees)."
+a change of thickness moves the lift by the small difference of two large effects, and single precision lost a few per cent of it (2.5 % for NACA 4412 at 2 degrees, 14 % for NACA 2412 at 3)."
 struct JXfoilDoubleTag end
 for Tg in (:JXfoilTag, :JXfoilDoubleTag)
     for pred in (:(==), :(<), :(<=), :isless, :isequal)

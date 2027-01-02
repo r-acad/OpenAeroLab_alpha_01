@@ -160,8 +160,8 @@ function ctrl_grad(af, dirs; re, ncrit, cl, eps, xhinge, delta, side, kind)
     m = size(dirs[1], 2); afd = dual_airfoil(af, dirs...; extra=1)
     afde = delta == 0 ? afd : flapped(afd, xhinge, delta)
     g = viscal_derivatives(afde, dual_scalar(a, m + 1, m + 1), r; reynolds=re, ncrit=ncrit, model=JX_MODEL, deriv_tol=1e-4, deriv_max_iter=120)
-    # in JXfoil's Float32 regions the derivative parts can stall at a relative change of 1e-4 to 1e-3 (roundoff, near the extreme lift);
-    # a change below 2e-3 is taken (the gradient's relative error is of that order)
+    # until 2 January 2027 the derivative parts could stall at a relative change of 1e-4 to 1e-3 (single precision, near the extreme lift). They now
+    # settle in double precision, as a rule in 3 or 4 steps; a change below 2e-3 is still taken (the gradient's relative error is of that order)
     (g.converged || g.change < 2e-3) || return (v, a, r.cl, st, nothing, "restart:" * string(g.status) * @sprintf("_%.1e", g.change))
     xi, cf = viscal_side_cf(g.state, side; flow=g.flow)
     vd = kind == :length ? sep_length(xi, cf; eps=eps) : sep_sensor(xi, cf; eps=eps)

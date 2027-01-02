@@ -3,11 +3,13 @@
 # the converged plain solution is restarted on duals: the geometry (paneling, inviscid solution, topology, wake, DIJ) is rebuilt
 # from the dual airfoil, the converged BL state is promoted to duals (values unchanged, derivative parts zero), and the same Newton
 # step (SETBL, BLSOLV, UPDATE, STMOVE of _viscal_solve; no MRCHDU, no transition recheck, BLSOLV without the VACCEL drops, so the
-# step is exact) is repeated until the derivative parts stop changing. The values stay at the converged solution; the derivative
+# step is exact) is repeated until the derivative parts stop changing. The derivative
 # parts converge to dU/dx, in all the dual's directions at once. Away from switch points (the transition station, the stagnation
 # panel, the limiters) these are the derivatives of the converged solution.
 # (2 Jan 2027) The restart runs in double precision (JXfoilDoubleTag) although the plain solution comes from XFOIL's single precision. In a copy of the package
-# wholly in double precision the derivatives agree with central differences to 0.001 %, and these here with that copy's.
+# wholly in double precision the derivatives agree with central differences to 0.001 %, and these here with that copy's. The step carries the values too from the
+# single-precision solution to the double-precision one: the lift returned with the derivatives differs from the plain solve's by up to 2.2e-4, the skin friction at
+# the nose by up to 4 %. With derivatives by incidence alone the section stays in plain numbers and its part of the work in single precision (2e-5 of the derivative).
 
 "A copy of the plain BL state with every number promoted to duals (values unchanged, derivative parts zero)."
 function _dual_viscal_state(s::ViscalBLState, ::Type{D32}, ::Type{D64}) where {D32<:Real,D64<:Real}
@@ -33,6 +35,14 @@ function _state_partials(s::ViscalBLState)
         append!(P, Float64.(ForwardDiff.partials(x).values))
     end
     return P
+end
+
+"One kind of derivative at a time: two with different tags, or one inside the other, would be added together in the tag that the restart uses."
+function _one_derivative(types...)
+    D = filter(T -> T <: _Dual, collect(Any, types)); tag(::Type{<:_Dual{Tg}}) where {Tg} = Tg
+    any(T -> ForwardDiff.valtype(T) <: _Dual, D) && throw(ArgumentError("viscal_derivatives gives first derivatives only; a derivative inside another one is not possible"))
+    length(unique(tag.(D))) > 1 && throw(ArgumentError("viscal_derivatives: section and incidence carry derivatives of two different kinds (ForwardDiff tags). Take all directions at once, with dual_airfoil and dual_scalar or one ForwardDiff.gradient"))
+    return nothing
 end
 
 """
@@ -63,6 +73,7 @@ function viscal_derivatives(
     mach::Real = 0.0,      # the Mach number of the solve that gave `result`
 )
     _isdual(eltype(afd.x)) || _isdual(alpha) || throw(ArgumentError("viscal_derivatives: neither the airfoil nor the incidence carries derivatives"))
+    _one_derivative(eltype(afd.x), eltype(afd.y), typeof(alpha))
     Given = _ptype(Float64, _ntype(afd.x, alpha)); tag(::Type{<:_Dual{Tg}}) where {Tg} = Tg
     af = Airfoil(afd.name, jx_value(afd.x), jx_value(afd.y)); a0 = Float64(jx_value(alpha))
     re = float(reynolds); nc = float(ncrit)

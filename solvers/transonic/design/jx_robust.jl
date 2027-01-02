@@ -56,7 +56,7 @@ function clmax2_of(af; re, ncrit, a0, a1, da, tol, window, dirs=nothing)
         (isfinite(nm) && nm <= GFRAG * med) || push!(bad, @sprintf("%.0f:gradient_%.0fx_median", p[1], nm / med))
     end
     isempty(bad) || return (rb[1], rb[2], length(ok), rb[4], ok, dropped, nothing, "fragile:" * join(bad, ","))
-    rd = clmax_fit(pts; window=window)                       # the same fit through the same points, on duals
+    rd = clmax_fit(pts; window=window)                       # the same fit, on duals; their values are the double-precision ones and up to 2e-4 beside the points above
     return (rb[1], rb[2], length(ok), rb[4], ok, dropped, jx_gradient(rd[1]), "dual")
 end
 
