@@ -479,6 +479,14 @@ C+H mesh once more, to 700,416 cells. On an RTX 3080 the sharp one took about
 two minutes at 4 degrees, and the blunt one 31 minutes (NACA 4412 with a 1 %
 flap, 4 degrees), against two to three minutes an angle on Standard.
 
+**How good Fine is** (sharp edge, read on 2 January 2027 on eight flows against a
+mesh of the same kind 1.5 times finer each way): the lift agrees within 0.11 %. The
+drag is 0.1 to 0.9 % too high where the flow is turbulent from the nose, and 1.0 to
+2.9 % too high on laminar sections. So a gain of 2 % in the drag of a laminar section
+is not shown by one Fine run each. On one of the eight, the S805 at 6 degrees, Fine
+came to rest at another answer than the finer mesh, with 6 % less lift, because it
+put transition on the lower side elsewhere.
+
 Advanced API keys: `lowspeed_cpl_au` (preconditioner factor; the steady mode
 otherwise takes it from the number of cells) and `lowspeed_cpl_restart` (1 to
 120) apply to both methods. The loads do not depend on them. `lowspeed_cpl_maxit`
@@ -587,8 +595,8 @@ surface cells, 128 remapped wall-normal cells, and a 7e-6 chord first wall
 spacing. The low-speed mesh choice is Standard, the recommended profile for the
 detected trailing edge. The low-speed native C+H Standard profile has about
 175,000 cells for NACA 0012/4412; Fine subdivides it once more, with four times
-as many cells. On a sharp trailing edge Fine uses the same generator settings as
-Standard, so the page offers Fine on C+H only. The native C+H route retains the
+as many cells. On a sharp trailing edge Fine is a mesh of its own with 127,232
+cells. The native C+H route retains the
 same host mesh with and without a flap. The C+H starting flow
 and base turbulence treatment (Advanced group of Solver settings) are sent only
 when the section runs on C+H. The app reports the
