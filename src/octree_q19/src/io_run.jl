@@ -13,6 +13,7 @@ mutable struct Histories
     sums::Vector{Float64}        # running sums of the nine coefficients
     t_wall0::Float64
     last::Vector{Float64}        # the twelve coefficients of the last row
+    mean_from::Float64           # the time from which the start of the means is counted: 0, or the hand-over from a coarser run (s)
 end
 
 function open_histories(out::AbstractString; append::Bool=false)
@@ -24,7 +25,7 @@ function open_histories(out::AbstractString; append::Bool=false)
         println(forces, FORCES_HEADER)
         println(res, "Step,Elapsed_s,RAM_used_MiB,Iter_per_s,MLUPS")
     end
-    Histories(conv, forces, res, 0, zeros(9), time(), zeros(12))
+    Histories(conv, forces, res, 0, zeros(9), time(), zeros(12), 0.0)
 end
 close_histories(h::Histories) = (close(h.conv); close(h.forces); close(h.resources))
 
@@ -93,13 +94,14 @@ end
 """
 Write one row of forces.csv from the last collected momentum exchange, which does not tell pressure from friction:
 the `_p` columns carry the total and the `_v` columns are zero. The log says so at the start and the summary in
-`force_note`.
+`force_note`. A row that does not stand at an output step (`sample = false`, the last step of a run) does not enter the means:
+they must not depend on where a run was stopped and continued.
 """
-function write_forces!(h::Histories, st::State, F::Vector{Float64}, M::Vector{Float64}, coefficients::Vector{Float64})
+function write_forces!(h::Histories, st::State, F::Vector{Float64}, M::Vector{Float64}, coefficients::Vector{Float64}; sample::Bool=true)
     sc = st.scaling; L = nlevels(st.mesh)
     t_phys = st.step * sc.dt_finest * 2.0^(L - 1)
-    # the running means start `averaging_start_ctu` chord flow times into the run (octree_q19.outputs); before that N_avg is 0
-    if t_phys * st.cfg.flow.velocity / st.cfg.reference_chord >= st.cfg.outputs.averaging_start_ctu
+    # the running means start `averaging_start_ctu` chord flow times into the run, or after the hand-over from a coarser run (octree_q19.outputs); before that N_avg is 0
+    if sample && (t_phys - h.mean_from) * st.cfg.flow.velocity / st.cfg.reference_chord >= st.cfg.outputs.averaging_start_ctu
         h.n_avg += 1; h.sums .+= coefficients[1:9]
     end
     h.last .= coefficients
@@ -179,6 +181,11 @@ end
 
 # ---------------------------------------------------------------- surface (LBMP)
 """
+Density of a wall cell for the surface pictures. In the cells of level 1, which make one small step per coarse step, it flips
+from step to step as the loads do (`loads_flip`): there it is the mean of the last two steps, `rhob` being the one before.
+"""
+wall_density(l::Int, rho::T, before::T) where T = l == 1 ? T(0.5) * (rho + before) : rho
+"""
 Legacy surface fields per triangle: pressure from the unweighted mean density of cutting links (a wall cell
 can contribute more than once), shear from per-triangle momentum exchange projected tangentially (Pa),
 Cp. Written as VTK/surface_NNNNNN.lbmp with its TOML sidecar, in the solver's triangle order.
@@ -192,7 +199,7 @@ function write_surface!(st::State, out::AbstractString, step::Int, tri_force_new
     for (l, Lv) in enumerate(mesh.levels)
         S = st.levels[l]
         for (ci, s) in enumerate(Lv.cut_slot)
-            r = Float64(S.rho[slot_k(Int(s)), slot_oct(Int(s))])
+            k = slot_k(Int(s)); o = slot_oct(Int(s)); r = Float64(wall_density(l, S.rho[k, o], S.rhob[k, o]))
             for li in Lv.cut_off[ci]:Lv.cut_off[ci + 1]-1
                 t = Int(Lv.cut_tri[li]); t > 0 || continue
                 psum[t] += r; pcnt[t] += 1
@@ -281,7 +288,7 @@ end
 
 # ---------------------------------------------------------------- checkpoint
 const CHECKPOINT_MAGIC = "OCTQ19C\0"
-const CHECKPOINT_VERSION = 2            # 2: the last loads, the last step's own loads where loads flip, and the running averages of the wall function
+const CHECKPOINT_VERSION = 3            # 3: the last loads, the time the means are counted from, the last step's own loads where loads flip, and the running averages of the wall function
 
 "Write a checkpoint (the current buffers of every level, the step, the averages) atomically; keeps the last `keep`."
 function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep::Int=2) where T
@@ -290,7 +297,7 @@ function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep
     open(path * ".tmp", "w") do io
         write(io, codeunits(CHECKPOINT_MAGIC)); write(io, Int64(CHECKPOINT_VERSION)); write(io, Int64(sizeof(T)))
         write(io, codeunits(rpad(st.mesh.config_sha, 64)[1:64])); write(io, codeunits(rpad(st.mesh.stl_sha, 64)[1:64]))
-        write(io, Int64(st.step)); write(io, Float64(st.u_inlet)); write(io, Float64(st.mass0)); write(io, Int64(h.n_avg)); write(io, h.sums); write(io, h.last)
+        write(io, Int64(st.step)); write(io, Float64(st.u_inlet)); write(io, Float64(st.mass0)); write(io, Int64(h.n_avg)); write(io, h.sums); write(io, h.last); write(io, h.mean_from)
         write(io, Int64(sum(length, st.own_loads; init=0))); foreach(x -> write(io, x), st.own_loads)
         write(io, Int64(nlevels(st.mesh)))
         for S in st.levels
@@ -304,17 +311,22 @@ function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep
     path
 end
 
+"Read the head of a checkpoint and refuse one of another format, precision or case; returns its step."
+function checkpoint_head(io::IO, precision::DataType, config_sha::AbstractString, stl_sha::AbstractString)
+    String(read(io, length(CHECKPOINT_MAGIC))) == CHECKPOINT_MAGIC || error("not a checkpoint")
+    version = read(io, Int64); version == CHECKPOINT_VERSION || error("checkpoint format $version, expected $CHECKPOINT_VERSION: it was written by another version of the solver and cannot be continued")
+    read(io, Int64) == sizeof(precision) || error("checkpoint precision differs from the run's")
+    csha = String(read(io, 64)); ssha = String(read(io, 64))
+    (strip(csha) == config_sha && strip(ssha) == stl_sha) || error("checkpoint belongs to another case (config or STL hash differs)")
+    Int(read(io, Int64))
+end
+
 "Read one explicitly named checkpoint; its case and precision must match the state."
 function read_checkpoint!(st::State{T}, path::AbstractString, h::Union{Histories,Nothing}) where T
     open(path, "r") do io
-        String(read(io, length(CHECKPOINT_MAGIC))) == CHECKPOINT_MAGIC || error("not a checkpoint")
-        version = read(io, Int64); version == CHECKPOINT_VERSION || error("checkpoint format $version, expected $CHECKPOINT_VERSION: it was written by another version of the solver and cannot be continued")
-        read(io, Int64) == sizeof(T) || error("checkpoint precision differs from the run's")
-        csha = String(read(io, 64)); ssha = String(read(io, 64))
-        (strip(csha) == st.mesh.config_sha && strip(ssha) == st.mesh.stl_sha) || error("checkpoint belongs to another case (config or STL hash differs)")
-        st.step = Int(read(io, Int64)); st.u_inlet = T(read(io, Float64)); st.mass0 = read(io, Float64)
-        navg=Int(read(io,Int64));sums=Vector{Float64}(undef,9);read!(io,sums);last=Vector{Float64}(undef,12);read!(io,last)
-        if h !== nothing; h.n_avg=navg;h.sums .= sums;h.last .= last; end
+        st.step = checkpoint_head(io, T, st.mesh.config_sha, st.mesh.stl_sha); st.u_inlet = T(read(io, Float64)); st.mass0 = read(io, Float64)
+        navg=Int(read(io,Int64));sums=Vector{Float64}(undef,9);read!(io,sums);last=Vector{Float64}(undef,12);read!(io,last);mean_from=read(io,Float64)
+        if h !== nothing; h.n_avg=navg;h.sums .= sums;h.last .= last;h.mean_from=mean_from; end
         loads = (st.forces, st.moment, st.tri_force); n = read(io, Int64); n in (0, sum(length, loads)) || error("checkpoint triangle count differs")
         st.own_loads = Array{Float64}[read!(io, similar(x)) for x in loads if n > 0]
         Int(read(io, Int64)) == nlevels(st.mesh) || error("checkpoint level count differs")

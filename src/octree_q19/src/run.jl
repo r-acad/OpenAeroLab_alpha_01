@@ -45,7 +45,7 @@ loads_flip(mesh::OctMesh) = !isempty(mesh.levels[1].cut_slot)
 
 """
 On a mesh whose loads flip, replace the loads just collected by their mean with those of the step before, and keep the
-step's own loads for the next one. `st.own_loads` is empty when the step before was not collected (the first step).
+step's own loads for the next one. `st.own_loads` is empty at the first step.
 """
 function mean_of_two_steps!(st::State)
     now = (st.forces, st.moment, st.tri_force); own = Array{Float64}[copy(x) for x in now]
@@ -112,6 +112,10 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     resume && from === nothing && error("--resume: there is no checkpoint in $(joinpath(out, "checkpoints")); start the case without --resume in a folder without results")
     resume || (from === nothing && (!isfile(history) || countlines(history) <= 1)) ||
         error("$out already holds a run; continue it with --resume, or start in a new case folder (its checkpoints and pictures would be mixed with the new ones)")
+    if resume          # before anything in the folder is changed
+        step = open(io -> checkpoint_head(io, cfg.precision, cfg.config_sha, cfg.stl_sha), from.path)
+        step == from.step || error("the checkpoint $(from.path) holds step $step, not the step of its name")
+    end
     mkpath(out)
     println("[Run] $(SOLVER_NAME): $(cfg.name), $(cfg.outputs.steps) coarse steps, precision $(cfg.precision), threads $(Threads.nthreads())")
     # A refinement restart must never trigger case_mesh's automatic rebuild,
@@ -122,6 +126,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     W = sum(p["fluid"] * 2^(p["level"] - 1) for p in mesh.counts["per_level"])
     println(@sprintf("[Run] %d levels, %d fluid cells, work %.4g cell updates per coarse step; dt_finest %.4g s, u_lattice %.3f, tau %s, Re %.4g",
             L, mesh.counts["fluid_total"], W, sc.dt_finest, sc.u_lattice, string(round.(sc.tau; digits=6)), sc.reynolds))
+    println("[Run] outer faces: ", join(("$n $f" for (n, f) in zip(("inlet side", "outlet side", "y_min", "y_max", "z_min", "z_max"), cfg.mesh.faces)), ", "))
     flush(stdout)
     if from_case === nothing
         st = State(mesh, cfg, cfg.precision)
@@ -139,7 +144,8 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     resume && cut_histories!(out, from.step)
     h = open_histories(out; append=resume)
     resume && println("[Run] resumed at step $(resume_checkpoint!(st, out, h))")
-    println(@sprintf("[Run] the means of the loads start %.4g chord flow times into the run; loads are totals, pressure and friction are not told apart (columns _p carry the total)", cfg.outputs.averaging_start_ctu))
+    from_case === nothing || (h.mean_from = transfer_report["source_physical_time_s"])
+    println(@sprintf("[Run] the means of the loads start %.4g chord flow times %s; loads are totals, pressure and friction are not told apart (columns _p carry the total)", cfg.outputs.averaging_start_ctu, h.mean_from > 0 ? "after the hand-over from the coarser run" : "into the run"))
     sampler = field_sampler(st)
     wm0 = wall_model_summary(st)
     wm0 === nothing || println(@sprintf("[Walls] wall function on (Reichardt%s, sampling %s, filter %d steps): level %d has %d cut cells, %d with a model (%d sample away from the wall cell)",
@@ -162,16 +168,16 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     while st.step < steps
         step = st.step + 1
         record = recorded(step); picture = pictured(step)
-        collect = loaded(step) || (flips && loaded(step + 1))
+        collect = loaded(step) || flips          # every step where the loads flip: the next row needs them, also after a stop at any step
         advance!(st; collect=collect)
-        flips && (collect ? mean_of_two_steps!(st) : empty!(st.own_loads))
+        flips && mean_of_two_steps!(st)
         rmin, rmax, umax = state_extrema(st)
         (isfinite(rmin) && isfinite(rmax) && isfinite(umax) && rmin > 0.2 && umax < 0.5) ||
             error("the state is leaving the stable range at step $step (rho_min $rmin, rho_max $rmax, |u|max $umax); stopping")
         if record
             F .= forces_newton(st); M .= moments_newton(st)
             coeffs .= coefficients(st, F, M)
-            write_forces!(h, st, F, M, coeffs)
+            write_forces!(h, st, F, M, coeffs; sample=step == 1 || step % o.forces_every == 0)
         end
         cfg.mass_control && step % o.diagnostics_every == 0 && mass_control!(st)
         if step==1 || step % o.diagnostics_every == 0 || step == steps
@@ -189,7 +195,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
             # Pressure sampling is independent of force collection and never inherits a facet average.
             if o.wall_samples && (o.surface_lbmp || o.surface_vtk)
                 wall_frame=write_wall_surface!(st, out, step; replace=resume)
-                o.surface_vtk && write_wall_surface_vtp(wall_frame)
+                o.surface_vtk && write_wall_surface_vtp(wall_frame; replace=resume)
             end
         end
         if (o.volume_vtk && step % o.output_every == 0) || (o.volume_vtk && step == steps)
@@ -206,7 +212,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         "convergence_assessed"=>false,"converged"=>false,"force_split_available"=>false,
         "force_note"=>"Full-model totals; symmetry mirrored. Pressure/viscous force decomposition is unavailable; legacy _p/_v columns must not be interpreted as a physical split.",
         "wall_seconds" => time() - t_start, "levels" => L, "fluid_cells" => mesh.counts["fluid_total"], "work_per_step" => W,
-        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "averaging_start_ctu" => o.averaging_start_ctu, "mean_samples" => h.n_avg,
+        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "averaging_start_ctu" => o.averaging_start_ctu, "averaging_counted_from_s" => h.mean_from, "mean_samples" => h.n_avg,
         "written_utc" => Dates.format(Dates.now(Dates.UTC), "yyyy-mm-ddTHH:MM:SS") * "Z")
     if h.n_avg > 0
         summary["Cd_mean"] = h.sums[1] / h.n_avg; summary["Cl_mean"] = h.sums[2] / h.n_avg

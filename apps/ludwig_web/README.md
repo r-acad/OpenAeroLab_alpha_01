@@ -53,7 +53,7 @@ not.
 | GPU lattice Boltzmann · D3Q27 cumulant | NVIDIA GPU | Mach at most 0.6, 1 to 7 AMR levels | development |
 | GPU lattice Boltzmann · D3Q39 entropic, compressible | NVIDIA GPU | Mach at most 1.6, 1 to 7 AMR levels, thermal energy | development; only short web cases have been run |
 | GPU thermal kinetic finite volume | NVIDIA GPU | Mach 0.05 to 1.5, slip or laminar no-slip walls, no turbulence model | experimental |
-| CPU octree lattice Boltzmann · D3Q19 | CPU, system RAM | Mach at most 0.3, 1 to 10 octree levels | development |
+| CPU octree lattice Boltzmann · D3Q19 | CPU, system RAM | Mach at most 0.3, 1 to 10 octree levels | development; loads of half models, moments and means computed before 2 January 2027 were wrong, [which ones](../../src/octree_q19/README.md#results-computed-before-2-january-2027) |
 
 None of them is a validated flow prediction. A completed run means the
 requested steps were reached, not that the flow converged. Mac supports study

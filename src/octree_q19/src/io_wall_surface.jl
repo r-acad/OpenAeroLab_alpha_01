@@ -80,14 +80,14 @@ function _wall_atomic_toml(path, metadata)
     end
 end
 
-"Publish immutable scientific data; a different existing frame is never silently overwritten."
-function _wall_publish(tmp, path)
-    if isfile(path)
+"Publish immutable scientific data; a different existing frame is never silently overwritten, unless `replace` is set."
+function _wall_publish(tmp, path; replace::Bool=false)
+    if isfile(path) && !replace
         filesize(tmp) == filesize(path) && _wall_sha(tmp) == _wall_sha(path) ||
             error("Refusing to replace different existing wall-surface data: $path")
         rm(tmp)
     else
-        mv(tmp, path)
+        mv(tmp, path; force=replace)
     end
     path
 end
@@ -202,7 +202,7 @@ function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::Abstra
         else
             _wall_atomic_toml(path*".toml",metadata)
         end
-        _wall_publish(tmp,path)
+        _wall_publish(tmp,path;replace)
         println("[WallSurface] step $step: $(stats["samples"]) samples, $finite_count finite, $varying original facets have independently varying pressure; $path")
         flush(stdout)
         path
@@ -212,7 +212,7 @@ function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::Abstra
 end
 
 write_wall_surface!(st::State,out::AbstractString,step::Int=st.step;replace::Bool=false) =
-    write_wall_surface!(st.mesh,st.cfg,(l,ci,s)->st.levels[l].rho[s],out,step;replace,
+    write_wall_surface!(st.mesh,st.cfg,(l,ci,s)->wall_density(l,st.levels[l].rho[s],st.levels[l].rhob[s]),out,step;replace,
         source=Dict("kind"=>"live_solver_state","step"=>step,
             "collision"=>"hrr",
             "hrr_sigma"=>st.cfg.numerics.hrr_sigma))
@@ -230,7 +230,7 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
         strip(csha)==mesh.config_sha==cfg.config_sha || error("Checkpoint/config/mesh physical setup identity differs")
         strip(ssha)==mesh.stl_sha==cfg.stl_sha || error("Checkpoint/config/mesh STL identity differs")
         step=Int(read(io,Int64));read(io,Float64);read(io,Float64);read(io,Int64)
-        skip(io,(9+12)*sizeof(Float64)) # running force coefficient sums and last coefficients
+        skip(io,(9+12+1)*sizeof(Float64)) # running force coefficient sums, last coefficients, start of the means
         skip(io,read(io,Int64)*sizeof(Float64)) # the last step's own loads
         read(io,Int64)==nlevels(mesh) || error("Checkpoint level count differs from mesh")
         densities=Vector{Vector{T}}(undef,nlevels(mesh))
@@ -242,8 +242,14 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
             position(io)+slots*sizeof(T) <= checkpoint_bytes || error("Truncated checkpoint density block at level $l")
             full=Vector{T}(undef,slots);read!(io,full)
             densities[l]=T[full[Int(s)] for s in Lv.cut_slot]
+            if l==1              # the mean of the last two steps, as in the pictures of a run
+                position(io)+slots*sizeof(T) <= checkpoint_bytes || error("Truncated checkpoint density block at level $l")
+                read!(io,full)
+                for (ci,s) in enumerate(Lv.cut_slot); densities[l][ci]=wall_density(l,densities[l][ci],full[Int(s)]); end
+            else
+                skip(io,slots*sizeof(T)) # rhob
+            end
             full=nothing
-            skip(io,slots*sizeof(T)) # rhob
             nw=read(io,Int64);nw==length(Lv.cut_slot) || error("Checkpoint wall-cell count differs at level $l")
             skip(io,nw*sizeof(T)) # tau_w
             skip(io,read(io,Int64)*sizeof(T)) # running averages of the wall function

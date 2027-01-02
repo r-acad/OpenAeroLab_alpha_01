@@ -83,6 +83,24 @@ mutable struct LevelState{T<:AbstractFloat}
     wm_yref::Vector{T}
     wm_d::Matrix{T}                  # (3, ncut): the link sum to which the slip velocity is kept normal
     wm_us::Matrix{T}                 # (5, ncut): the time averages of the wall's slip velocity, the cell's viscosity and the adverse pressure gradient
+    slope_kind::Matrix{UInt8}        # the slots' kinds as the slopes of a transfer read them near relaxation time 1 (`slope_kinds`; (8, 0) otherwise)
+end
+
+"""
+The slots' kinds for the slopes that a transfer takes near relaxation time 1 (`donor_moments`). Covered slots deeper inside
+the finer region and ghost slots that no stencil uses are never filled and keep the values of the start. Here they count as
+places without air, so the slope is taken from the other side. Empty when the level runs away from relaxation time 1.
+"""
+function slope_kinds(Lv::OctLevel, omega::Real)
+    near_one(omega) || return zeros(UInt8, 8, 0)
+    filled = falses(8, Lv.nocts); for list in (Lv.ghost_slot, Lv.restrict_slot), s in list; filled[slot_k(s), slot_oct(s)] = true; end
+    kind = copy(Lv.kind)
+    for o in 1:Lv.nocts, k in 1:8
+        (kind[k, o] == K_GHOST || kind[k, o] == K_COVERED) && !filled[k, o] || continue
+        Lv.face[k, o] == 0x00 || error("a slot inside the domain carries a face of it")
+        kind[k, o] = K_BOUNDARY
+    end
+    kind
 end
 
 "The lane masks of the real octs of a level: plain fluid slots, fluid slots with a special direction, and those of the special ones that can join the oct's vector collision."
@@ -264,7 +282,7 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
                                     donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells) + length(donor_images)), donor_images,
                                     rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells) + length(rsrc_images)), rsrc_images,
                                     qdir, okdir, fmask, smask, sponge, osponge, donor_groups, rsrc_groups, ghost_groups, restrict_groups,
-                                    vmask, scratch, wm_on, wm_n, wm_y, wm_ref, wm_yref, wm_d, zeros(T, 5, wm_on ? length(Lv.cut_slot) : 0)))
+                                    vmask, scratch, wm_on, wm_n, wm_y, wm_ref, wm_yref, wm_d, zeros(T, 5, wm_on ? length(Lv.cut_slot) : 0), slope_kinds(Lv, omega_of(nu))))
     end
     ntri = max(length(mesh.triangles), 1)
     State{T}(mesh, cfg, sc, levels, 0, T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3), zeros(3, ntri), [zeros(3, ntri + 2) for _ in 1:nt], 0.0, Array{Float64}[])

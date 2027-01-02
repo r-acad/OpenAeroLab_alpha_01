@@ -136,13 +136,13 @@ end
 end
 
 function checkpoint_fixture(path,mesh;T=Float32)
-    density=T[1.04,1.005,1.006,1.007,1.01,1.02,1.008,1.009]
+    density=T[1.04,1.005,1.006,1.007,1.01,1.02,1.008,1.009];before=density .+ T(0.002)
     open(path,"w") do io
         write(io,codeunits(G.CHECKPOINT_MAGIC),Int64(G.CHECKPOINT_VERSION),Int64(sizeof(T)),codeunits(mesh.config_sha),codeunits(mesh.stl_sha))
-        write(io,Int64(12),Float64(.1),Float64(8),Int64(2),zeros(Float64,9+12),Int64(0),Int64(1),Int64(1))
-        write(io,zeros(T,8*(2G.Q+6)),density,density,Int64(3),zeros(T,3),Int64(0))
+        write(io,Int64(12),Float64(.1),Float64(8),Int64(2),zeros(Float64,9+12+1),Int64(0),Int64(1),Int64(1))
+        write(io,zeros(T,8*(2G.Q+6)),density,before,Int64(3),zeros(T,3),Int64(0))
     end
-    density
+    (density .+ before)./2
 end
 
 @testset "Read-only checkpoint sampling preserves stored state and rejects malformed identity" begin
@@ -161,7 +161,7 @@ end
     checkpoint_fixture(path,mesh)
     original=read(path)
     for (name,offset,value) in (("precision",16,Int64(3)),("version",8,Int64(1)),
-            ("levels",360,Int64(2)),("oct_count",368,Int64(2)))
+            ("levels",368,Int64(2)),("oct_count",376,Int64(2)))
         invalid=joinpath(OUT,name*".bin");write(invalid,original)
         open(invalid,"r+") do io;seek(io,offset);write(io,value);end
         @test_throws ErrorException G.checkpoint_wall_densities(invalid,mesh,cfg)

@@ -75,8 +75,54 @@ end
     @test !ispath(joinpath(n, "RESULTS"))
     case("whole_false", 30; nu=2e-3)
     @test_throws r"already holds a run" run(joinpath(SCRATCH, "whole_false"))
-    case("parts_false", 40; nu=2e-3)
-    @test_throws r"another case" run(joinpath(SCRATCH, "parts_false"); resume=true)
+    # a refused --resume leaves every file of the folder as it was
+    parts = joinpath(SCRATCH, "parts_false"); contents() = Dict(joinpath(r, f) => read(joinpath(r, f)) for (r, _, fs) in walkdir(parts) for f in fs if f != "config.yaml")
+    file = joinpath(checkpoints(parts), "checkpoint_000000030.bin")
+    case("parts_false", 40; nu=2e-3); before = contents()
+    @test_throws r"another case" run(parts; resume=true)
+    @test contents() == before
+    case("parts_false", 40); good = read(file); old = copy(good); old[ncodeunits(G.CHECKPOINT_MAGIC) + 1] = 0x01; write(file, old); before = contents()
+    @test_throws r"format 1" run(parts; resume=true)
+    @test contents() == before
+    write(file, good); other = joinpath(checkpoints(parts), "checkpoint_000000035.bin"); cp(file, other); before = contents()
+    @test_throws r"holds step 30" run(parts; resume=true)
+    @test contents() == before
+    rm(other)
+end
+
+@testset "the means do not depend on where a run was stopped" begin
+    a = case("means", 40; every=3); run(a)
+    b = case("means_parts", 20; every=3); run(b); case("means_parts", 31; every=3); run(b; resume=true); case("means_parts", 40; every=3); run(b; resume=true)
+    @test column(a, "N_avg")[end] == column(b, "N_avg")[end] == 14                   # step 1 and steps 3, 6 ... 39; not the stops at 20, 31 and 40
+    @test summary(a)["Cd_mean"] == summary(b)["Cd_mean"]
+end
+
+@testset "a wall picture that is there already and differs is written again by --resume" begin
+    vtk = "  outputs: {averaging_start_ctu: 0, surface_vtk: true}"; a = case("picture", 20; start=vtk); run(a); case("picture", 30; start=vtk); run(a; resume=true)
+    frame, points = (joinpath(a, "RESULTS", "VTK", f) for f in ("surface_000030.lbmw", "surface_wall_samples_000030.vtp")); good = read(frame), read(points)
+    foreach(f -> occursin("000000030", f) && rm(f), readdir(checkpoints(a); join=true))
+    bad = copy(good[1]); bad[end] ⊻= 0x01; write(frame, bad); write(points, good[2][1:end-9])
+    run(a; resume=true)
+    @test (read(frame), read(points)) == good
+end
+
+@testset "a finer stage counts the start of its means from the hand-over" begin
+    means = "  outputs: {averaging_start_ctu: 1.005}"
+    a = case("coarse", 16; levels=1, dx=0.25, start=means); sa = run(a); dt = sa.scaling.dt_finest; wait = ceil(Int, 0.1005 / dt)      # 1.005 chords at 10 m/s
+    first_mean(dir) = (i = findfirst(>(0), column(dir, "N_avg")); Int(column(dir, "Step")[i]))
+    b = case("fine", 20 + wait; start=means); G.build_only_case(G.load_case(b)); run(b; from_case=a)
+    c = case("fine_parts", 18; start=means); G.build_only_case(G.load_case(c)); run(c; from_case=a); case("fine_parts", 20 + wait; start=means); run(c; resume=true)
+    @test first_mean(b) == first_mean(c) == 16 + wait
+    @test summary(b)["Cd_mean"] == summary(c)["Cd_mean"] && summary(b)["averaging_counted_from_s"] ≈ 16dt
+end
+
+@testset "on a mesh of one level the wall pressure of a picture does not flip from step to step" begin
+    d = case("pressure", 200; tris=plate((1.0, 1.0, 0.25)), levels=1, nu=0.01, start="  outputs: {averaging_start_ctu: 0, surface_vtk: false}"); f = joinpath(d, "config.yaml")
+    write(f, replace(read(f, String), "slice_output_freq: 10" => "slice_output_freq: 1", "forces: {" => "slice: {planes: []}\n  forces: {")); run(d)
+    pressures(s) = filter(isfinite, reinterpret(Float32, read(joinpath(d, "RESULTS", "VTK", "surface_$(lpad(s, 6, '0')).lbmw"))[129:end]))
+    swing = [(p = pressures(s); sum(abs.(p .- (pressures(s - 1) .+ pressures(s + 1)) ./ 2)) / sum(abs, p)) for s in 180:199]
+    println("   the pressure of a step differs from the mean of its neighbours in time by ", maximum(swing), " of the mean pressure")
+    @test maximum(swing) < 0.01
 end
 
 @testset "a run that ends before its means start has no mean" begin
@@ -93,6 +139,13 @@ end
     @test settled > 0.1
     @test sum(tenth[17:21]) / 5 ≈ settled rtol = 0.05                                # steps 160, 170 ... 200: five samples of a flow that still settles
     @test all(x -> abs(x - settled) < 0.1settled, all_steps[151:200])                # no flip from step to step
+    for (stop, other) in ((20, 7), (31, 8))                                          # stopped at a step that is no output step and continued with another output step
+        d = case("other_$stop", 40; thin..., every=12); f = joinpath(d, "config.yaml")
+        write(f, replace(read(f, String), "every_minutes: 30" => "every_minutes: 1.0e-9, keep: 100")); run(d)      # a saved state at every step
+        foreach(p -> parse(Int, basename(p)[12:20]) > stop && rm(p), readdir(checkpoints(d); join=true))
+        case("other_$stop", 40; thin..., every=other); run(d; resume=true)
+        @test all(r -> r[2] == all_steps[r[1]], [(Int(s), x) for (s, x) in zip(column(d, "Step"), column(d, "Cd")) if s > stop])
+    end
     c = case("tenth_parts", 129; thin..., every=10); run(c); case("tenth_parts", 200; thin..., every=10); run(c; resume=true)
     @test [r for r in zip(column(c, "Step"), column(c, "Cd")) if r[1] != 129] == collect(zip(column(b, "Step"), tenth))
 end

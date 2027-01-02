@@ -115,6 +115,11 @@ want("G2.8") && @testset "G2.8 plane shear through two changes of cell size near
         cfg = G.test_case_config(spec; nu_lattice=nu, u_lattice=U, precision=Float64)
         st = G.State(mesh, cfg, Float64); st.u_inlet = U
         G.initialise!(st, p -> (1.0, U * p[3] / top, 0.0, 0.0))
+        for l in 1:2      # the slots that no transfer fills keep what the start put there: here four times the stream, which must not be read
+            Lv = mesh.levels[l]; filled = Set(vcat(Lv.ghost_slot, Lv.restrict_slot)); n = 0
+            for o in 1:Lv.nocts, k in 1:8; Lv.kind[k, o] in (G.K_GHOST, G.K_COVERED) && !(G.slot_id(k, o) in filled) || continue; st.levels[l].u[k, 1, o] = st.levels[l].v[k, 1, o] = 4U; n += 1; end
+            @test n > 0
+        end
         for _ in 1:200; G.advance!(st); end
         worst = maximum(abs(st.levels[l].u[c, 1, o] - U * G.slot_centre(mesh.levels[l], G.slot_id(c, o))[3] / top) for l in 1:2 for o in st.levels[l].real_octs for c in 1:8 if mesh.levels[l].kind[c, o] == G.K_FLUID)
         println("G2.8 relaxation time 1 in $which: speed off by at most $(round(worst / U; sigdigits=2)) of the stream after 200 steps")

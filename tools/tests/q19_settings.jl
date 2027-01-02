@@ -13,9 +13,9 @@ function boxtris(lo, hi)
     for f in ((1, 3, 7, 5), (2, 6, 8, 4), (1, 5, 6, 2), (3, 4, 8, 7), (1, 2, 4, 3), (5, 7, 8, 6)); push!(tri, (v[f[1]], v[f[2]], v[f[3]])); push!(tri, (v[f[1]], v[f[3]], v[f[4]])); end
     tri
 end
-open(joinpath(DIR, "model.stl"), "w") do io
-    println(io, "solid b"); for t in boxtris((0.0, 0.0, 0.0), (1.0, 0.5, 0.25)); println(io, "facet normal 0 0 0\nouter loop"); for v in t; println(io, "vertex ", join(v, " ")); end; println(io, "endloop\nendfacet"); end; println(io, "endsolid b")
-end
+for (file, lo) in (("model.stl", 0.0), ("whole.stl", -0.5)); open(joinpath(DIR, file), "w") do io      # the box from the plane y = 0 on, and the same with its other half
+    println(io, "solid b"); for t in boxtris((0.0, lo, 0.0), (1.0, 0.5, 0.25)); println(io, "facet normal 0 0 0\nouter loop"); for v in t; println(io, "vertex ", join(v, " ")); end; println(io, "endloop\nendfacet"); end; println(io, "endsolid b")
+end; end
 const BASE = """
 basic:
   stl_file: [model.stl]
@@ -85,7 +85,36 @@ end
     check("a name of another lattice solver", rep("  refinement: {" => "  gpu: {async_depth: 3}\n  refinement: {"), "", c -> G.unread_settings(c.raw), ["advanced.gpu"])
     check("collision: rr (an earlier name)", rep("hrr_sigma: 0.98" => "collision: rr"), "", c -> c.numerics.hrr_sigma, 1.0)
     check("collision: rr with hrr_sigma 0.98", rep("hrr_sigma: 0.98" => "collision: rr, hrr_sigma: 0.98"), "collision rr")
-    check("walls: {scheme: bounce_back}", rep("walls: {" => "walls: {scheme: bounce_back, "), "octree_q19.walls.scheme")end
+    check("walls: {scheme: bounce_back}", rep("walls: {" => "walls: {scheme: bounce_back, "), "octree_q19.walls.scheme")
+    # a misspelt block at the top would drop everything in it
+    check("advancd:", rep("advanced:" => "advancd:"), "advancd is not a setting")
+    check("Advanced:", rep("advanced:" => "Advanced:"), "Advanced is not a setting")
+    check("basics: beside basic", BASE * "basics: {alpha: 5.0}\n", "", c -> G.unread_settings(c.raw), ["basics"])
+    check("a block of another program", BASE * "notes: {author: none}\n", "", c -> G.unread_settings(c.raw), ["notes"])
+    # two places that say different things of the same face
+    half = rep("symmetric_analysis: false" => "symmetric_analysis: true"); bound(t) = rep("  refinement: {" => "  boundary: {$t}\n  refinement: {")
+    check("half model, y_min slip", half * "  boundaries: {y_min: slip}\n", "contradicts itself")
+    check("half model, y_min symmetry", half * "  boundaries: {y_min: symmetry}\n", "", c -> c.mesh.faces[3], :symmetry)
+    check("whole model, y_min symmetry", BASE * "  boundaries: {y_min: symmetry}\n", "contradicts itself")
+    check("ground, y_min freestream", rep("symmetric_analysis: false" => "symmetric_analysis: ground") * "  boundaries: {y_min: freestream}\n", "contradicts itself")
+    check("z_walls noslip, z_min slip", bound("z_walls: noslip") * "  boundaries: {z_min: slip}\n", "contradicts itself")
+    check("z_walls noslip, z_min noslip", bound("z_walls: noslip") * "  boundaries: {z_min: noslip}\n", "", c -> c.mesh.faces[5:6], (:noslip, :noslip))
+    check("z_walls noslip, periodic in z", replace(bound("z_walls: noslip"), "levels: 2," => "levels: 2, periodic: [false, false, true],"), "contradicts itself")
+    check("periodic_y, mesh.periodic without y", replace(bound("periodic_y: true"), "levels: 2," => "levels: 2, periodic: [false, false, false],"), "contradicts itself")
+    check("free stream around, z walls slip", bound("transverse_freestream: true, z_walls: slip"), "", c -> c.mesh.faces[3:6], (:freestream, :freestream, :slip, :slip))
+    # the area left out is that of the whole model, whose loads are given
+    check("area of a half body", half, "", c -> c.reference_area, 0.25)
+    check("area of a whole body in a half model", replace(half, "model.stl" => "whole.stl"), "", c -> c.reference_area, 0.25)
+    check("area of a whole model", BASE, "", c -> c.reference_area, 0.125)
+    # places outside the box, and boxes inside out
+    check("region with min above max", rep("levels: 2," => "levels: 2, regions: [{type: box, min: [1,1,1], max: [0,0,0]}],"), "regions[1]")
+    check("region outside the box", rep("levels: 2," => "levels: 2, regions: [{type: sphere, center: [50,1,1], radius: 1.0}],"), "regions[1]")
+    check("plane outside the box", rep("  refinement: {" => "  slice: {planes: [{plane: xz, y: 99.0}]}\n  refinement: {"), "advanced.slice.planes")
+    check("plane with a second place", rep("  refinement: {" => "  slice: {planes: [{plane: xz, y: 0.5, z: 3}]}\n  refinement: {"), "advanced.slice.planes.z")
+    check("two surface files", rep("stl_file: [model.stl]" => "stl_file: [model.stl, other.stl]"), "basic.stl_file")
+    check("sponge faces farfield (an earlier name)", rep("strength: 0.05" => "strength: 0.05, faces: farfield"), "", c -> c.sponge_strength, 0.05)
+    check("sponge faces inlet", rep("strength: 0.05" => "strength: 0.05, faces: inlet"), "octree_q19.sponge.faces")
+end
 
 @testset "the room asked for around the body: $label" for (label, text) in (
         ("alpha 0", BASE), ("alpha 60", rep("alpha: 0.0" => "alpha: 60.0")), ("alpha 90", rep("alpha: 0.0" => "alpha: 90.0")), ("beta 30", rep("alpha: 0.0" => "beta: 30.0")),

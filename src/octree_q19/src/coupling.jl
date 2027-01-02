@@ -96,12 +96,12 @@ end
     (rho, ux, uy, uz, p[1], p[2], p[3], p[4], p[5], p[6])
 end
 
-"`oct_moments` for a transfer: near omega = 1 with Pi from the slopes of the velocity `u` stored with the populations (zero in the slots that hold no air)."
-@inline function donor_moments(fvec::Vector{T}, u::Array{T,3}, omega::T, Lv::OctLevel, mirrors::UInt8, walls::UInt8, o::Int) where T
+"`oct_moments` for a transfer: near omega = 1 with Pi from the slopes of the velocity `u` stored with the populations (zero in the slots that hold no air). `kinds`: the level's `slope_kind`."
+@inline function donor_moments(fvec::Vector{T}, u::Array{T,3}, omega::T, Lv::OctLevel, kinds::Matrix{UInt8}, mirrors::UInt8, walls::UInt8, o::Int) where T
     m = oct_moments(fvec, o)
     near_one(omega) || return m
     z = zero(T)
-    p = ntuple(k -> (@inbounds Lv.kind[k, o]) in (K_FLUID, K_GHOST, K_COVERED) ? pi_fd_from_gradient(velocity_gradient(Lv, mirrors, walls, u, k, o), m[1][k], one(T) / omega) : (z, z, z, z, z, z), Val(8))
+    p = ntuple(k -> (@inbounds Lv.kind[k, o]) in (K_FLUID, K_GHOST, K_COVERED) ? pi_fd_from_gradient(velocity_gradient(Lv.onbr, kinds, Lv.face, mirrors, walls, u, k, o), m[1][k], one(T) / omega) : (z, z, z, z, z, z), Val(8))
     (m[1], m[2], m[3], m[4], ntuple(i -> Vec{8,T}(ntuple(k -> p[k][i], Val(8))), Val(6))...)
 end
 
@@ -158,7 +158,7 @@ level's read buffers (f, u, rho). Both stages work on the eight slots of an oct 
 function fill_ghosts!(st::State{T}, l::Int; weight::T=one(T)) where T
     Lf = st.mesh.levels[l]; Lc = st.mesh.levels[l - 1]; Sf = st.levels[l]; Sc = st.levels[l - 1]
     isempty(Lf.ghost_slot) && return st
-    fnewv = vec(Sc.f); foldv = vec(Sc.g); unew = Sc.u; uold = Sc.v; rate = Sc.omega
+    fnewv = vec(Sc.f); foldv = vec(Sc.g); unew = Sc.u; uold = Sc.v; rate = Sc.omega; kinds = Sc.slope_kind
     mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
     # molecular relaxation times of both levels (lattice units of each): tau_f - 1/2 = 2 (tau_c - 1/2)
     tau_c = one(T) / Sc.omega; tau_f = one(T) / Sf.omega
@@ -178,11 +178,11 @@ function fill_ghosts!(st::State{T}, l::Int; weight::T=one(T)) where T
         @inbounds for g in ranges1[t]
             o = Int(docts[g])
             if w1 == zero(T)
-                store_lanes!(dm, didx, g, donor_moments(foldv, uold, rate, Lc, mirrors, walls, o))
+                store_lanes!(dm, didx, g, donor_moments(foldv, uold, rate, Lc, kinds, mirrors, walls, o))
             elseif w0 == zero(T)
-                store_lanes!(dm, didx, g, donor_moments(fnewv, unew, rate, Lc, mirrors, walls, o))
+                store_lanes!(dm, didx, g, donor_moments(fnewv, unew, rate, Lc, kinds, mirrors, walls, o))
             else
-                mn = donor_moments(fnewv, unew, rate, Lc, mirrors, walls, o); mo = donor_moments(foldv, uold, rate, Lc, mirrors, walls, o); cov = lane_mask(dcov[g])
+                mn = donor_moments(fnewv, unew, rate, Lc, kinds, mirrors, walls, o); mo = donor_moments(foldv, uold, rate, Lc, kinds, mirrors, walls, o); cov = lane_mask(dcov[g])
                 store_lanes!(dm, didx, g, ntuple(i -> vifelse(cov, mn[i], w0 * mo[i] + w1 * mn[i]), Val(10)))
             end
         end
@@ -208,7 +208,7 @@ stages work on the eight slots of an oct at a time.
 function restrict!(st::State{T}, l::Int) where T
     Lc = st.mesh.levels[l]; Lf = st.mesh.levels[l + 1]; Sc = st.levels[l]; Sf = st.levels[l + 1]
     isempty(Lc.restrict_slot) && return st
-    uf = Sf.u; rate = Sf.omega; mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
+    uf = Sf.u; rate = Sf.omega; kinds = Sf.slope_kind; mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
     tau_c = one(T) / Sc.omega; tau_f = one(T) / Sf.omega
     scale = T(2) * tau_c / tau_f * pre_collision_factor(Sf.omega)
     omega_c = Sc.omega
@@ -221,7 +221,7 @@ function restrict!(st::State{T}, l::Int) where T
     ranges1 = chunk_ranges(length(socts), nt)
     @threads :static for t in 1:nt
         @inbounds for g in ranges1[t]
-            store_lanes!(rm, sidx, g, donor_moments(ffv, uf, rate, Lf, mirrors, walls, Int(socts[g])))
+            store_lanes!(rm, sidx, g, donor_moments(ffv, uf, rate, Lf, kinds, mirrors, walls, Int(socts[g])))
         end
     end
     mirror_moments!(rm, Sc.rsrc_images)
