@@ -1,8 +1,11 @@
 # channel.jl: the box between two walls, with the conservative wall of vbox.jl (bins by the distance of the fluid part's centroid, means weighted by the fluid volume). <name> [key=value ...]: turbulent channel at friction Reynolds number 1991 with box.jl; reading by README.md. Keys and defaults below. Writes results/channel/<name>.toml (reading) and .csv (profile), and prints a line every unit of time (half-width over friction velocity).
 using KernelAbstractions, Printf, Random, DelimitedFiles, TOML, Dates
-include("vbox.jl"); using .VBox; const B = VBox
-const K = Dict{String,String}("geo" => "flat", "slope" => "0.25", "H" => "20", "lx" => "3.2", "ly" => "2", "wall" => "volume", "sample" => "3.5", "tf" => "0", "sgs" => "wale", "csgs" => "0.5", "sigma" => "1", "mix" => "2", "sw" => "1", "stretch" => "8", "off" => "0", "mixlaw" => "1", "along" => "0", "ut" => "0.004", "units" => "24", "skip" => "12", "every" => "50", "device" => "cpu", "seed" => "1", "retau" => "1990.6", "save" => "", "noise" => "0.9")
-const NAME = ARGS[1]; for a in ARGS[2:end]; k, v = split(a, "="; limit=2); haskey(K, k) || error("unknown key $k"); K[k] = v; end
+# The reference profile is needed from the start (README.md says where to get it). A run that gives no numbers any more ends with exit code 1. Input that the program would not understand is refused.
+include("vbox.jl"); using .VBox; const B = VBox; include("inputs.jl")
+const K = Dict{String,String}("geo" => "flat", "slope" => "0.25", "H" => "20", "lx" => "3.2", "ly" => "2", "sample" => "3.5", "tf" => "0", "sgs" => "wale", "csgs" => "", "sigma" => "1", "mix" => "2", "sw" => "1", "off" => "0", "along" => "0", "ut" => "0.004", "units" => "24", "skip" => "12", "every" => "50", "device" => "cpu", "seed" => "1", "retau" => "1990.6", "save" => "", "noise" => "0.9")
+const NAME = runname(ARGS); inputs!(K, ARGS[2:end]; words=Dict("geo" => ("flat", "tilted"), "sgs" => ("wale", "vreman", "none"), "device" => ("cpu", "cuda")), switches=("along",), whole=("every", "seed"), texts=("save",), own=K -> K["csgs"] == "" && (K["csgs"] = CSGS[K["sgs"]]))
+K["along"] == "1" && K["geo"] == "flat" && error("along=1 turns the stream along the stairs of a tilted wall: it needs geo=tilted")
+const REFFILE = joinpath(@__DIR__, "data", "LM_Channel_2000_mean_prof.dat"); isfile(REFFILE) || error("the reference profile $REFFILE is not part of this repository: README.md says where to get it")
 num(k) = parse(Float64, K[k]); const ut = num("ut"); const be = K["device"] == "cpu" ? CPU() : (@eval using CUDA; Base.invokelatest(() -> (CUDA.allowscalar(false); CUDABackend())))
 if K["geo"] == "flat"
     H = num("H"); h = Int(H); nx = round(Int, num("lx")*H); nz = 2h + 3; sh = 0; dir = (1., 0., 0.); nrm = (0., 0., 1.); sd = (x, y, z) -> min(z - 1 - num("off"), 2H + 1 + num("off") - z); area(nx, ny) = 2.0nx*ny
@@ -33,7 +36,7 @@ while n < tot
     if floor(n/TU) > floor((n - EV)/TU); w = [h for h in hist if h[1] > n/TU - 1]; @printf("  %5.1f  bulk %.3f  friction %.3f  mass %.1e  %.1f MLUPS\n", n/TU, sum(x[2] for x in w)/length(w), sum(x[3] for x in w)/length(w), B.mass(s)/M0 - 1, n*nf/tstep/1e6); flush(stdout); end
 end
 isdir("results/channel") || mkpath("results/channel"); R = Dict{String,Any}("name" => NAME, "keys" => K, "half_width" => H, "cells" => N, "fluid_cells" => nf, "steps" => n, "mlups" => n*nf/tstep/1e6, "blew_up" => dead, "date" => Dates.format(now(), "yyyy-mm-dd HH:MM"))
-const REFFILE = joinpath(@__DIR__, "data", "LM_Channel_2000_mean_prof.dat"); const REF = [parse.(Float64, split(l)) for l in eachline(isfile(REFFILE) ? REFFILE : error("the reference profile is not part of this repository: README.md says where to get it")) if !startswith(strip(l), "%") && !isempty(strip(l))]
+const REF = [parse.(Float64, split(l)) for l in eachline(REFFILE) if !startswith(strip(l), "%") && !isempty(strip(l))]
 ref(y) = (k = findfirst(r -> r[1] >= y, REF); k === nothing ? REF[end][3] : k == 1 ? REF[1][3] : (a = REF[k-1]; b = REF[k]; a[3] + (b[3] - a[3])*(y - a[1])/(b[1] - a[1])))
 if !dead
     a = [h for h in hist if h[1] > num("skip")]; q = length(a) ÷ 4; mb(i) = sum(x[2] for x in a[(i-1)*q+1:i*q])/q; ubm = sum(x[2] for x in a)/length(a); fr = sum(x[3] for x in a)/length(a); R["bulk"] = ubm; R["quarters"] = mb.(1:4); R["friction"] = fr
@@ -45,4 +48,4 @@ if !dead
     @printf("READ %s: bulk %.2f (reference 21.79, %+.1f %%), quarters %s, friction %.3f, %s; profile minus reference at .1 .2 .3 .5 .75: %s; %.1f MLUPS\n", NAME, ubm, R["bulk_error_pct"], join([@sprintf("%.2f", mb(i)) for i in 1:4], " "), fr, R["pass"] ? "PASS" : "no pass", join([@sprintf("%+.2f", lin(y) - ref(y)) for y in (.1, .2, .3, .5, .75)], " "), R["mlups"])
 else; R["pass"] = false; end
 if !isempty(K["save"]); open(io -> (write(io, Int64[nx, ny, nz]); write(io, Float64[H, ut, dir..., nrm...]); write(io, Float32.(dist)); write(io, Float32.(Array(s.ua)[1:3N]))), K["save"], "w"); end     # last velocity field, for picture.jl
-open(io -> TOML.print(io, R; sorted=true), "results/channel/$NAME.toml", "w")
+open(io -> TOML.print(io, R; sorted=true), "results/channel/$NAME.toml", "w"); dead && exit(1)

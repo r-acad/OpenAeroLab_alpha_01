@@ -21,10 +21,10 @@
 - How close the layer comes to leaving the wall depends on the strength of the made-up eddies at the inflow. That strength could be set so that the answer fits. It would then no longer be a prediction, so it was not done.
 
 ## What stays
-- The box is useful where the place of separation is fixed by the shape, as on the wall-mounted hump (separated zone 4.5 % short, RANS about 40 % long), and for channels and flat plates.
+- The box is useful where the place of separation is fixed by the shape, as on the wall-mounted hump (separated zone 2 % long by the friction on the finest cells, corrected on 2 January 2027 from "4.5 % short"; RANS about 40 % long), and for channels and flat plates.
 - It is not fit to predict stall on a smooth wing section. The way back from the box to the standard solver (steps 3 and 4 of the coupling plan) is not built.
 - For stall the standard solver with the optional stall correction remains the tool.
 
 ## What would reopen it
 - Cells several times finer over the whole rear (published work asks for it where flow leaves a smooth wall), which needs a much larger card; or a published one-way box that gets smooth separation right at our cell sizes.
-- Faults found and cured on the way are of use to every box: drains at the corners, the outflow's pressure, the start from the surrounding pressure, and patches that begin at the edge of another patch (in public `main` since 1 January 2027).
+- Faults found and cured on the way are of use to every box: drains at the corners, the outflow's pressure, the start from the surrounding pressure, and patches that begin at the edge of another patch. Only the last of these four is in the public program (`solvers/turbulence_box`, since 1 January 2027); the other three are in this study's own copy of the box.
