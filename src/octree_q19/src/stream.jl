@@ -1,29 +1,39 @@
 # The fused pull-stream and collide step of one level over its real octs (DESIGN.md section 5, step 2).
 # For every fluid slot: gather the 19 populations from the neighbour slots by the pull rule; directions flagged in
-# the slot's `special` mask are supplied by a domain-face condition (the source is a boundary slot) or by the
-# Bouzidi rule (the opposite link is cut); then the subgrid viscosity from the previous step's velocity, the
+# the slot's `special` mask are supplied by the Bouzidi rule (the opposite link is cut) or by the condition of a domain
+# face (the source is a boundary slot); then the subgrid viscosity from the previous step's velocity, the
 # collision, and the write of the post-collision populations, velocity and density into the B buffers.
-# Momentum exchange of the cut links is accumulated per thread when `forces` is on.
+# Momentum exchange of the cut links, and its moment, are accumulated per thread when `collect` is on.
 #
 # Since 14 Nov 2026 the plain fluid cells of an oct are stepped together, eight lanes of a SIMD vector (kernel.jl);
 # cells with a special direction are stepped one by one with the same arithmetic.
 
-"Gradient of the stored velocity (buffer A) by central differences over the 6 face neighbours; a missing or solid neighbour contributes the slot's own velocity (one-sided)."
-@inline velocity_gradient(Lv::OctLevel, u::Array{T,3}, k::Int, o::Int) where T = velocity_gradient(Lv.onbr, Lv.kind, u, k, o)
-@inline function velocity_gradient(onbr::Matrix{Int32}, kind::Matrix{UInt8}, u::Array{T,3}, k::Int, o::Int) where T
+"""
+Gradient of the stored velocity (buffer A) by central differences over the 6 face neighbours. Beyond a mirror plane
+(`mirrors`) stands the cell's own velocity with the component across the plane reversed, beyond a wall (`walls`) the
+reversed velocity, which puts the wall's zero on the face. An inlet, outlet or free-stream face gives no neighbour: the
+difference is then one-sided, over one cell. A solid neighbour holds zero velocity.
+"""
+@inline velocity_gradient(Lv::OctLevel, mirrors::UInt8, walls::UInt8, u::Array{T,3}, k::Int, o::Int) where T = velocity_gradient(Lv.onbr, Lv.kind, Lv.face, mirrors, walls, u, k, o)
+@inline function velocity_gradient(onbr::Matrix{Int32}, kind::Matrix{UInt8}, face::Matrix{UInt8}, mirrors::UInt8, walls::UInt8, u::Array{T,3}, k::Int, o::Int) where T
+    own = (u[k, 1, o], u[k, 2, o], u[k, 3, o])
+    # the velocity on that side and whether there is one
     @inline function at(dx, dy, dz)
         ni, nk = neighbour_slot(k, dx, dy, dz)
         no = onbr[ni, o]
-        if no == 0 || kind[nk, no] == K_BOUNDARY
-            return (u[k, 1, o], u[k, 2, o], u[k, 3, o])
-        end
-        (u[nk, 1, no], u[nk, 2, no], u[nk, 3, no])
+        no == 0 && return own, false
+        kind[nk, no] == K_BOUNDARY || return (u[nk, 1, no], u[nk, 2, no], u[nk, 3, no]), true
+        m = face[nk, no]
+        m & mirrors != 0x00 && return (dx == 0 ? own[1] : -own[1], dy == 0 ? own[2] : -own[2], dz == 0 ? own[3] : -own[3]), true
+        m & walls != 0x00 && return (-own[1], -own[2], -own[3]), true
+        own, false
     end
-    xp = at(1, 0, 0); xm = at(-1, 0, 0); yp = at(0, 1, 0); ym = at(0, -1, 0); zp = at(0, 0, 1); zm = at(0, 0, -1)
-    h = T(0.5)
-    (h * (xp[1] - xm[1]), h * (xp[2] - xm[2]), h * (xp[3] - xm[3]),
-     h * (yp[1] - ym[1]), h * (yp[2] - ym[2]), h * (yp[3] - ym[3]),
-     h * (zp[1] - zm[1]), h * (zp[2] - zm[2]), h * (zp[3] - zm[3]))
+    @inline function slope(p, m)
+        h = p[2] && m[2] ? T(0.5) : one(T)
+        h * (p[1][1] - m[1][1]), h * (p[1][2] - m[1][2]), h * (p[1][3] - m[1][3])
+    end
+    gx = slope(at(1, 0, 0), at(-1, 0, 0)); gy = slope(at(0, 1, 0), at(0, -1, 0)); gz = slope(at(0, 0, 1), at(0, 0, -1))
+    (gx[1], gx[2], gx[3], gy[1], gy[2], gy[3], gz[1], gz[2], gz[3])
 end
 
 "The open-face forms: equilibrium at the face state plus the bounce-back of the own non-equilibrium (regularised-inlet form)."
@@ -43,38 +53,25 @@ end
 
 """
 Population j arriving at slot (k, o) from a domain-face boundary slot whose `mask` names the faces it lies beyond,
-from the cell's own post-collision populations (all local): inlet, outlet, freestream, slip, symmetry, noslip,
-ground. An edge or corner slot touches several faces (DESIGN.md A7): a wall among them bounces back; else an open
-face among them imposes the freestream equilibrium (the outlet's own-velocity form fed back on itself at the
-outlet's edges and grew a reversed jet there); else, slip and symmetry only, the reflection in every touched axis.
-`fo` are the cell's own shifted post-collision populations of the previous step.
+from the cell's own post-collision populations (all local): inlet, outlet, freestream, noslip, ground. An edge or
+corner slot touches several faces (DESIGN.md A7): a wall among them bounces back; else an open face among them imposes
+the freestream equilibrium (the outlet's own-velocity form fed back on itself at the outlet's edges and grew a reversed
+jet there). `fo` are the cell's own shifted post-collision populations of the previous step.
+
+What arrives through mirror planes alone is not made here but read from the mirrored neighbour (`arriving`), and the
+mirrors (symmetry planes and slip walls) are taken out of `mask` beforehand: where one meets another face, that face's
+rule holds, as in the whole model.
 """
-@inline function face_population(mask::UInt8, faces::NTuple{6,Symbol}, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
+@inline function face_population(mask::UInt8, faces::NTuple{6,Symbol}, walls::UInt8, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
     i = OPP[j]
     if count_ones(mask) == 1
         f = trailing_zeros(mask) + 1
         cond = @inbounds faces[f]
-        if cond == :noslip || cond == :ground
-            return fo[i]                                           # bounce-back
-        elseif cond == :slip || cond == :symmetry
-            m = f <= 2 ? MIRROR_X[j] : f <= 4 ? MIRROR_Y[j] : MIRROR_Z[j]
-            return fo[m]                                           # specular reflection across the face plane
-        else
-            return face_dirichlet(cond, j, fo, rho, ux, uy, uz, uin)
-        end
+        (cond == :noslip || cond == :ground) && return fo[i]       # bounce-back
+        return face_dirichlet(cond, j, fo, rho, ux, uy, uz, uin)
     end
-    wall = false; open = false
-    for f in 1:6
-        (mask >> (f - 1)) & 0x01 == 0x00 && continue
-        c = @inbounds faces[f]
-        (c == :noslip || c == :ground) && (wall = true)
-        (c == :inlet || c == :outlet || c == :freestream) && (open = true)
-    end
-    wall && return fo[i]
-    open && return face_dirichlet(:freestream, j, fo, rho, ux, uy, uz, uin)
-    m = j
-    (mask & 0x03) != 0x00 && (m = MIRROR_X[m]); (mask & 0x0c) != 0x00 && (m = MIRROR_Y[m]); (mask & 0x30) != 0x00 && (m = MIRROR_Z[m])
-    fo[m]
+    (mask & walls) != 0x00 && return fo[i]
+    face_dirichlet(:freestream, j, fo, rho, ux, uy, uz, uin)
 end
 
 "The viscosity of a cell: the wall model's viscosity where the cell has one (`numin` > 0), else the molecular plus subgrid one (the same selection for a scalar and for lanes)."
@@ -116,6 +113,10 @@ struct StepContext{T}
     qdir::Matrix{Float32}            # per cut cell, q of the cut link per direction
     okdir::Matrix{Bool}              # and whether the Bouzidi partner is a plain fluid slot
     faces::NTuple{6,Symbol}
+    mirrors::UInt8                   # the faces that mirror the flow (symmetry, slip), and the walls
+    walls::UInt8
+    origin::Matrix{Int32}
+    dx::Float64
     uinlet::NTuple{3,T}
     collect::Bool
     scale::Float64
@@ -185,7 +186,7 @@ model. The friction velocity is kept as the next step's starting value.
         vn = vx * nx + vy * ny + vz * nz
         cx = vx - vn * nx; cy = vy - vn * ny; cz = vz - vn * nz
         own = sqrt(cx * cx + cy * cy + cz * cz)
-        g = c.sgs_code == 0 ? (z, z, z, z, z, z, z, z, z) : velocity_gradient(c.onbr, c.kind, c.uprev, k, o)
+        g = c.sgs_code == 0 ? (z, z, z, z, z, z, z, z, z) : velocity_gradient(c.onbr, c.kind, c.bface, c.mirrors, c.walls, c.uprev, k, o)
         nusgs = c.nu + (c.sgs_code == 1 ? nu_wale(g, c.cw) : c.sgs_code == 2 ? nu_smagorinsky(g, c.cs) : c.sgs_code == 3 ? nu_vreman(g, c.cv) : z)
         ut, ulaw, nunow = moving ? wall_model(speed, c.wm_yref[ci], c.nu, nusgs, c.wm_y[ci], P, c.utau[ci]) : (z, z, nusgs)
         c.utau[ci] = ut
@@ -201,11 +202,41 @@ model. The friction velocity is kept as the next step's starting value.
     end
 end
 
+"Population `dir` of the cell at the offset (dx, dy, dz) from slot (k, o), read through the mirror planes."
+@inline function population_at(c::StepContext{T}, k::Int, o::Int, dx, dy, dz, dir::Int) where T
+    no, nk, axes = mirrored_neighbour(c.onbr, c.kind, c.bface, c.mirrors, k, o, dx, dy, dz)
+    @inbounds c.fin[nk, mirrored_direction(axes, dir), no]
+end
+
+"""
+The momentum exchange of the cut links of cell `ci` (slot (k, o)), (f_i* + f_j(t+1)) c_i per link with i toward the
+wall, added to `acc`: per triangle, the cuts without a triangle in the last column but one, and in the last column the moment
+about the origin of the domain, each force taken at the place of its cut. A cut on the image of the body, beyond a mirror
+plane, is booked where it belongs, on the body, with the force mirrored back.
+"""
+function collect_forces!(acc::Matrix{Float64}, c::StepContext{T}, ci::Int, k::Int, o::Int, fo::NTuple{Q,T}, f::NTuple{Q,T}) where T
+    nc = size(acc, 2); off = slot_offset(k)
+    @inbounds for li in c.cut_off[ci]:c.cut_off[ci + 1]-1
+        i = Int(c.cut_dir[li]); j = OPP[i]; q = c.qdir[i, ci]
+        mom = c.scale * Float64(fo[i] + f[j]); tr = Int(c.cut_tri[li])
+        axes = cut_image_axes(c.onbr, c.kind, c.bface, c.mirrors, k, o, i, q)
+        ci3 = (CX[i], CY[i], CZ[i])
+        F = ntuple(a -> has_axis(axes, a) ? -mom * ci3[a] : mom * ci3[a], 3)
+        # the cut in metres; its image lies 1 - q of the link from the cell across the plane
+        p = ntuple(a -> (Int(c.origin[a, o]) + off[a] + 0.5 + (has_axis(axes, a) ? 1 - Float64(q) : Float64(q)) * ci3[a]) * c.dx, 3)
+        col = tr > 0 ? tr : nc - 1
+        acc[1, col] += F[1]; acc[2, col] += F[2]; acc[3, col] += F[3]
+        acc[1, nc] += p[2] * F[3] - p[3] * F[2]; acc[2, nc] += p[3] * F[1] - p[1] * F[3]; acc[3, nc] += p[1] * F[2] - p[2] * F[1]
+    end
+    nothing
+end
+
 """
 The 19 populations arriving at fluid slot (k, o) by the pull rule, and the wall model's viscosity of the cell
-(zero where none). Directions flagged in the slot's `special` mask are supplied by a domain-face condition (the
-source is a boundary slot) or by the Bouzidi rule (the opposite link is cut), with the wall term of the slip
-velocity where the wall model is on. The momentum exchange of the cut links is added to `acc` when collecting.
+(zero where none). Directions flagged in the slot's `special` mask are supplied by the Bouzidi rule (the opposite link
+is cut), with the wall term of the slip velocity where the wall model is on; else the source is a boundary slot: behind
+mirror planes the mirrored population of the next cell along the plane, behind any other face that face's condition.
+The momentum exchange of the cut links is added to `acc` when collecting.
 """
 @inline function arriving(c::StepContext{T}, k::Int, o::Int, acc::Matrix{Float64}) where T
     fin = c.fin; onbr = c.onbr
@@ -222,22 +253,25 @@ velocity where the wall model is on. The momentum exchange of the cut links is a
         @inbounds if (sp >> (j - 1)) & UInt32(1) == 0
             fin[SRC_CHILD[k, j], j, onbr[SRC_OFF[k, j], o]]
         else
-            so = onbr[SRC_OFF[k, j], o]
-            if so != 0 && c.kind[SRC_CHILD[k, j], so] == K_BOUNDARY
-                face_population(c.bface[SRC_CHILD[k, j], so], c.faces, j, fo, rho0, ux0, uy0, uz0, c.uinlet)
+            i = OPP[j]
+            q = ci == 0 ? -one(T) : T(c.qdir[i, ci])
+            if q < zero(T)
+                # not cut, so the source is a boundary slot
+                so, sk, axes = mirrored_neighbour(onbr, c.kind, c.bface, c.mirrors, k, o, -CX[j], -CY[j], -CZ[j])
+                if axes != 0x00
+                    fin[sk, mirrored_direction(axes, j), so]
+                else
+                    face_population(c.bface[sk, so] & ~c.mirrors, c.faces, c.walls, j, fo, rho0, ux0, uy0, uz0, c.uinlet)
+                end
             else
-                # the link opposite to j is cut: Bouzidi from the own populations and the partner
-                # (a direction is special for a boundary source or a cut link, so ci != 0 here);
+                # the link opposite to j is cut: Bouzidi from the own populations and the partner;
                 # a wall moving at u_w returns -6 w_i rho (c_i . u_w) with the reflected population
-                i = OPP[j]
-                q = T(c.qdir[i, ci]); ok = c.okdir[i, ci]
+                ok = c.okdir[i, ci]
                 wt = moving ? T(6) * T(WT[i]) * rho0 * (T(CX[i]) * wx + T(CY[i]) * wy + T(CZ[i]) * wz) : zero(T)
                 if !ok
                     fo[i] - wt
                 elseif q < T(0.5)
-                    pi_, pk_ = neighbour_slot(k, -CX[i], -CY[i], -CZ[i])
-                    po = onbr[pi_, o]
-                    T(2) * q * fo[i] + (one(T) - T(2) * q) * fin[pk_, i, po] - wt
+                    T(2) * q * fo[i] + (one(T) - T(2) * q) * population_at(c, k, o, -CX[i], -CY[i], -CZ[i], i) - wt
                 else
                     inv2q = one(T) / (T(2) * q)
                     inv2q * fo[i] + (one(T) - inv2q) * fo[j] - inv2q * wt
@@ -245,15 +279,7 @@ velocity where the wall model is on. The momentum exchange of the cut links is a
             end
         end
     end
-    @inbounds if c.collect && ci != 0
-        # momentum exchange on the cut links: (f_i* + f_j(t+1)) c_i per link, i toward the wall
-        for li in c.cut_off[ci]:c.cut_off[ci + 1]-1
-            i = Int(c.cut_dir[li]); j = OPP[i]
-            mom = c.scale * Float64(fo[i] + f[j]); tr = Int(c.cut_tri[li])
-            col = tr > 0 ? tr : 1
-            acc[1, col] += mom * CX[i]; acc[2, col] += mom * CY[i]; acc[3, col] += mom * CZ[i]
-        end
-    end
+    c.collect && ci != 0 && collect_forces!(acc, c, ci, k, o, fo, f)
     f, numin
 end
 
@@ -291,9 +317,9 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
     sponge = S.sponge; spv = vec(sponge); osponge = S.osponge; sponge_on = !isempty(sponge)
     feq_inf = ntuple(i -> feq_shifted(i, one(T), uinlet[1], uinlet[2], uinlet[3], usq_inlet), Val(Q))
     real_octs = S.real_octs; chunks = S.chunks; fmask = S.fmask; smask = S.smask; vmask = S.vmask; scratch = S.scratch
-    walled = S.wm_on
+    walled = S.wm_on; mirrors = mirror_faces(cfg.mesh.faces); walls = wall_faces(cfg.mesh.faces)
     ctx = StepContext{T}(fin, uin_a, rho_a, onbr, Lv.kind, Lv.special, Lv.cutidx, Lv.face, Lv.cut_off, Lv.cut_dir, Lv.cut_tri, S.cut_qdir, S.cut_okdir,
-                         cfg.mesh.faces, uinlet, collect, scale,
+                         cfg.mesh.faces, mirrors, walls, Lv.origin, Lv.dx, uinlet, collect, scale,
                          walled, cfg.walls.pressure_gradient, nu, S.wm_n, S.wm_y, S.wm_ref, S.wm_yref, S.wm_d, S.wm_us, T(1 / max(1, cfg.walls.filter_steps)), S.tau_w,
                          sgs_code, cw, cs, cv)
     tri_acc = st.thread_tri
@@ -354,7 +380,7 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
                 gathered = (vm >> (k - 1)) & 0x01 == 0x01
                 f, nk = gathered ? (ntuple(j -> (@inbounds scr[k + 8 * (j - 1)]), Val(Q)), scr[k + 8 * Q]) : arriving(ctx, k, o, acc)
                 # subgrid viscosity and HRR moment from the previous step's velocity
-                gradient = need_gradient ? velocity_gradient(Lv, uin_a, k, o) : (zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T))
+                gradient = need_gradient ? velocity_gradient(Lv, mirrors, walls, uin_a, k, o) : (zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T), zero(T))
                 nut = sgs_code == 1 ? nu_wale(gradient, cw) : sgs_code == 2 ? nu_smagorinsky(gradient, cs) : sgs_code == 3 ? nu_vreman(gradient, cv) : zero(T)
                 omega = walled ? omega_of(_cell_viscosity(nu + nut, nk)) : need_gradient ? omega_of(nu + nut) : omega0
                 pfd = sigma != one(T) ? pi_fd_from_gradient(gradient, rho_a[k, o], one(T) / omega) : (zero(T), zero(T), zero(T), zero(T), zero(T), zero(T))
@@ -378,12 +404,13 @@ function swap_buffers!(S::LevelState)
     S
 end
 
-"Reduce the per-thread triangle accumulators into st.tri_force and st.forces (lattice units of the level stepped), then clear them."
+"Reduce the per-thread accumulators into st.tri_force, st.forces (the triangles and the cuts without one) and st.moment (lattice units of the level stepped), then clear them."
 function reduce_forces!(st::State)
-    fill!(st.tri_force, 0.0)
+    fill!(st.tri_force, 0.0); fill!(st.moment, 0.0); nt = size(st.tri_force, 2)
+    unassigned = zeros(3)
     for acc in st.thread_tri
-        st.tri_force .+= acc; fill!(acc, 0.0)
+        st.tri_force .+= @view acc[:, 1:nt]; unassigned .+= @view acc[:, nt + 1]; st.moment .+= @view acc[:, nt + 2]; fill!(acc, 0.0)
     end
-    st.forces .= vec(sum(st.tri_force; dims=2))
+    st.forces .= vec(sum(st.tri_force; dims=2)) .+ unassigned
     st
 end

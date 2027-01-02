@@ -83,7 +83,7 @@ function exercise(startup)
     raw=YAML.load_file(joinpath(oldrun,"config.yaml"))
     merge!(raw["basic"]["simulation"],Dict("steps"=>13,"output_freq"=>14,"slice_output_freq"=>6,"output_startup_slices"=>startup,"build_only"=>false))
     raw["advanced"]["forces"]["output_freq"]=2;raw["advanced"]["diagnostics"]["freq"]=2
-    raw["octree_q19"]["checkpoint"]["every_minutes"]=0
+    raw["octree_q19"]["checkpoint"]["every_minutes"]=startup ? 1e-6 : 0      # the case that is resumed below needs a saved state
     YAML.write_file(joinpath(folder,"config.yaml"),raw)
     cfg=O.load_case(folder);@test cfg.outputs.startup_slices==startup
     open(joinpath(folder,"solver.log"),"w") do io
@@ -118,8 +118,11 @@ function exercise(startup)
         open(joinpath(folder,"resume.log"),"w") do io
             redirect_stdout(io) do;O.run_case(cfg;resume=true);end
         end
+        @test occursin("[Run] resumed at step 13",read(joinpath(folder,"resume.log"),String))
         @test !occursin("[InitialFields]",read(joinpath(folder,"resume.log"),String))
         @test mtime(initial)==modified
+    else
+        @test_throws "there is no checkpoint" O.run_case(cfg;resume=true)
     end
 end
 @testset "Native initial fields on/off and independent schedules" begin

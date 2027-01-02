@@ -50,6 +50,14 @@ const SETTINGS=Dict{String,Any}("model_id"=>MODEL,"solver"=>"q19_octree","lattic
         A._write_stl(joinpath(folder,"model.stl"),staged);write(joinpath(folder,"config.yaml"),yaml)
         cfg=OctreeQ19.load_case(folder)
         @test cfg.offset[2]≈0 atol=1e-7
+        # The loads are those of both halves, so an area nobody gave is that of both too: the solver, left alone, takes the same.
+        @test cfg.reference_area≈(mode=="center" ? .25 : .5) rtol=1e-6
+        bare=joinpath(FIXTURE,mode*"_no_area");mkpath(bare);cp(joinpath(folder,"model.stl"),joinpath(bare,"model.stl"))
+        write(joinpath(bare,"config.yaml"),join(filter(line->!occursin("reference_area_of_full_model",line),split(yaml,'\n')),'\n'))
+        @test OctreeQ19.load_case(bare).reference_area≈cfg.reference_area rtol=1e-6
+        given_request=deepcopy(request);given_request["reference"]=Dict{String,Any}("area"=>.7,"chord"=>.5)
+        given,_=A._validate_case(given_request)
+        @test YAML.load(A._yaml_case(given,given["bounds"];build_only=true))["basic"]["reference_area_of_full_model"]==.7
         @test cfg.mesh.domain[2]>=bounds["max"][2]+case["domain"]["lateral"]-1e-6
         saved=A.save_study(HTTP.Request("POST","/api/aero/studies",[],JSON3.write(Dict("name"=>"Placement "*mode,"case"=>case))))
         @test saved.status==201

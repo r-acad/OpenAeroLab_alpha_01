@@ -413,6 +413,25 @@ function _estimate(case; gpu=_gpu_memory())
     result
 end
 
+"How far the model is moved along Y to take its place at a symmetry plane (Y = 0)."
+function _symmetry_shift(case, bounds)
+    d=case["domain"];lo=Float64(bounds["min"][2]);hi=Float64(bounds["max"][2])
+    _fixed_symmetry(d) ? Float64(get(d,"symmetry_offset_y_m",0.))+case["transform"]["translation"][2] :
+        _symmetry_placement(d)=="center" ? -(lo+hi)/2 : -lo
+end
+
+"""
+The width of the whole model across the flow, for the reference area of a case that gives none. The loads of a
+half model are written doubled, so its width is twice the part on one side of the symmetry plane, as the octree
+solver takes it when the area is left out.
+"""
+function _full_model_width(case, bounds)
+    lo=Float64(bounds["min"][2]);hi=Float64(bounds["max"][2])
+    case["domain"]["boundary"]=="symmetry" || return hi-lo
+    shift=_symmetry_shift(case,bounds);lo+=shift;hi+=shift
+    2*max(hi-max(lo,0.),min(hi,0.)-lo)
+end
+
 "Keep an explicitly supplied half model above Y=0, or let native clipping cut a centered full model."
 function _solver_model_triangles(case, triangles)
     boundary=case["domain"]["boundary"]
@@ -422,10 +441,7 @@ function _solver_model_triangles(case, triangles)
         # transformed bounding box centred at zero (an asymmetric tetrahedron
         # can lie entirely on one side). Stage an explicit Y placement so the
         # native min-Y test reliably selects its full-model clipping path.
-        bounds=case["bounds"]
-        shift=_fixed_symmetry(case["domain"]) ? Float64(get(case["domain"],"symmetry_offset_y_m",0.))+case["transform"]["translation"][2] : _symmetry_placement(case["domain"])=="center" ?
-            -(Float64(bounds["min"][2])+Float64(bounds["max"][2]))/2 :
-            -Float64(bounds["min"][2])
+        shift=_symmetry_shift(case,case["bounds"])
         return Triangle[ntuple(i->(tri[i][1],tri[i][2]+shift,tri[i][3]),3) for tri in triangles]
     end
     triangles
@@ -453,7 +469,7 @@ function _yaml_case(case, transformed_bounds; build_only::Bool)
     mesh_chord = max(e[1], dx)
     reference=get(case,"reference",nothing)
     chord=reference===nothing || get(reference,"chord",nothing)===nothing ? mesh_chord : reference["chord"]
-    reference_area=reference===nothing || get(reference,"area",nothing)===nothing ? max(e[2]*e[3],dx^2) : reference["area"]
+    reference_area=reference===nothing || get(reference,"area",nothing)===nothing ? max((boundary=="ground" ? e[2] : _full_model_width(case,b))*e[3],dx^2) : reference["area"]
     moment_setting=_reference_moment_setting(case,b,chord)
     mesh_reference = max(1, round(Int, mesh_chord/dx)) * dx
     stage_reference=q19 ? get(get(case,"octree",Dict()),"stage_reference_length_m",nothing) : nothing

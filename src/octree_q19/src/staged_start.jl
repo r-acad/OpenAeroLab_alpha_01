@@ -145,7 +145,7 @@ function transfer_refined!(dst::State{T}, src::State{T}) where T
                     fp = if !fallback && ratio == 1 && slot_centre(Ls,ss) == p
                         ntuple(i->(@inbounds Ss.f[sk,i,so]),Val(Q))
                     else
-                        scale = (inv(S.omega)/(T(ratio)*inv(Ss.omega))) * pre_collision_factor(Ss.omega)
+                        scale = near_one(Ss.omega) ? zero(T) : (inv(S.omega)/(T(ratio)*inv(Ss.omega))) * pre_collision_factor(Ss.omega)      # near 1 the start is without stress; the first steps form it
                         rebuild(rho,ux,uy,uz,ntuple(i->scale*pn[i],6),S.omega)
                     end
                     valid_refinement_populations(fp) || error("Refinement produced a nonfinite or negative population at $p")

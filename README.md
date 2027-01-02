@@ -135,8 +135,8 @@ D3Q19 uses CPU RAM and two-cell octree groups rather than the GPU mesher's
 eight-cell blocks. Its symmetry memory estimate uses the actual positive-side
 surface area. Mesh creation still checks available RAM, and Run checks the
 generated mesh's measured allocation. Under **Mesh → CPU octree mesh → Time step
-and saved-data limits**, studies retain lattice speed, startup ramp, checkpoint
-retention and the maximum samples per recorded plane. Sampling affects saved
+and saved-data limits**, studies retain lattice speed, checkpoint retention and
+the maximum samples per recorded plane. Sampling affects saved
 visualization data, not fluid resolution; checkpoint writing temporarily needs
 space for one additional file beyond the chosen retention count.
 

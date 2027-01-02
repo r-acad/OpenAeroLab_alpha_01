@@ -80,14 +80,14 @@ function _wall_atomic_toml(path, metadata)
     end
 end
 
-"Publish immutable scientific data; a different existing frame is never silently overwritten."
-function _wall_publish(tmp, path)
-    if isfile(path)
+"Publish immutable scientific data; a different existing frame is never silently overwritten, unless `replace` is set."
+function _wall_publish(tmp, path; replace::Bool=false)
+    if isfile(path) && !replace
         filesize(tmp) == filesize(path) && _wall_sha(tmp) == _wall_sha(path) ||
             error("Refusing to replace different existing wall-surface data: $path")
         rm(tmp)
     else
-        mv(tmp, path)
+        mv(tmp, path; force=replace)
     end
     path
 end
@@ -140,9 +140,12 @@ function wall_surface_geometry(mesh::OctMesh, out::AbstractString)
     end
 end
 
-"Write local pressure from rho(l, cut_cell_index, slot); buffers stay bounded independently of sample count."
+"""
+Write local pressure from rho(l, cut_cell_index, slot); buffers stay bounded independently of sample count. A frame
+that exists and differs is refused, unless `replace` is set: a resumed run writes the steps after its checkpoint again.
+"""
 function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::AbstractString, step::Int;
-                             source::AbstractDict=Dict{String,Any}()) where F
+                             source::AbstractDict=Dict{String,Any}(), replace::Bool=false) where F
     ENDIAN_BOM == 0x04030201 || error("Wall-surface v1 currently requires a little-endian host")
     step >= 0 || error("Wall-surface step must be nonnegative")
     geometry = wall_surface_geometry(mesh,out)
@@ -186,7 +189,7 @@ function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::Abstra
             "coverage_note"=>"Only actual supported intersections in the solved domain. Unmapped/fallback links and unsampled or excluded geometry are not filled.",
             "shear_available"=>false,"convergence_assessed"=>false,"byte_order"=>"little_endian")
         # Geometry and metadata precede the atomic frame publication; readers only discover complete frames.
-        exists = isfile(path)
+        exists = isfile(path) && !replace
         if exists
             filesize(tmp)==filesize(path) && _wall_sha(tmp)==_wall_sha(path) || error("Refusing to replace existing wall frame $path")
         end
@@ -199,7 +202,7 @@ function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::Abstra
         else
             _wall_atomic_toml(path*".toml",metadata)
         end
-        _wall_publish(tmp,path)
+        _wall_publish(tmp,path;replace)
         println("[WallSurface] step $step: $(stats["samples"]) samples, $finite_count finite, $varying original facets have independently varying pressure; $path")
         flush(stdout)
         path
@@ -208,8 +211,8 @@ function write_wall_surface!(mesh::OctMesh, cfg::CaseConfig, rho::F, out::Abstra
     end
 end
 
-write_wall_surface!(st::State,out::AbstractString,step::Int=st.step) =
-    write_wall_surface!(st.mesh,st.cfg,(l,ci,s)->st.levels[l].rho[s],out,step;
+write_wall_surface!(st::State,out::AbstractString,step::Int=st.step;replace::Bool=false) =
+    write_wall_surface!(st.mesh,st.cfg,(l,ci,s)->wall_density(l,st.levels[l].rho[s],st.levels[l].rhob[s]),out,step;replace,
         source=Dict("kind"=>"live_solver_state","step"=>step,
             "collision"=>"hrr",
             "hrr_sigma"=>st.cfg.numerics.hrr_sigma))
@@ -219,7 +222,7 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
     checkpoint_bytes = filesize(path)
     open(path,"r") do io
         String(read(io,length(CHECKPOINT_MAGIC)))==CHECKPOINT_MAGIC || error("Not an octree Q19 checkpoint")
-        read(io,Int64)==1 || error("Unsupported checkpoint version")
+        read(io,Int64)==CHECKPOINT_VERSION || error("Unsupported checkpoint version")
         bytes = read(io,Int64); bytes in (4,8) || error("Unsupported checkpoint precision")
         bytes == sizeof(cfg.precision) || error("Checkpoint precision differs from the case")
         T = bytes==4 ? Float32 : Float64
@@ -227,7 +230,8 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
         strip(csha)==mesh.config_sha==cfg.config_sha || error("Checkpoint/config/mesh physical setup identity differs")
         strip(ssha)==mesh.stl_sha==cfg.stl_sha || error("Checkpoint/config/mesh STL identity differs")
         step=Int(read(io,Int64));read(io,Float64);read(io,Float64);read(io,Int64)
-        skip(io,9sizeof(Float64)) # running force coefficient sums, unchanged
+        skip(io,(9+12+1)*sizeof(Float64)) # running force coefficient sums, last coefficients, start of the means
+        skip(io,read(io,Int64)*sizeof(Float64)) # the last step's own loads
         read(io,Int64)==nlevels(mesh) || error("Checkpoint level count differs from mesh")
         densities=Vector{Vector{T}}(undef,nlevels(mesh))
         for (l,Lv) in enumerate(mesh.levels)
@@ -238,10 +242,17 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
             position(io)+slots*sizeof(T) <= checkpoint_bytes || error("Truncated checkpoint density block at level $l")
             full=Vector{T}(undef,slots);read!(io,full)
             densities[l]=T[full[Int(s)] for s in Lv.cut_slot]
+            if l==1              # the mean of the last two steps, as in the pictures of a run
+                position(io)+slots*sizeof(T) <= checkpoint_bytes || error("Truncated checkpoint density block at level $l")
+                read!(io,full)
+                for (ci,s) in enumerate(Lv.cut_slot); densities[l][ci]=wall_density(l,densities[l][ci],full[Int(s)]); end
+            else
+                skip(io,slots*sizeof(T)) # rhob
+            end
             full=nothing
-            skip(io,slots*sizeof(T)) # rhob
             nw=read(io,Int64);nw==length(Lv.cut_slot) || error("Checkpoint wall-cell count differs at level $l")
             skip(io,nw*sizeof(T)) # tau_w
+            skip(io,read(io,Int64)*sizeof(T)) # running averages of the wall function
             position(io)<=checkpoint_bytes || error("Truncated checkpoint at level $l")
         end
         position(io)==checkpoint_bytes || error("Checkpoint has unexpected trailing data")

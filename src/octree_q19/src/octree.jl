@@ -64,23 +64,25 @@ mutable struct OctLevel
     ghost_slot::Vector{Int32}        # (nghost): slot ids of K_GHOST slots
     ghost_donor::Matrix{Int32}       # (64, nghost): donor slot ids at level - 1 on the 4x4x4 stencil (0 = unused); a trilinear ghost uses the inner 8
     ghost_w::Matrix{Float32}         # (64, nghost): donor weights (cubic Lagrange, or trilinear renormalised over the admissible donors)
+    ghost_mirror::Matrix{UInt8}      # (64, nghost): the axes across which a donor stands for its image beyond a mirror plane (bit a - 1); (64, 0) when none does
     restrict_slot::Vector{Int32}     # (nrestrict): K_COVERED slot ids that carry a restricted fine state
     restrict_src::Matrix{Int32}      # (64, nrestrict): source slot ids at level + 1 on the 4x4x4 stencil around the centre (0 = unused)
     restrict_cubic::BitVector        # (nrestrict): the full stencil is admissible (cubic weights); else the inner 8 are averaged
+    restrict_mirror::Matrix{UInt8}   # (64, nrestrict): as ghost_mirror, for the sources
     octmap::Dict{UInt64,Int32}       # Morton key of (origin / 2) -> oct index
 end
 
 function OctLevel(level::Int, dx::Float64, n::NTuple{3,Int})
     OctLevel(level, dx, n, 0, zeros(Int32, 3, 0), falses(0), zeros(UInt8, 8, 0), zeros(UInt8, 8, 0), zeros(Int32, 27, 0), zeros(Int32, 8, 0), zeros(UInt32, 8, 0),
-             Int32[], Int32[1], UInt8[], Float32[], Int32[], Bool[], Int32[], zeros(Int32, 64, 0), zeros(Float32, 64, 0),
-             Int32[], zeros(Int32, 64, 0), falses(0), Dict{UInt64,Int32}())
+             Int32[], Int32[1], UInt8[], Float32[], Int32[], Bool[], Int32[], zeros(Int32, 64, 0), zeros(Float32, 64, 0), zeros(UInt8, 64, 0),
+             Int32[], zeros(Int32, 64, 0), falses(0), zeros(UInt8, 64, 0), Dict{UInt64,Int32}())
 end
 
 # The 4x4x4 transfer stencil (DESIGN.md A4): node n = 1 + di + 4 dj + 16 dk with di, dj, dk in 0:3 over the cells
 # at -1, 0, 1, 2 from the base cell of each axis. The inner 2x2x2 (di, dj, dk in 1:2) are the children of a
 # restricted slot and the trilinear donors of a ghost.
 const STENCIL_INNER = ntuple(m -> (di = 1 + (m - 1) & 1; dj = 1 + ((m - 1) >> 1) & 1; dk = 1 + ((m - 1) >> 2) & 1; 1 + di + 4dj + 16dk), 8)
-"Lagrange weights of the nodes -1, 0, 1, 2 for a point at t in [0, 1] from node 0."
+"Lagrange weights of the nodes -1, 0, 1, 2 for a point at t from node 0 (between node 0 and 1, or carried outward beside an outer face)."
 @inline cubic_weights(t) = (-t * (1 - t) * (2 - t) / 6, (1 + t) * (1 - t) * (2 - t) / 2, (1 + t) * t * (2 - t) / 2, -(1 + t) * t * (1 - t) / 6)
 "Tensor weights of the cubic restriction: the fine cells at ±0.5 and ±1.5 fine cells from the coarse centre per axis."
 const RESTRICT_W = ntuple(n -> (w = cubic_weights(0.5); di = (n - 1) & 3; dj = ((n - 1) >> 2) & 3; dk = (n - 1) >> 4; w[di + 1] * w[dj + 1] * w[dk + 1]), 64)
@@ -132,7 +134,7 @@ finest(m::OctMesh) = m.levels[end]
 
 # ---------------------------------------------------------------- mesh.oct file
 const MESH_MAGIC = "OCTQ19M\0"
-const MESH_FORMAT = 5                 # 5: the inner ghosts only are listed, depth-2 restricted slots average their children (A8)
+const MESH_FORMAT = 6                 # 6: links and stencils are read through symmetry planes and slip walls; fine cells may stand on walls
 
 # pull-source tables: slot k pulls direction i from the oct at offset SRC_OFF[k, i] (an index into the 27-entry
 # neighbour table) and the slot SRC_CHILD[k, i] of that oct
@@ -154,6 +156,46 @@ const SRC_OFF, SRC_CHILD = _source_tables()
     nx = x + dx; ny = y + dy; nz = z + dz
     ox = nx < 0 ? -1 : nx > 1 ? 1 : 0; oy = ny < 0 ? -1 : ny > 1 ? 1 : 0; oz = nz < 0 ? -1 : nz > 1 ? 1 : 0
     nbr_index(ox, oy, oz), slot_index(nx - 2ox, ny - 2oy, nz - 2oz)
+end
+
+# Outer faces by what they do. Beyond a symmetry plane or a slip wall lies the mirror image of the domain. The face is
+# half a cell from the cell centres beside it, so the cell one step across it and t along it is the image of the cell t
+# along it on this side. Everything that is read from beyond such a face (a population, the partner cell of a wall link,
+# the crossing of a link with the body) is read there, with the components across the face reversed.
+"The faces (tags 1 to 6, bit tag - 1) whose condition is one of `conditions`."
+face_mask(faces::NTuple{6,Symbol}, conditions) = reduce(|, (faces[f] in conditions ? UInt8(1) << (f - 1) : 0x00 for f in 1:6))
+mirror_faces(faces::NTuple{6,Symbol}) = face_mask(faces, (:symmetry, :slip))
+wall_faces(faces::NTuple{6,Symbol}) = face_mask(faces, (:noslip, :ground))
+"The axes (bit a - 1) across the faces of a bitmask."
+@inline face_axes(m::UInt8) = UInt8((m & 0x03) != 0x00) | (UInt8((m & 0x0c) != 0x00) << 1) | (UInt8((m & 0x30) != 0x00) << 2)
+@inline has_axis(axes::UInt8, a::Integer) = (axes >> (a - 1)) & 0x01 == 0x01
+"Direction j seen in a mirror across `axes`."
+@inline function mirrored_direction(axes::UInt8, j::Integer)
+    has_axis(axes, 1) && (j = MIRROR_X[j])
+    has_axis(axes, 2) && (j = MIRROR_Y[j])
+    has_axis(axes, 3) && (j = MIRROR_Z[j])
+    Int(j)
+end
+"""
+The neighbour of slot k of oct o at the offset (dx, dy, dz), read through the faces of `mirrors`: its oct, its slot and
+the axes across which it was mirrored (0 = the cell itself). A neighbour that lies beyond any other face as well is
+returned as it is, a boundary slot.
+"""
+@inline function mirrored_neighbour(onbr::Matrix{Int32}, kind::Matrix{UInt8}, face::Matrix{UInt8}, mirrors::UInt8, k::Integer, o::Integer, dx::Integer, dy::Integer, dz::Integer)
+    @inbounds begin
+        ni, nk = neighbour_slot(k, dx, dy, dz); no = Int(onbr[ni, o])
+        (no == 0 || kind[nk, no] != K_BOUNDARY) && return no, nk, 0x00
+        m = face[nk, no]
+        (m & ~mirrors) == 0x00 || return no, nk, 0x00
+        axes = face_axes(m)
+        ni, nk = neighbour_slot(k, has_axis(axes, 1) ? 0 : dx, has_axis(axes, 2) ? 0 : dy, has_axis(axes, 3) ? 0 : dz)
+        Int(onbr[ni, o]), nk, axes
+    end
+end
+"The axes across which a cut at the fraction q of link i of slot (k, o) is mirrored: those of the mirror plane that the link crosses half way, when the cut lies beyond it."
+@inline function cut_image_axes(onbr::Matrix{Int32}, kind::Matrix{UInt8}, face::Matrix{UInt8}, mirrors::UInt8, k::Integer, o::Integer, i::Integer, q::Real)
+    q > 0.5f0 || return 0x00
+    mirrored_neighbour(onbr, kind, face, mirrors, k, o, CX[i], CY[i], CZ[i])[3]
 end
 
 function _write_array(io, a::AbstractArray)
@@ -188,8 +230,8 @@ function write_mesh(path::AbstractString, m::OctMesh)
         _write_array(buf, L.origin); _write_array(buf, UInt8.(L.real)); _write_array(buf, L.kind); _write_array(buf, L.face); _write_array(buf, L.onbr); _write_array(buf, L.cutidx); _write_array(buf, L.special)
         _write_array(buf, L.cut_slot); _write_array(buf, L.cut_off); _write_array(buf, L.cut_dir); _write_array(buf, L.cut_q); _write_array(buf, L.cut_tri)
         _write_array(buf, UInt8.(L.cut_partner))
-        _write_array(buf, L.ghost_slot); _write_array(buf, L.ghost_donor); _write_array(buf, L.ghost_w)
-        _write_array(buf, L.restrict_slot); _write_array(buf, L.restrict_src); _write_array(buf, UInt8.(L.restrict_cubic))
+        _write_array(buf, L.ghost_slot); _write_array(buf, L.ghost_donor); _write_array(buf, L.ghost_w); _write_array(buf, L.ghost_mirror)
+        _write_array(buf, L.restrict_slot); _write_array(buf, L.restrict_src); _write_array(buf, UInt8.(L.restrict_cubic)); _write_array(buf, L.restrict_mirror)
     end
     body = take!(buf)
     digest = sha256(body)
@@ -224,8 +266,8 @@ function read_mesh(path::AbstractString)
         L.origin = _read_array(io, Int32); L.real = BitVector(vec(_read_array(io, UInt8)) .!= 0); L.kind = _read_array(io, UInt8); L.face = _read_array(io, UInt8); L.onbr = _read_array(io, Int32); L.cutidx = _read_array(io, Int32); L.special = _read_array(io, UInt32)
         L.cut_slot = vec(_read_array(io, Int32)); L.cut_off = vec(_read_array(io, Int32)); L.cut_dir = vec(_read_array(io, UInt8)); L.cut_q = vec(_read_array(io, Float32)); L.cut_tri = vec(_read_array(io, Int32))
         L.cut_partner = vec(_read_array(io, UInt8)) .!= 0
-        L.ghost_slot = vec(_read_array(io, Int32)); L.ghost_donor = _read_array(io, Int32); L.ghost_w = _read_array(io, Float32)
-        L.restrict_slot = vec(_read_array(io, Int32)); L.restrict_src = _read_array(io, Int32); L.restrict_cubic = BitVector(vec(_read_array(io, UInt8)) .!= 0)
+        L.ghost_slot = vec(_read_array(io, Int32)); L.ghost_donor = _read_array(io, Int32); L.ghost_w = _read_array(io, Float32); L.ghost_mirror = _read_array(io, UInt8)
+        L.restrict_slot = vec(_read_array(io, Int32)); L.restrict_src = _read_array(io, Int32); L.restrict_cubic = BitVector(vec(_read_array(io, UInt8)) .!= 0); L.restrict_mirror = _read_array(io, UInt8)
         rebuild_octmap!(L)
         push!(levels, L)
     end

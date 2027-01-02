@@ -138,17 +138,21 @@ wall term adds the mass -6 rho u_w . d to the cell, so the slip velocity is kept
 The normal is the distance-weighted mean of the normals of the triangles its cut links meet, each turned toward the
 cell; the distance is the smallest one of the link crossings along that normal.
 """
-function wall_model_tables(mesh::OctMesh, Lv::OctLevel, sampling::Symbol, ::Type{T}) where T
+function wall_model_tables(mesh::OctMesh, Lv::OctLevel, sampling::Symbol, mirrors::UInt8, ::Type{T}) where T
     nc = length(Lv.cut_slot)
     normal = zeros(T, 3, nc); dist = zeros(T, nc); ref = zeros(Int32, nc); dref = zeros(T, nc); dlink = zeros(T, 3, nc)
     unit(t) = (n = vcross(vsub(t[2], t[1]), vsub(t[3], t[1])); l = vnorm(n); l > 0 ? vmul(n, 1 / l) : (0.0, 0.0, 0.0))
     steps = sampling == :cell ? 0 : sampling == :normal_2 ? 2 : 1
     for ci in 1:nc
         acc = (0.0, 0.0, 0.0); wsum = 0.0
+        sk = slot_k(Int(Lv.cut_slot[ci])); so = slot_oct(Int(Lv.cut_slot[ci]))
         for li in Lv.cut_off[ci]:Lv.cut_off[ci + 1]-1
             tr = Int(Lv.cut_tri[li]); (1 <= tr <= length(mesh.triangles)) || continue
             i = Int(Lv.cut_dir[li]); c = (Float64(CX[i]), Float64(CY[i]), Float64(CZ[i]))
-            n = unit(mesh.triangles[tr]); cn = vdot(c, n)
+            n = unit(mesh.triangles[tr])
+            axes = cut_image_axes(Lv.onbr, Lv.kind, Lv.face, mirrors, sk, so, i, Lv.cut_q[li])
+            n = ntuple(a -> has_axis(axes, a) ? -n[a] : n[a], 3)      # the cut lies on the image of the triangle
+            cn = vdot(c, n)
             abs(cn) < 1e-9 && continue
             cn > 0 && (n = vmul(n, -1.0); cn = -cn)                 # toward the cell: the link points into the wall
             w = 1 / (Float64(Lv.cut_q[li]) * abs(cn) + 0.1)

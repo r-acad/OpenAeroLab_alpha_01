@@ -36,6 +36,24 @@ function mass_control!(st::State{T}) where T
     st
 end
 
+"""
+Whether the loads of one step alone can change sign at every step: a body in cells of level 1 makes one small step per
+coarse step, and a part of the lattice's momentum flips from each small step to the next. On finer levels the loads
+of an even number of small steps are added up, which takes the flip away.
+"""
+loads_flip(mesh::OctMesh) = !isempty(mesh.levels[1].cut_slot)
+
+"""
+On a mesh whose loads flip, replace the loads just collected by their mean with those of the step before, and keep the
+step's own loads for the next one. `st.own_loads` is empty at the first step.
+"""
+function mean_of_two_steps!(st::State)
+    now = (st.forces, st.moment, st.tri_force); own = Array{Float64}[copy(x) for x in now]
+    for (x, before) in zip(now, st.own_loads); x .= 0.5 .* (x .+ before); end
+    st.own_loads = own
+    st
+end
+
 "Newtons per unit of coarse-lattice momentum per coarse step: rho_0 dx_1^3 (dx_1 / dt_1) / dt_1."
 function force_factor(st::State)
     sc = st.scaling; L = nlevels(st.mesh)
@@ -69,8 +87,9 @@ end
 """
 Run a case: the time loop over coarse steps from a uniform freestream start, forces every `forces_every` steps, histories,
 field planes, surface and volume outputs, periodic checkpoints, and a final summary. `resume` restarts from the
-latest checkpoint of RESULTS/checkpoints. `from_case` starts on a separately
-built, finer mesh from another completed case's final checkpoint.
+latest checkpoint of RESULTS/checkpoints and refuses when there is none; histories and pictures later than that
+checkpoint are written again. Without `resume` a folder that already holds a run is refused. `from_case` starts on a
+separately built, finer mesh from another completed case's final checkpoint.
 """
 function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,String}=nothing,
                   expected_checkpoint::Union{Nothing,String}=nothing, expected_checkpoint_bytes::Union{Nothing,Int}=nothing,
@@ -89,6 +108,14 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         realpath(from_case) != realpath(cfg.dir) || error("Refinement source and target must be different case directories")
         (isdir(joinpath(out,"csv")) || isdir(joinpath(out,"checkpoints"))) && error("Refinement target already contains run data; choose a new target case")
     end
+    from = latest_checkpoint(out); history = joinpath(out, "csv", "forces.csv")
+    resume && from === nothing && error("--resume: there is no checkpoint in $(joinpath(out, "checkpoints")); start the case without --resume in a folder without results")
+    resume || (from === nothing && (!isfile(history) || countlines(history) <= 1)) ||
+        error("$out already holds a run; continue it with --resume, or start in a new case folder (its checkpoints and pictures would be mixed with the new ones)")
+    if resume          # before anything in the folder is changed
+        step = open(io -> checkpoint_head(io, cfg.precision, cfg.config_sha, cfg.stl_sha), from.path)
+        step == from.step || error("the checkpoint $(from.path) holds step $step, not the step of its name")
+    end
     mkpath(out)
     println("[Run] $(SOLVER_NAME): $(cfg.name), $(cfg.outputs.steps) coarse steps, precision $(cfg.precision), threads $(Threads.nthreads())")
     # A refinement restart must never trigger case_mesh's automatic rebuild,
@@ -99,6 +126,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     W = sum(p["fluid"] * 2^(p["level"] - 1) for p in mesh.counts["per_level"])
     println(@sprintf("[Run] %d levels, %d fluid cells, work %.4g cell updates per coarse step; dt_finest %.4g s, u_lattice %.3f, tau %s, Re %.4g",
             L, mesh.counts["fluid_total"], W, sc.dt_finest, sc.u_lattice, string(round.(sc.tau; digits=6)), sc.reynolds))
+    println("[Run] outer faces: ", join(("$n $f" for (n, f) in zip(("inlet side", "outlet side", "y_min", "y_max", "z_min", "z_max"), cfg.mesh.faces)), ", "))
     flush(stdout)
     if from_case === nothing
         st = State(mesh, cfg, cfg.precision)
@@ -113,18 +141,19 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         println(@sprintf("[Refinement] Restored coarse step %d, %.6g s; %d visible fallback cells, max %.6g m; receipt %s",
             st.step,transfer_report["source_physical_time_s"],transfer_report["visible_fallback_cells"],transfer_report["maximum_fallback_distance_m"],receipt));flush(stdout)
     end
+    resume && read_checkpoint!(st, from.path, nothing)          # the whole of it before anything is changed: one that ends too early leaves the folder as it was
+    resume && cut_histories!(out, from.step)
     h = open_histories(out; append=resume)
-    if resume
-        s = resume_checkpoint!(st, out, h)
-        s === nothing ? println("[Run] no checkpoint to resume; starting from step 0") : println("[Run] resumed at step $s")
-    end
+    resume && println("[Run] resumed at step $(resume_checkpoint!(st, out, h))")
+    from_case === nothing || (h.mean_from = transfer_report["source_physical_time_s"])
+    println(@sprintf("[Run] the means of the loads start %.4g chord flow times %s; loads are totals, pressure and friction are not told apart (columns _p carry the total)", cfg.outputs.averaging_start_ctu, h.mean_from > 0 ? "after the hand-over from the coarser run" : "into the run"))
     sampler = field_sampler(st)
     wm0 = wall_model_summary(st)
     wm0 === nothing || println(@sprintf("[Walls] wall function on (Reichardt%s, sampling %s, filter %d steps): level %d has %d cut cells, %d with a model (%d sample away from the wall cell)",
             cfg.walls.pressure_gradient ? " with the adverse-pressure-gradient term" : "", cfg.walls.sampling, cfg.walls.filter_steps, wm0.level, wm0.cut_cells, wm0.model_cells, wm0.sampled_away))
     steps = cfg.outputs.steps; o = cfg.outputs
     tri_factor = force_factor(st)
-    F = zeros(3); M = zeros(3); coeffs = zeros(12)
+    F = zeros(3); M = zeros(3); coeffs = copy(h.last)        # of a resumed run: the loads of its checkpoint
     t_last = time(); step_last = st.step; last_ckpt = time()
     write_provenance(out, cfg, mesh.counts["reports"] isa AbstractDict ? get(mesh.counts, "mesh_sha", "") : "")
     if o.startup_slices && !resume && st.step==0
@@ -132,17 +161,24 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         export_planes(mesh,cfg,sc,0,joinpath(out,"SLICES");with_fields=true,sampler=sampler)
         flush(stdout)
     end
+    recorded(step) = step==1 || step % o.forces_every == 0 || step == steps
+    pictured(step) = step % o.slice_every == 0 || step == steps
+    loaded(step) = recorded(step) || (pictured(step) && (o.surface_lbmp || o.surface_vtk))        # the surface pictures need the loads of their own step
+    flips = loads_flip(mesh)
+    flips && println("[Run] the body stands in the coarsest cells: the loads of a step are the mean of that step and the one before it")
     while st.step < steps
         step = st.step + 1
-        collect = step==1 || step % o.forces_every == 0 || step == steps
+        record = recorded(step); picture = pictured(step)
+        collect = loaded(step) || flips          # every step where the loads flip: the next row needs them, also after a stop at any step
         advance!(st; collect=collect)
+        flips && mean_of_two_steps!(st)
         rmin, rmax, umax = state_extrema(st)
         (isfinite(rmin) && isfinite(rmax) && isfinite(umax) && rmin > 0.2 && umax < 0.5) ||
             error("the state is leaving the stable range at step $step (rho_min $rmin, rho_max $rmax, |u|max $umax); stopping")
-        if collect
-            F .= forces_newton(st); tri_F = st.tri_force .* tri_factor; M .= moments_newton(st, tri_F)
+        if record
+            F .= forces_newton(st); M .= moments_newton(st)
             coeffs .= coefficients(st, F, M)
-            write_forces!(h, st, F, M, coeffs)
+            write_forces!(h, st, F, M, coeffs; sample=step == 1 || step % o.forces_every == 0)
         end
         cfg.mass_control && step % o.diagnostics_every == 0 && mass_control!(st)
         if step==1 || step % o.diagnostics_every == 0 || step == steps
@@ -154,13 +190,13 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
             flush(stdout)
             t_last = now; step_last = step
         end
-        if step % o.slice_every == 0 || step == steps
+        if picture
             export_planes(mesh, cfg, sc, step, joinpath(out, "SLICES"); with_fields=true, sampler=sampler)
-            (o.surface_lbmp || o.surface_vtk) && collect && write_surface!(st, out, step, st.tri_force .* tri_factor)
+            (o.surface_lbmp || o.surface_vtk) && write_surface!(st, out, step, st.tri_force .* tri_factor)
             # Pressure sampling is independent of force collection and never inherits a facet average.
             if o.wall_samples && (o.surface_lbmp || o.surface_vtk)
-                wall_frame=write_wall_surface!(st, out, step)
-                o.surface_vtk && write_wall_surface_vtp(wall_frame)
+                wall_frame=write_wall_surface!(st, out, step; replace=resume)
+                o.surface_vtk && write_wall_surface_vtp(wall_frame; replace=resume)
             end
         end
         if (o.volume_vtk && step % o.output_every == 0) || (o.volume_vtk && step == steps)
@@ -177,8 +213,13 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         "convergence_assessed"=>false,"converged"=>false,"force_split_available"=>false,
         "force_note"=>"Full-model totals; symmetry mirrored. Pressure/viscous force decomposition is unavailable; legacy _p/_v columns must not be interpreted as a physical split.",
         "wall_seconds" => time() - t_start, "levels" => L, "fluid_cells" => mesh.counts["fluid_total"], "work_per_step" => W,
-        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "Cd_mean" => h.n_avg > 0 ? h.sums[1] / h.n_avg : 0.0,
-        "Cl_mean" => h.n_avg > 0 ? h.sums[2] / h.n_avg : 0.0, "written_utc" => Dates.format(Dates.now(Dates.UTC), "yyyy-mm-ddTHH:MM:SS") * "Z")
+        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "averaging_start_ctu" => o.averaging_start_ctu, "averaging_counted_from_s" => h.mean_from, "mean_samples" => h.n_avg,
+        "written_utc" => Dates.format(Dates.now(Dates.UTC), "yyyy-mm-ddTHH:MM:SS") * "Z")
+    if h.n_avg > 0
+        summary["Cd_mean"] = h.sums[1] / h.n_avg; summary["Cl_mean"] = h.sums[2] / h.n_avg
+    else
+        summary["mean_note"] = "No mean loads: the run ended before its averages start (averaging_start_ctu)."
+    end
     wm1 = wall_model_summary(st)
     if wm1 !== nothing
         summary["wall_function"] = Dict{String,Any}("law" => "reichardt", "pressure_gradient" => cfg.walls.pressure_gradient, "sampling" => String(cfg.walls.sampling), "filter_steps" => cfg.walls.filter_steps,

@@ -49,12 +49,14 @@ mutable struct LevelState{T<:AbstractFloat}
     # moment buffers (rho, u, Pi_neq: 10 rows) filled once per transfer
     donor_cells::Vector{Int32}
     ghost_dix::Matrix{Int32}         # (64, nghost): index into donor_cells, 0 = unused node
-    donor_m::Matrix{T}               # (10, ndonor)
+    donor_m::Matrix{T}               # (10, ndonor + nimage): the donors, then the images of donors beyond a mirror plane
+    donor_images::Vector{NTuple{3,Int32}}   # (column of the image, column of the donor, axes)
     rsrc_cells::Vector{Int32}
     restrict_six::Matrix{Int32}      # (64, nrestrict): index into rsrc_cells
-    rsrc_m::Matrix{T}                # (10, nsource)
+    rsrc_m::Matrix{T}                # (10, nsource + nimage)
+    rsrc_images::Vector{NTuple{3,Int32}}
     # the cut links of each cut cell spread over the directions, for the step's O(1) lookup (the CSR is the file form)
-    cut_qdir::Matrix{Float32}        # (Q, ncut): q of the cut link in direction i, 0.5 where none
+    cut_qdir::Matrix{Float32}        # (Q, ncut): q of the cut link in direction i, -1 where the link is not cut
     cut_okdir::Matrix{Bool}          # (Q, ncut): the Bouzidi partner is a plain fluid slot
     # the step's oct classes, per entry of real_octs: the lanes (children) stepped eight at a time and one by one
     fmask::Vector{UInt8}             # bit k - 1: slot k is a fluid cell with no special direction
@@ -81,6 +83,24 @@ mutable struct LevelState{T<:AbstractFloat}
     wm_yref::Vector{T}
     wm_d::Matrix{T}                  # (3, ncut): the link sum to which the slip velocity is kept normal
     wm_us::Matrix{T}                 # (5, ncut): the time averages of the wall's slip velocity, the cell's viscosity and the adverse pressure gradient
+    slope_kind::Matrix{UInt8}        # the slots' kinds as the slopes of a transfer read them near relaxation time 1 (`slope_kinds`; (8, 0) otherwise)
+end
+
+"""
+The slots' kinds for the slopes that a transfer takes near relaxation time 1 (`donor_moments`). Covered slots deeper inside
+the finer region and ghost slots that no stencil uses are never filled and keep the values of the start. Here they count as
+places without air, so the slope is taken from the other side. Empty when the level runs away from relaxation time 1.
+"""
+function slope_kinds(Lv::OctLevel, omega::Real)
+    near_one(omega) || return zeros(UInt8, 8, 0)
+    filled = falses(8, Lv.nocts); for list in (Lv.ghost_slot, Lv.restrict_slot), s in list; filled[slot_k(s), slot_oct(s)] = true; end
+    kind = copy(Lv.kind)
+    for o in 1:Lv.nocts, k in 1:8
+        (kind[k, o] == K_GHOST || kind[k, o] == K_COVERED) && !filled[k, o] || continue
+        Lv.face[k, o] == 0x00 || error("a slot inside the domain carries a face of it")
+        kind[k, o] = K_BOUNDARY
+    end
+    kind
 end
 
 "The lane masks of the real octs of a level: plain fluid slots, fluid slots with a special direction, and those of the special ones that can join the oct's vector collision."
@@ -134,15 +154,19 @@ end
 "The cut-link CSR of a level spread over the directions: (Q, ncut) tables of q and of the partner flag."
 function cut_direction_tables(Lv::OctLevel)
     nc = length(Lv.cut_slot)
-    qdir = fill(0.5f0, Q, nc); okdir = fill(false, Q, nc)
+    qdir = fill(-1f0, Q, nc); okdir = fill(false, Q, nc)
     for ci in 1:nc, li in Lv.cut_off[ci]:Lv.cut_off[ci + 1]-1
         qdir[Int(Lv.cut_dir[li]), ci] = Lv.cut_q[li]; okdir[Int(Lv.cut_dir[li]), ci] = Lv.cut_partner[li]
     end
     qdir, okdir
 end
 
-"Distinct slot ids of a (64, n) stencil table and the table re-indexed into them (0 stays 0)."
-function index_table(tab::Matrix{Int32})
+"""
+Distinct slot ids of a (64, n) stencil table, the table re-indexed into them (0 stays 0), and the images: a node that stands
+for the image of its slot across the axes `mirror[n, j]` has a column of its own behind those of the slots, listed as
+(its column, the slot's column, the axes).
+"""
+function index_table(tab::Matrix{Int32}, mirror::Matrix{UInt8})
     idx = Dict{Int32,Int32}(); cells = Int32[]; ix = zeros(Int32, size(tab))
     for j in 1:size(tab, 2), n in 1:size(tab, 1)
         s = tab[n, j]; s == 0 && continue
@@ -150,7 +174,13 @@ function index_table(tab::Matrix{Int32})
             push!(cells, s); Int32(length(cells))
         end
     end
-    cells, ix
+    images = NTuple{3,Int32}[]; column = Dict{Tuple{Int32,UInt8},Int32}()
+    for I in findall(!=(0x00), mirror)
+        ix[I] = get!(column, (ix[I], mirror[I])) do
+            push!(images, (Int32(length(cells) + length(images) + 1), ix[I], Int32(mirror[I]))); images[end][1]
+        end
+    end
+    cells, ix, images
 end
 
 mutable struct State{T<:AbstractFloat}
@@ -162,9 +192,11 @@ mutable struct State{T<:AbstractFloat}
     u_inlet::T               # inlet (freestream) speed, lattice units (the same on every level)
     inlet_dir::NTuple{3,T}   # unit vector of the inlet velocity (alpha/beta are applied to the geometry, so +x)
     forces::Vector{Float64}  # last total force (lattice units of the finest level, converted at output): Fx, Fy, Fz
+    moment::Vector{Float64}  # last total moment about the origin of the domain (the force units above times metres)
     tri_force::Matrix{Float64}      # (3, ntriangles) per-triangle force, last collection
-    thread_tri::Vector{Matrix{Float64}}  # per-thread accumulators
+    thread_tri::Vector{Matrix{Float64}}  # per-thread accumulators, (3, ntriangles + 2): the triangles, the cuts without a triangle, the moment
     mass0::Float64
+    own_loads::Vector{Array{Float64}}    # force, moment and triangle forces of the last step alone, kept only on meshes whose loads flip (`mean_of_two_steps!`); else empty
 end
 
 function chunk_ranges_min(n::Int, nt::Int, minsize::Int)
@@ -233,13 +265,13 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
             @inbounds for k in 1:8; rho[k, o] = one(T); rhob[k, o] = one(T); end
         end
         nu = T(sc.nu_lattice[l])
-        donor_cells, ghost_dix = index_table(Lv.ghost_donor)
-        rsrc_cells, restrict_six = index_table(Lv.restrict_src)
+        donor_cells, ghost_dix, donor_images = index_table(Lv.ghost_donor, Lv.ghost_mirror)
+        rsrc_cells, restrict_six, rsrc_images = index_table(Lv.restrict_src, Lv.restrict_mirror)
         qdir, okdir = cut_direction_tables(Lv)
         fmask, smask, vmask = lane_masks(Lv, real_octs)
         scratch = [zeros(T, 8 * (Q + 1)) for _ in chunks]
         wm_on = cfg.walls.wall_function && !isempty(Lv.cut_slot)
-        wm_n, wm_y, wm_ref, wm_yref, wm_d = wm_on ? wall_model_tables(mesh, Lv, cfg.walls.sampling, T) : (zeros(T, 3, 0), T[], Int32[], T[], zeros(T, 3, 0))
+        wm_n, wm_y, wm_ref, wm_yref, wm_d = wm_on ? wall_model_tables(mesh, Lv, cfg.walls.sampling, mirror_faces(cfg.mesh.faces), T) : (zeros(T, 3, 0), T[], Int32[], T[], zeros(T, 3, 0))
         sponge = sponge_field(cfg, Lv, T)
         osponge = BitVector(!isempty(sponge) && any(k -> sponge[k, o] != 0, 1:8) for o in real_octs)
         donor_groups = group_by_oct(donor_cells; flagged = l > 1 ? (pos -> (s = donor_cells[pos]; mesh.levels[l - 1].kind[slot_k(s), slot_oct(s)] == K_COVERED)) : nothing)
@@ -247,12 +279,13 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
         ghost_groups = group_by_oct(Lv.ghost_slot; flagged = pos -> true)
         restrict_groups = group_by_oct(Lv.restrict_slot; flagged = pos -> Lv.restrict_cubic[pos])
         push!(levels, LevelState{T}(f, g, u, v, rho, rhob, nu, omega_of(nu), real_octs, chunks, zeros(T, length(Lv.cut_slot)),
-                                    donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells)), rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells)),
+                                    donor_cells, ghost_dix, Matrix{T}(undef, 10, length(donor_cells) + length(donor_images)), donor_images,
+                                    rsrc_cells, restrict_six, Matrix{T}(undef, 10, length(rsrc_cells) + length(rsrc_images)), rsrc_images,
                                     qdir, okdir, fmask, smask, sponge, osponge, donor_groups, rsrc_groups, ghost_groups, restrict_groups,
-                                    vmask, scratch, wm_on, wm_n, wm_y, wm_ref, wm_yref, wm_d, zeros(T, 5, wm_on ? length(Lv.cut_slot) : 0)))
+                                    vmask, scratch, wm_on, wm_n, wm_y, wm_ref, wm_yref, wm_d, zeros(T, 5, wm_on ? length(Lv.cut_slot) : 0), slope_kinds(Lv, omega_of(nu))))
     end
     ntri = max(length(mesh.triangles), 1)
-    State{T}(mesh, cfg, sc, levels, 0, T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3, ntri), [zeros(3, ntri) for _ in 1:nt], 0.0)
+    State{T}(mesh, cfg, sc, levels, 0, T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3), zeros(3, ntri), [zeros(3, ntri + 2) for _ in 1:nt], 0.0, Array{Float64}[])
 end
 
 """

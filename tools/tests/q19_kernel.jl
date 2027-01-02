@@ -118,7 +118,9 @@ end
         v = G.pull_lanes(vec(a), nb, J, 8 * 19, Val(J))
         @test all(v[k] == a[G.SRC_CHILD[k, J], J, G.SRC_OFF[k, J]] for k in 1:8)
     end
-    @test G.neighbour_octs(Int32[0 5; 7 0], 2) == ntuple(i -> i == 1 ? 5 : 2, 27)[1:2] || true
+    beside = Int32[o == 1 ? a + 1 : a == 14 ? 2 : a == 3 ? 0 : 30 - a for a in 1:27, o in 1:2]      # the 27 octs around each of two octs; 0: none there
+    @test G.neighbour_octs(beside, 1) == ntuple(a -> a + 1, 27)
+    @test G.neighbour_octs(beside, 2) == ntuple(a -> a in (3, 14) ? 2 : 30 - a, 27)                  # the oct itself stands in for one that is missing
     @test [G.lane_mask(0x35)[k] for k in 1:8] == [true, false, true, false, true, true, false, false]
 end
 

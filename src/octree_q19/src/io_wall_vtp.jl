@@ -102,7 +102,7 @@ The file is uncompressed (39 bytes/sample plus a small header); peak conversion 
 is bounded independently of the number of samples. Pressure is local adjacent-cell
 pressure, not an average over the original facet. Geometry and field stay unchanged.
 """
-function write_wall_surface_vtp(field::AbstractString)
+function write_wall_surface_vtp(field::AbstractString; replace::Bool=false)
     source=_wall_vtp_sources(field);n=source.count;dir=dirname(abspath(field))
     name=@sprintf("surface_wall_samples_%06d.vtp",source.step);path=joinpath(dir,name);tmp=_wall_tmp(path)
     lengths=UInt64[UInt64(item[4])*UInt64(n) for item in WALL_VTP_ARRAYS]
@@ -148,17 +148,17 @@ function write_wall_surface_vtp(field::AbstractString)
             "source_geometry"=>abspath(source.geometry),"source_field"=>abspath(field),
             "bytes_per_sample"=>WALL_VTP_BYTES_PER_SAMPLE,"pressure_unit"=>"Pa",
             "note"=>"Point data use adjacent fluid-cell pressure at wall-link intersections; no facet averaging or surface-area force quadrature.")
-        if isfile(path)
+        if isfile(path) && !replace
             filesize(path)==filesize(tmp)&&_wall_sha(path)==_wall_sha(tmp)||error("Refusing to replace different existing VTP: $path")
         end
-        if isfile(path*".toml")
+        if isfile(path*".toml") && !replace
             previous=TOML.parsefile(path*".toml")
             all(get(previous,key,nothing)==metadata[key] for key in ("geometry_sha256","source_field_sha256","samples","step")) ||
                 error("Existing VTP provenance does not match its native field: $path.toml")
         else
             _wall_atomic_toml(path*".toml",metadata)
         end
-        _wall_publish(tmp,path)
+        _wall_publish(tmp,path;replace)
         _wall_vtp_collection!(dir)
         println("[WallSurface] ParaView point field: $n samples, $(filesize(path)) bytes; $path");flush(stdout)
         path
