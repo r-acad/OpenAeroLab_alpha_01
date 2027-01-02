@@ -29,10 +29,14 @@ end
     below_floor(out) ? positive_shifted(out, equilibrium_q19(drho, rho, ux, uy, uz)) : out
 end
 
-# Factor turning the non-equilibrium moments of a post-collision state into those of its pre-collision state,
-# 1 / (1 - omega); near omega = 1 the post-collision non-equilibrium carries no information and the transfer
-# drops it (the stress across the interface is then slightly off; tau about 1 is outside the LES range of use).
-@inline pre_collision_factor(omega::T) where T = abs(one(T) - omega) > T(0.05) ? one(T) / (one(T) - omega) : zero(T)
+# A transfer hands on the non-equilibrium moments Pi of the giving level's collision. Its stored populations hold
+# (1 - omega) Pi. Near omega = 1 they hold next to nothing of it, and Pi is taken from the slopes of the velocity
+# instead (`donor_moments`): -2/3 rho tau S, the value that a resolved flow has.
+# Both use the level's molecular relaxation rate, also with a subgrid model. Where the eddy viscosity rules, the mean
+# stress of a sheared flow is therefore not the same on both sides of a change of cell size (README, "Transfers between levels").
+@inline near_one(omega::T) where T = abs(one(T) - omega) <= T(0.05)
+"Factor turning the moments of `donor_moments` into Pi: 1 / (1 - omega), or 1 near omega = 1, where they are Pi already."
+@inline pre_collision_factor(omega::T) where T = near_one(omega) ? one(T) : one(T) / (one(T) - omega)
 
 "Fill the columns of the images beyond mirror planes: the moments of the cell with the components across the planes reversed (rho, u_x, u_y, u_z, P_xx, P_yy, P_zz, P_xy, P_xz, P_yz)."
 function mirror_moments!(m::Matrix{T}, images::Vector{NTuple{3,Int32}}) where T
@@ -92,6 +96,15 @@ end
     (rho, ux, uy, uz, p[1], p[2], p[3], p[4], p[5], p[6])
 end
 
+"`oct_moments` for a transfer: near omega = 1 with Pi from the slopes of the velocity `u` stored with the populations (zero in the slots that hold no air)."
+@inline function donor_moments(fvec::Vector{T}, u::Array{T,3}, omega::T, Lv::OctLevel, mirrors::UInt8, walls::UInt8, o::Int) where T
+    m = oct_moments(fvec, o)
+    near_one(omega) || return m
+    z = zero(T)
+    p = ntuple(k -> (@inbounds Lv.kind[k, o]) in (K_FLUID, K_GHOST, K_COVERED) ? pi_fd_from_gradient(velocity_gradient(Lv, mirrors, walls, u, k, o), m[1][k], one(T) / omega) : (z, z, z, z, z, z), Val(8))
+    (m[1], m[2], m[3], m[4], ntuple(i -> Vec{8,T}(ntuple(k -> p[k][i], Val(8))), Val(6))...)
+end
+
 "Store the listed lanes of ten moment vectors into the columns `idx[k, g]` of the buffer."
 @inline function store_lanes!(m::Matrix{T}, idx::Matrix{Int32}, g::Int, vals::NTuple{10,Vec{8,T}}) where T
     @inbounds for k in 1:8
@@ -143,9 +156,10 @@ non-equilibrium moments rescaled to the fine level, the populations rebuilt at t
 level's read buffers (f, u, rho). Both stages work on the eight slots of an oct at a time.
 """
 function fill_ghosts!(st::State{T}, l::Int; weight::T=one(T)) where T
-    Lf = st.mesh.levels[l]; Sf = st.levels[l]; Sc = st.levels[l - 1]
+    Lf = st.mesh.levels[l]; Lc = st.mesh.levels[l - 1]; Sf = st.levels[l]; Sc = st.levels[l - 1]
     isempty(Lf.ghost_slot) && return st
-    fnewv = vec(Sc.f); foldv = vec(Sc.g)
+    fnewv = vec(Sc.f); foldv = vec(Sc.g); unew = Sc.u; uold = Sc.v; rate = Sc.omega
+    mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
     # molecular relaxation times of both levels (lattice units of each): tau_f - 1/2 = 2 (tau_c - 1/2)
     tau_c = one(T) / Sc.omega; tau_f = one(T) / Sf.omega
     scale = tau_f / (T(2) * tau_c) * pre_collision_factor(Sc.omega)
@@ -164,11 +178,11 @@ function fill_ghosts!(st::State{T}, l::Int; weight::T=one(T)) where T
         @inbounds for g in ranges1[t]
             o = Int(docts[g])
             if w1 == zero(T)
-                store_lanes!(dm, didx, g, oct_moments(foldv, o))
+                store_lanes!(dm, didx, g, donor_moments(foldv, uold, rate, Lc, mirrors, walls, o))
             elseif w0 == zero(T)
-                store_lanes!(dm, didx, g, oct_moments(fnewv, o))
+                store_lanes!(dm, didx, g, donor_moments(fnewv, unew, rate, Lc, mirrors, walls, o))
             else
-                mn = oct_moments(fnewv, o); mo = oct_moments(foldv, o); cov = lane_mask(dcov[g])
+                mn = donor_moments(fnewv, unew, rate, Lc, mirrors, walls, o); mo = donor_moments(foldv, uold, rate, Lc, mirrors, walls, o); cov = lane_mask(dcov[g])
                 store_lanes!(dm, didx, g, ntuple(i -> vifelse(cov, mn[i], w0 * mo[i] + w1 * mn[i]), Val(10)))
             end
         end
@@ -192,8 +206,9 @@ by 2 tau_c / tau_f, the populations rebuilt at the coarse omega. Writes the coar
 stages work on the eight slots of an oct at a time.
 """
 function restrict!(st::State{T}, l::Int) where T
-    Lc = st.mesh.levels[l]; Sc = st.levels[l]; Sf = st.levels[l + 1]
+    Lc = st.mesh.levels[l]; Lf = st.mesh.levels[l + 1]; Sc = st.levels[l]; Sf = st.levels[l + 1]
     isempty(Lc.restrict_slot) && return st
+    uf = Sf.u; rate = Sf.omega; mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
     tau_c = one(T) / Sc.omega; tau_f = one(T) / Sf.omega
     scale = T(2) * tau_c / tau_f * pre_collision_factor(Sf.omega)
     omega_c = Sc.omega
@@ -206,7 +221,7 @@ function restrict!(st::State{T}, l::Int) where T
     ranges1 = chunk_ranges(length(socts), nt)
     @threads :static for t in 1:nt
         @inbounds for g in ranges1[t]
-            store_lanes!(rm, sidx, g, oct_moments(ffv, Int(socts[g])))
+            store_lanes!(rm, sidx, g, donor_moments(ffv, uf, rate, Lf, mirrors, walls, Int(socts[g])))
         end
     end
     mirror_moments!(rm, Sc.rsrc_images)

@@ -1,6 +1,7 @@
 # Gate G2 of the CPU octree D3Q19 solver: coupling between levels.
 #   G2.0 uniform flow through a refined box is exact; the step allocates nothing per cell
 #   G2.7 interface dissipation of a shear wave crossing or running along the interfaces of a refined slab
+#   G2.8 a plane shear flow through two interfaces near relaxation time 1, where a collision leaves no stress in the populations
 #   G2.3 a vortex convected across two interfaces of a refined box against the one-level reference run
 #   G2.5 mass drift of a closed periodic box with a refined region
 #   G2.1 Poiseuille with the channel centre on a coarser level than the plates (the profile crosses interfaces)
@@ -100,6 +101,24 @@ want("G2.7") && @testset "G2.7 interface dissipation of a shear wave (slab, 2 le
         excess = (r_2 - 0.5 * (r_f + r_c)) / nu
         @printf("shear wave %s: one level fine %.4f coarse %.4f, two levels %.4f (x nu); excess %+.4f\n", name, r_f / nu, r_c / nu, r_2 / nu, excess)
         @test abs(excess) < 0.02
+    end
+end
+
+# A plane shear flow is steady and linear in z whatever the viscosity. Near relaxation time 1 the populations after a
+# collision hold next to nothing of the stress, and the transfer must take it from the slopes of the velocity.
+want("G2.8") && @testset "G2.8 plane shear through two changes of cell size near relaxation time 1" begin
+    U = 0.05; n = 32; top = n + 1.0      # the upper face holds the stream half a cell of level 1 outside the box
+    spec = G.MeshSpec(domain=(16.0, 16.0, Float64(n)), periodic=(true, true, false), levels=2, dx_finest=1.0, band_fine=4, band=3,
+                      faces=(:periodic, :periodic, :periodic, :periodic, :noslip, :freestream), regions=[G.Region(:box, 2; lo=(0.0, 0.0, 8.0), hi=(16.0, 16.0, 24.0))])
+    mesh = G.generate(G.Tri[], spec)
+    for (nu, which) in ((1 / 3, "the coarse cells"), (1 / 6, "the fine cells"), (0.05, "no cells"))      # lattice viscosity in the fine cells
+        cfg = G.test_case_config(spec; nu_lattice=nu, u_lattice=U, precision=Float64)
+        st = G.State(mesh, cfg, Float64); st.u_inlet = U
+        G.initialise!(st, p -> (1.0, U * p[3] / top, 0.0, 0.0))
+        for _ in 1:200; G.advance!(st); end
+        worst = maximum(abs(st.levels[l].u[c, 1, o] - U * G.slot_centre(mesh.levels[l], G.slot_id(c, o))[3] / top) for l in 1:2 for o in st.levels[l].real_octs for c in 1:8 if mesh.levels[l].kind[c, o] == G.K_FLUID)
+        println("G2.8 relaxation time 1 in $which: speed off by at most $(round(worst / U; sigdigits=2)) of the stream after 200 steps")
+        @test worst < 1e-4 * U      # the start leaves up to 2.6e-5; without the stress from the slopes it is 0.037
     end
 end
 
