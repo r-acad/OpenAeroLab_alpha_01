@@ -222,7 +222,7 @@ jx_gradient(g.cl), g.status
 
 Notes:
 
-- **Finite differences are unreliable.** JXfoil reproduces XFOIL's single-precision arithmetic, which leaves noise of order 1e-5 to 1e-4 in C_L, so finite differences of its results are unreliable. The dual derivatives are those of the computation itself.
+- **Finite differences are unreliable.** JXfoil reproduces XFOIL's single-precision arithmetic, which leaves noise of order 1e-5 to 1e-4 in C_L, so finite differences of its results are unreliable. The dual derivatives are those of the computation itself. Since 2 January 2027 `viscal_derivatives` takes its derivative step in double precision, whatever the plain solve did: the lift changes with thickness by the small difference of two large effects, and single precision lost up to 2.5 % of it. In a copy of JXfoil wholly in double precision the derivatives by thickness, camber and incidence agree with central differences to 0.001 % (NACA 0012 and 4412, free and forced transition); the delivered ones agree with that copy to 0.01 %. Steps of 1 % in thickness are no check: where transition passes a station, such a difference was 7 to 128 % off.
 - **Derivatives are local.** Where the transition point or the stagnation panel moves between stations, the results are piecewise smooth, and the derivatives describe the current piece.
 - **Near stall the viscous solution can have several branches.** A very large derivative there indicates a fragile solution, close to a fold.
 - **Tests:** in `test/runtests.jl`.

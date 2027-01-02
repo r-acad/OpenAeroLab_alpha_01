@@ -6,12 +6,21 @@
 # step is exact) is repeated until the derivative parts stop changing. The values stay at the converged solution; the derivative
 # parts converge to dU/dx, in all the dual's directions at once. Away from switch points (the transition station, the stagnation
 # panel, the limiters) these are the derivatives of the converged solution.
+# (2 Jan 2027) The restart runs in double precision (JXfoilDoubleTag) although the plain solution comes from XFOIL's single precision. In a copy of the package
+# wholly in double precision the derivatives agree with central differences to 0.001 %, and these here with that copy's.
 
 "A copy of the plain BL state with every number promoted to duals (values unchanged, derivative parts zero)."
 function _dual_viscal_state(s::ViscalBLState, ::Type{D32}, ::Type{D64}) where {D32<:Real,D64<:Real}
     return ViscalBLState(copy(s.nbl), copy(s.iblte), copy(s.itran),
         D32.(s.uedg), D32.(s.thet), D32.(s.dstr), D32.(s.ctau), D32.(s.mass), D32.(s.xssi), D32.(s.uinv), D32.(s.vti),
         copy(s.ipan), copy(s.isys), s.nsys, D64(s.cl), D32.(s.wgap), D32.(s.trip))
+end
+
+"The dual state with its derivative parts under the tag Tg."
+function _retag(::Type{Tg}, s::ViscalBLState) where {Tg}
+    r(x) = _retag.(Tg, x)
+    return ViscalBLState(s.nbl, s.iblte, s.itran, r(s.uedg), r(s.thet), r(s.dstr), r(s.ctau), r(s.mass), r(s.xssi), r(s.uinv), r(s.vti),
+        s.ipan, s.isys, s.nsys, _retag(Tg, s.cl), r(s.wgap), r(s.trip))
 end
 
 "The number v (a plain value) carrying the derivative parts of the dual d."
@@ -54,11 +63,13 @@ function viscal_derivatives(
     mach::Real = 0.0,      # the Mach number of the solve that gave `result`
 )
     _isdual(eltype(afd.x)) || _isdual(alpha) || throw(ArgumentError("viscal_derivatives: neither the airfoil nor the incidence carries derivatives"))
-    D64 = _ptype(Float64, _ntype(afd.x, alpha)); D32 = _ptype(Float32, D64)
+    Given = _ptype(Float64, _ntype(afd.x, alpha)); tag(::Type{<:_Dual{Tg}}) where {Tg} = Tg
     af = Airfoil(afd.name, jx_value(afd.x), jx_value(afd.y)); a0 = Float64(jx_value(alpha))
     re = float(reynolds); nc = float(ncrit)
-    fail(st, mis=NaN) = (cl = D64(NaN), cm = D64(NaN), converged = false, cl_mismatch = mis, iterations = 0, change = NaN, status = st,
+    fail(st, mis=NaN) = (cl = Given(NaN), cm = Given(NaN), converged = false, cl_mismatch = mis, iterations = 0, change = NaN, status = st,
                          state = nothing, flow = nothing)
+    afd = Airfoil(afd.name, _retag.(JXfoilDoubleTag, afd.x), _retag.(JXfoilDoubleTag, afd.y)); alpha = _retag(JXfoilDoubleTag, alpha)
+    D64 = _ptype(Float64, _ntype(afd.x, alpha)); D32 = _ptype(Float32, D64)               # the same type: see JXfoilDoubleTag
 
     # 1. the plain setup at this incidence, as _solve_coupled_case_viscal_impl
     inv = solve_inviscid_case(af, a0; mach = mach)
@@ -160,8 +171,9 @@ function viscal_derivatives(
     # 6. lift and moment from the viscous edge velocities, as build_viscal_result
     cl, cm, _ = _clcalc_from_surface_speed(inv_d.xnode, inv_d.ynode, qvis_of(st), alpha;
         xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = Float64(flowp.minf))
-    return (cl = cl, cm = cm, converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
-            status = change < deriv_tol ? :converged : :derivatives_not_settled, state = st, flow = flowp)
+    back(x) = _retag(tag(Given), x)
+    return (cl = back(cl), cm = back(cm), converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
+            status = change < deriv_tol ? :converged : :derivatives_not_settled, state = back(st), flow = flowp)
 end
 
 """

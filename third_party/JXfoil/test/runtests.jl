@@ -45,6 +45,23 @@ end
     @test isapprox(jx_gradient(g.cl)[2], slope; rtol = 0.005)
 end
 
+# (2 Jan 2027) By thickness: the small difference of two large effects. The references are central differences (relative steps 1e-4 to 1e-7, equal to six digits) in a copy
+# of the package wholly in double precision, its friction solve converged to 1e-10 (a difference in the delivered single precision is no reference here).
+@testset "viscous derivatives by thickness, camber and incidence" begin
+    for (code, re, a, strips, thickness, camber_, incidence) in ((12, 6e6, 4.0, false, 0.026162, 0.116485, 0.109737), (4412, 3e6, 2.0, false, 0.018127, 0.116459, 0.111604),
+            (12, 6e6, 10.0, true, 0.019719, 0.103408, 0.103814), (4412, 3e6, 8.0, true, -0.054749, 0.085691, 0.089413))
+        f = naca4_airfoil(code); m = length(f.x); bow = 0.01 .* sin.(pi .* clamp.(f.x, 0, 1))
+        mean(x) = code == 12 ? 0.0 : x < 0.4 ? 0.04 / 0.16 * (0.8x - x^2) : 0.04 / 0.36 * (0.2 + 0.8x - x^2)
+        kw = (; reynolds = re, ncrit = 9.0, (strips ? (xtr_top = 0.1, xtr_bot = 0.1) : (;))...)
+        g = viscal_derivatives(dual_airfoil(f, zeros(m, 2), hcat(f.y .- mean.(f.x), bow); extra = 1), dual_scalar(a, 3, 3), solve_coupled_case_viscal(f, a; kw...); kw...)
+        d = jx_gradient(g.cl)
+        @printf("NACA %04d, %.0f deg, %s: dC_L by thickness %.6f (%.6f), camber %.6f (%.6f), incidence %.6f (%.6f)\n", code, a, strips ? "strips" : "free", d[1], thickness, d[2], camber_, d[3], incidence)
+        @test g.converged && g.iterations <= 10
+        @test isapprox(d[1], thickness; rtol = 0.001) && isapprox(d[2], camber_; rtol = 0.001) && isapprox(d[3], incidence; rtol = 0.001)
+        @test typeof(g.cl) === FD.Dual{JXfoilTag,Float64,3} && eltype(g.state.thet) === FD.Dual{JXfoilTag,Float64,3}
+    end
+end
+
 @testset "plain flap (deflect_flap)" begin
     a12 = naca4_airfoil(12)
     @test deflect_flap(a12, 0.7, 0.0) === a12
