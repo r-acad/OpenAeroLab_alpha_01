@@ -1,5 +1,6 @@
 # The hydrofoil solver from nothing on a small mesh: a flow without vapour marched from the free stream to its steady state, the exact
-# Jacobian and the exact derivatives of lift, drag and lowest pressure against differences, and the growth of a cavity at a lower pressure.
+# Jacobian and the exact derivatives of lift, drag and lowest pressure against differences, the growth of a cavity at a lower pressure, and a small
+# cavity settled, with its length.
 using Test, Random
 const SOLVER = joinpath(@__DIR__, "..", "..", "solvers", "hydrofoil")
 include(joinpath(SOLVER, "cav_adjoint.jl"))
@@ -57,4 +58,25 @@ end
     @test all(isfinite, p) && all(0 .<= a .<= 1)
     @test F.vapour > 1e-6 && a[i, j] > 0.05 && 0 < x < 0.3 && y > 0
     @test isapprox(F.cpmin_hard, -1; atol=0.1)
+end
+
+# the switches of Validation/hydrofoil_and_cavitation/naca66mod_9pc_sheet; they stay on from here to the end of the file
+foreach(println, apply_options!(merge(kv, Dict("comp_bound" => "1e30", "mix_first" => "0.5", "upw_smooth" => "0.05", "upw_scalar" => "0.005", "src_smooth" => "0.02"))))
+@testset "a small settled cavity: its length, volume and loads" begin
+    # The values of 2 January 2027 on this coarse mesh, four cells along the sheet: they show that the program still gives the same answer and say nothing about water.
+    # Planted changes that these checks see: vapour formed or destroyed 1.5 times faster, cavitation number 1.29 for 1.30, water 200 for 100 times as dense as its vapour (only by the
+    # vapour volume, 0.12 %). Not seen, since the answer stays the same to all printed digits: the smoothing of the vapour switch taken away.
+    t = time(); D = Cav(G, water(1.30)); p = copy(q); remap_state!(p, C.P, D.P)
+    stage(steps, cfl, growth, cflmax, tol) = newton!(D, p; steps, cfl, growth, cflmax, cflramp=1e4, tol, ref=reference(D), tupdate=:log, tlim=3.0, wet=false, trust=:mix, wdiag=true, abound=true, verbose=false)[2]
+    h = vcat(stage(150, 20.0, 1.3, 1e3, 1e-3), stage(60, 1e3, 1.5, 1e5, 1e-5), stage(60, 1e4, 2.0, 1e8, 1e-9)); F = functionals(D, p)
+    # along the upper side: the largest share of vapour above each place; the sheet ends where it falls below a tenth
+    nose = argmin([G.X[i, 1] for i in G.NIW+1:G.NIW+G.NIF+1]) + G.NIW; upper = nose:G.NIW+G.NIF; x = [(G.X[i, 1] + G.X[i+1, 1]) / 2 for i in upper]
+    v = [maximum(p[4, i, j] > 0 ? void(D.P, eos(D.P, p[1, i, j], p[4, i, j])[1], p[4, i, j]) : 0.0 for j in 1:G.NJ) for i in upper]
+    k = something(findlast(>(0.1), v), 1); ends = x[k] + (x[k+1] - x[k]) * (v[k] - 0.1) / (v[k] - v[k+1])
+    @printf("settled to %.1e in %d steps, %.0f s: sheet from %.4f to %.5f chord, vapour volume %.5e, lift %.6f, drag %.7f\n", h[end], length(h), time() - t, x[something(findfirst(>(0.1), v), 1)], ends, F.vapour, F.cl, F.cd)
+    @test h[end] < 1e-9
+    @test isapprox(ends, 0.10824; rtol=0.01)
+    @test isapprox(F.vapour, 3.15516e-5; rtol=5e-4)
+    @test isapprox(F.cl, 0.43720; atol=2e-4)
+    @test isapprox(F.cd, 0.012404; atol=2e-5)
 end
