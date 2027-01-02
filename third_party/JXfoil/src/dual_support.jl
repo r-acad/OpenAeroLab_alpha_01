@@ -38,8 +38,9 @@ _nonzero_any(x::_Dual) = _nonzero_any(ForwardDiff.value(x)) || any(_nonzero_any,
 
 "The number type of precision P carrying the derivative parts of S: P itself for plain numbers, Dual{tag,P,N} for a Dual S."
 _ptype(::Type{P}, ::Type{<:Real}) where {P<:AbstractFloat} = P
-_ptype(::Type{P}, ::Type{_Dual{Tg,V,N}}) where {P<:AbstractFloat,Tg,V,N} = _Dual{Tg,P,N}
-_ptype(::Type{P}, ::Type{_Dual{JXfoilDoubleTag,V,N}}) where {P<:AbstractFloat,V,N} = _Dual{JXfoilDoubleTag,Float64,N}
+_ptype(::Type{P}, ::Type{_Dual{Tg,V,N}}) where {P<:AbstractFloat,Tg,V,N} = _Dual{Tg,_precision_under(Tg, P),N}
+_precision_under(::Type, ::Type{P}) where {P} = P
+_precision_under(::Type{JXfoilDoubleTag}, ::Type) = Float64
 
 "The promoted number type of the arguments (an array counts by its element type)."
 _ntype(xs...) = promote_type(map(x -> x isa AbstractArray ? eltype(x) : typeof(x), xs)...)

@@ -167,18 +167,6 @@ include("flap_nose.jl")               # the control surface with a round nose ab
     end
 end
 
-@testset "inviscid derivatives against central differences (verification precision)" begin
-    JXfoil._ptype(::Type{Float32}, ::Type{<:Real}) = Float64
-    JXfoil._ptype(::Type{Float32}, ::Type{FD.Dual{Tg,V,N}}) where {Tg,V,N} = FD.Dual{Tg,Float64,N}
-    for repanel in (false, true), (dx, dy) in ((zeros(n), af.y), (zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
-        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1)), 5.0; repanel = repanel)
-        f(h) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), 5.0; repanel = repanel)
-        h = 1e-4; p = f(h); m = f(-h)
-        @test isapprox(jx_gradient(r.cl)[1], (p.cl - m.cl) / (2h); rtol = 1e-5, atol = 1e-9)
-        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - m.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
-    end
-end
-
 @testset "forced transition (XFOIL's XTR; NACA 0012, Re 3e6)" begin
     # the reference: the XFOIL executable on this section's own coordinates (LOAD, PANE, VISC 3e6, XTR x_upper x_lower): alpha, C_L, C_D
     ref = [((0.1, 0.1), [(0.0, 0.0000, 0.00849), (2.0, 0.2289, 0.00856), (4.0, 0.4570, 0.00878), (6.0, 0.6791, 0.00972)]),
@@ -759,4 +747,17 @@ end
     slope(v) = (hcat(ones(5), hs) \ v)[2]
     @printf("RFOIL's equations: dC_L/dalpha dual %.6f, scan %.6f\n", jx_gradient(g.cl)[2], slope([q.cl for q in R]))
     @test g.converged && isapprox(jx_gradient(g.cl)[2], slope([q.cl for q in R]); rtol = 0.005)
+end
+
+# Last on purpose: the two methods below switch the package to double precision for the rest of the process.
+@testset "inviscid derivatives against central differences (verification precision)" begin
+    JXfoil._ptype(::Type{Float32}, ::Type{<:Real}) = Float64
+    JXfoil._ptype(::Type{Float32}, ::Type{FD.Dual{Tg,V,N}}) where {Tg,V,N} = FD.Dual{Tg,Float64,N}
+    for repanel in (false, true), (dx, dy) in ((zeros(n), af.y), (zeros(n), camber), (0.01 .* sin.(pi .* clamp.(af.x, 0, 1)) .^ 2, zeros(n)))
+        r = solve_inviscid_case(dual_airfoil(af, reshape(dx, n, 1), reshape(dy, n, 1)), 5.0; repanel = repanel)
+        f(h) = solve_inviscid_case(Airfoil(af.name, af.x .+ h .* dx, af.y .+ h .* dy), 5.0; repanel = repanel)
+        h = 1e-4; p = f(h); m = f(-h)
+        @test isapprox(jx_gradient(r.cl)[1], (p.cl - m.cl) / (2h); rtol = 1e-5, atol = 1e-9)
+        @test isapprox(jx_gradient(r.cm_c4)[1], (p.cm_c4 - m.cm_c4) / (2h); rtol = 1e-5, atol = 1e-9)
+    end
 end
