@@ -140,7 +140,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         (isfinite(rmin) && isfinite(rmax) && isfinite(umax) && rmin > 0.2 && umax < 0.5) ||
             error("the state is leaving the stable range at step $step (rho_min $rmin, rho_max $rmax, |u|max $umax); stopping")
         if collect
-            F .= forces_newton(st); tri_F = st.tri_force .* tri_factor; M .= moments_newton(st, tri_F)
+            F .= forces_newton(st); M .= moments_newton(st)
             coeffs .= coefficients(st, F, M)
             write_forces!(h, st, F, M, coeffs)
         end

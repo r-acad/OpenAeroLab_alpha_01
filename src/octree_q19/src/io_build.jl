@@ -79,6 +79,8 @@ function build_only_case(cfg::CaseConfig)
     rep = mesh.counts["reports"]
     println(@sprintf("[BuildOnly] mesh built in %.1f s: %d fluid cells, W %.4g; leak cells %d, unreached surface area %.2f %%, missing-partner links %d",
             build_s, mesh.counts["fluid_total"], mesh.counts["work_W"], rep["leak_cells"], 100 * rep["unreached_triangle_area_fraction"], rep["missing_partner_links"]))
+    coarse = rep["body_cells_coarsened_at_open_faces"]
+    coarse > 0 && println(@sprintf("[BuildOnly] WARNING: %d fine cells asked for around the body lie within %.6g m of an inlet, outlet or free-stream face, where the coarsest cells are kept. The body is too close to that face: enlarge the domain or use fewer levels.", coarse, mesh.levels[1].dx))
     flush(stdout)
     sha = write_mesh(joinpath(cfg.dir, "mesh.oct"), mesh)
     println("[BuildOnly] mesh.oct written, sha256 $(sha[1:16])")

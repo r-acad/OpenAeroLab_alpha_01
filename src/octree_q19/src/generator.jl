@@ -189,8 +189,10 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     nquery = zeros(Int, nt)
     ex = vsub(bhi, blo)
     wake_level = spec.wake_length > 0 ? spec.surface_level - spec.wake_level_offset : 0
+    coarsened = 0                                 # cells of the band around the body that the margin of an open face takes away
     for l in 2:L
         R[l] = falses(sizes[l]...)
+        margin = face_margin_mask(sizes[l], l, spec.periodic, spec.faces)
         cand = findall(R[l - 1]); ranges = chunk_ranges(length(cand), nt)
         lists = [Int[] for _ in 1:nt]
         dxp = dxs[l - 1]; dxc = dxs[l]; hdc = halfdiag[l]
@@ -221,6 +223,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         end
         for lst in lists, idx in lst
             R[l][idx] = true
+            margin[idx] && (coarsened += 1)
         end
         # wake box
         if wake_level >= l
@@ -246,12 +249,13 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         end
     end
     timings["mark"] = time() - t0
+    reports["body_cells_coarsened_at_open_faces"] = coarsened
 
     # ---- 2. balance, buffers, domain-face margin, sibling closure
     t0 = time()
     for l in L:-1:2
-        # Open/domain-wall faces retain the coarse buffer. Symmetry is a local
-        # reflecting condition at every level, so surface refinement reaches it.
+        # Inlet, outlet and free-stream faces keep a row of the coarsest cells. Walls and mirror planes are
+        # conditions of the cells beside them at every level, so finer cells may stand on them.
         R[l] .&= .!face_margin_mask(sizes[l], l, spec.periodic, spec.faces)
         P = parent_mask(R[l]); dilate!(P, 2, spec.periodic)
         P .&= .!face_margin_mask(sizes[l - 1], l - 1, spec.periodic, spec.faces)
@@ -351,6 +355,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     # ---- 4. classification: flood fill over uncut face links from the inlet face
     t0 = time()
     near = [near_surface_mask(levels[l], bvh, stacks, 2.0) for l in 1:L]   # slots within 2 cell diagonals of the surface
+    mirrors = mirror_faces(spec.faces); walls = wall_faces(spec.faces)
     # ---- 4a. the crossings of every link of the near leaf slots, computed once in parallel: q and triangle per
     # direction (q = 1: no crossing). The flood fill and the cut-link pass look them up; a segment is shared by its
     # two cells, so one side's row answers for both.
@@ -371,7 +376,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 pc = slot_centre(Lv, slots[r])
                 for i in 2:Q
                     target = (pc[1] + CX[i] * Lv.dx, pc[2] + CY[i] * Lv.dx, pc[3] + CZ[i] * Lv.dx)
-                    q, ti = first_crossing(bvh, pc, target, st)
+                    q, ti = link_crossing(bvh, pc, target, domain, spec.periodic, mirrors, st)
                     cq[i - 1, r] = Float32(q); ct[i - 1, r] = Int32(ti)
                 end
             end
@@ -548,16 +553,13 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         lists = [Tuple{Int,UInt8,Float32,Int32,Bool}[] for _ in 1:nt]     # (slot, dir, q, tri, partner_ok)
         @threads :static for t in 1:nt
             for ci in ranges[t]
-                o, k = cand[ci]; s = slot_id(k, o); off = slot_offset(k)
+                o, k = cand[ci]; s = slot_id(k, o)
                 row = nearrow[l][k, o]
                 for i in 2:Q
-                    nx = off[1] + CX[i]; ny = off[2] + CY[i]; nz = off[3] + CZ[i]
-                    dxo = nx < 0 ? -1 : nx > 1 ? 1 : 0; dyo = ny < 0 ? -1 : ny > 1 ? 1 : 0; dzo = nz < 0 ? -1 : nz > 1 ? 1 : 0
-                    no = Lv.onbr[nbr_index(dxo, dyo, dzo), o]
+                    no, nk, _ = mirrored_neighbour(Lv.onbr, Lv.kind, Lv.face, mirrors, k, o, CX[i], CY[i], CZ[i])
                     q = Float64(cross_q[l][i - 1, row]); ti = Int(cross_tri[l][i - 1, row])
                     cut = q < 1.0
                     if !cut && no != 0
-                        nk = slot_index(nx - 2dxo, ny - 2dyo, nz - 2dzo)
                         # a solid neighbour with no detected crossing (a tangent or a tessellation gap): cut at the half link
                         (Lv.kind[nk, no] == K_SOLID || (Lv.kind[nk, no] == K_COVERED && covered_solid[l][nk, no])) && (cut = true; q = 0.5; ti = 0)
                     elseif !cut && no == 0
@@ -565,12 +567,9 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                     end
                     cut || continue
                     # the Bouzidi partner x - c_i
-                    px = off[1] - CX[i]; py = off[2] - CY[i]; pz = off[3] - CZ[i]
-                    pxo = px < 0 ? -1 : px > 1 ? 1 : 0; pyo = py < 0 ? -1 : py > 1 ? 1 : 0; pzo = pz < 0 ? -1 : pz > 1 ? 1 : 0
-                    po = Lv.onbr[nbr_index(pxo, pyo, pzo), o]
+                    po, pk, _ = mirrored_neighbour(Lv.onbr, Lv.kind, Lv.face, mirrors, k, o, -CX[i], -CY[i], -CZ[i])
                     ok = false
                     if po != 0
-                        pk = slot_index(px - 2pxo, py - 2pyo, pz - 2pzo)
                         pkind = Lv.kind[pk, po]
                         if pkind == K_FLUID || pkind == K_GHOST || (pkind == K_COVERED && !covered_solid[l][pk, po])
                             ok = cross_q[l][OPP[i] - 1, row] >= 1.0f0
@@ -649,19 +648,19 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     for l in L-1:-1:1
         Lv = levels[l]; Lf = levels[l + 1]
         rs = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if restricted[l][k, o]]
-        src = zeros(Int32, 64, length(rs)); cubic = falses(length(rs))
+        src = zeros(Int32, 64, length(rs)); cubic = falses(length(rs)); image = zeros(UInt8, 64, length(rs))
         for (ri, s) in enumerate(rs)
             c = slot_cell(Lv, s)
             complete = true
             for dk in 0:3, dj in 0:3, di in 0:3
-                cc = wrap_cell((2c[1] - 1 + di, 2c[2] - 1 + dj, 2c[3] - 1 + dk), Lf.n, spec.periodic)
+                cc, axes = image_cell((2c[1] - 1 + di, 2c[2] - 1 + dj, 2c[3] - 1 + dk), Lf.n, spec.periodic, mirrors)
                 cs = (cc[1] < 0 || cc[2] < 0 || cc[3] < 0) ? 0 : find_slot(Lf, cc...)
                 ok = false
                 if cs != 0
                     ck = Lf.kind[slot_k(cs), slot_oct(cs)]
                     ok = ck == K_FLUID || ck == K_GHOST || (ck == K_COVERED && restricted[l + 1][slot_k(cs), slot_oct(cs)])
                 end
-                ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs)) : (complete = false)
+                ok ? (src[1 + di + 4dj + 16dk, ri] = Int32(cs); image[1 + di + 4dj + 16dk, ri] = axes) : (complete = false)
             end
             # the cubic form for the slots within one cell of the coarse fluid; a depth-2 slot feeds only the
             # -0.039 node of the ghost stencils and averages its children (A8), listing only them as sources
@@ -687,46 +686,53 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
         reports["restricted_cubic_level_$l"] = count(cubic[keep])
         reports["restricted_depth1_level_$l"] = count(depth1[l][slot_k(rs[ri]), slot_oct(rs[ri])] for ri in eachindex(rs) if keep[ri])
         Lv.restrict_slot = Int32.(rs[keep]); Lv.restrict_src = src[:, keep]; Lv.restrict_cubic = cubic[keep]
+        Lv.restrict_mirror = kept_images(image[:, keep], Lv.restrict_src)
     end
     listed = [inner[l] .| referenced[l] for l in 1:L]
     # (3) ghost donors: the 4x4x4 coarse cells around the ghost centre with cubic Lagrange weights when every node
     #     is a fluid or restricted covered cell (and, for near ghosts, not behind the surface); else the trilinear 8
     #     over the admissible subset (coarse ghosts allowed), renormalised; no admissible donor at all: solid
+    #     Beyond a mirror plane the donor is the image of a cell inside (`ghost_mirror`).
     donor_slot = function (Lp, c, flags, glist, allow_ghost, isnear, pc, st)
-        ci, cj, ck = wrap_cell(c, Lp.n, spec.periodic)
-        (ci < 0 || cj < 0 || ck < 0) && return 0
-        ds = find_slot(Lp, ci, cj, ck); ds == 0 && return 0
+        (ci, cj, ck), axes = image_cell(c, Lp.n, spec.periodic, mirrors)
+        (ci < 0 || cj < 0 || ck < 0) && return 0, axes
+        ds = find_slot(Lp, ci, cj, ck); ds == 0 && return 0, axes
         kd = Lp.kind[slot_k(ds), slot_oct(ds)]
-        (kd == K_FLUID || (kd == K_COVERED && flags[slot_k(ds), slot_oct(ds)]) || (allow_ghost && kd == K_GHOST && glist[slot_k(ds), slot_oct(ds)])) || return 0
+        (kd == K_FLUID || (kd == K_COVERED && flags[slot_k(ds), slot_oct(ds)]) || (allow_ghost && kd == K_GHOST && glist[slot_k(ds), slot_oct(ds)])) || return 0, axes
         if isnear
-            qd, _ = first_crossing(bvh, pc, slot_centre(Lp, ds), st)
-            qd < 1.0 && return 0
+            # on the way to an image the crossing is looked for through the plane; a periodic neighbour is taken where it stands
+            to = axes == 0x00 ? slot_centre(Lp, ds) : ((c[1] + 0.5) * Lp.dx, (c[2] + 0.5) * Lp.dx, (c[3] + 0.5) * Lp.dx)
+            qd, _ = axes == 0x00 ? first_crossing(bvh, pc, to, st) : link_crossing(bvh, pc, to, domain, spec.periodic, mirrors, st)
+            qd < 1.0 && return 0, axes
         end
-        ds
+        ds, axes
     end
     set_ghost_donors! = function (Lv, Lp, gi, s, flags, glist, st)
         pc = slot_centre(Lv, s); isnear = near[Lv.level][slot_k(s), slot_oct(s)]
         fx = pc[1] / Lp.dx - 0.5; fy = pc[2] / Lp.dx - 0.5; fz = pc[3] / Lp.dx - 0.5
         i0 = floor(Int, fx); j0 = floor(Int, fy); k0 = floor(Int, fz)
         tx = fx - i0; ty = fy - j0; tz = fz - k0
-        wx = cubic_weights(tx); wy = cubic_weights(ty); wz = cubic_weights(tz)
-        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
+        # beside a wall the four nodes of an axis are moved inside the domain and the polynomial is carried outward to
+        # the ghost, 1/4 of a coarse cell beyond the first node
+        si = stencil_shift(i0, Lp.n[1], walls, 1); sj = stencil_shift(j0, Lp.n[2], walls, 2); sk = stencil_shift(k0, Lp.n[3], walls, 3)
+        wx = cubic_weights(tx - si); wy = cubic_weights(ty - sj); wz = cubic_weights(tz - sk)
+        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0); fill!(view(Lv.ghost_mirror, :, gi), 0x00)
         complete = true
         for dk in 0:3, dj in 0:3, di in 0:3
-            ds = donor_slot(Lp, (i0 - 1 + di, j0 - 1 + dj, k0 - 1 + dk), flags, glist, false, isnear, pc, st)
+            ds, axes = donor_slot(Lp, (i0 + si - 1 + di, j0 + sj - 1 + dj, k0 + sk - 1 + dk), flags, glist, false, isnear, pc, st)
             ds == 0 && (complete = false; break)
             n = 1 + di + 4dj + 16dk
-            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(wx[di + 1] * wy[dj + 1] * wz[dk + 1])
+            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(wx[di + 1] * wy[dj + 1] * wz[dk + 1]); Lv.ghost_mirror[n, gi] = axes
         end
         complete && return :cubic
-        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0)
+        fill!(view(Lv.ghost_donor, :, gi), Int32(0)); fill!(view(Lv.ghost_w, :, gi), 0f0); fill!(view(Lv.ghost_mirror, :, gi), 0x00)
         wsum = 0.0
         for dk in 0:1, dj in 0:1, di in 0:1
-            ds = donor_slot(Lp, (i0 + di, j0 + dj, k0 + dk), flags, glist, true, isnear, pc, st)
+            ds, axes = donor_slot(Lp, (i0 + di, j0 + dj, k0 + dk), flags, glist, true, isnear, pc, st)
             ds == 0 && continue
             w = (di == 1 ? tx : 1 - tx) * (dj == 1 ? ty : 1 - ty) * (dk == 1 ? tz : 1 - tz)
             n = 1 + (di + 1) + 4(dj + 1) + 16(dk + 1)
-            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(w); wsum += w
+            Lv.ghost_donor[n, gi] = Int32(ds); Lv.ghost_w[n, gi] = Float32(w); Lv.ghost_mirror[n, gi] = axes; wsum += w
         end
         wsum > 0 || return :none
         for n in 1:64; Lv.ghost_w[n, gi] = Float32(Lv.ghost_w[n, gi] / wsum); end
@@ -735,7 +741,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     for l in 2:L
         Lv = levels[l]; Lp = levels[l - 1]
         gl = [slot_id(k, o) for o in 1:Lv.nocts, k in 1:8 if Lv.kind[k, o] == K_GHOST && listed[l][k, o]]
-        Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 64, length(gl)); Lv.ghost_w = zeros(Float32, 64, length(gl))
+        Lv.ghost_slot = Int32.(gl); Lv.ghost_donor = zeros(Int32, 64, length(gl)); Lv.ghost_w = zeros(Float32, 64, length(gl)); Lv.ghost_mirror = zeros(UInt8, 64, length(gl))
         modes = fill(:none, length(gl))
         ranges = chunk_ranges(length(gl), nt)
         @threads :static for t in 1:nt
@@ -748,7 +754,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
             modes[gi] == :none && (Lv.kind[slot_k(gl[gi]), slot_oct(gl[gi])] = K_SOLID; listed[l][slot_k(gl[gi]), slot_oct(gl[gi])] = false)
         end
         keep = modes .!= :none
-        Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]
+        Lv.ghost_slot = Lv.ghost_slot[keep]; Lv.ghost_donor = Lv.ghost_donor[:, keep]; Lv.ghost_w = Lv.ghost_w[:, keep]; Lv.ghost_mirror = Lv.ghost_mirror[:, keep]
         reports["ghosts_cubic_level_$l"] = count(==(:cubic), modes); reports["ghosts_trilinear_level_$l"] = count(==(:trilinear), modes)
     end
     # (4a) a cubic restriction stencil whose ghost source lost its donors in (3) (solid now, unlisted) averages its
@@ -769,6 +775,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
                 (n in STENCIL_INNER) || (Lv.restrict_src[n, ri] = Int32(0))
             end
         end
+        Lv.restrict_mirror = kept_images(Lv.restrict_mirror, Lv.restrict_src)
         reports["restricted_demoted_level_$l"] = demoted
         reports["restricted_cubic_level_$l"] -= demoted
     end
@@ -788,6 +795,7 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
             end
         end
         reports["ghost_donors_rebuilt_level_$l"] = rebuilt
+        Lv.ghost_mirror = kept_images(Lv.ghost_mirror, Lv.ghost_donor)
     end
     timings["links"] = time() - t0
 
@@ -834,16 +842,53 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     OctMesh(domain, offset, spec.periodic, levels, no_geometry ? Tri[] : tri_orig, config_sha, stl_sha, counts)
 end
 
-"Coarse-row buffer at nonperiodic faces, except symmetry faces with level-local reflection."
-function face_margin_mask(size_l::NTuple{3,Int}, l::Int, periodic::NTuple{3,Bool},
-                          faces::NTuple{6,Symbol}=(:inlet,:outlet,:slip,:slip,:slip,:slip))
+"""
+First crossing of the surface on the way from `a` (inside the domain) to `b` (the fraction of the way and the triangle, 1
+and 0 when there is none). A way that leaves the domain through a mirror plane runs on through the image of the body, and
+the crossing is looked for on the image of that part, inside the domain: a body given as a half, open at the plane, is
+cut like the whole one. Beyond any other face there is no body, and the way ends there.
+"""
+function link_crossing(bvh::BVH, a::V3, b::V3, domain::V3, periodic::NTuple{3,Bool}, mirrors::UInt8, stack::Vector{Int32})
+    done = 0.0
+    for _ in 1:4                                  # one part per face met
+        t = 1.0; hit = 0x00
+        for ax in 1:3
+            periodic[ax] && continue
+            low = b[ax] < 0; (low || b[ax] > domain[ax]) || continue
+            s = ((low ? 0.0 : domain[ax]) - a[ax]) / (b[ax] - a[ax]); bit = UInt8(1) << (2ax - (low ? 2 : 1))
+            hit != 0x00 && abs(s - t) <= 1e-12 ? (hit |= bit) : s < t && (t = s; hit = bit)
+        end
+        if hit == 0x00
+            q, ti = first_crossing(bvh, a, b, stack; include_start=done > 0)
+            return q < 1 ? (done + (1 - done) * q, ti) : (1.0, 0)
+        end
+        axes = face_axes(hit)
+        at_face = ntuple(ax -> has_axis(axes, ax) ? (b[ax] < 0 ? 0.0 : domain[ax]) : a[ax] + t * (b[ax] - a[ax]), 3)
+        q, ti = first_crossing(bvh, a, at_face, stack; include_start=done > 0)
+        q < 1 && return done + (1 - done) * t * q, ti
+        (hit & ~mirrors) == 0x00 || return 1.0, 0
+        b = ntuple(ax -> has_axis(axes, ax) ? 2at_face[ax] - b[ax] : b[ax], 3); a = at_face; done += (1 - done) * t
+    end
+    1.0, 0
+end
+
+"How far the nodes -1, 0, 1, 2 around node i0 are moved along axis a to stay inside the domain (0 where the face is open)."
+@inline function stencil_shift(i0::Int, n::Int, closed::UInt8, a::Int)
+    n >= 4 || return 0
+    i0 - 1 < 0 && (closed >> (2a - 2)) & 0x01 == 0x01 && return 1 - i0
+    i0 + 2 > n - 1 && (closed >> (2a - 1)) & 0x01 == 0x01 && return n - 3 - i0
+    0
+end
+
+"The coarse rows kept at the open faces (inlet, outlet, free stream); walls and mirror planes need none."
+function face_margin_mask(size_l::NTuple{3,Int}, l::Int, periodic::NTuple{3,Bool}, faces::NTuple{6,Symbol})
     M = falses(size_l...)
     m = 2^(l - 1)
     for a in 1:3
         periodic[a] && continue
         n = size_l[a]
         for side in 1:2
-            faces[2(a-1)+side]==:symmetry && continue
+            faces[2(a-1)+side] in (:symmetry, :slip, :noslip, :ground) && continue
             for v in (side==1 ? (1:m) : ((n-m+1):n))
                 a == 1 ? (M[v, :, :] .= true) : a == 2 ? (M[:, v, :] .= true) : (M[:, :, v] .= true)
             end
@@ -871,6 +916,27 @@ function wrap_cell(c::Tuple{Int,Int,Int}, n::NTuple{3,Int}, periodic::NTuple{3,B
         end
     end
     (q[1], q[2], q[3])
+end
+
+"The cell inside the domain that cell `c` stands for, wrapped on periodic axes and mirrored at the faces of `mirrors`, and the axes of the mirroring (bit a - 1); -1 components beyond any other face."
+function image_cell(c::Tuple{Int,Int,Int}, n::NTuple{3,Int}, periodic::NTuple{3,Bool}, mirrors::UInt8)
+    w = wrap_cell(c, n, periodic); axes = 0x00
+    (w[1] < 0 || w[2] < 0 || w[3] < 0) || return w, axes
+    q = [w[1], w[2], w[3]]
+    for a in 1:3
+        q[a] < 0 || continue
+        low = c[a] < 0
+        (mirrors >> (2a - (low ? 2 : 1))) & 0x01 == 0x01 || continue
+        m = low ? -1 - c[a] : 2n[a] - 1 - c[a]
+        0 <= m < n[a] && (q[a] = m; axes |= UInt8(1) << (a - 1))
+    end
+    (q[1], q[2], q[3]), axes
+end
+"The image table of a stencil list with the unused nodes cleared; (64, 0) when no node is an image."
+function kept_images(image::Matrix{UInt8}, slots::Matrix{Int32})
+    size(image, 2) == 0 && return zeros(UInt8, 64, 0)
+    image[slots .== 0] .= 0x00
+    any(!=(0x00), image) ? image : zeros(UInt8, 64, 0)
 end
 
 "Slots whose centre is within `diag` cell diagonals of the surface (threaded)."

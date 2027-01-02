@@ -34,6 +34,17 @@ end
 # drops it (the stress across the interface is then slightly off; tau about 1 is outside the LES range of use).
 @inline pre_collision_factor(omega::T) where T = abs(one(T) - omega) > T(0.05) ? one(T) / (one(T) - omega) : zero(T)
 
+"Fill the columns of the images beyond mirror planes: the moments of the cell with the components across the planes reversed (rho, u_x, u_y, u_z, P_xx, P_yy, P_zz, P_xy, P_xz, P_yz)."
+function mirror_moments!(m::Matrix{T}, images::Vector{NTuple{3,Int32}}) where T
+    @inbounds for (to, from, axes) in images
+        x = axes & 1 == 0 ? one(T) : -one(T); y = axes & 2 == 0 ? one(T) : -one(T); z = axes & 4 == 0 ? one(T) : -one(T)
+        m[1, to] = m[1, from]; m[2, to] = x * m[2, from]; m[3, to] = y * m[3, from]; m[4, to] = z * m[4, from]
+        m[5, to] = m[5, from]; m[6, to] = m[6, from]; m[7, to] = m[7, from]
+        m[8, to] = x * y * m[8, from]; m[9, to] = x * z * m[9, from]; m[10, to] = y * z * m[10, from]
+    end
+    nothing
+end
+
 "The weighted sum of the ten moments over the 64 nodes of stencil `j`: the first eight as a vector, then the last two. A zero index is an unused node; stencil 0 is empty."
 @inline function stencil_sum(mv::Vector{T}, ix::Matrix{Int32}, w::Matrix{Float32}, j::Int) where T
     acc = zero(Vec{8,T}); a9 = zero(T); a10 = zero(T)
@@ -162,6 +173,7 @@ function fill_ghosts!(st::State{T}, l::Int; weight::T=one(T)) where T
             end
         end
     end
+    mirror_moments!(dm, Sf.donor_images)
     # stage 2: the stencil sums, the rescale of the non-equilibrium, the rebuild, by ghost oct
     ranges2 = chunk_ranges(length(gocts), nt)
     @threads :static for t in 1:nt
@@ -197,6 +209,7 @@ function restrict!(st::State{T}, l::Int) where T
             store_lanes!(rm, sidx, g, oct_moments(ffv, Int(socts[g])))
         end
     end
+    mirror_moments!(rm, Sc.rsrc_images)
     ranges2 = chunk_ranges(length(rocts), nt)
     @threads :static for t in 1:nt
         @inbounds for g in ranges2[t]

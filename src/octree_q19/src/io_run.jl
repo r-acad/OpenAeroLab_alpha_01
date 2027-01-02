@@ -121,14 +121,10 @@ function moment_center_domain(st::State)
      (lo[3] + hi[3]) / 2 + rel[3] * chord)
 end
 
-"Moments about the configured centre from the per-triangle forces (newtons), in the domain frame."
-function moments_newton(st::State, tri_force_newton::Matrix{Float64})
-    M = zeros(3); c = moment_center_domain(st)
-    for (t, T) in enumerate(st.mesh.triangles)
-        r = vsub(vmul(vadd(vadd(T[1], T[2]), T[3]), 1 / 3), c)
-        Fx = tri_force_newton[1, t]; Fy = tri_force_newton[2, t]; Fz = tri_force_newton[3, t]
-        M[1] += r[2] * Fz - r[3] * Fy; M[2] += r[3] * Fx - r[1] * Fz; M[3] += r[1] * Fy - r[2] * Fx
-    end
+"Moments about the configured centre (newton metres) in the domain frame: every cut link's force taken at the place of its cut (`collect_forces!`), so they do not depend on how the surface is divided into triangles."
+function moments_newton(st::State)
+    c = moment_center_domain(st); factor = force_factor(st); F = st.forces .* factor
+    M = st.moment .* factor .- [c[2] * F[3] - c[3] * F[2], c[3] * F[1] - c[1] * F[3], c[1] * F[2] - c[2] * F[1]]
     # Mirrored full-model moments: the polar force reflects across Y=0,
     # while its axial moment retains only the pitch component.
     st.cfg.mesh.faces[3] == :symmetry ? [0.0, 2M[2], 0.0] : M
@@ -138,7 +134,7 @@ end
 "The sampler used by `export_planes` for the flow fields: leaf values at the finest spacing, SI units."
 function field_sampler(st::State)
     sc = st.scaling; vs = Float32(sc.velocity_scale); rho0 = Float32(st.cfg.flow.density)
-    cs2_phys = Float32(vs^2 / 3)
+    cs2_phys = Float32(vs^2 / 3); mirrors = mirror_faces(st.cfg.mesh.faces); walls = wall_faces(st.cfg.mesh.faces)
     function (mesh, an, coord, a1, a2, n1, n2, h, arrays)
         names = ("density", "pressure", "u", "v", "w", "velocity_magnitude")
         out = Dict(name => fill(NaN32, n1, n2) for name in names)
@@ -155,7 +151,7 @@ function field_sampler(st::State)
                 out["density"][i, k] = r * rho0; out["pressure"][i, k] = (r - 1f0) * cs2_phys * rho0
                 out["u"][i, k] = ux; out["v"][i, k] = uy; out["w"][i, k] = uz; out["velocity_magnitude"][i, k] = sqrt(ux * ux + uy * uy + uz * uz)
                 # vorticity component normal to the plane from the leaf's central differences of the stored velocity
-                g = velocity_gradient(Lv, S.u, kk, o)
+                g = velocity_gradient(Lv, mirrors, walls, S.u, kk, o)
                 dxl = Float32(Lv.dx)
                 wn = an == 1 ? (g[6] - g[8]) : an == 2 ? (g[7] - g[3]) : (g[2] - g[4])     # (dw/dy - dv/dz), (du/dz - dw/dx), (dv/dx - du/dy)
                 vort[i, k] = Float32(wn) * vs / dxl
