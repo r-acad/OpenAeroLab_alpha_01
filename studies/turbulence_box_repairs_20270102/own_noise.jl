@@ -1,0 +1,5 @@
+# own_noise.jl <worktree> : the starting noise of the hump's box comes from a generator of its own, so that one seed gives the same start on the processor and on the card (cause of the missed T13)
+include(joinpath(@__DIR__, "..", "..", "tools", "handover", "rep.jl")); B = joinpath(ARGS[1], "solvers", "turbulence_box")
+rep(joinpath(B, "hbox.jl"), "small=1e-3, quiet=true)\n" => "small=1e-3, quiet=true, draw=n -> randn(n))\n", "noise = T.(randn(100003));" => "noise = T.(draw(100003));")
+rep(joinpath(B, "hbox.jl"), "with 1 a false jump of pressure stands at a patch's front.\n" => "with 1 a false jump of pressure stands at a patch's front. draw(n): n normal random numbers for the starting noise; give a generator of your own where a run must start alike on the processor and on the card.\n")
+rep(joinpath(B, "hump.jl"), "slim=num(\"slim\"))\n" => "slim=num(\"slim\"), draw=(own = Xoshiro(Int(num(\"seed\"))); n -> randn(own, n)))      # the starting noise from a generator of its own: with the common one the card started from other numbers than the processor\n")

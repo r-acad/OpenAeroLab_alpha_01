@@ -1,0 +1,5 @@
+#!/bin/bash
+# fault_m11.sh : q19_outer_faces.jl (final version of round 3) against the package as it is and with fault m11, in a copy of its own; also symmetry and loads
+cd "$(dirname "$0")"; V=$PWD; P=$(cd ../..; pwd); T=$P/TEMP_DELETEABLE; M=$T/oq_m11; R=$P/memory/project_docs/_records/2027-01-01_reviews/R; export CUDA_VISIBLE_DEVICES=-1 OPENBLAS_NUM_THREADS=1 LUDWIG_PRIVATE_ROOT=$(cygpath -m $M/private); mkdir -p $M/private; O=results/round3/fault_m11.txt; : > $O
+for m in none m11; do rm -rf $M/src $M/tools; cp -r $T/oq2/src $T/oq2/tools $M/; [ $m = none ] || julia --startup-file=no $R/plant.jl $(cygpath -m $M) $m >> $O 2>&1 || exit 1
+for t in q19_outer_faces $([ $m = m11 ] && echo q19_octree_symmetry q19_loads); do (cd $M; nice -n 5 julia --startup-file=no --threads=2 --project=src/octree_q19 tools/tests/$t.jl) > results/round3/faults/${m}_final_$t.txt 2>&1; echo "$m $t: exit $?; $(grep 'Test Failed at\|Error During Test at' results/round3/faults/${m}_final_$t.txt | sed 's/: Test Failed.*//; s/: Error During.*//' | sort | uniq -c | tr '\n' ';')" >> $O; done; done; rm -rf $M; echo ended >> $O
