@@ -1,0 +1,21 @@
+# NACA 0012, 4 degrees, Re 3 million, turbulent from the nose, on both kinds of mesh.
+# The normal mesh: Validation/tools/run_low_speed.jl reads the section, the angles and [flow].
+# The mesh for several elements, here with one: Validation/controls_and_flaps/30p30n_lift/setup/run_elements.jl reads the Reynolds number, the model and [layout.section]. Its mesh maker wants a thick trailing edge.
+section = "naca0012_sharp.dat"
+name = "NACA 0012"
+alphas = [4.0]
+reynolds = 3.0e6
+turbulence = "sst"
+seconds_an_angle = 3600
+[flow]
+reynolds = 3.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true
+[layout.section]
+outlines = "outline_thick_edge.csv"
+elements = 1
+first_row = 7e-6             # height of the first row, in chords
+angles = [4.0]

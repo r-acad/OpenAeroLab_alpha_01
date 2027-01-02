@@ -1,0 +1,57 @@
+# The same derivatives from two flows settled anew, a small step to either side. Steps: 0.01 deg in rows 1 to 4; in the others 0.0001 deg, 0.00001 chord, 0.0000001 of the shape's change.
+row,flow,cells,by,load,derivative
+1,NACA 65(2)-415 at 8 deg,73728,angle,lift,0.09394618
+2,NACA 65(2)-415 at 8 deg,73728,angle,drag,0.00126923
+3,NACA 65(2)-415 at 0 deg,18432,angle,lift,0.11199260
+4,NACA 65(2)-415 at 0 deg,18432,angle,drag,0.00017544
+5,fully turbulent,960,angle,lift,0.1191938473
+6,fully turbulent,960,angle,drag,0.001566230188
+7,fully turbulent,960,angle,moment,-0.001374086734
+8,fully turbulent,960,thickness,lift,0.3609307433
+9,fully turbulent,960,thickness,drag,0.01492646409
+10,fully turbulent,960,thickness,moment,-0.05040119351
+11,fully turbulent,960,camber,lift,14.79565752
+12,fully turbulent,960,camber,drag,0.02936872016
+13,fully turbulent,960,camber,moment,-3.54022483
+14,fully turbulent,960,nose,lift,0.03421411848
+15,fully turbulent,960,nose,drag,-0.002233154512
+16,fully turbulent,960,nose,moment,0.007388465222
+17,no vortex,960,angle,lift,0.1186837448
+18,no vortex,960,angle,drag,0.001634332187
+19,no vortex,960,angle,moment,-0.001371135512
+20,stations and the separation correction,960,angle,lift,0.1186979953
+21,stations and the separation correction,960,angle,drag,0.001538207242
+22,stations and the separation correction,960,angle,moment,-0.001315307844
+23,stations and the separation correction,960,upper transition point,lift,2.413194089e-05
+24,stations and the separation correction,960,upper transition point,drag,-8.151866855e-06
+25,stations and the separation correction,960,upper transition point,moment,-3.989448615e-06
+26,stations and the separation correction,960,lower transition point,lift,-0.005976504397
+27,stations and the separation correction,960,lower transition point,drag,2.658172276e-05
+28,stations and the separation correction,960,lower transition point,moment,0.001434711167
+29,stations and the separation correction,960,thickness,lift,0.3925104294
+30,stations and the separation correction,960,thickness,drag,0.02636459152
+31,stations and the separation correction,960,thickness,moment,-0.05575071401
+32,stations and the separation correction,960,camber,lift,14.71990328
+33,stations and the separation correction,960,camber,drag,0.02698702374
+34,stations and the separation correction,960,camber,moment,-3.536917245
+35,stations and the separation correction,960,nose,lift,0.03375326629
+36,stations and the separation correction,960,nose,drag,-0.0003088905694
+37,stations and the separation correction,960,nose,moment,0.007969727846
+38,blunt edge C+H,5312,angle,lift,0.09506647052
+39,blunt edge C+H,5312,angle,drag,0.00161474734
+40,blunt edge C+H,5312,angle,moment,0.001976216489
+41,blunt edge C+H,5312,upper transition point,lift,0.08207858554
+42,blunt edge C+H,5312,upper transition point,drag,-0.01017555049
+43,blunt edge C+H,5312,upper transition point,moment,-0.009349432944
+44,blunt edge C+H,5312,lower transition point,lift,0.000224710725
+45,blunt edge C+H,5312,lower transition point,drag,5.650526748e-05
+46,blunt edge C+H,5312,lower transition point,moment,-2.064889214e-05
+47,blunt edge C+H,5312,camber,lift,11.22572947
+48,blunt edge C+H,5312,camber,drag,-0.0008588959231
+49,blunt edge C+H,5312,camber,moment,-2.73683852
+50,blunt edge C+H,5312,base,lift,-76.16612205
+51,blunt edge C+H,5312,base,drag,-0.6941766849
+52,blunt edge C+H,5312,base,moment,17.59667505
+53,stations found,960,camber,lift,13.74605956
+54,stations found,960,camber,drag,0.02547947985
+55,stations found,960,camber,moment,-3.304932643

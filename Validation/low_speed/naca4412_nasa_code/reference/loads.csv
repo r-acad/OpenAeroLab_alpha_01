@@ -1,0 +1,4 @@
+# NACA 4412, 13.87 degrees, Re 1.52 million, SST, turbulent everywhere, Mach 0.09, 897 x 257 points. NASA's Turbulence Modeling Resource: printed lift and drag; separation: where the friction of the CFL3D file turns negative on the upper side
+code,case,cl,cd,separation
+CFL3D,1,1.616,0.0311,0.7765
+FUN3D,1,1.615,0.032,

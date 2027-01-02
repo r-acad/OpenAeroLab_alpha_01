@@ -1,0 +1,137 @@
+title = "The older cavitation solver: waves, a carried spot of vapour, and the source term"
+area = "code_verification"
+kind = "verification"
+solver = "Older cavitation solver (src/cavitation), 32 bit, mostly on the processor"
+solver_version = "8 and 14 September 2026; two of the tests again with the public version of 1 January 2027"
+section = "none (plain boxes); one test with a hydrofoil section in still liquid"
+conditions = "sound waves in liquid and in a mixture, a spot of vapour carried along, vapour forming in one cell"
+reference = "exact solutions"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "yes: 16 to 64 cells a wave length, 80 to 320 cells along the box, 8 to 512 time steps"
+reviewed = true
+verdict = "PARTLY"
+shows = "the two ends of the channel behave as they should; waves run 2 to 4 % too slow or too fast, a carried spot of vapour disturbs the pressure more on finer meshes, and vapour forms with first order in time only"
+
+[[result]]
+name = "Share of a pulse that comes back from the outlet (fixed pressure)"
+ours = "results/ends.csv"
+reference = "reference/ends.csv"
+x = "point"
+y = "reflection"
+range = [1, 1]
+ours_where = {version = "public version of January 2027"}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Share of a pulse that comes back from the open inlet"
+ours = "results/ends.csv"
+reference = "reference/ends.csv"
+x = "point"
+y = "reflection"
+range = [2, 2]
+ours_where = {version = "public version of January 2027"}
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Whole channel with a section in it: what is left of a standing wave after one more round trip"
+ours = "results/channel.csv"
+reference = "reference/channel.csv"
+x = "point"
+y = "left"
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Speed of a sound wave in a mixture at rest, 64 cells, error in per cent"
+ours = "results/waves.csv"
+reference = "reference/waves.csv"
+x = "cells"
+y = "speed_error"
+range = [64, 64]
+ours_where = {liquid = "liquid at rest"}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "The same in a moving mixture"
+ours = "results/waves.csv"
+reference = "reference/waves.csv"
+x = "cells"
+y = "speed_error"
+range = [64, 64]
+ours_where = {liquid = "liquid moving"}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Density of the same waves, mean error over their strength, 64 cells"
+ours = "results/waves.csv"
+reference = "reference/waves.csv"
+x = "cells"
+y = "density_error"
+range = [64, 64]
+ours_where = {liquid = "liquid moving"}
+measure = "difference"
+allowed = 0.25
+
+[[result]]
+name = "A spot of vapour carried along: speed that should not arise, millionths (320 cells, short step)"
+ours = "results/spot.csv"
+reference = "reference/spot.csv"
+x = "cells"
+y = "speed_error"
+range = [320, 320]
+ours_where = {scheme = "second order", time_step = "short"}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Order in time of the source term, seven cases"
+ours = "results/source_order.csv"
+reference = "reference/source_order.csv"
+x = "point"
+y = "order"
+ours_where = {version = "public version of January 2027"}
+measure = "max_abs"
+allowed = 0.2
+
+[[result]]
+name = "Order of the waves' density error, 32 to 64 cells"
+ours = "results/wave_order.csv"
+reference = "reference/wave_order.csv"
+x = "point"
+y = "order"
+measure = "max_abs"
+
+[[result]]
+name = "A rewritten form in 64 bit, never used: shock tubes that met every limit"
+ours = "results/shock_tubes.csv"
+reference = "reference/shock_tubes.csv"
+x = "point"
+y = "met"
+measure = "difference"
+
+[[figure]]
+file = "results/tests.png"
+title = "Small tests of the older cavitation solver"
+[[figure.panel]]
+title = "error in the speed of sound waves"
+xlabel = "cells per wave length"
+ylabel = "error, per cent"
+ylim = [0.0, 12.0]
+series = [{file = "results/waves.csv", x = "cells", y = "speed_error", where = {liquid = "liquid at rest"}, label = "mixture at rest", role = "ours"}, {file = "results/waves.csv", x = "cells", y = "speed_error", where = {liquid = "liquid moving"}, label = "mixture moving", role = "ours2"}, {file = "results/wave_limit.csv", x = "cells", y = "speed_error", label = "limit", role = "other2"}]
+[[figure.panel]]
+title = "spot of vapour: speed that should not arise"
+xlabel = "cells along the box"
+ylabel = "largest error, millionths"
+ylim = [0.0, 22.0]
+series = [{file = "results/spot.csv", x = "cells", y = "speed_error", where = {scheme = "second order", time_step = "long"}, label = "long time step", role = "ours"}, {file = "results/spot.csv", x = "cells", y = "speed_error", where = {scheme = "second order", time_step = "short"}, label = "half the time step", role = "ours2"}, {file = "results/spot_limit.csv", x = "cells", y = "speed_error", label = "limit", role = "other2"}]
+[[figure.panel]]
+title = "vapour forming in one cell"
+xlabel = "number of time steps (power of two)"
+ylabel = "error (power of ten)"
+series = [{file = "results/source_errors.csv", x = "steps_log2", y = "error_log10", where = {case = "vapour forming"}, label = "vapour forming", role = "ours"}, {file = "results/source_errors.csv", x = "steps_log2", y = "error_log10", where = {case = "vapour condensing"}, label = "vapour condensing", role = "ours2"}, {file = "results/source_slope.csv", x = "steps_log2", y = "error_log10", label = "slope of first order", role = "other2"}]

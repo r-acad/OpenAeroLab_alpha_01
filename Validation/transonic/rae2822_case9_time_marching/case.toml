@@ -1,0 +1,132 @@
+title = "RAE 2822, Case 9, with the explicit method: good numbers, unsettled equations"
+area = "transonic"
+kind = "validation"
+solver = "Transonic solver, the explicit steady method of Airfoil Lab (src/compressible), SST, plain face flux, graphics card"
+solver_version = "versions of 2 and 19 November 2026"
+section = "RAE 2822"
+conditions = "Mach 0.734, 2.79 degrees, Re 6.5 million, transition fixed at 3 % of the chord (tunnel: Mach 0.730, 3.19 degrees)"
+reference = "Cook, McDonald and Firmin, AGARD AR-138, 1979"
+reference_kind = "wind tunnel"
+limits = "common, set after the runs"
+tuned = "nothing"
+mesh_check = "two meshes, 331,776 and 822,528 cells"
+reviewed = true
+verdict = "NOT SETTLED"
+shows = "lift, drag and shock lie close to the tunnel, but after 500,000 to 750,000 steps the mass balance was still open by 0.6 to 0.7 %: use the implicit method"
+
+[[result]]
+name = "Normal force"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cn"
+ours_where = {run = "finer mesh later version"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "finer mesh later version"}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Pitching moment about the quarter chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cm"
+ours_where = {run = "finer mesh later version"}
+measure = "difference"
+allowed = 0.01
+
+[[result]]
+name = "Shock position, upper side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "shock"
+ours_where = {run = "finer mesh later version"}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Pressure coefficient, all taps"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "s"
+y = "cp"
+ours_where = {run = "finer mesh later version"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Normal force, against the tunnel's value corrected for its walls"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cn"
+reference_y = "cn_corrected"
+ours_where = {run = "finer mesh later version"}
+measure = "percent"
+
+[[result]]
+name = "Pitching moment, against the tunnel's value corrected for its walls"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cm"
+reference_y = "cm_corrected"
+ours_where = {run = "finer mesh later version"}
+measure = "difference"
+
+[[result]]
+name = "Coarser mesh: normal force"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cn"
+ours_where = {run = "coarser mesh"}
+measure = "percent"
+
+[[result]]
+name = "Coarser mesh: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "coarser mesh"}
+measure = "percent"
+
+[[result]]
+name = "Coarser mesh: shock position"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "shock"
+ours_where = {run = "coarser mesh"}
+measure = "difference"
+
+[[figure]]
+file = "results/pressures.png"
+title = "RAE 2822, Case 9: wall pressure, explicit method"
+[[figure.panel]]
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.5, 1.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", label = "AGARD AR-138", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh later version", surface = "upper"}, label = "ours, finest mesh", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh later version", surface = "lower"}, label = "ours, finest mesh", role = "ours"}]
+[[figure.panel]]
+xlabel = "x / chord, around the shock"
+ylabel = "pressure coefficient"
+y_reversed = true
+xlim = [0.4, 0.8]
+ylim = [-1.4, -0.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", where = {surface = "upper"}, label = "AGARD AR-138", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh later version", surface = "upper"}, label = "ours, finest mesh", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "coarser mesh", surface = "upper"}, label = "ours, coarser mesh", role = "ours2"}]

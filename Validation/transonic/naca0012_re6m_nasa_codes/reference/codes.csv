@@ -1,0 +1,11 @@
+# lift and drag of the programs on NASA's page (SST), Mach 0.15, Re 6 million, mesh of 897 x 257 points; the lift at 0 degrees is given there as about 0
+code,alpha,cl,cd
+CFL3D,0,,0.00809
+CFL3D,10,1.0778,0.01236
+CFL3D,15,1.5068,0.02219
+FUN3D,0,,0.00808
+FUN3D,10,1.084,0.01253
+FUN3D,15,1.5109,0.02275
+NTS,0,,0.00809
+NTS,10,1.0765,0.01251
+NTS,15,1.51,0.02187

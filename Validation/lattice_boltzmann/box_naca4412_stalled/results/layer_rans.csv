@@ -1,0 +1,8 @@
+# Our steady calculation (RANS) that surrounds the box
+station,displacement,momentum
+0.6753,10.42,4.526
+0.7308,14.65,5.757
+0.7863,21.27,7.038
+0.8418,30.14,7.869
+0.8973,41.43,8.513
+0.9528,54.58,9.23

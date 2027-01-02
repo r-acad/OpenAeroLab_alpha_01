@@ -1,0 +1,11 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl code_verification/blunt_edge_mesh_check <output folder> repeats them
+section = "naca2412.dat"
+name = "NACA 2412"
+alphas = [2, 8]
+[flow]
+reynolds = 3.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

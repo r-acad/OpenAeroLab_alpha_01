@@ -52,6 +52,10 @@ function _rae_case6_cp()
     # NASA's GENPLOT file contains -Cp for plotting suction upward (see Study #4).
     ile = findfirst(row->row[1] == 0.0, rows)
     ile === nothing && error("RAE 2822 NASA Cp leading-edge split missing")
+    # One value has the wrong sign in NASA's file: the upper tap at x = 0.0002. The report (AGARD AR-138, table 6.7, page A6-17) prints Cp = +0.4219 there.
+    k = findfirst(==((0.0002,0.4219)), rows)
+    (k === nothing || k > ile) && error("RAE 2822 NASA Case 6: the tap with the wrong sign is missing")
+    rows[k] = (0.0002,-0.4219)
     upper = [_point(x,-cp_plot) for (x,cp_plot) in rows[1:ile]]
     lower = [_point(x,-cp_plot) for (x,cp_plot) in rows[ile+1:end]]
     _ordered_cp(upper,lower)

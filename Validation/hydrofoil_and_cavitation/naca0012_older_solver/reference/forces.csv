@@ -1,0 +1,4 @@
+# Mean of NASA's three programs with the SST model (CFL3D, FUN3D, NTS), Re 6 million, Mach 0.15.
+alpha,cl,cd
+0,,0.008086667
+10,1.079433,0.01246667

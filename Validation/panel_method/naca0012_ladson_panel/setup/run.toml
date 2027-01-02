@@ -1,0 +1,114 @@
+# The runs of this case, at the angles of the tunnel's tables. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free.
+equations = ["rfoil", "xfoil"]
+
+[[polar]]
+name = "re6m_strips"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-4.04, -4.01, -3.99, -2.14, -2.12, -1.98, -0.05, -0.03, -0.01, 0.01, 0.04, 2.00, 2.05, 2.15, 4.04, 4.06, 4.11, 6.01, 6.09, 8.08, 8.09, 8.30, 10.10, 10.12, 10.18, 11.13, 11.23, 12.10, 12.12, 12.13, 13.08, 13.26, 13.31, 14.08, 14.22, 14.30, 15.24, 15.26, 15.27, 16.16, 16.30, 16.33, 17.13, 17.24, 18.02, 18.18, 18.21, 19.08, 19.25, 19.27]
+
+[[polar]]
+name = "re2m_strips"
+section = "naca0012.dat"
+reynolds = 2.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-4.03, -2.03, 0.00, 0.02, 1.99, 4.01, 6.11, 8.08, 10.24, 11.15, 12.25, 13.17, 14.18, 15.16, 16.02, 16.99]
+
+[[polar]]
+name = "re4m_strips"
+section = "naca0012.dat"
+reynolds = 3.99e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-4.03, -2.08, -0.05, 0.04, 2.03, 4.06, 6.13, 8.17, 10.19, 11.15, 12.12, 13.23, 14.20, 15.27, 16.15, 17.26, 18.03, 19.08]
+
+[[polar]]
+name = "re4m_strips_grit120"
+section = "naca0012.dat"
+reynolds = 3.95e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-4.13, -2.00, 0.03, 0.05, 2.09, 4.09, 6.05, 8.19, 10.08, 11.25, 12.29, 13.37, 14.31, 15.14, 16.25, 17.29, 18.05, 19.25]
+
+[[polar]]
+name = "re2m_free"
+section = "naca0012.dat"
+reynolds = 2.0e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-4.25, -2.10, 0.00, 1.85, 4.25, 6.05, 8.15, 10.15, 11.15, 12.10, 13.08, 14.25, 15.25, 16.25]
+
+[[polar]]
+name = "re4m_free"
+section = "naca0012.dat"
+reynolds = 3.94e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-0.04, 10.02]
+
+[[polar]]
+name = "re6m_free"
+section = "naca0012.dat"
+reynolds = 5.97e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.05, 10.18]
+
+[[polar]]
+name = "re9m_free"
+section = "naca0012.dat"
+reynolds = 8.86e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-0.10, 10.30]
+
+[[polar]]
+name = "re6m_strips_panels120"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [4.00, 10.00]
+panels = 120
+
+[[polar]]
+name = "re6m_strips_panels160"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [4.00, 10.00]
+panels = 160
+
+[[polar]]
+name = "re6m_strips_panels240"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [4.00, 10.00]
+panels = 240
+
+[[polar]]
+name = "re6m_strips_panels320"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [4.00, 10.00]
+panels = 320

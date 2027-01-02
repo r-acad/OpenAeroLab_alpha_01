@@ -1,0 +1,12 @@
+# NACA 63(3)-618 with a Gurney flap, Re 1.5 million, tripped: lift and drag with the flap less those without it, from the curves of Alber and others 2022 on straight lines at 0, 4 and 8 degrees
+# allowed_cl, allowed_cd: the limits written before the runs (twice the measurement's uncertainty and a share for the tunnel, added as squares)
+height,alpha,cl,cd,allowed_cl,allowed_cd
+0.25,0,0.120244,0.0004929,0.008385,0.0003461
+0.5,0,0.179707,0.0011434,0.011607,0.0003993
+1.0,0,0.253294,0.0027669,0.015776,0.0004903
+0.25,4,0.141539,0.0007460,0.010665,0.0007058
+0.5,4,0.213806,0.0014011,0.014384,0.0007211
+1.0,4,0.292093,0.0029247,0.018669,0.0007597
+0.25,8,0.156244,0.0011677,0.013065,0.0012661
+0.5,8,0.233384,0.0020387,0.016806,0.0012875
+1.0,8,0.333925,0.0021999,0.022759,0.0014301

@@ -1,0 +1,640 @@
+# Height of the wave along the channel (x in metres; fine cells in the middle) over the exact height at that time, 1.0725e-3; public version, 1 January 2027
+rule,where,x,height
+one size,coarse,4.01562,0.99428
+one size,coarse,4.04688,0.99406
+one size,coarse,4.07812,0.99392
+one size,coarse,4.10938,0.99373
+one size,coarse,4.14062,0.99366
+one size,coarse,4.17188,0.9935
+one size,coarse,4.20312,0.99353
+one size,coarse,4.23438,0.99341
+one size,coarse,4.26562,0.99349
+one size,coarse,4.29688,0.99344
+one size,coarse,4.32812,0.9936
+one size,coarse,4.35938,0.99355
+one size,coarse,4.39062,0.99378
+one size,coarse,4.42188,0.99374
+one size,coarse,4.45312,0.99406
+one size,coarse,4.48438,0.994
+one size,coarse,4.51562,0.99437
+one size,coarse,4.54688,0.99428
+one size,coarse,4.57812,0.99471
+one size,coarse,4.60938,0.99459
+one size,coarse,4.64062,0.99507
+one size,coarse,4.67188,0.99487
+one size,coarse,4.70312,0.99543
+one size,coarse,4.73438,0.99511
+one size,coarse,4.76562,0.99572
+one size,coarse,4.79688,0.99532
+one size,coarse,4.82812,0.99599
+one size,coarse,4.85938,0.99546
+one size,coarse,4.89062,0.99621
+one size,coarse,4.92188,0.99551
+one size,coarse,4.95312,0.99632
+one size,coarse,4.98438,0.99545
+one size,coarse,5.01562,0.99635
+one size,coarse,5.04688,0.99532
+one size,coarse,5.07812,0.99632
+one size,coarse,5.10938,0.99509
+one size,coarse,5.14062,0.99621
+one size,coarse,5.17188,0.99481
+one size,coarse,5.20312,0.99604
+one size,coarse,5.23438,0.99444
+one size,coarse,5.26562,0.99581
+one size,coarse,5.29688,0.994
+one size,coarse,5.32812,0.99552
+one size,coarse,5.35938,0.9935
+one size,coarse,5.39062,0.99521
+one size,coarse,5.42188,0.99299
+one size,coarse,5.45312,0.99489
+one size,coarse,5.48438,0.9925
+one size,coarse,5.51562,0.99461
+one size,coarse,5.54688,0.99202
+one size,coarse,5.57812,0.99434
+one size,coarse,5.60938,0.9916
+one size,coarse,5.64062,0.99414
+one size,coarse,5.67188,0.99121
+one size,coarse,5.70312,0.99395
+one size,coarse,5.73438,0.9909
+one size,coarse,5.76562,0.99384
+one size,coarse,5.79688,0.99065
+one size,coarse,5.82812,0.99381
+one size,coarse,5.85938,0.99052
+one size,coarse,5.89062,0.99385
+one size,coarse,5.92188,0.99045
+one size,coarse,5.95312,0.99395
+one size,coarse,5.98438,0.99048
+one size,coarse,6.01562,0.99411
+one size,coarse,6.04688,0.9906
+one size,coarse,6.07812,0.99433
+one size,coarse,6.10938,0.99081
+one size,coarse,6.14062,0.9946
+one size,coarse,6.17188,0.99108
+one size,coarse,6.20312,0.99493
+one size,coarse,6.23438,0.99141
+one size,coarse,6.26562,0.99526
+one size,coarse,6.29688,0.99178
+one size,coarse,6.32812,0.99562
+one size,coarse,6.35938,0.99221
+one size,coarse,6.39062,0.99596
+one size,coarse,6.42188,0.99265
+one size,coarse,6.45312,0.99631
+one size,coarse,6.48438,0.99307
+one size,coarse,6.51562,0.99662
+one size,coarse,6.54688,0.9935
+one size,coarse,6.57812,0.99692
+one size,coarse,6.60938,0.99393
+one size,coarse,6.64062,0.99717
+one size,coarse,6.67188,0.99433
+one size,coarse,6.70312,0.99737
+one size,coarse,6.73438,0.99468
+one size,coarse,6.76562,0.99752
+one size,coarse,6.79688,0.995
+one size,coarse,6.82812,0.99762
+one size,coarse,6.85938,0.99526
+one size,coarse,6.89062,0.99764
+one size,coarse,6.92188,0.99544
+one size,coarse,6.95312,0.99758
+one size,coarse,6.98438,0.99554
+one size,coarse,7.01562,0.99745
+one size,coarse,7.04688,0.99552
+one size,coarse,7.07812,0.99722
+one size,coarse,7.10938,0.99542
+one size,coarse,7.14062,0.99692
+one size,coarse,7.17188,0.99525
+one size,coarse,7.20312,0.99655
+one size,coarse,7.23438,0.99504
+one size,coarse,7.26562,0.99614
+one size,coarse,7.29688,0.99478
+one size,coarse,7.32812,0.99571
+one size,coarse,7.35938,0.99451
+one size,coarse,7.39062,0.99528
+one size,coarse,7.42188,0.99422
+one size,coarse,7.45312,0.99486
+one size,coarse,7.48438,0.99392
+one size,coarse,7.51562,0.99442
+one size,coarse,7.54688,0.99359
+one size,coarse,7.57812,0.99397
+one size,coarse,7.60938,0.99322
+one size,coarse,7.64062,0.9935
+one size,coarse,7.67188,0.9928
+one size,coarse,7.70312,0.993
+one size,coarse,7.73438,0.99237
+one size,coarse,7.76562,0.9925
+one size,coarse,7.79688,0.99195
+one size,coarse,7.82812,0.99205
+one size,coarse,7.85938,0.9916
+one size,coarse,7.89062,0.99169
+one size,coarse,7.92188,0.99136
+one size,coarse,7.95312,0.99146
+one size,coarse,7.98438,0.99124
+one size,coarse,8.01562,0.99139
+one size,coarse,8.04688,0.99129
+one size,coarse,8.07812,0.99147
+one size,coarse,8.10938,0.99149
+one size,coarse,8.14062,0.99172
+one size,coarse,8.17188,0.9918
+one size,coarse,8.20312,0.99205
+one size,coarse,8.23438,0.99219
+one size,coarse,8.26562,0.99245
+one size,coarse,8.29688,0.9926
+one size,coarse,8.32812,0.99282
+one size,coarse,8.35938,0.99297
+one size,coarse,8.39062,0.99315
+one size,coarse,8.42188,0.99326
+one size,coarse,8.45312,0.9934
+one size,coarse,8.48438,0.99349
+one size,coarse,8.51562,0.9936
+one size,coarse,8.54688,0.99366
+one size,coarse,8.57812,0.99371
+one size,coarse,8.60938,0.99374
+one size,coarse,8.64062,0.99378
+one size,coarse,8.67188,0.9938
+one size,coarse,8.70312,0.99382
+one size,coarse,8.73438,0.99382
+one size,coarse,8.76562,0.9938
+one size,coarse,8.79688,0.99375
+one size,coarse,8.82812,0.99366
+one size,coarse,8.85938,0.99351
+one size,coarse,8.89062,0.99328
+one size,coarse,8.92188,0.99292
+one size,coarse,8.95312,0.99245
+one size,coarse,8.98438,0.99181
+one size,coarse,9.01562,0.99097
+one size,coarse,9.04688,0.98987
+one size,coarse,9.07812,0.98846
+one size,coarse,9.10938,0.98669
+one size,coarse,9.14062,0.98447
+one size,coarse,9.17188,0.98174
+one size,coarse,9.20312,0.97837
+one size,coarse,9.23438,0.97425
+one size,coarse,9.26562,0.96922
+one size,coarse,9.29688,0.96312
+legacy,coarse,4.01562,0.024558
+legacy,coarse,4.04688,0.024538
+legacy,coarse,4.07812,0.024545
+legacy,coarse,4.10938,0.024549
+legacy,coarse,4.14062,0.024563
+legacy,coarse,4.17188,0.024549
+legacy,coarse,4.20312,0.024562
+legacy,coarse,4.23438,0.02455
+legacy,coarse,4.26562,0.024562
+legacy,coarse,4.29688,0.024554
+legacy,coarse,4.32812,0.024574
+legacy,coarse,4.35938,0.024579
+legacy,coarse,4.39062,0.02461
+legacy,coarse,4.42188,0.024601
+legacy,coarse,4.45312,0.024638
+legacy,coarse,4.48438,0.024629
+legacy,coarse,4.51562,0.024661
+legacy,coarse,4.54688,0.024658
+legacy,coarse,4.57812,0.024701
+legacy,coarse,4.60938,0.024689
+legacy,coarse,4.64062,0.024721
+legacy,coarse,4.67188,0.024711
+legacy,coarse,4.70312,0.024737
+legacy,coarse,4.73438,0.024729
+legacy,coarse,4.76562,0.024757
+legacy,coarse,4.79688,0.024751
+legacy,coarse,4.82812,0.024778
+legacy,coarse,4.85938,0.024767
+legacy,coarse,4.89062,0.024786
+legacy,coarse,4.92188,0.024771
+legacy,coarse,4.95312,0.024794
+legacy,coarse,4.98438,0.024768
+legacy,coarse,5.01562,0.024788
+legacy,coarse,5.04688,0.024756
+legacy,coarse,5.07812,0.024771
+legacy,coarse,5.10938,0.024735
+legacy,coarse,5.14062,0.02474
+legacy,coarse,5.17188,0.024702
+legacy,coarse,5.20312,0.024713
+legacy,coarse,5.23438,0.024665
+legacy,coarse,5.26562,0.024688
+legacy,coarse,5.29688,0.024629
+legacy,coarse,5.32812,0.02465
+legacy,coarse,5.35938,0.024593
+legacy,coarse,5.39062,0.024612
+legacy,coarse,5.42188,0.024555
+legacy,coarse,5.45312,0.024579
+legacy,coarse,5.48438,0.024521
+legacy,coarse,5.51562,0.024546
+legacy,coarse,5.54688,0.02448
+legacy,coarse,5.57812,0.024515
+legacy,coarse,5.60938,0.024447
+legacy,coarse,5.64062,0.024486
+legacy,coarse,5.67188,0.02442
+legacy,coarse,5.70312,0.024465
+legacy,coarse,5.73438,0.024394
+legacy,coarse,5.76562,0.024443
+legacy,coarse,5.79688,0.024383
+legacy,coarse,5.82812,0.024439
+legacy,coarse,5.85938,0.024371
+legacy,coarse,5.89062,0.024433
+legacy,coarse,5.92188,0.024368
+legacy,coarse,5.95312,0.024433
+legacy,coarse,5.98438,0.024381
+legacy,coarse,6.01562,0.024449
+legacy,coarse,6.04688,0.024393
+legacy,coarse,6.07812,0.024469
+legacy,coarse,6.10938,0.024419
+legacy,coarse,6.14062,0.024497
+legacy,coarse,6.17188,0.024451
+legacy,coarse,6.20312,0.024528
+legacy,coarse,6.23438,0.024491
+legacy,coarse,6.26562,0.024577
+legacy,coarse,6.29688,0.024535
+legacy,coarse,6.32812,0.024615
+legacy,coarse,6.35938,0.024589
+legacy,coarse,6.39062,0.024674
+legacy,coarse,6.42188,0.024639
+legacy,coarse,6.45312,0.024731
+legacy,coarse,6.48438,0.024697
+legacy,coarse,6.51562,0.02479
+legacy,coarse,6.54688,0.024755
+legacy,coarse,6.57812,0.024844
+legacy,coarse,6.60938,0.024807
+legacy,coarse,6.64062,0.024897
+legacy,coarse,6.67188,0.024859
+legacy,coarse,6.70312,0.024956
+legacy,coarse,6.73438,0.024911
+legacy,coarse,6.76562,0.025002
+legacy,coarse,6.79688,0.024958
+legacy,coarse,6.82812,0.025046
+legacy,coarse,6.85938,0.025015
+legacy,coarse,6.89062,0.025094
+legacy,coarse,6.92188,0.025068
+legacy,coarse,6.95312,0.025141
+legacy,coarse,6.98438,0.025121
+legacy,coarse,7.01562,0.025189
+legacy,coarse,7.04688,0.025168
+legacy,coarse,7.07812,0.025236
+legacy,coarse,7.10938,0.025211
+legacy,coarse,7.14062,0.025277
+legacy,coarse,7.17188,0.025262
+legacy,coarse,7.20312,0.025329
+legacy,coarse,7.23438,0.025308
+legacy,coarse,7.26562,0.025385
+legacy,coarse,7.29688,0.025378
+legacy,coarse,7.32812,0.025459
+legacy,coarse,7.35938,0.025478
+legacy,coarse,7.39062,0.025577
+legacy,coarse,7.42188,0.025614
+legacy,coarse,7.45312,0.025739
+legacy,coarse,7.48438,0.025809
+legacy,coarse,7.51562,0.025975
+legacy,coarse,7.54688,0.026112
+legacy,coarse,7.57812,0.026351
+legacy,coarse,7.60938,0.026586
+legacy,coarse,7.64062,0.026944
+legacy,coarse,7.67188,0.027371
+legacy,coarse,7.70312,0.027948
+legacy,coarse,7.73438,0.028714
+legacy,coarse,7.76562,0.02982
+legacy,coarse,7.79688,0.031093
+legacy,coarse,7.82812,0.032588
+legacy,coarse,7.85938,0.034215
+legacy,coarse,7.89062,0.036026
+legacy,coarse,7.92188,0.037999
+legacy,coarse,7.95312,0.040137
+legacy,coarse,7.98438,0.042432
+legacy,coarse,8.01562,0.044892
+legacy,coarse,8.04688,0.047514
+legacy,coarse,8.07812,0.050304
+legacy,coarse,8.10938,0.053271
+legacy,coarse,8.14062,0.056408
+legacy,coarse,8.17188,0.059722
+legacy,coarse,8.20312,0.06322
+legacy,coarse,8.23438,0.066898
+legacy,coarse,8.26562,0.07076
+legacy,coarse,8.29688,0.074811
+legacy,coarse,8.32812,0.079048
+legacy,coarse,8.35938,0.083469
+legacy,coarse,8.39062,0.088058
+legacy,coarse,8.42188,0.09281
+legacy,coarse,8.45312,0.097699
+legacy,coarse,8.48438,0.10271
+legacy,coarse,8.51562,0.1078
+legacy,coarse,8.54688,0.11291
+legacy,coarse,8.57812,0.118
+legacy,coarse,8.60938,0.12298
+legacy,coarse,8.64062,0.12776
+legacy,coarse,8.67188,0.1322
+legacy,coarse,8.70312,0.13616
+legacy,coarse,8.73438,0.13953
+legacy,coarse,8.76562,0.14247
+legacy,coarse,8.79688,0.14473
+legacy,coarse,8.82812,0.14652
+legacy,coarse,8.85938,0.1479
+legacy,coarse,8.89062,0.14894
+legacy,coarse,8.92188,0.14967
+legacy,coarse,8.95312,0.15015
+legacy,coarse,8.98438,0.15039
+legacy,coarse,9.01562,0.15042
+legacy,coarse,9.04688,0.15026
+legacy,coarse,9.07812,0.14989
+legacy,coarse,9.10938,0.14934
+legacy,coarse,9.14062,0.14859
+legacy,coarse,9.17188,0.14765
+legacy,coarse,9.20312,0.14649
+legacy,coarse,9.23438,0.1451
+legacy,coarse,9.26562,0.14345
+legacy,coarse,9.29688,0.14155
+legacy,fine,7.75781,0.02956
+legacy,fine,7.77344,0.03015
+legacy,fine,7.78906,0.030735
+legacy,fine,7.80469,0.031528
+legacy,fine,7.82031,0.032178
+legacy,fine,7.83594,0.033075
+legacy,fine,7.85156,0.033749
+legacy,fine,7.86719,0.034766
+legacy,fine,7.88281,0.035508
+legacy,fine,7.89844,0.036633
+legacy,fine,7.91406,0.03744
+legacy,fine,7.92969,0.03865
+legacy,fine,7.94531,0.039542
+legacy,fine,7.96094,0.040827
+legacy,fine,7.97656,0.041809
+legacy,fine,7.99219,0.043156
+legacy,fine,8.00781,0.044237
+legacy,fine,8.02344,0.045652
+legacy,fine,8.03906,0.046828
+legacy,fine,8.05469,0.048311
+legacy,fine,8.07031,0.049589
+legacy,fine,8.08594,0.051142
+legacy,fine,8.10156,0.052521
+legacy,fine,8.11719,0.054149
+legacy,fine,8.13281,0.055623
+legacy,fine,8.14844,0.057327
+legacy,fine,8.16406,0.058902
+legacy,fine,8.17969,0.060685
+legacy,fine,8.19531,0.062361
+legacy,fine,8.21094,0.064227
+legacy,fine,8.22656,0.066003
+legacy,fine,8.24219,0.067953
+legacy,fine,8.25781,0.069828
+legacy,fine,8.27344,0.071862
+legacy,fine,8.28906,0.073841
+legacy,fine,8.30469,0.075961
+legacy,fine,8.32031,0.078039
+legacy,fine,8.33594,0.080246
+legacy,fine,8.35156,0.082423
+legacy,fine,8.36719,0.084711
+legacy,fine,8.38281,0.086984
+legacy,fine,8.39844,0.089346
+legacy,fine,8.41406,0.091709
+legacy,fine,8.42969,0.094134
+legacy,fine,8.44531,0.096577
+legacy,fine,8.46094,0.099058
+legacy,fine,8.47656,0.10157
+legacy,fine,8.49219,0.10409
+legacy,fine,8.50781,0.10665
+legacy,fine,8.52344,0.1092
+legacy,fine,8.53906,0.11178
+legacy,fine,8.55469,0.11431
+legacy,fine,8.57031,0.11689
+legacy,fine,8.58594,0.11939
+legacy,fine,8.60156,0.12193
+legacy,fine,8.61719,0.12434
+legacy,fine,8.63281,0.12678
+legacy,fine,8.64844,0.12906
+legacy,fine,8.66406,0.13132
+legacy,fine,8.67969,0.1334
+legacy,fine,8.69531,0.1354
+legacy,fine,8.71094,0.13724
+legacy,fine,8.72656,0.13888
+legacy,fine,8.74219,0.14052
+physical,coarse,4.01562,0.99256
+physical,coarse,4.04688,0.9924
+physical,coarse,4.07812,0.99234
+physical,coarse,4.10938,0.99224
+physical,coarse,4.14062,0.99225
+physical,coarse,4.17188,0.9922
+physical,coarse,4.20312,0.9923
+physical,coarse,4.23438,0.99226
+physical,coarse,4.26562,0.99244
+physical,coarse,4.29688,0.99243
+physical,coarse,4.32812,0.99267
+physical,coarse,4.35938,0.99271
+physical,coarse,4.39062,0.99302
+physical,coarse,4.42188,0.99307
+physical,coarse,4.45312,0.99341
+physical,coarse,4.48438,0.99342
+physical,coarse,4.51562,0.99382
+physical,coarse,4.54688,0.9938
+physical,coarse,4.57812,0.99423
+physical,coarse,4.60938,0.99417
+physical,coarse,4.64062,0.99464
+physical,coarse,4.67188,0.99448
+physical,coarse,4.70312,0.995
+physical,coarse,4.73438,0.99473
+physical,coarse,4.76562,0.99531
+physical,coarse,4.79688,0.99493
+physical,coarse,4.82812,0.99554
+physical,coarse,4.85938,0.995
+physical,coarse,4.89062,0.99568
+physical,coarse,4.92188,0.995
+physical,coarse,4.95312,0.99573
+physical,coarse,4.98438,0.9949
+physical,coarse,5.01562,0.99569
+physical,coarse,5.04688,0.99466
+physical,coarse,5.07812,0.99558
+physical,coarse,5.10938,0.99436
+physical,coarse,5.14062,0.99537
+physical,coarse,5.17188,0.99398
+physical,coarse,5.20312,0.99513
+physical,coarse,5.23438,0.99355
+physical,coarse,5.26562,0.99483
+physical,coarse,5.29688,0.99307
+physical,coarse,5.32812,0.9945
+physical,coarse,5.35938,0.99257
+physical,coarse,5.39062,0.99422
+physical,coarse,5.42188,0.99209
+physical,coarse,5.45312,0.99392
+physical,coarse,5.48438,0.99162
+physical,coarse,5.51562,0.99369
+physical,coarse,5.54688,0.99121
+physical,coarse,5.57812,0.99349
+physical,coarse,5.60938,0.99089
+physical,coarse,5.64062,0.99339
+physical,coarse,5.67188,0.99062
+physical,coarse,5.70312,0.99333
+physical,coarse,5.73438,0.9904
+physical,coarse,5.76562,0.99335
+physical,coarse,5.79688,0.99031
+physical,coarse,5.82812,0.99346
+physical,coarse,5.85938,0.99033
+physical,coarse,5.89062,0.99365
+physical,coarse,5.92188,0.9904
+physical,coarse,5.95312,0.99391
+physical,coarse,5.98438,0.99059
+physical,coarse,6.01562,0.99423
+physical,coarse,6.04688,0.99084
+physical,coarse,6.07812,0.9946
+physical,coarse,6.10938,0.99116
+physical,coarse,6.14062,0.99501
+physical,coarse,6.17188,0.99156
+physical,coarse,6.20312,0.99545
+physical,coarse,6.23438,0.99201
+physical,coarse,6.26562,0.99591
+physical,coarse,6.29688,0.99251
+physical,coarse,6.32812,0.99639
+physical,coarse,6.35938,0.99302
+physical,coarse,6.39062,0.99685
+physical,coarse,6.42188,0.99354
+physical,coarse,6.45312,0.99728
+physical,coarse,6.48438,0.99405
+physical,coarse,6.51562,0.99768
+physical,coarse,6.54688,0.99453
+physical,coarse,6.57812,0.99801
+physical,coarse,6.60938,0.99499
+physical,coarse,6.64062,0.9983
+physical,coarse,6.67188,0.9954
+physical,coarse,6.70312,0.99853
+physical,coarse,6.73438,0.99578
+physical,coarse,6.76562,0.99868
+physical,coarse,6.79688,0.99609
+physical,coarse,6.82812,0.99879
+physical,coarse,6.85938,0.99632
+physical,coarse,6.89062,0.9988
+physical,coarse,6.92188,0.99647
+physical,coarse,6.95312,0.9987
+physical,coarse,6.98438,0.99652
+physical,coarse,7.01562,0.99848
+physical,coarse,7.04688,0.99642
+physical,coarse,7.07812,0.99815
+physical,coarse,7.10938,0.99625
+physical,coarse,7.14062,0.99772
+physical,coarse,7.17188,0.99595
+physical,coarse,7.20312,0.9972
+physical,coarse,7.23438,0.99556
+physical,coarse,7.26562,0.99661
+physical,coarse,7.29688,0.9951
+physical,coarse,7.32812,0.99593
+physical,coarse,7.35938,0.99452
+physical,coarse,7.39062,0.99515
+physical,coarse,7.42188,0.99381
+physical,coarse,7.45312,0.99423
+physical,coarse,7.48438,0.9929
+physical,coarse,7.51562,0.99307
+physical,coarse,7.54688,0.99173
+physical,coarse,7.57812,0.99161
+physical,coarse,7.60938,0.99019
+physical,coarse,7.64062,0.98972
+physical,coarse,7.67188,0.98814
+physical,coarse,7.70312,0.98719
+physical,coarse,7.73438,0.98547
+physical,coarse,7.76562,0.9833
+physical,coarse,7.79688,0.98219
+physical,coarse,7.82812,0.98115
+physical,coarse,7.85938,0.98028
+physical,coarse,7.89062,0.97957
+physical,coarse,7.92188,0.97898
+physical,coarse,7.95312,0.97852
+physical,coarse,7.98438,0.97815
+physical,coarse,8.01562,0.97786
+physical,coarse,8.04688,0.97765
+physical,coarse,8.07812,0.97749
+physical,coarse,8.10938,0.97739
+physical,coarse,8.14062,0.97734
+physical,coarse,8.17188,0.97734
+physical,coarse,8.20312,0.97735
+physical,coarse,8.23438,0.97739
+physical,coarse,8.26562,0.97745
+physical,coarse,8.29688,0.97751
+physical,coarse,8.32812,0.97758
+physical,coarse,8.35938,0.97766
+physical,coarse,8.39062,0.97772
+physical,coarse,8.42188,0.97777
+physical,coarse,8.45312,0.97779
+physical,coarse,8.48438,0.97777
+physical,coarse,8.51562,0.9777
+physical,coarse,8.54688,0.97757
+physical,coarse,8.57812,0.97736
+physical,coarse,8.60938,0.97705
+physical,coarse,8.64062,0.97659
+physical,coarse,8.67188,0.97599
+physical,coarse,8.70312,0.97521
+physical,coarse,8.73438,0.97426
+physical,coarse,8.76562,0.97433
+physical,coarse,8.79688,0.97332
+physical,coarse,8.82812,0.97244
+physical,coarse,8.85938,0.97163
+physical,coarse,8.89062,0.97083
+physical,coarse,8.92188,0.97002
+physical,coarse,8.95312,0.96917
+physical,coarse,8.98438,0.96823
+physical,coarse,9.01562,0.96716
+physical,coarse,9.04688,0.9659
+physical,coarse,9.07812,0.96439
+physical,coarse,9.10938,0.96259
+physical,coarse,9.14062,0.96041
+physical,coarse,9.17188,0.95778
+physical,coarse,9.20312,0.95461
+physical,coarse,9.23438,0.95077
+physical,coarse,9.26562,0.94611
+physical,coarse,9.29688,0.94047
+physical,fine,7.75781,0.985
+physical,fine,7.77344,0.98398
+physical,fine,7.78906,0.98394
+physical,fine,7.80469,0.98281
+physical,fine,7.82031,0.98289
+physical,fine,7.83594,0.98178
+physical,fine,7.85156,0.98201
+physical,fine,7.86719,0.98092
+physical,fine,7.88281,0.98127
+physical,fine,7.89844,0.98023
+physical,fine,7.91406,0.98065
+physical,fine,7.92969,0.97968
+physical,fine,7.94531,0.98015
+physical,fine,7.96094,0.97926
+physical,fine,7.97656,0.97974
+physical,fine,7.99219,0.97893
+physical,fine,8.00781,0.97941
+physical,fine,8.02344,0.97868
+physical,fine,8.03906,0.97915
+physical,fine,8.05469,0.9785
+physical,fine,8.07031,0.97897
+physical,fine,8.08594,0.97837
+physical,fine,8.10156,0.97885
+physical,fine,8.11719,0.97829
+physical,fine,8.13281,0.97879
+physical,fine,8.14844,0.97825
+physical,fine,8.16406,0.97878
+physical,fine,8.17969,0.97825
+physical,fine,8.19531,0.9788
+physical,fine,8.21094,0.97827
+physical,fine,8.22656,0.97884
+physical,fine,8.24219,0.9783
+physical,fine,8.25781,0.9789
+physical,fine,8.27344,0.97836
+physical,fine,8.28906,0.97896
+physical,fine,8.30469,0.97841
+physical,fine,8.32031,0.97904
+physical,fine,8.33594,0.97849
+physical,fine,8.35156,0.97911
+physical,fine,8.36719,0.97856
+physical,fine,8.38281,0.97919
+physical,fine,8.39844,0.97862
+physical,fine,8.41406,0.97923
+physical,fine,8.42969,0.97866
+physical,fine,8.44531,0.97926
+physical,fine,8.46094,0.97867
+physical,fine,8.47656,0.97925
+physical,fine,8.49219,0.97865
+physical,fine,8.50781,0.9792
+physical,fine,8.52344,0.97857
+physical,fine,8.53906,0.97908
+physical,fine,8.55469,0.97842
+physical,fine,8.57031,0.97889
+physical,fine,8.58594,0.97819
+physical,fine,8.60156,0.9786
+physical,fine,8.61719,0.97785
+physical,fine,8.63281,0.97818
+physical,fine,8.64844,0.97737
+physical,fine,8.66406,0.97759
+physical,fine,8.67969,0.97674
+physical,fine,8.69531,0.97679
+physical,fine,8.71094,0.97599
+physical,fine,8.72656,0.9757
+physical,fine,8.74219,0.97517

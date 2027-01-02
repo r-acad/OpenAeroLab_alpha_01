@@ -1,0 +1,127 @@
+title = "Shocks that run and shocks that stand"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Thermal kinetic finite volumes on the lattice's cells (src/collision/pond), experimental"
+solver_version = "73f5227 (1 January 2027)"
+section = "a normal shock, no body"
+conditions = "Mach numbers 1.2, 2 and 3, no friction; running over cells that become finer and coarser; standing for a long time"
+reference = "exact solution of the flow without friction"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "yes for the running shock (32 and 64 cells a length); no for the standing one"
+reviewed = true
+verdict = "AGREES"
+shows = "a running shock has the right speed and a standing one stays in its place, also on a change of cell size"
+
+[[result]]
+name = "Running shock, error of its speed, one cell size"
+unit = "%"
+ours = "results/moving.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "speed"
+ours_where = {mesh = "one size", cells = 32}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "The same, through a part with smaller cells"
+unit = "%"
+ours = "results/moving.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "speed"
+ours_where = {mesh = "two sizes"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "State behind the running shock, one cell size"
+unit = "%"
+ours = "results/moving.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "behind"
+ours_where = {mesh = "one size", cells = 32}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "The same, through a part with smaller cells"
+unit = "%"
+ours = "results/moving.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "behind"
+ours_where = {mesh = "two sizes"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "Running shock, error of its speed, cells half as large"
+unit = "%"
+ours = "results/moving.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "speed"
+ours_where = {mesh = "one size", cells = 64}
+measure = "max_abs"
+
+[[result]]
+name = "Standing shock, movement after 6 units of time, one cell size"
+unit = "lengths"
+ours = "results/standing.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "place"
+ours_where = {mesh = "one size", time = 6}
+measure = "max_abs"
+allowed = 0.031
+
+[[result]]
+name = "The same, standing on the change of cell size"
+unit = "lengths"
+ours = "results/standing.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "place"
+ours_where = {mesh = "two sizes", time = 6}
+measure = "max_abs"
+allowed = 0.031
+
+[[result]]
+name = "State behind the standing shock, one cell size"
+unit = "%"
+ours = "results/standing.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "behind"
+ours_where = {mesh = "one size"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "The same, standing on the change of cell size"
+unit = "%"
+ours = "results/standing.csv"
+reference = "reference/exact.csv"
+x = "mach"
+y = "behind"
+ours_where = {mesh = "two sizes"}
+measure = "max_abs"
+allowed = 1
+
+[[figure]]
+file = "results/shocks.png"
+title = "Shocks standing on a change of cell size, after 6 units of time"
+[[figure.panel]]
+xlabel = "place; the cells left of 2 are half as large"
+ylabel = "pressure over that in front"
+xlim = [1.7, 2.3]
+series = [{file = "reference/states.csv", x = "x", y = "pressure", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "pressure", where = {mesh = "two sizes", mach = 1.2}, label = "Mach 1.2", role = "other"}, {file = "results/profiles.csv", x = "x", y = "pressure", where = {mesh = "two sizes", mach = 2}, label = "Mach 2", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "pressure", where = {mesh = "two sizes", mach = 3}, label = "Mach 3", role = "ours2"}]
+[[figure.panel]]
+xlabel = "place; the cells left of 2 are half as large"
+ylabel = "density over that in front"
+xlim = [1.7, 2.3]
+series = [{file = "reference/states.csv", x = "x", y = "density", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "density", where = {mesh = "two sizes", mach = 1.2}, label = "Mach 1.2", role = "other"}, {file = "results/profiles.csv", x = "x", y = "density", where = {mesh = "two sizes", mach = 2}, label = "Mach 2", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "density", where = {mesh = "two sizes", mach = 3}, label = "Mach 3", role = "ours2"}]

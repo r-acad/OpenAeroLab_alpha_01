@@ -1,0 +1,3 @@
+# ours: the highest computed point, every angle settled (neighbours 3 and 2 degrees away, no curve drawn through them)
+case,cl,alpha,lift_still_rising
+1,4.09277,21.0,no

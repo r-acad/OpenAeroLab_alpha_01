@@ -1,0 +1,5 @@
+# ours, Mach 0.73, Re 3 million, transition fixed at 7 %, 271 K, SST, Airfoil Lab's implicit method with its standard mesh
+# cm about the quarter chord; residual = largest remaining imbalance of the flow equations over its starting value; settled = the program's own test
+alpha,cells,shock,cl,cd,cm,steps,residual,seconds,settled
+2.5,104960,0.6111,0.925025,0.0281461,-0.133143,481,5.4e-8,649,yes
+3.0,104960,0.6142,0.954129,0.0363073,-0.131123,403,7.0e-7,523,yes

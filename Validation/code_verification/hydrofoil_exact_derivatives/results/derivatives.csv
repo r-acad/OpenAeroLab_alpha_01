@@ -1,0 +1,101 @@
+# Exact derivatives from the adjoint equations, per unit of the design variable (0.001 chord for a point of the outline, 0.01 radian for the flap).
+point,shape,reynolds,variable,quantity,derivative
+1,without flap,8000000,lower side at 0.006,drag,8.015708e-6
+2,without flap,8000000,lower side at 0.006,lift,-0.0002544704
+3,without flap,8000000,lower side at 0.006,lowest pressure,-0.07263254
+4,without flap,8000000,upper side at 0.003,drag,1.193044e-7
+5,without flap,8000000,upper side at 0.003,lift,0.0001129227
+6,without flap,8000000,upper side at 0.003,lowest pressure,0.05251181
+7,without flap,8000000,upper side at 0.031,drag,4.257487e-6
+8,without flap,8000000,upper side at 0.031,lift,0.0003289041
+9,without flap,8000000,upper side at 0.031,lowest pressure,-0.01244772
+10,without flap,8000000,upper side at 0.609,drag,6.674561e-6
+11,without flap,8000000,upper side at 0.609,lift,0.00152074
+12,without flap,8000000,upper side at 0.609,lowest pressure,0.001933191
+13,without flap,8000000,angle,drag,-4.047737e-6
+14,without flap,8000000,angle,lift,0.03104411
+15,without flap,8000000,angle,lowest pressure,0.1910004
+16,without flap,3500000,lower side at 0.006,drag,2.232562e-7
+17,without flap,3500000,lower side at 0.006,lift,-0.0001074059
+18,without flap,3500000,lower side at 0.006,lowest pressure,0.01869704
+19,without flap,3500000,upper side at 0.003,drag,9.272835e-6
+20,without flap,3500000,upper side at 0.003,lift,0.000234891
+21,without flap,3500000,upper side at 0.003,lowest pressure,-0.09668898
+22,without flap,3500000,upper side at 0.031,drag,3.770625e-6
+23,without flap,3500000,upper side at 0.031,lift,0.0004382273
+24,without flap,3500000,upper side at 0.031,lowest pressure,0.04905764
+25,without flap,3500000,upper side at 0.609,drag,1.150237e-5
+26,without flap,3500000,upper side at 0.609,lift,0.001348608
+27,without flap,3500000,upper side at 0.609,lowest pressure,-0.0004459098
+28,without flap,3500000,angle,drag,9.133943e-5
+29,without flap,3500000,angle,lift,0.03015186
+30,without flap,3500000,angle,lowest pressure,-0.1618418
+31,without flap,4000000,lower side at 0.006,drag,3.731917e-6
+32,without flap,4000000,lower side at 0.006,lift,-0.0001853192
+33,without flap,4000000,lower side at 0.006,lowest pressure,-4.538337e-5
+34,without flap,4000000,upper side at 0.003,drag,5.251702e-6
+35,without flap,4000000,upper side at 0.003,lift,0.0002218094
+36,without flap,4000000,upper side at 0.003,lowest pressure,0.0001931329
+37,without flap,4000000,upper side at 0.031,drag,4.809983e-6
+38,without flap,4000000,upper side at 0.031,lift,0.0003835743
+39,without flap,4000000,upper side at 0.031,lowest pressure,0.0005903024
+40,without flap,4000000,upper side at 0.609,drag,9.837047e-6
+41,without flap,4000000,upper side at 0.609,lift,0.001413329
+42,without flap,4000000,upper side at 0.609,lowest pressure,-0.002985208
+43,without flap,4000000,angle,drag,5.467296e-5
+44,without flap,4000000,angle,lift,0.03054337
+45,without flap,4000000,angle,lowest pressure,-0.01402225
+46,with flap,3500000,lower side at 0.006,drag,3.14457e-6
+47,with flap,3500000,lower side at 0.006,lift,-0.0001648051
+48,with flap,3500000,lower side at 0.006,lowest pressure,-0.005331978
+49,with flap,3500000,upper side at 0.003,drag,6.877956e-6
+50,with flap,3500000,upper side at 0.003,lift,0.0002215767
+51,with flap,3500000,upper side at 0.003,lowest pressure,-0.0159153
+52,with flap,3500000,upper side at 0.032,drag,4.761843e-6
+53,with flap,3500000,upper side at 0.032,lift,0.0004038178
+54,with flap,3500000,upper side at 0.032,lowest pressure,-0.02220878
+55,with flap,3500000,upper side at 0.610,drag,1.212197e-5
+56,with flap,3500000,upper side at 0.610,lift,0.001273648
+57,with flap,3500000,upper side at 0.610,lowest pressure,0.0002474695
+58,with flap,3500000,angle,drag,8.047188e-5
+59,with flap,3500000,angle,lift,0.03039196
+60,with flap,3500000,angle,lowest pressure,-0.07971804
+61,with flap,3500000,flap,drag,0.0001188399
+62,with flap,3500000,flap,lift,0.03446977
+63,with flap,3500000,flap,lowest pressure,-0.04697522
+64,with flap,4000000,lower side at 0.006,drag,4.449764e-6
+65,with flap,4000000,lower side at 0.006,lift,-0.000188934
+66,with flap,4000000,lower side at 0.006,lowest pressure,-0.0002005045
+67,with flap,4000000,upper side at 0.003,drag,5.478101e-6
+68,with flap,4000000,upper side at 0.003,lift,0.0002175972
+69,with flap,4000000,upper side at 0.003,lowest pressure,0.0009084287
+70,with flap,4000000,upper side at 0.032,drag,4.950885e-6
+71,with flap,4000000,upper side at 0.032,lift,0.0003840916
+72,with flap,4000000,upper side at 0.032,lowest pressure,0.004533113
+73,with flap,4000000,upper side at 0.610,drag,9.271945e-6
+74,with flap,4000000,upper side at 0.610,lift,0.001353875
+75,with flap,4000000,upper side at 0.610,lowest pressure,0.001728235
+76,with flap,4000000,angle,drag,5.422575e-5
+77,with flap,4000000,angle,lift,0.03070182
+78,with flap,4000000,angle,lowest pressure,-0.02587786
+79,with flap,4000000,flap,drag,7.634147e-5
+80,with flap,4000000,flap,lift,0.03525379
+81,with flap,4000000,flap,lowest pressure,-0.01952914
+82,with flap,8000000,lower side at 0.006,drag,6.650826e-6
+83,with flap,8000000,lower side at 0.006,lift,-0.0002211567
+84,with flap,8000000,lower side at 0.006,lowest pressure,-0.0002184187
+85,with flap,8000000,upper side at 0.003,drag,2.243904e-6
+86,with flap,8000000,upper side at 0.003,lift,0.0001877966
+87,with flap,8000000,upper side at 0.003,lowest pressure,0.000503756
+88,with flap,8000000,upper side at 0.032,drag,4.683448e-6
+89,with flap,8000000,upper side at 0.032,lift,0.00035047
+90,with flap,8000000,upper side at 0.032,lowest pressure,0.003348715
+91,with flap,8000000,upper side at 0.610,drag,5.602773e-6
+92,with flap,8000000,upper side at 0.610,lift,0.001473289
+93,with flap,8000000,upper side at 0.610,lowest pressure,0.001375921
+94,with flap,8000000,angle,drag,1.013811e-5
+95,with flap,8000000,angle,lift,0.0311892
+96,with flap,8000000,angle,lowest pressure,-0.02276393
+97,with flap,8000000,flap,drag,1.321956e-5
+98,with flap,8000000,flap,lift,0.03642939
+99,with flap,8000000,flap,lowest pressure,-0.01831883

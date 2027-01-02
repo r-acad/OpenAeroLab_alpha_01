@@ -1,0 +1,8 @@
+# Sound waves in a half-and-half mixture, first-order form of the solver (September 2026). density_error: mean error over the strength of the wave; speed_error and loss of height in per cent; cells: per wave length.
+liquid,cells,density_error,speed_error,height_lost
+liquid at rest,16,0.348294,10.623,27.005
+liquid at rest,32,0.195283,4.548,15.194
+liquid at rest,64,0.107789,2.23,8.14
+liquid moving,16,0.375015,11.102,33.729
+liquid moving,32,0.225934,6.784,19.32
+liquid moving,64,0.125332,3.686,10.415

@@ -1,0 +1,8 @@
+# the same on the mesh that the design run had bent along with the shape
+condition,lift,drag,lowest_cp
+1,0.5,0.009362991,-0.526
+2,0.26,0.008324652,-0.3843
+3,0.19,0.008039394,-0.3338
+4,0.37,0.008804108,-0.445
+5,0.18,0.008026849,-0.3338
+6,0.13,0.007665392,-0.311121

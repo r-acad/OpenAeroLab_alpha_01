@@ -1,0 +1,15 @@
+# zero: the same flow
+row,run,quantity,value
+1,moved,without_partner,0
+2,moved,density,0
+3,moved,speed,0
+4,moved,drag,0
+5,uniform,density,0
+6,uniform,speed,0
+7,two_programs,density,0
+8,two_programs,drag,0
+9,along_cylinder,density,0
+10,sizes,drag_same_time,0
+11,sizes,drag_settled,0
+12,uniform_39,speed_thick,0
+13,uniform_39,speed,0

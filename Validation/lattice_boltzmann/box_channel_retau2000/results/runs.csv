@@ -1,0 +1,11 @@
+# angle: of the walls to the grid, degrees (tangents 0, 1/4, 1/2, 1); place: 1 or 2, the walls shifted by half a cell; cells_half: cells in half the channel's width
+# bulk: mean speed, friction speeds; friction: taken by the walls over the driving force; apart: largest difference of the mean speed at the same distance from the two walls, 0.1 to 0.5 of the half-width; steady: bulk speed of the last quarter of the reading time over the quarter before
+angle,place,cells_half,cells,steps,bulk,friction,apart,steady,error_percent
+0,1,20,352256,200000,21.865,1.0066,0.072,0.999909,0.318
+0,1,40,849920,300000,22.249,1.0049,0.0846,1.00205,2.08
+14,1,20,357120,198900,21.82,1.0032,0.794,0.999717,0.109
+14,2,20,357120,198900,21.825,1.0019,0.796,0.99983,0.132
+27,1,20,363776,201250,21.863,1.008,0.891,0.999715,0.307
+27,2,20,363776,201250,21.845,1.0091,0.938,1.00047,0.223
+45,1,20,359168,201550,21.684,1.0077,0.0542,0.997581,-0.516
+45,2,20,359168,201550,21.688,1.0022,0.0576,1.00046,-0.496

@@ -1,0 +1,10 @@
+# The low-speed runs of this case; julia Validation/tools/run_low_speed.jl transonic/naca0012_re6m_two_solvers <output folder> repeats them
+section = "naca0012.dat"
+name = "NACA 0012"
+alphas = [10, 15, 16, 17, 18, 19]
+[flow]
+reynolds = 6.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

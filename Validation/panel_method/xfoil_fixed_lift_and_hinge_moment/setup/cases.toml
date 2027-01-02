@@ -1,0 +1,11 @@
+# The settings of this case. The numbers point by point are in results/ and reference/; the sections are n12jx.dat (NACA 0012), n66.dat (NACA 66(mod)-312), c9.dat (9 % thick NACA 66(mod)),
+# n12f10.dat and n12fm10.dat (NACA 0012 with a flap at 75 % of the chord, 10 degrees down and up) in the repository's folder studies/jxfoil_parity_20261207/sections.
+panels = 160
+ncrit = 9.0
+equations = "xfoil"
+scripts = ["studies/jxfoil_parity_20261207/battery_oper.jl", "studies/jxfoil_parity_20261207/battery_hinge.jl"]
+xfoil_scripts = ["studies/jxfoil_parity_20261207/xfoil_oper.sh", "studies/jxfoil_parity_20261207/xfoil_hinge.sh"]
+[example_fixed_lift]                     # NACA 0012, Re 3 million at lift 1, Mach 0.3 at lift 1, both falling with the root of the lift: lift 0.5 wanted
+call = "solve_coupled_case_viscal_cl(af, 0.5; reynolds = 3e6, mach = 0.3, type = 2, ncrit = 9.0, model = BLModelParams(equations = :xfoil))"
+[example_hinge_moment]                   # r is the result of a calculation; rule = :surface gives the true integral
+call = "hinge_moment(r, 0.75; y = 0.0, rule = :xfoil)"

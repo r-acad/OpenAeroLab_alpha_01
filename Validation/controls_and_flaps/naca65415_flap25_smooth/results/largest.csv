@@ -1,0 +1,8 @@
+# ours: top of the parabola through the highest settled point and its settled neighbours (the highest point itself where the lift collapses at the next angle); still_rising = yes: the highest settled point is the last one, so the largest lift is at least this
+model,control,cl,alpha,still_rising
+default,0,1.6016,15.00,yes
+default,10,1.8126,13.00,yes
+default,15,1.9359,13.00,yes
+corrected,0,1.3916,15.00,no
+corrected,10,1.6208,11.06,no
+corrected,15,1.7240,10.79,no

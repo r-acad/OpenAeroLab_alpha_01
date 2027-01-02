@@ -1,0 +1,229 @@
+title = "NACA 0012 with natural transition, Re 2 to 9 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition; for comparison turbulent from the nose"
+solver_version = "26 December 2026; public since 27 December 2026 (165f034); turbulent runs of 24 December 2026"
+section = "NACA 0012, closed trailing edge"
+conditions = "Re 2.00, 3.94, 5.97 and 8.86 million, Mach 0.15 in the tunnel (ours is incompressible), 0, 10 and 15 degrees, smooth surface"
+reference = "Ladson, NASA TM 4074, 1988"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "Nothing from this test. Ncrit 5 was chosen from the transition measured on another section (NLF(1)-0416) in the same tunnel."
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "how much the drag hangs on the stream's disturbances: right within 10 % with the tunnel's own level, 15 to 22 % too low with the default"
+
+[[result]]
+name = "Ncrit 9, the program's default: drag at 0 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 9", near = 0}
+reference_where = {near = 0}
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Ncrit 9, the program's default: drag at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 9", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Ncrit 9, the program's default: drag at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 9", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Ncrit 9, the program's default: drag, worst of all twelve points"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 9"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Ncrit 9, the program's default: lift at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "Ncrit 9", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Ncrit 9, the program's default: lift at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "Ncrit 9", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: drag at 0 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 5", near = 0}
+reference_where = {near = 0}
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: drag at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 5", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: drag at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 5", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: drag, worst of all twelve points"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "Ncrit 5"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: lift at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "Ncrit 5", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Ncrit 5, this tunnel's level: lift at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "Ncrit 5", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: drag at 0 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "turbulent from the nose", near = 0}
+reference_where = {near = 0}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: drag at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "turbulent from the nose", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: drag at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "turbulent from the nose", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: drag, worst of all twelve points"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cd"
+ours_where = {transition = "turbulent from the nose"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: lift at 10 degrees, four Reynolds numbers"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "turbulent from the nose", near = 10}
+reference_where = {near = 10}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose: lift at 15 degrees, near the stall"
+ours = "results/loads.csv"
+reference = "reference/points.csv"
+x = "case"
+y = "cl"
+ours_where = {transition = "turbulent from the nose", near = 15}
+reference_where = {near = 15}
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "NACA 0012, smooth: drag against Reynolds number"
+[[figure.panel]]
+xlabel = "Reynolds number, million"
+ylabel = "drag coefficient"
+title = "0 degrees"
+ylim = [0.0, 0.011]
+series = [{file = "reference/points.csv", x = "re_million", y = "cd", where = {near = 0}, label = "NASA TM 4074", role = "reference"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 0, transition = "Ncrit 5"}, label = "ours, Ncrit 5", role = "ours"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 0, transition = "Ncrit 9"}, label = "ours, Ncrit 9 (default)", role = "ours2"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 0, transition = "turbulent from the nose"}, label = "ours, turbulent from the nose", role = "other"}]
+[[figure.panel]]
+xlabel = "Reynolds number, million"
+ylabel = "drag coefficient"
+title = "10 degrees"
+ylim = [0.0, 0.017]
+series = [{file = "reference/points.csv", x = "re_million", y = "cd", where = {near = 10}, label = "NASA TM 4074", role = "reference"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 10, transition = "Ncrit 5"}, label = "ours, Ncrit 5", role = "ours"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 10, transition = "Ncrit 9"}, label = "ours, Ncrit 9 (default)", role = "ours2"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 10, transition = "turbulent from the nose"}, label = "ours, turbulent from the nose", role = "other"}]
+[[figure.panel]]
+xlabel = "Reynolds number, million"
+ylabel = "drag coefficient"
+title = "15 degrees"
+ylim = [0.0, 0.033]
+series = [{file = "reference/points.csv", x = "re_million", y = "cd", where = {near = 15}, label = "NASA TM 4074", role = "reference"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 15, transition = "Ncrit 5"}, label = "ours, Ncrit 5", role = "ours"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 15, transition = "Ncrit 9"}, label = "ours, Ncrit 9 (default)", role = "ours2"},
+  {file = "results/loads.csv", x = "re_million", y = "cd", where = {near = 15, transition = "turbulent from the nose"}, label = "ours, turbulent from the nose", role = "other"}]

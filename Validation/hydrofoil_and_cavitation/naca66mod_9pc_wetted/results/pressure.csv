@@ -1,0 +1,674 @@
+# ours: wall pressure coefficient referred to the inlet; standard mesh, first cell 8e-5 of the chord; fine wall: 1e-5
+run,side,x,cp
+SST,upper,-6.0e-5,-1.6902
+SST,upper,8.0e-5,-1.95
+SST,upper,0.00031,-2.0675
+SST,upper,0.00063,-2.1212
+SST,upper,0.00104,-2.1109
+SST,upper,0.00151,-2.0916
+SST,upper,0.00206,-2.0399
+SST,upper,0.00267,-1.9806
+SST,upper,0.00335,-1.941
+SST,upper,0.00409,-1.8867
+SST,upper,0.00489,-1.8308
+SST,upper,0.00576,-1.7879
+SST,upper,0.0067,-1.7259
+SST,upper,0.0077,-1.6534
+SST,upper,0.00877,-1.5879
+SST,upper,0.00991,-1.5357
+SST,upper,0.01113,-1.4841
+SST,upper,0.01242,-1.4399
+SST,upper,0.01379,-1.3947
+SST,upper,0.01524,-1.3523
+SST,upper,0.01677,-1.3116
+SST,upper,0.0184,-1.2726
+SST,upper,0.02011,-1.2363
+SST,upper,0.02193,-1.2028
+SST,upper,0.02384,-1.1718
+SST,upper,0.02586,-1.1439
+SST,upper,0.02799,-1.1182
+SST,upper,0.03023,-1.0947
+SST,upper,0.0326,-1.0718
+SST,upper,0.03508,-1.05
+SST,upper,0.03769,-1.0296
+SST,upper,0.04045,-1.0097
+SST,upper,0.04334,-0.9907
+SST,upper,0.04637,-0.973
+SST,upper,0.04956,-0.9557
+SST,upper,0.05292,-0.9392
+SST,upper,0.05643,-0.9235
+SST,upper,0.06011,-0.9085
+SST,upper,0.06398,-0.8942
+SST,upper,0.06804,-0.8806
+SST,upper,0.07227,-0.8677
+SST,upper,0.07671,-0.8555
+SST,upper,0.08135,-0.8439
+SST,upper,0.08622,-0.8326
+SST,upper,0.0913,-0.8219
+SST,upper,0.09661,-0.8118
+SST,upper,0.10214,-0.8021
+SST,upper,0.10792,-0.7928
+SST,upper,0.11394,-0.7839
+SST,upper,0.12022,-0.7752
+SST,upper,0.12676,-0.7668
+SST,upper,0.13357,-0.7585
+SST,upper,0.14065,-0.7504
+SST,upper,0.14801,-0.7421
+SST,upper,0.15565,-0.7337
+SST,upper,0.16358,-0.7255
+SST,upper,0.1718,-0.7184
+SST,upper,0.18032,-0.7133
+SST,upper,0.18914,-0.71
+SST,upper,0.19825,-0.7068
+SST,upper,0.20768,-0.7018
+SST,upper,0.21741,-0.695
+SST,upper,0.22743,-0.6875
+SST,upper,0.23776,-0.6799
+SST,upper,0.2484,-0.6725
+SST,upper,0.25933,-0.6659
+SST,upper,0.27056,-0.6601
+SST,upper,0.28208,-0.6546
+SST,upper,0.29388,-0.6494
+SST,upper,0.30596,-0.6446
+SST,upper,0.31832,-0.6397
+SST,upper,0.33093,-0.6346
+SST,upper,0.34378,-0.6288
+SST,upper,0.35688,-0.6231
+SST,upper,0.37021,-0.6176
+SST,upper,0.38374,-0.6125
+SST,upper,0.39747,-0.6076
+SST,upper,0.41138,-0.603
+SST,upper,0.42546,-0.5989
+SST,upper,0.43968,-0.5946
+SST,upper,0.45402,-0.5895
+SST,upper,0.46848,-0.5829
+SST,upper,0.48303,-0.5754
+SST,upper,0.49764,-0.5677
+SST,upper,0.5123,-0.5599
+SST,upper,0.52699,-0.552
+SST,upper,0.54168,-0.5437
+SST,upper,0.55635,-0.5353
+SST,upper,0.57099,-0.5264
+SST,upper,0.58556,-0.5167
+SST,upper,0.60006,-0.5059
+SST,upper,0.61446,-0.4947
+SST,upper,0.62874,-0.4836
+SST,upper,0.64288,-0.4724
+SST,upper,0.65686,-0.461
+SST,upper,0.67067,-0.4488
+SST,upper,0.68429,-0.4356
+SST,upper,0.6977,-0.4217
+SST,upper,0.71089,-0.4078
+SST,upper,0.72385,-0.394
+SST,upper,0.73656,-0.3799
+SST,upper,0.74901,-0.3652
+SST,upper,0.7612,-0.3498
+SST,upper,0.7731,-0.3336
+SST,upper,0.78472,-0.3165
+SST,upper,0.79605,-0.2982
+SST,upper,0.80708,-0.2782
+SST,upper,0.8178,-0.2548
+SST,upper,0.82823,-0.2306
+SST,upper,0.83833,-0.2066
+SST,upper,0.84814,-0.1828
+SST,upper,0.85765,-0.1595
+SST,upper,0.86685,-0.1366
+SST,upper,0.87574,-0.1143
+SST,upper,0.88435,-0.0926
+SST,upper,0.89267,-0.0716
+SST,upper,0.90068,-0.0513
+SST,upper,0.90841,-0.0317
+SST,upper,0.91586,-0.0129
+SST,upper,0.92305,0.0052
+SST,upper,0.92994,0.0224
+SST,upper,0.93658,0.0388
+SST,upper,0.94297,0.0544
+SST,upper,0.9491,0.069
+SST,upper,0.95498,0.0826
+SST,upper,0.96063,0.0952
+SST,upper,0.96605,0.1069
+SST,upper,0.97124,0.1175
+SST,upper,0.97622,0.1272
+SST,upper,0.98098,0.1361
+SST,upper,0.98555,0.1448
+SST,upper,0.98991,0.1524
+SST,upper,0.99407,0.1617
+SST,upper,0.99805,0.1668
+SST,lower,-8.0e-5,-1.1172
+SST,lower,3.0e-5,-0.474
+SST,lower,0.00028,0.0952
+SST,lower,0.00066,0.478
+SST,lower,0.00119,0.7811
+SST,lower,0.00186,0.9344
+SST,lower,0.00267,1.005
+SST,lower,0.00362,1.02
+SST,lower,0.0047,1.003
+SST,lower,0.00592,0.972
+SST,lower,0.00729,0.9332
+SST,lower,0.00881,0.8904
+SST,lower,0.01048,0.8499
+SST,lower,0.01231,0.8086
+SST,lower,0.01433,0.7692
+SST,lower,0.01655,0.7302
+SST,lower,0.01898,0.6954
+SST,lower,0.02164,0.6634
+SST,lower,0.02454,0.6318
+SST,lower,0.02771,0.6022
+SST,lower,0.03116,0.5741
+SST,lower,0.03491,0.5473
+SST,lower,0.039,0.5212
+SST,lower,0.04344,0.497
+SST,lower,0.04826,0.4743
+SST,lower,0.05349,0.4524
+SST,lower,0.05917,0.4317
+SST,lower,0.06533,0.411
+SST,lower,0.07198,0.3913
+SST,lower,0.07915,0.3719
+SST,lower,0.08691,0.3535
+SST,lower,0.09526,0.3353
+SST,lower,0.10424,0.3182
+SST,lower,0.1139,0.3012
+SST,lower,0.12425,0.2853
+SST,lower,0.13532,0.2697
+SST,lower,0.14715,0.2552
+SST,lower,0.15977,0.2412
+SST,lower,0.17318,0.2276
+SST,lower,0.18742,0.2128
+SST,lower,0.20249,0.1977
+SST,lower,0.21841,0.1844
+SST,lower,0.23517,0.1736
+SST,lower,0.25277,0.1632
+SST,lower,0.27118,0.1527
+SST,lower,0.2904,0.1418
+SST,lower,0.31038,0.1313
+SST,lower,0.33108,0.1211
+SST,lower,0.35246,0.1118
+SST,lower,0.37446,0.1031
+SST,lower,0.39701,0.094
+SST,lower,0.42002,0.0851
+SST,lower,0.44342,0.0763
+SST,lower,0.46712,0.0691
+SST,lower,0.49103,0.064
+SST,lower,0.51503,0.0595
+SST,lower,0.53905,0.0557
+SST,lower,0.56297,0.0527
+SST,lower,0.5867,0.0508
+SST,lower,0.61014,0.0506
+SST,lower,0.6332,0.051
+SST,lower,0.6558,0.0519
+SST,lower,0.67787,0.0538
+SST,lower,0.69933,0.0572
+SST,lower,0.72011,0.0609
+SST,lower,0.74018,0.0647
+SST,lower,0.7595,0.0692
+SST,lower,0.77802,0.0742
+SST,lower,0.79573,0.078
+SST,lower,0.8126,0.0788
+SST,lower,0.82864,0.0753
+SST,lower,0.84384,0.0724
+SST,lower,0.8582,0.0702
+SST,lower,0.87173,0.069
+SST,lower,0.88445,0.0686
+SST,lower,0.8964,0.0692
+SST,lower,0.9076,0.0706
+SST,lower,0.91806,0.0729
+SST,lower,0.9278,0.0762
+SST,lower,0.93688,0.0806
+SST,lower,0.94534,0.0861
+SST,lower,0.95318,0.0925
+SST,lower,0.96044,0.0996
+SST,lower,0.96718,0.1071
+SST,lower,0.97341,0.1147
+SST,lower,0.97916,0.1227
+SST,lower,0.98447,0.1329
+SST,lower,0.98937,0.1449
+SST,lower,0.99387,0.1598
+SST,lower,0.99801,0.1717
+SST fine wall,upper,-6.0e-5,-1.6661
+SST fine wall,upper,8.0e-5,-1.9898
+SST fine wall,upper,0.00031,-2.1108
+SST fine wall,upper,0.00063,-2.166
+SST fine wall,upper,0.00104,-2.1625
+SST fine wall,upper,0.00151,-2.1305
+SST fine wall,upper,0.00206,-2.0892
+SST fine wall,upper,0.00267,-2.0367
+SST fine wall,upper,0.00335,-1.982
+SST fine wall,upper,0.00409,-1.9152
+SST fine wall,upper,0.00489,-1.8434
+SST fine wall,upper,0.00576,-1.771
+SST fine wall,upper,0.0067,-1.6991
+SST fine wall,upper,0.0077,-1.6302
+SST fine wall,upper,0.00877,-1.5731
+SST fine wall,upper,0.00991,-1.5281
+SST fine wall,upper,0.01113,-1.4858
+SST fine wall,upper,0.01242,-1.4454
+SST fine wall,upper,0.01379,-1.4036
+SST fine wall,upper,0.01524,-1.362
+SST fine wall,upper,0.01677,-1.3218
+SST fine wall,upper,0.0184,-1.2827
+SST fine wall,upper,0.02011,-1.2465
+SST fine wall,upper,0.02193,-1.2122
+SST fine wall,upper,0.02384,-1.181
+SST fine wall,upper,0.02586,-1.1528
+SST fine wall,upper,0.02799,-1.1264
+SST fine wall,upper,0.03023,-1.1023
+SST fine wall,upper,0.0326,-1.0787
+SST fine wall,upper,0.03508,-1.0565
+SST fine wall,upper,0.03769,-1.0357
+SST fine wall,upper,0.04045,-1.0152
+SST fine wall,upper,0.04334,-0.9961
+SST fine wall,upper,0.04637,-0.978
+SST fine wall,upper,0.04956,-0.9604
+SST fine wall,upper,0.05292,-0.9437
+SST fine wall,upper,0.05643,-0.9278
+SST fine wall,upper,0.06011,-0.9126
+SST fine wall,upper,0.06398,-0.8982
+SST fine wall,upper,0.06804,-0.8844
+SST fine wall,upper,0.07227,-0.8714
+SST fine wall,upper,0.07671,-0.8591
+SST fine wall,upper,0.08135,-0.8473
+SST fine wall,upper,0.08622,-0.836
+SST fine wall,upper,0.0913,-0.8252
+SST fine wall,upper,0.09661,-0.8149
+SST fine wall,upper,0.10214,-0.8051
+SST fine wall,upper,0.10792,-0.7957
+SST fine wall,upper,0.11394,-0.7867
+SST fine wall,upper,0.12022,-0.778
+SST fine wall,upper,0.12676,-0.7695
+SST fine wall,upper,0.13357,-0.7612
+SST fine wall,upper,0.14065,-0.7528
+SST fine wall,upper,0.14801,-0.7444
+SST fine wall,upper,0.15565,-0.7359
+SST fine wall,upper,0.16358,-0.7277
+SST fine wall,upper,0.1718,-0.7208
+SST fine wall,upper,0.18032,-0.7157
+SST fine wall,upper,0.18914,-0.7123
+SST fine wall,upper,0.19825,-0.7089
+SST fine wall,upper,0.20768,-0.7038
+SST fine wall,upper,0.21741,-0.697
+SST fine wall,upper,0.22743,-0.6894
+SST fine wall,upper,0.23776,-0.6818
+SST fine wall,upper,0.2484,-0.6745
+SST fine wall,upper,0.25933,-0.6679
+SST fine wall,upper,0.27056,-0.6619
+SST fine wall,upper,0.28208,-0.6564
+SST fine wall,upper,0.29388,-0.6513
+SST fine wall,upper,0.30596,-0.6464
+SST fine wall,upper,0.31832,-0.6415
+SST fine wall,upper,0.33093,-0.6363
+SST fine wall,upper,0.34378,-0.6306
+SST fine wall,upper,0.35688,-0.6248
+SST fine wall,upper,0.37021,-0.6193
+SST fine wall,upper,0.38374,-0.6141
+SST fine wall,upper,0.39747,-0.6093
+SST fine wall,upper,0.41138,-0.6048
+SST fine wall,upper,0.42546,-0.6007
+SST fine wall,upper,0.43968,-0.5964
+SST fine wall,upper,0.45402,-0.5911
+SST fine wall,upper,0.46848,-0.5846
+SST fine wall,upper,0.48303,-0.5771
+SST fine wall,upper,0.49764,-0.5694
+SST fine wall,upper,0.5123,-0.5616
+SST fine wall,upper,0.52699,-0.5537
+SST fine wall,upper,0.54168,-0.5455
+SST fine wall,upper,0.55635,-0.5371
+SST fine wall,upper,0.57099,-0.5282
+SST fine wall,upper,0.58556,-0.5184
+SST fine wall,upper,0.60006,-0.5077
+SST fine wall,upper,0.61446,-0.4965
+SST fine wall,upper,0.62874,-0.4855
+SST fine wall,upper,0.64288,-0.4743
+SST fine wall,upper,0.65686,-0.4628
+SST fine wall,upper,0.67067,-0.4506
+SST fine wall,upper,0.68429,-0.4375
+SST fine wall,upper,0.6977,-0.4237
+SST fine wall,upper,0.71089,-0.4098
+SST fine wall,upper,0.72385,-0.396
+SST fine wall,upper,0.73656,-0.3819
+SST fine wall,upper,0.74901,-0.3673
+SST fine wall,upper,0.7612,-0.352
+SST fine wall,upper,0.7731,-0.3359
+SST fine wall,upper,0.78472,-0.3189
+SST fine wall,upper,0.79605,-0.3006
+SST fine wall,upper,0.80708,-0.2803
+SST fine wall,upper,0.8178,-0.2572
+SST fine wall,upper,0.82823,-0.2329
+SST fine wall,upper,0.83833,-0.2088
+SST fine wall,upper,0.84814,-0.185
+SST fine wall,upper,0.85765,-0.1616
+SST fine wall,upper,0.86685,-0.1387
+SST fine wall,upper,0.87574,-0.1164
+SST fine wall,upper,0.88435,-0.0946
+SST fine wall,upper,0.89267,-0.0735
+SST fine wall,upper,0.90068,-0.0531
+SST fine wall,upper,0.90841,-0.0334
+SST fine wall,upper,0.91586,-0.0145
+SST fine wall,upper,0.92305,0.0038
+SST fine wall,upper,0.92994,0.0211
+SST fine wall,upper,0.93658,0.0377
+SST fine wall,upper,0.94297,0.0535
+SST fine wall,upper,0.9491,0.0683
+SST fine wall,upper,0.95498,0.0822
+SST fine wall,upper,0.96063,0.0951
+SST fine wall,upper,0.96605,0.107
+SST fine wall,upper,0.97124,0.1179
+SST fine wall,upper,0.97622,0.1279
+SST fine wall,upper,0.98098,0.1368
+SST fine wall,upper,0.98555,0.1455
+SST fine wall,upper,0.98991,0.1526
+SST fine wall,upper,0.99407,0.1623
+SST fine wall,upper,0.99805,0.1656
+SST fine wall,lower,-8.0e-5,-1.1413
+SST fine wall,lower,3.0e-5,-0.5034
+SST fine wall,lower,0.00028,0.0735
+SST fine wall,lower,0.00066,0.4821
+SST fine wall,lower,0.00119,0.7744
+SST fine wall,lower,0.00186,0.9323
+SST fine wall,lower,0.00267,1.0036
+SST fine wall,lower,0.00362,1.0201
+SST fine wall,lower,0.0047,1.0039
+SST fine wall,lower,0.00592,0.9734
+SST fine wall,lower,0.00729,0.9347
+SST fine wall,lower,0.00881,0.8924
+SST fine wall,lower,0.01048,0.8518
+SST fine wall,lower,0.01231,0.8113
+SST fine wall,lower,0.01433,0.7712
+SST fine wall,lower,0.01655,0.7334
+SST fine wall,lower,0.01898,0.6982
+SST fine wall,lower,0.02164,0.6653
+SST fine wall,lower,0.02454,0.6343
+SST fine wall,lower,0.02771,0.6048
+SST fine wall,lower,0.03116,0.5764
+SST fine wall,lower,0.03491,0.5493
+SST fine wall,lower,0.039,0.5234
+SST fine wall,lower,0.04344,0.4991
+SST fine wall,lower,0.04826,0.4763
+SST fine wall,lower,0.05349,0.4546
+SST fine wall,lower,0.05917,0.4335
+SST fine wall,lower,0.06533,0.4129
+SST fine wall,lower,0.07198,0.393
+SST fine wall,lower,0.07915,0.3738
+SST fine wall,lower,0.08691,0.3552
+SST fine wall,lower,0.09526,0.3372
+SST fine wall,lower,0.10424,0.3199
+SST fine wall,lower,0.1139,0.3031
+SST fine wall,lower,0.12425,0.2869
+SST fine wall,lower,0.13532,0.2715
+SST fine wall,lower,0.14715,0.2569
+SST fine wall,lower,0.15977,0.2429
+SST fine wall,lower,0.17318,0.2289
+SST fine wall,lower,0.18742,0.2141
+SST fine wall,lower,0.20249,0.1993
+SST fine wall,lower,0.21841,0.1862
+SST fine wall,lower,0.23517,0.175
+SST fine wall,lower,0.25277,0.1646
+SST fine wall,lower,0.27118,0.154
+SST fine wall,lower,0.2904,0.1433
+SST fine wall,lower,0.31038,0.1325
+SST fine wall,lower,0.33108,0.1226
+SST fine wall,lower,0.35246,0.1132
+SST fine wall,lower,0.37446,0.1044
+SST fine wall,lower,0.39701,0.0953
+SST fine wall,lower,0.42002,0.0863
+SST fine wall,lower,0.44342,0.0777
+SST fine wall,lower,0.46712,0.0706
+SST fine wall,lower,0.49103,0.0653
+SST fine wall,lower,0.51503,0.0608
+SST fine wall,lower,0.53905,0.057
+SST fine wall,lower,0.56297,0.054
+SST fine wall,lower,0.5867,0.0523
+SST fine wall,lower,0.61014,0.0519
+SST fine wall,lower,0.6332,0.0523
+SST fine wall,lower,0.6558,0.0533
+SST fine wall,lower,0.67787,0.0553
+SST fine wall,lower,0.69933,0.0585
+SST fine wall,lower,0.72011,0.0622
+SST fine wall,lower,0.74018,0.0662
+SST fine wall,lower,0.7595,0.0708
+SST fine wall,lower,0.77802,0.0757
+SST fine wall,lower,0.79573,0.0793
+SST fine wall,lower,0.8126,0.0798
+SST fine wall,lower,0.82864,0.077
+SST fine wall,lower,0.84384,0.074
+SST fine wall,lower,0.8582,0.0719
+SST fine wall,lower,0.87173,0.0707
+SST fine wall,lower,0.88445,0.0704
+SST fine wall,lower,0.8964,0.0711
+SST fine wall,lower,0.9076,0.0726
+SST fine wall,lower,0.91806,0.075
+SST fine wall,lower,0.9278,0.0784
+SST fine wall,lower,0.93688,0.0829
+SST fine wall,lower,0.94534,0.0886
+SST fine wall,lower,0.95318,0.0951
+SST fine wall,lower,0.96044,0.1023
+SST fine wall,lower,0.96718,0.1098
+SST fine wall,lower,0.97341,0.1177
+SST fine wall,lower,0.97916,0.1263
+SST fine wall,lower,0.98447,0.1368
+SST fine wall,lower,0.98937,0.1486
+SST fine wall,lower,0.99387,0.1627
+SST fine wall,lower,0.99801,0.1717
+SA fine wall,upper,-6.0e-5,-1.7586
+SA fine wall,upper,8.0e-5,-2.087
+SA fine wall,upper,0.00031,-2.204
+SA fine wall,upper,0.00063,-2.2535
+SA fine wall,upper,0.00104,-2.2432
+SA fine wall,upper,0.00151,-2.202
+SA fine wall,upper,0.00206,-2.1483
+SA fine wall,upper,0.00267,-2.082
+SA fine wall,upper,0.00335,-2.0185
+SA fine wall,upper,0.00409,-1.9521
+SA fine wall,upper,0.00489,-1.8878
+SA fine wall,upper,0.00576,-1.82
+SA fine wall,upper,0.0067,-1.7478
+SA fine wall,upper,0.0077,-1.6765
+SA fine wall,upper,0.00877,-1.615
+SA fine wall,upper,0.00991,-1.5676
+SA fine wall,upper,0.01113,-1.5227
+SA fine wall,upper,0.01242,-1.4804
+SA fine wall,upper,0.01379,-1.4361
+SA fine wall,upper,0.01524,-1.3924
+SA fine wall,upper,0.01677,-1.3504
+SA fine wall,upper,0.0184,-1.3095
+SA fine wall,upper,0.02011,-1.2718
+SA fine wall,upper,0.02193,-1.2361
+SA fine wall,upper,0.02384,-1.2038
+SA fine wall,upper,0.02586,-1.1744
+SA fine wall,upper,0.02799,-1.1472
+SA fine wall,upper,0.03023,-1.1221
+SA fine wall,upper,0.0326,-1.0978
+SA fine wall,upper,0.03508,-1.0748
+SA fine wall,upper,0.03769,-1.0533
+SA fine wall,upper,0.04045,-1.0322
+SA fine wall,upper,0.04334,-1.0124
+SA fine wall,upper,0.04637,-0.9938
+SA fine wall,upper,0.04956,-0.9756
+SA fine wall,upper,0.05292,-0.9584
+SA fine wall,upper,0.05643,-0.9421
+SA fine wall,upper,0.06011,-0.9265
+SA fine wall,upper,0.06398,-0.9115
+SA fine wall,upper,0.06804,-0.8974
+SA fine wall,upper,0.07227,-0.8841
+SA fine wall,upper,0.07671,-0.8714
+SA fine wall,upper,0.08135,-0.8592
+SA fine wall,upper,0.08622,-0.8476
+SA fine wall,upper,0.0913,-0.8365
+SA fine wall,upper,0.09661,-0.826
+SA fine wall,upper,0.10214,-0.8159
+SA fine wall,upper,0.10792,-0.8063
+SA fine wall,upper,0.11394,-0.797
+SA fine wall,upper,0.12022,-0.788
+SA fine wall,upper,0.12676,-0.7793
+SA fine wall,upper,0.13357,-0.7708
+SA fine wall,upper,0.14065,-0.7623
+SA fine wall,upper,0.14801,-0.7537
+SA fine wall,upper,0.15565,-0.745
+SA fine wall,upper,0.16358,-0.7366
+SA fine wall,upper,0.1718,-0.7294
+SA fine wall,upper,0.18032,-0.7243
+SA fine wall,upper,0.18914,-0.7208
+SA fine wall,upper,0.19825,-0.7173
+SA fine wall,upper,0.20768,-0.712
+SA fine wall,upper,0.21741,-0.7051
+SA fine wall,upper,0.22743,-0.6974
+SA fine wall,upper,0.23776,-0.6896
+SA fine wall,upper,0.2484,-0.6822
+SA fine wall,upper,0.25933,-0.6755
+SA fine wall,upper,0.27056,-0.6694
+SA fine wall,upper,0.28208,-0.6639
+SA fine wall,upper,0.29388,-0.6587
+SA fine wall,upper,0.30596,-0.6538
+SA fine wall,upper,0.31832,-0.6488
+SA fine wall,upper,0.33093,-0.6434
+SA fine wall,upper,0.34378,-0.6377
+SA fine wall,upper,0.35688,-0.6319
+SA fine wall,upper,0.37021,-0.6264
+SA fine wall,upper,0.38374,-0.6211
+SA fine wall,upper,0.39747,-0.6162
+SA fine wall,upper,0.41138,-0.6118
+SA fine wall,upper,0.42546,-0.6076
+SA fine wall,upper,0.43968,-0.6033
+SA fine wall,upper,0.45402,-0.5981
+SA fine wall,upper,0.46848,-0.5914
+SA fine wall,upper,0.48303,-0.584
+SA fine wall,upper,0.49764,-0.5764
+SA fine wall,upper,0.5123,-0.5686
+SA fine wall,upper,0.52699,-0.5606
+SA fine wall,upper,0.54168,-0.5524
+SA fine wall,upper,0.55635,-0.544
+SA fine wall,upper,0.57099,-0.5352
+SA fine wall,upper,0.58556,-0.5255
+SA fine wall,upper,0.60006,-0.5148
+SA fine wall,upper,0.61446,-0.5037
+SA fine wall,upper,0.62874,-0.4927
+SA fine wall,upper,0.64288,-0.4816
+SA fine wall,upper,0.65686,-0.4702
+SA fine wall,upper,0.67067,-0.4581
+SA fine wall,upper,0.68429,-0.4451
+SA fine wall,upper,0.6977,-0.4314
+SA fine wall,upper,0.71089,-0.4176
+SA fine wall,upper,0.72385,-0.4039
+SA fine wall,upper,0.73656,-0.3901
+SA fine wall,upper,0.74901,-0.3756
+SA fine wall,upper,0.7612,-0.3604
+SA fine wall,upper,0.7731,-0.3445
+SA fine wall,upper,0.78472,-0.3278
+SA fine wall,upper,0.79605,-0.3098
+SA fine wall,upper,0.80708,-0.2898
+SA fine wall,upper,0.8178,-0.2668
+SA fine wall,upper,0.82823,-0.2427
+SA fine wall,upper,0.83833,-0.2188
+SA fine wall,upper,0.84814,-0.1952
+SA fine wall,upper,0.85765,-0.172
+SA fine wall,upper,0.86685,-0.1493
+SA fine wall,upper,0.87574,-0.1271
+SA fine wall,upper,0.88435,-0.1054
+SA fine wall,upper,0.89267,-0.0844
+SA fine wall,upper,0.90068,-0.0639
+SA fine wall,upper,0.90841,-0.0441
+SA fine wall,upper,0.91586,-0.025
+SA fine wall,upper,0.92305,-0.0065
+SA fine wall,upper,0.92994,0.0113
+SA fine wall,upper,0.93658,0.0284
+SA fine wall,upper,0.94297,0.0449
+SA fine wall,upper,0.9491,0.0606
+SA fine wall,upper,0.95498,0.0755
+SA fine wall,upper,0.96063,0.0895
+SA fine wall,upper,0.96605,0.1026
+SA fine wall,upper,0.97124,0.1148
+SA fine wall,upper,0.97622,0.1262
+SA fine wall,upper,0.98098,0.1365
+SA fine wall,upper,0.98555,0.1468
+SA fine wall,upper,0.98991,0.1557
+SA fine wall,upper,0.99407,0.1673
+SA fine wall,upper,0.99805,0.171
+SA fine wall,lower,-8.0e-5,-1.2259
+SA fine wall,lower,3.0e-5,-0.5708
+SA fine wall,lower,0.00028,0.023
+SA fine wall,lower,0.00066,0.4466
+SA fine wall,lower,0.00119,0.7521
+SA fine wall,lower,0.00186,0.9204
+SA fine wall,lower,0.00267,0.9982
+SA fine wall,lower,0.00362,1.0201
+SA fine wall,lower,0.0047,1.0072
+SA fine wall,lower,0.00592,0.9788
+SA fine wall,lower,0.00729,0.9418
+SA fine wall,lower,0.00881,0.9005
+SA fine wall,lower,0.01048,0.8604
+SA fine wall,lower,0.01231,0.8204
+SA fine wall,lower,0.01433,0.7806
+SA fine wall,lower,0.01655,0.7427
+SA fine wall,lower,0.01898,0.7075
+SA fine wall,lower,0.02164,0.6746
+SA fine wall,lower,0.02454,0.6434
+SA fine wall,lower,0.02771,0.6138
+SA fine wall,lower,0.03116,0.5854
+SA fine wall,lower,0.03491,0.5582
+SA fine wall,lower,0.039,0.5323
+SA fine wall,lower,0.04344,0.5077
+SA fine wall,lower,0.04826,0.4842
+SA fine wall,lower,0.05349,0.4618
+SA fine wall,lower,0.05917,0.4403
+SA fine wall,lower,0.06533,0.4197
+SA fine wall,lower,0.07198,0.3997
+SA fine wall,lower,0.07915,0.3805
+SA fine wall,lower,0.08691,0.3619
+SA fine wall,lower,0.09526,0.3439
+SA fine wall,lower,0.10424,0.3264
+SA fine wall,lower,0.1139,0.3095
+SA fine wall,lower,0.12425,0.2933
+SA fine wall,lower,0.13532,0.2777
+SA fine wall,lower,0.14715,0.263
+SA fine wall,lower,0.15977,0.249
+SA fine wall,lower,0.17318,0.2348
+SA fine wall,lower,0.18742,0.22
+SA fine wall,lower,0.20249,0.2049
+SA fine wall,lower,0.21841,0.1917
+SA fine wall,lower,0.23517,0.1805
+SA fine wall,lower,0.25277,0.17
+SA fine wall,lower,0.27118,0.1593
+SA fine wall,lower,0.2904,0.1484
+SA fine wall,lower,0.31038,0.1378
+SA fine wall,lower,0.33108,0.1276
+SA fine wall,lower,0.35246,0.1183
+SA fine wall,lower,0.37446,0.1093
+SA fine wall,lower,0.39701,0.1004
+SA fine wall,lower,0.42002,0.0912
+SA fine wall,lower,0.44342,0.0827
+SA fine wall,lower,0.46712,0.0756
+SA fine wall,lower,0.49103,0.0703
+SA fine wall,lower,0.51503,0.0658
+SA fine wall,lower,0.53905,0.062
+SA fine wall,lower,0.56297,0.0591
+SA fine wall,lower,0.5867,0.0574
+SA fine wall,lower,0.61014,0.0571
+SA fine wall,lower,0.6332,0.0575
+SA fine wall,lower,0.6558,0.0586
+SA fine wall,lower,0.67787,0.0607
+SA fine wall,lower,0.69933,0.064
+SA fine wall,lower,0.72011,0.0678
+SA fine wall,lower,0.74018,0.0718
+SA fine wall,lower,0.7595,0.0766
+SA fine wall,lower,0.77802,0.0817
+SA fine wall,lower,0.79573,0.0854
+SA fine wall,lower,0.8126,0.086
+SA fine wall,lower,0.82864,0.0835
+SA fine wall,lower,0.84384,0.0807
+SA fine wall,lower,0.8582,0.079
+SA fine wall,lower,0.87173,0.0781
+SA fine wall,lower,0.88445,0.0782
+SA fine wall,lower,0.8964,0.0793
+SA fine wall,lower,0.9076,0.0812
+SA fine wall,lower,0.91806,0.084
+SA fine wall,lower,0.9278,0.0879
+SA fine wall,lower,0.93688,0.093
+SA fine wall,lower,0.94534,0.0992
+SA fine wall,lower,0.95318,0.1063
+SA fine wall,lower,0.96044,0.1142
+SA fine wall,lower,0.96718,0.1225
+SA fine wall,lower,0.97341,0.1312
+SA fine wall,lower,0.97916,0.1406
+SA fine wall,lower,0.98447,0.152
+SA fine wall,lower,0.98937,0.165
+SA fine wall,lower,0.99387,0.1814
+SA fine wall,lower,0.99801,0.1931

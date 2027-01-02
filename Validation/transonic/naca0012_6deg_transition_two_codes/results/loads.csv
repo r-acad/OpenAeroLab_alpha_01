@@ -1,0 +1,3 @@
+# ours: transonic solver, settled; x_upper, x_lower = where transition is. From studies/cross_20261230/R3.md
+alpha,cl,cd,x_upper,x_lower
+6,0.64886,0.007625,0.0545,0.943

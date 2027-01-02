@@ -1,0 +1,10 @@
+# Low-speed solver, NACA 0012, predicted transition, Ncrit 9, Standard mesh of 73728 cells. What set the place: growing waves (amplification), the laminar layer leaving the surface (separation), or the program's own end at 0.9 (limit)
+re,alpha,cl,cd,upper,lower,settled,upper_set_by,lower_set_by
+500000,0,0,0.006245,0.788576,0.788576,yes,amplification,amplification
+500000,2,0.235861,0.007487,0.572433,0.9,yes,amplification,limit
+500000,4,0.453135,0.008692,0.334305,0.9,yes,amplification,limit
+500000,8,0.837758,0.014233,0.04257,0.9,yes,separation,limit
+1000000,8,0.828107,0.011713,0.033223,0.9,yes,separation,limit
+1000000,9,0.926642,0.012949,0.026444,0.9,yes,separation,limit
+1000000,10,1.021409,0.014424,0.022135,0.9,yes,separation,limit
+1000000,11,1.111251,0.016225,0.019163,0.9,yes,separation,limit

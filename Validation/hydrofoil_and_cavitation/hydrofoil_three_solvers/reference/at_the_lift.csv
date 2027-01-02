@@ -1,0 +1,9 @@
+# the low-speed solver of this project (incompressible, k-omega SST, Fine mesh, turbulent from 0.01 of the chord), 25 December 2026: angle and lowest pressure coefficient at the required lift
+# Condition 1 was run at the lift itself, 2 to 6 at a lift 0.003 lower and carried on with the slopes of the Standard mesh
+condition,lift,re_million,angle,lowest_cp
+1,0.5,3.5,1.2053,-0.5789
+2,0.26,5,1.178,-0.3835
+3,0.19,6,0.5932,-0.3325
+4,0.37,4,1.2661,-0.4484
+5,0.18,6,0.7937,-0.3323
+6,0.13,8,0.874,-0.309

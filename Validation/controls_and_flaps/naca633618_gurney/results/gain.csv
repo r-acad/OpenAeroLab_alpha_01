@@ -1,0 +1,21 @@
+# ours: lift and drag with the flap less those without it, same mesh and angle; settled = no and no values where one of the two runs did not settle
+mesh,height,alpha,cl,cd,settled
+coarse,1.0,4,0.307888,0.003070,yes
+coarse,0.5,4,0.207084,0.001559,yes
+coarse,0.25,4,0.134737,0.000839,yes
+coarse,1.0,0,0.271895,0.002366,yes
+coarse,0.5,0,0.179618,0.001094,yes
+coarse,0.25,0,0.115664,0.000534,yes
+coarse,1.0,8,0.336987,0.003986,yes
+coarse,0.5,8,0.226192,0.002205,yes
+coarse,0.25,8,0.146605,0.001271,yes
+medium,1.0,4,0.308397,0.002927,yes
+medium,0.5,4,0.206452,0.001469,yes
+medium,0.25,4,0.134215,0.000784,yes
+medium,1.0,0,0.272604,0.002277,yes
+medium,0.5,0,0.179343,0.001044,yes
+medium,0.25,0,0.115388,0.000505,yes
+medium,1.0,8,,,no
+medium,0.5,8,,,no
+medium,0.25,8,,,no
+fine,1.0,4,,,no

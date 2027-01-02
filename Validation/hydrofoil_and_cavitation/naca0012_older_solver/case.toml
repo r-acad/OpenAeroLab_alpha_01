@@ -1,0 +1,95 @@
+title = "NACA 0012 at 0 degrees: the older cavitation solver against NASA's programs"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Older cavitation solver (src/cavitation), graphics card, flow without vapour"
+solver_version = "1 and 9 October 2026"
+section = "NACA 0012, sharp trailing edge"
+conditions = "Re 6 million, Mach 0.15, 0 degrees"
+reference = "NASA's Turbulence Modeling Resource: CFL3D, FUN3D and NTS with the SST model"
+reference_kind = "three NASA programs"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "partly: three thicknesses of the cells at the wall; the number of cells along the section was not changed"
+reviewed = true
+verdict = "AGREES"
+shows = "drag, friction and pressure of the older solver agree with NASA's when the cells at the wall are thin enough; 10 degrees was never finished"
+
+[[result]]
+name = "Drag at 0 degrees"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+y = "cd"
+range = [-0.1, 0.1]
+ours_where = {wall_cell = "fine"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Wall friction, 0.05 to 0.95 chord"
+ours = "results/friction.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf"
+ours_where = {wall_cell = "fine"}
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Pressure coefficient, 0.01 to 0.99 chord"
+ours = "results/wall.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {wall_cell = "fine"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Drag, 0 and 10 degrees together (10 not finished)"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+y = "cd"
+at = "reference"
+ours_where = {wall_cell = "fine"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag, wall cells 6.6 times thicker"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+y = "cd"
+ours_where = {wall_cell = "six times coarser"}
+measure = "percent"
+
+[[result]]
+name = "Drag, wall cells 13.7 times thicker"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+y = "cd"
+ours_where = {wall_cell = "thirteen times coarser"}
+measure = "percent"
+
+[[result]]
+name = "Wall friction, wall cells 6.6 times thicker"
+ours = "results/friction.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf"
+ours_where = {wall_cell = "six times coarser"}
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/wall.png"
+title = "NACA 0012 at 0 degrees, Re 6 million, the older cavitation solver"
+[[figure.panel]]
+title = "wall friction"
+xlabel = "x/c"
+ylabel = "friction coefficient"
+ylim = [0.0, 0.008]
+series = [{file = "reference/friction.csv", x = "x", y = "cf", label = "NASA, CFL3D", role = "reference"}, {file = "results/wall.csv", x = "x", y = "cf", where = {wall_cell = "fine"}, label = "ours", role = "ours"}, {file = "results/wall.csv", x = "x", y = "cf", where = {wall_cell = "six times coarser"}, label = "ours, wall cells 6.6 times thicker", role = "ours2"}, {file = "results/wall.csv", x = "x", y = "cf", where = {wall_cell = "thirteen times coarser"}, label = "ours, 13.7 times thicker", role = "other"}]
+[[figure.panel]]
+title = "wall pressure"
+xlabel = "x/c"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {mark = "yes"}, label = "NASA, CFL3D", role = "reference"}, {file = "results/wall.csv", x = "x", y = "cp", where = {wall_cell = "fine"}, label = "ours", role = "ours"}]

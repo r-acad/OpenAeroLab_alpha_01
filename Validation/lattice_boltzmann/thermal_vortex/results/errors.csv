@@ -1,0 +1,8 @@
+# cells: along each side of the box, counted in the larger size; mesh: one size, or cells of half the size in the middle half, through which the vortex leaves and returns
+# density: mean error over the box after one passage, density of the stream; largest: greatest error; lowest: density in the vortex's middle less the exact one; mass: change of the mass, share
+mesh,cells,density,largest,lowest,mass,log10_cells,log10_density
+one size,32,0.007352,0.179,0.154,0.0,1.505,-2.134
+one size,64,0.001625,0.04426,0.0289,-1.1e-16,1.806,-2.789
+one size,128,0.0003538,0.009151,0.00431,0.0,2.107,-3.451
+two sizes,32,0.00554,0.1376,0.113,2.2e-16,1.505,-2.256
+two sizes,64,0.001366,0.03139,0.0183,-3.3e-16,1.806,-2.864

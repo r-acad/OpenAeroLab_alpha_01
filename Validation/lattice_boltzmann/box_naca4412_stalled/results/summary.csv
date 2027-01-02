@@ -1,0 +1,4 @@
+# pressure: root of the mean square distance from the tunnel at 14 taps from 0.5 to 1.0 chord; halves: the error of the momentum thickness in the two halves of the time, points apart
+row,quantity,value
+1,pressure,0.3219
+1,halves,2.0

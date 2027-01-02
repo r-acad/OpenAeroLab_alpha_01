@@ -1,0 +1,5 @@
+# ours: settled runs at 10 degrees, and one at 18 degrees from a fresh start; residual = largest remaining imbalance of the flow equations over its starting value
+alpha,model,cells,cl,cd,cm,residual,seconds
+10,SST,196608,1.075824,0.0127951,0.009120,2.4e-8,4598
+10,SST with stall correction,196608,1.076040,0.0126709,0.009167,2.9e-8,4229
+18,SST fresh start,196608,1.538945,0.0468169,0.025912,6.4e-9,5398

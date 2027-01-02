@@ -1,0 +1,60 @@
+area = "code_verification"
+kind = "verification"
+title = "Decaying vortices"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (a unit square)"
+conditions = "unsteady laminar flow, viscosity 0.01, distorted cells, no boundaries"
+reference = "Taylor and Green's exact solution of the unsteady equations"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "the case is a mesh family: 4 meshes, 16 to 128 cells a side"
+reviewed = true
+shows = "a flow that changes in time loses its energy at the right rate; the scheme adds next to no friction of its own on a fine mesh"
+verdict = "AGREES"
+
+[[result]]
+name = "Rate of decay of the energy, 128 cells a side"
+ours = "results/decay.csv"
+reference = "reference/exact_rate.csv"
+x = "cells"
+y = "rate"
+range = [128, 128]
+ours_where = {time_step = 0.00015625}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Order of its error, 64 to 128 cells a side: short of 2 by"
+ours = "results/orders.csv"
+reference = "reference/exact_rate.csv"
+x = "cells"
+y = "short_of_2"
+range = [128, 128]
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Rate of decay, 64 cells a side"
+ours = "results/decay.csv"
+reference = "reference/exact_rate.csv"
+x = "cells"
+y = "rate"
+range = [64, 64]
+ours_where = {time_step = 0.000625}
+measure = "percent"
+
+[[figure]]
+file = "results/decay.png"
+title = "Decaying vortices"
+[[figure.panel]]
+title = "Kinetic energy"
+xlabel = "time"
+ylabel = "energy, share of its start"
+series = [{file = "reference/energy.csv", x = "t", y = "energy", label = "exact", role = "reference"}, {file = "results/energy.csv", x = "t", y = "energy", where = {cells = 16}, label = "16 cells a side", role = "other"}, {file = "results/energy.csv", x = "t", y = "energy", where = {cells = 32}, label = "32 cells", role = "ours2"}, {file = "results/energy.csv", x = "t", y = "energy", where = {cells = 128}, label = "128 cells", role = "ours"}]
+[[figure.panel]]
+title = "Error of the rate of decay"
+xlabel = "cells a side, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten (-2 is 1 %)"
+series = [{file = "reference/slope.csv", x = "log2_cells", y = "log10_error", label = "falls as second order", role = "reference2"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_error", label = "computed error", role = "ours"}]

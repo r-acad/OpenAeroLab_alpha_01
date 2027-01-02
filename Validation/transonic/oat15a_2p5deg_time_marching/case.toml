@@ -1,0 +1,64 @@
+title = "ONERA OAT15A at 2.5 degrees with the explicit method: unsettled equations"
+area = "transonic"
+kind = "validation"
+solver = "Transonic solver, the explicit steady method of Airfoil Lab (src/compressible), SST, plain face flux, graphics card"
+solver_version = "version of 2 November 2026"
+section = "ONERA OAT15A, blunt trailing edge"
+conditions = "Mach 0.73, 2.5 degrees, Re 3 million, transition fixed at 7 % of the chord"
+reference = "ONERA, mean wall pressures of the OAT15A buffet test; Jacquin and others, AIAA Journal, 2009"
+reference_kind = "wind tunnel"
+limits = "common, set after the runs"
+tuned = "nothing"
+mesh_check = "two meshes, 504,576 and 1,338,528 cells"
+reviewed = true
+verdict = "NOT SETTLED"
+shows = "the shock stands 5 % of the chord too far back on both meshes; after 750,000 steps the mass balance was still open by about 1 %"
+
+[[result]]
+name = "Pressure coefficient, all taps"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "s"
+y = "cp"
+ours_where = {run = "finer mesh"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Shock position, upper side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/shock.csv"
+x = "case"
+y = "shock"
+ours_where = {run = "finer mesh"}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Coarser mesh: shock position"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/shock.csv"
+x = "case"
+y = "shock"
+ours_where = {run = "coarser mesh"}
+measure = "difference"
+
+[[figure]]
+file = "results/pressures.png"
+title = "ONERA OAT15A, 2.5 degrees: wall pressure, explicit method"
+[[figure.panel]]
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.5, 1.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", label = "ONERA", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh", surface = "upper"}, label = "ours, finest mesh", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh", surface = "lower"}, label = "ours, finest mesh", role = "ours"}]
+[[figure.panel]]
+xlabel = "x / chord, around the shock"
+ylabel = "pressure coefficient"
+y_reversed = true
+xlim = [0.4, 0.8]
+ylim = [-1.4, -0.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", where = {surface = "upper"}, label = "ONERA", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "finer mesh", surface = "upper"}, label = "ours, finest mesh", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {run = "coarser mesh", surface = "upper"}, label = "ours, coarser mesh", role = "ours2"}]

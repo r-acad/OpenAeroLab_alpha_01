@@ -1,0 +1,4 @@
+# The exact solution has no error and keeps its mass
+cells,density,largest,lowest,mass,short_of_second,fine_part
+32,0,0,0,0,0,0
+128,0,0,0,0,0,0

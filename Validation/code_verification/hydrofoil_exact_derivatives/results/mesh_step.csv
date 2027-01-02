@@ -1,0 +1,5 @@
+# NACA 0012 at 4 degrees, Re 3 million, 112 x 40 cells; derivative by the height of a bump on the upper side at 0.30 chord. The exact method differentiates the mesh with a small step; this is what the step does.
+mesh_step,lift,drag
+1.0e-6,-1.903079,-0.008348
+1.0e-7,-1.963278,-0.001605
+1.0e-8,-1.963277,-0.001605

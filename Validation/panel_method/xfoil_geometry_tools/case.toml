@@ -1,0 +1,105 @@
+title = "Changing and repanelling a section, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Geometry tools of the panel method JXfoil"
+solver_version = "development version of 7 December 2026, in the repository since 5a48efd (10 December 2026)"
+section = "NACA 0012, 4412, 2415, eight five-digit sections, two NACA 66(mod) sections, and a flapped NACA 0012"
+conditions = "77 operations: thickness, camber and their places, nose radius, edge gap, rotation, scaling, blending, panels, added points, five-digit sections"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "after the run"
+tuned = "no"
+mesh_check = "not needed: shapes, no flow"
+reviewed = false
+verdict = "AGREES"
+shows = "a section changed, blended or repanelled by our tools is the section XFOIL makes, to 0.00004 chord at worst and mostly to a millionth"
+
+[[result]]
+name = "Section changed (37 operations), XFOIL's own search tolerance"
+unit = "chord"
+ours = "results/outlines.csv"
+reference = "results/outlines.csv"
+x = "case"
+ours_y = "largest_point_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {group = "section changes"}
+at = "reference"
+reference_where = {group = "section changes"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "The same with our default, finer tolerance"
+unit = "chord"
+ours = "results/outlines.csv"
+reference = "results/outlines.csv"
+x = "case"
+ours_y = "largest_point_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {group = "section changes at our default tolerance"}
+at = "reference"
+reference_where = {group = "section changes at our default tolerance"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Panels and five-digit sections (21 operations): distance from XFOIL's line"
+unit = "chord"
+ours = "results/outlines.csv"
+reference = "results/outlines.csv"
+x = "case"
+ours_y = "largest_distance_from_line"
+reference_y = "equal"
+y = "equal"
+ours_where = {group = "panels and five-digit sections"}
+at = "reference"
+reference_where = {group = "panels and five-digit sections"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "The same: distance between points of the same number, along the outline"
+unit = "chord"
+ours = "results/outlines.csv"
+reference = "results/outlines.csv"
+x = "case"
+ours_y = "largest_point_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {group = "panels and five-digit sections"}
+at = "reference"
+reference_where = {group = "panels and five-digit sections"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Points added and thickness stretched (19 operations)"
+unit = "chord"
+ours = "results/outlines.csv"
+reference = "results/outlines.csv"
+x = "case"
+ours_y = "largest_point_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {group = "adding points and stretching"}
+at = "reference"
+reference_where = {group = "adding points and stretching"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[figure]]
+file = "results/tools.png"
+title = "Geometry tools against XFOIL"
+[[figure.panel]]
+title = "NACA 66(mod)-312 before and after a chain of changes"
+xlabel = "along the chord"
+ylabel = "across the chord"
+ylim = [-0.16, 0.20]
+series = [{file = "results/example_before.csv", x = "x", y = "y", label = "before", role = "other"}, {file = "reference/example_xfoil.csv", x = "x", y = "y", label = "XFOIL, every fourth point", role = "reference"}, {file = "results/example_ours.csv", x = "x", y = "y", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "Largest distance off XFOIL's line"
+xlabel = "number of the operation"
+ylabel = "distance, millionths of the chord"
+series = [{file = "results/outlines.csv", x = "case", y = "largest_distance_from_line", y_scale = 1e6, where = {group = "section changes"}, label = "section changed", role = "ours", marks_up_to = 99}, {file = "results/outlines.csv", x = "case", y = "largest_distance_from_line", y_scale = 1e6, where = {group = "section changes at our default tolerance"}, label = "section changed, our default tolerance", role = "ours2", marks_up_to = 99}, {file = "results/outlines.csv", x = "case", y = "largest_distance_from_line", y_scale = 1e6, where = {group = "panels and five-digit sections"}, label = "panels", role = "other2", marks_up_to = 99}, {file = "results/outlines.csv", x = "case", y = "largest_distance_from_line", y_scale = 1e6, where = {group = "adding points and stretching"}, label = "points added", role = "other", marks_up_to = 99}]

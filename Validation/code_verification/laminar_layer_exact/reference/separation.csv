@@ -1,0 +1,6 @@
+# Separation of laminar layers from the boundary-layer equations, solved on the finest of three grids across the layer (setup/run_laminar_layer.jl); the last row: published value, see SOURCES.md
+id,flow,quantity,value
+1,speed falls in a line,place of separation,0.1212913
+2,speed sin s,place of separation,1.82299
+3,speed s^m,steepest m without separation,-0.09042969
+4,speed falls in a line from a sharp edge on,place of separation,0.1199

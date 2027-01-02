@@ -1,0 +1,132 @@
+title = "Flow without friction over a wavy wall"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Turbulence box (solvers/turbulence_box), the cut wall on a curved surface"
+solver_version = "73f5227 (1 January 2027)"
+section = "a wave on the lower wall, a flat wall one wave length above it"
+conditions = "waves of height 1 to 8 and length 40 to 160 cells, steepest slope 0.08 to 0.63, no friction, no eddy model, double precision"
+reference = "exact flow without friction (series, met to 2e-13 on the wall)"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "yes: the same wave with 40, 80 and 160 cells a length"
+reviewed = true
+verdict = "PARTLY"
+shows = "pressure on a curved wall within 2 % of its swing at 40 cells a wave, falling when the cells are halved; on the finest cells the default setting blows up"
+
+[[result]]
+name = "**Default.** Pressure on the wall, height 2, length 40 cells: root mean square error, percent of the swing"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0, length = 40, height = 2}
+reference_where = {extra = 0}
+measure = "difference"
+allowed = 3
+
+[[result]]
+name = "The same wave, cells half as large (4, 80)"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0, length = 80, height = 4}
+reference_where = {extra = 0}
+measure = "difference"
+allowed = 1.7
+
+[[result]]
+name = "Runs of five that blew up"
+ours = "results/runs.csv"
+reference = "reference/exact.csv"
+x = "extra"
+y = "blown_up"
+ours_where = {extra = 0}
+reference_where = {length = 40}
+measure = "difference"
+allowed = 0
+
+[[result]]
+name = "A wave twice as steep (4, 40)"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0, length = 40, height = 4}
+reference_where = {extra = 0}
+measure = "difference"
+
+[[result]]
+name = "Largest error at one cell, all waves (the fifth blew up)"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "largest"
+ours_where = {extra = 0}
+reference_where = {extra = 0}
+measure = "max_abs"
+
+[[result]]
+name = "**With extra viscosity 0.02 in thin cells** (used over the hump): height 2, length 40"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0.02, length = 40, height = 2}
+reference_where = {extra = 0.02}
+measure = "difference"
+allowed = 3
+
+[[result]]
+name = "The same, cells half as large (4, 80)"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0.02, length = 80, height = 4}
+reference_where = {extra = 0.02}
+measure = "difference"
+allowed = 2.2
+
+[[result]]
+name = "The same, cells a quarter as large (8, 160)"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "length"
+y = "mean_square"
+ours_where = {extra = 0.02, length = 160, height = 8}
+reference_where = {extra = 0.02}
+measure = "difference"
+allowed = 0.7
+
+[[result]]
+name = "Runs of five that blew up, with 0.02"
+ours = "results/runs.csv"
+reference = "reference/exact.csv"
+x = "extra"
+y = "blown_up"
+ours_where = {extra = 0.02}
+reference_where = {length = 40}
+measure = "difference"
+allowed = 0
+
+[[figure]]
+file = "results/wavy_wall.png"
+title = "Pressure on a wavy wall, no friction"
+[[figure.panel]]
+xlabel = "x / wave length"
+ylabel = "pressure coefficient at the wall cells"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", label = "exact (4 by 80 cells)", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", label = "default setting", role = "ours"}]
+[[figure.panel]]
+xlabel = "cells a wave length, log10"
+ylabel = "error, percent of the swing, log10"
+series = [{file = "results/errors.csv", x = "log10_length", y = "log10_mean_square", where = {extra = 0, slope = 0.314}, label = "default (finest run blew up)", role = "ours"}, {file = "results/errors.csv", x = "log10_length", y = "log10_mean_square", where = {extra = 0.02, slope = 0.314}, label = "extra viscosity 0.02 in thin cells", role = "ours2"}]

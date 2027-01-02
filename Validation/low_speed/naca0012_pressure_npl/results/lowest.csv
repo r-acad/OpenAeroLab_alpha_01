@@ -1,0 +1,6 @@
+# Our lowest pressure at the places of the tunnel's readings; compared: readings that lie between two of our wall points
+angle,transition,cp,x,compared,readings
+10,turbulent,-5.438794,0.00218341,22,24
+0,predicted,-0.4100751,0.128166,23,25
+10,predicted,-5.644015,0.00218341,22,24
+15,predicted,-10.68923,0.0024302,22,24

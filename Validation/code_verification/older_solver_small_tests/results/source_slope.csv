@@ -1,0 +1,4 @@
+# For the figure: a line that falls by half with twice the steps.
+steps_log2,error_log10
+3,-3.5
+9,-5.3062

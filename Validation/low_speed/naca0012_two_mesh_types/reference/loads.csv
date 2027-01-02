@@ -1,0 +1,5 @@
+# Our own solver on its normal mesh of curved rows from the wall to the far boundary, three levels; NACA 0012, 4 degrees, Re 3 million, turbulent from the nose; on the processor, 29 December 2026
+mesh,level,alpha,cells,cl,cd,cd_pressure,cd_friction,cm_quarter,steps,seconds,thousand_cells,cd_counts
+normal,coarse,4,54784,0.436081,0.009439,0.002233,0.007206,0.002327,145,359.8,54.784,94.39
+normal,standard,4,81920,0.435025,0.009499,0.002274,0.007224,0.002517,140,500.1,81.92,94.99
+normal,fine,4,122880,0.434431,0.009525,0.002296,0.007229,0.002624,159,844.1,122.88,95.25

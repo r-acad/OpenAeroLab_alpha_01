@@ -1,0 +1,272 @@
+title = "30P-30N: slat, main element and flap, Re 5 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030) on a mesh for several elements, SST, turbulent from the noses"
+solver_version = "9327188 (29 December 2026)"
+section = "McDonnell Douglas 30P-30N, slat and flap at 30 degrees"
+conditions = "Re 5.0 million, Mach 0.20 in the tunnel (ours is incompressible), 0 to 25 degrees, free transition in the tunnel"
+reference = "Klausmeyer and Lin, NASA TM-112858, 1997; a second test in the same tunnel from arXiv 2402.17332"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "two angles on a mesh 1.8 times larger: lift 0.3 % higher"
+reviewed = true
+verdict = "PARTLY"
+shows = "lift and largest lift of a section with two slots are right; the drag is 14 % too low at 0 degrees and up to a third too high above, and the pressures near the largest lift miss the limit"
+
+[[result]]
+name = "Lift at 8 degrees, first test"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+reference_where = {test = "first"}
+at = "reference"
+range = [8, 8.2]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Lift at 16 degrees, first test"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+reference_where = {test = "first"}
+at = "reference"
+range = [16, 16.5]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Largest lift, first test"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+reference_where = {test = "first"}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Largest lift, second test"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+reference_where = {test = "second"}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Angle of largest lift, first test"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+reference_where = {test = "first"}
+measure = "difference"
+
+[[result]]
+name = "Lift, all angles, first test"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+reference_where = {test = "first"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Lift, all angles, second test"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+reference_where = {test = "second"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at 0 degrees, first test"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+ours_x = "alpha"
+reference_x = "alpha_about"
+y = "cd"
+at = "reference"
+range = [-0.1, 0.1]
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Drag at the same lift, lift 2.6 to 3.9, first test"
+ours = "results/polar.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+at = "reference"
+range = [2.6, 3.9]
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "The same, worst point"
+ours = "results/polar.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+at = "reference"
+range = [2.6, 3.9]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Moment about the quarter chord, 0 to 23 degrees, worst angle, first test"
+ours = "results/loads.csv"
+reference = "reference/moment.csv"
+ours_y = "cm_quarter"
+y = "cm"
+at = "reference"
+measure = "max_abs"
+allowed = 0.01
+
+[[result]]
+name = "The same, mean"
+ours = "results/loads.csv"
+reference = "reference/moment.csv"
+ours_y = "cm_quarter"
+y = "cm"
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, slat, upper side (reading error 0.05)"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "slat", side = "upper"}
+reference_where = {part = "slat", side = "upper"}
+range = [-0.075, 1.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, slat, lower side as far as its lip (reading error 0.05)"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "slat", side = "lower"}
+reference_where = {part = "slat", side = "lower"}
+range = [-0.06, 1.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, main element, upper side"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "main", side = "upper"}
+reference_where = {part = "main", side = "upper"}
+range = [0.06, 1.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, main element, lower side"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "main", side = "lower"}
+reference_where = {part = "main", side = "lower"}
+range = [0.06, 1.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, flap, upper side"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "flap", side = "upper"}
+reference_where = {part = "flap", side = "upper"}
+range = [0.89, 2.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient near 21 degrees, flap, lower side"
+ours = "results/pressure_21deg.csv"
+reference = "reference/pressure_21deg.csv"
+x = "x"
+y = "cp"
+ours_where = {part = "flap", side = "lower"}
+reference_where = {part = "flap", side = "lower"}
+range = [0.89, 2.0]
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Mesh check at 21 degrees: lift on 273,440 cells against 151,811"
+ours = "results/mesh_check.csv"
+reference = "results/mesh_check.csv"
+y = "cl"
+ours_where = {mesh = "fine"}
+reference_where = {mesh = "standard"}
+range = [20, 22]
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "30P-30N, Re 5 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", where = {test = "first"}, label = "NASA TM-112858", role = "reference"}, {file = "reference/lift.csv", x = "alpha", y = "cl", where = {test = "second"}, label = "second test, same tunnel", role = "reference2"}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "where the flow leaves the flap, share of its chord"
+ylim = [0.0, 1.05]
+series = [{file = "results/flap_separation.csv", x = "alpha", y = "x", label = "ours", role = "ours"}]
+
+[[figure]]
+file = "results/drag_moment.png"
+title = "30P-30N, Re 5 million: drag and moment"
+[[figure.panel]]
+xlabel = "drag coefficient"
+ylabel = "lift coefficient"
+xlim = [0.02, 0.08]
+ylim = [2.0, 4.3]
+series = [{file = "reference/drag.csv", x = "cd", y = "cl", label = "NASA TM-112858", role = "reference"}, {file = "results/loads.csv", x = "cd", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "moment about the quarter chord"
+series = [{file = "reference/moment.csv", x = "alpha", y = "cm", label = "NASA TM-112858", role = "reference"}, {file = "results/loads.csv", x = "alpha", y = "cm_quarter", label = "ours", role = "ours"}]
+
+[[figure]]
+file = "results/pressure.png"
+title = "30P-30N, pressures: tunnel at 21.3 degrees, ours at 21"
+[[figure.panel]]
+title = "Slat"
+xlabel = "x, share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure_21deg.csv", x = "x", y = "cp", where = {part = "slat"}, label = "NASA TM-112858", role = "reference"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "slat", side = "upper"}, label = "ours, upper side", role = "ours"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "slat", side = "lower"}, label = "ours, lower side", role = "ours2"}]
+[[figure.panel]]
+title = "Main element"
+xlabel = "x, share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure_21deg.csv", x = "x", y = "cp", where = {part = "main"}, label = "NASA TM-112858", role = "reference"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "main", side = "upper"}, label = "ours, upper side", role = "ours"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "main", side = "lower"}, label = "ours, lower side", role = "ours2"}]
+[[figure.panel]]
+title = "Flap"
+xlabel = "x, share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure_21deg.csv", x = "x", y = "cp", where = {part = "flap"}, label = "NASA TM-112858", role = "reference"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "flap", side = "upper"}, label = "ours, upper side", role = "ours"}, {file = "results/pressure_21deg.csv", x = "x", y = "cp", where = {part = "flap", side = "lower"}, label = "ours, lower side", role = "ours2"}]

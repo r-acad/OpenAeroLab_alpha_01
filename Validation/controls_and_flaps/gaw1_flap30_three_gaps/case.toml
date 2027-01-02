@@ -1,0 +1,320 @@
+title = "GA(W)-1 with a slotted flap at 35 degrees, three widths of the slot"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030) on a mesh for several elements, SST, turbulent from the noses"
+solver_version = "several-element branch before its merge (29 December 2026)"
+section = "GA(W)-1 with 30 % Fowler flap at 35 degrees, overlap 1.2 %, gap 2, 3 and 5 %"
+conditions = "Re 2.2 million, Mach 0.13 in the tunnel (ours is incompressible), 0 to 13 degrees"
+reference = "Wentz and Ostowari, NASA CR-3687, 1983"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "how the width of the slot changes the lift, and where the flow leaves the flap"
+
+[[result]]
+name = "Gap 2 %: lift at 0.1 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0.0, 0.2]
+ours_where = {gap = 2}
+reference_where = {gap = 2}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 2 %: lift at 5.3 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [5.2, 5.4]
+ours_where = {gap = 2}
+reference_where = {gap = 2}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 3 %: lift at 0.1 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0.0, 0.2]
+ours_where = {gap = 3}
+reference_where = {gap = 3}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 3 %: lift at 5.3 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [5.2, 5.4]
+ours_where = {gap = 3}
+reference_where = {gap = 3}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 5 %: lift at 0.1 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0.0, 0.2]
+ours_where = {gap = 5}
+reference_where = {gap = 5}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 5 %: lift at 5.3 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [5.2, 5.4]
+ours_where = {gap = 5}
+reference_where = {gap = 5}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Gap 2 %: where the flow leaves the flap at 5.3 degrees"
+unit = "flap chord"
+ours = "results/flap_separation.csv"
+reference = "reference/flap_separation.csv"
+x = "gap"
+y = "x"
+ours_where = {gap = 2, alpha = 5.3}
+reference_where = {gap = 2, source = "text"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Gap 3 %: where the flow leaves the flap at 5.3 degrees"
+unit = "flap chord"
+ours = "results/flap_separation.csv"
+reference = "reference/flap_separation.csv"
+x = "gap"
+y = "x"
+ours_where = {gap = 3, alpha = 5.3}
+reference_where = {gap = 3, source = "text"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Gap 5 %: where the flow leaves the flap at 5.3 degrees (band 0.4 to 0.7 written before)"
+unit = "flap chord"
+ours = "results/flap_separation.csv"
+reference = "reference/flap_separation.csv"
+x = "gap"
+y = "x"
+ours_where = {gap = 5, alpha = 5.3}
+reference_where = {gap = 5, source = "text"}
+measure = "difference"
+allowed = 0.15
+
+[[result]]
+name = "The same against the tunnel's pressures, which turn flat at 0.5"
+unit = "flap chord"
+ours = "results/flap_separation.csv"
+reference = "reference/flap_separation.csv"
+x = "gap"
+y = "x"
+ours_where = {gap = 5, alpha = 5.3}
+reference_where = {gap = 5, source = "pressures"}
+measure = "difference"
+
+[[result]]
+name = "Lift lost at 0.1 degrees by opening the gap from 3 to 5 %"
+ours = "results/gap_effect.csv"
+reference = "reference/gap_effect.csv"
+x = "case"
+y = "cl"
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Gap 2 %: lift at 10.4 degrees, the tunnel's largest"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [10.3, 10.5]
+ours_where = {gap = 2}
+reference_where = {gap = 2}
+measure = "percent"
+
+[[result]]
+name = "Gap 3 %: lift at 10.4 degrees, the tunnel's largest"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [10.3, 10.5]
+ours_where = {gap = 3}
+reference_where = {gap = 3}
+measure = "percent"
+
+[[result]]
+name = "Gap 5 %: lift at 10.4 degrees, the tunnel's largest"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [10.3, 10.5]
+ours_where = {gap = 5}
+reference_where = {gap = 5}
+measure = "percent"
+
+[[result]]
+name = "Gap 3 %: lift at 12.5 degrees, after the tunnel's largest"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+at = "reference"
+range = [12.5, 12.7]
+ours_where = {gap = 3}
+reference_where = {gap = 3}
+measure = "percent"
+
+[[result]]
+name = "Gap 3 %: speed near the wall, main section, 0.60 chord, mean distance"
+unit = "of the stream"
+ours = "results/velocity.csv"
+reference = "reference/velocity.csv"
+x = "height"
+y = "u"
+ours_where = {station = "main_0.6"}
+reference_where = {station = "main_0.6"}
+measure = "mean_abs"
+
+[[result]]
+name = "Gap 3 %: speed near the wall, main section, 0.80 chord, mean distance"
+unit = "of the stream"
+ours = "results/velocity.csv"
+reference = "reference/velocity.csv"
+x = "height"
+y = "u"
+ours_where = {station = "main_0.8"}
+reference_where = {station = "main_0.8"}
+measure = "mean_abs"
+
+[[result]]
+name = "Gap 3 %: speed near the wall, flap, 0.075 chord behind its nose, mean distance"
+unit = "of the stream"
+ours = "results/velocity.csv"
+reference = "reference/velocity.csv"
+x = "height"
+y = "u"
+ours_where = {station = "flap_0.075"}
+reference_where = {station = "flap_0.075"}
+measure = "mean_abs"
+
+[[result]]
+name = "Gap 3 %: speed near the wall, flap, 0.15 chord, mean distance"
+unit = "of the stream"
+ours = "results/velocity.csv"
+reference = "reference/velocity.csv"
+x = "height"
+y = "u"
+ours_where = {station = "flap_0.15"}
+reference_where = {station = "flap_0.15"}
+measure = "mean_abs"
+
+[[result]]
+name = "Gap 3 %: speed near the wall, flap, its trailing edge, mean distance"
+unit = "of the stream"
+ours = "results/velocity.csv"
+reference = "reference/velocity.csv"
+x = "height"
+y = "u"
+ours_where = {station = "flap_0.30"}
+reference_where = {station = "flap_0.30"}
+measure = "mean_abs"
+
+[[result]]
+name = "Spalart-Allmaras model, gap 3 %: lift at 0.1 and 5.3 degrees, worst"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "sa", gap = 3}
+reference_where = {gap = 3}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Stall correction, gap 3 %: lift at 0.1 and 5.3 degrees, worst"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "corrected", gap = 3}
+reference_where = {gap = 3}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Spalart-Allmaras model, gap 5 %: lift at 0.1 and 5.3 degrees, worst"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "sa", gap = 5}
+reference_where = {gap = 5}
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "GA(W)-1, flap 35 degrees, Re 2.2 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Gap 2 % of the chord"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-3687", role = "reference", where = {gap = 2}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {gap = 2}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {gap = 2, model = "sa"}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Gap 3 % of the chord"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-3687", role = "reference", where = {gap = 3}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {gap = 3}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {gap = 3, model = "sa"}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Gap 5 % of the chord"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-3687", role = "reference", where = {gap = 5}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {gap = 5}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {gap = 5, model = "sa"}}]
+
+[[figure]]
+file = "results/velocity.png"
+title = "Speed near the wall, gap 3 %, 5.3 degrees"
+[[figure.panel]]
+xlabel = "speed over the stream's"
+ylabel = "height above the wall, chords"
+title = "Main section, 0.80 chord"
+xlim = [-0.2, 1.8]
+ylim = [0.0, 0.0095]
+series = [{file = "reference/velocity.csv", x = "u", y = "height", label = "NASA CR-3687", role = "reference", where = {station = "main_0.8"}}, {file = "results/velocity.csv", x = "u", y = "height", label = "ours, SST", role = "ours", where = {station = "main_0.8"}}]
+[[figure.panel]]
+xlabel = "speed over the stream's"
+ylabel = "height above the wall, chords"
+title = "Flap, 0.075 chord"
+xlim = [-0.2, 1.8]
+ylim = [0.0, 0.0095]
+series = [{file = "reference/velocity.csv", x = "u", y = "height", label = "NASA CR-3687", role = "reference", where = {station = "flap_0.075"}}, {file = "results/velocity.csv", x = "u", y = "height", label = "ours, SST", role = "ours", where = {station = "flap_0.075"}}]
+[[figure.panel]]
+xlabel = "speed over the stream's"
+ylabel = "height above the wall, chords"
+title = "Flap, 0.15 chord"
+xlim = [-0.2, 1.8]
+ylim = [0.0, 0.0095]
+series = [{file = "reference/velocity.csv", x = "u", y = "height", label = "NASA CR-3687", role = "reference", where = {station = "flap_0.15"}}, {file = "results/velocity.csv", x = "u", y = "height", label = "ours, SST", role = "ours", where = {station = "flap_0.15"}}]
+[[figure.panel]]
+xlabel = "speed over the stream's"
+ylabel = "height above the wall, chords"
+title = "Flap, trailing edge"
+xlim = [-0.2, 1.8]
+ylim = [0.0, 0.0095]
+series = [{file = "reference/velocity.csv", x = "u", y = "height", label = "NASA CR-3687", role = "reference", where = {station = "flap_0.30"}}, {file = "results/velocity.csv", x = "u", y = "height", label = "ours, SST", role = "ours", where = {station = "flap_0.30"}}]

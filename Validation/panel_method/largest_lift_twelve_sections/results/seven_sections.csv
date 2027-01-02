@@ -1,0 +1,16 @@
+# ours, free transition, run on 28 December 2026 while the equations were being chosen (from the printed reading, the polars behind it are in the study folder)
+case,section,re,equations,largest_lift,its_angle,still_rising
+1,NLF(1)-0416,4.0e6,rfoil,1.670,14,no
+1,NLF(1)-0416,4.0e6,xfoil,1.780,16,no
+2,NACA 4412,3.0e6,rfoil,1.557,15,no
+2,NACA 4412,3.0e6,xfoil,1.724,18,no
+3,NACA 0012,6.0e6,rfoil,1.570,17,no
+3,NACA 0012,6.0e6,xfoil,1.698,20,yes
+4,S814,1.5e6,rfoil,1.325,12,no
+4,S814,1.5e6,xfoil,1.507,20,yes
+5,S805,1.0e6,rfoil,1.158,14,no
+5,S805,1.0e6,xfoil,1.272,16,no
+6,NACA 63(3)-618,1.5e6,rfoil,1.423,19,yes
+6,NACA 63(3)-618,1.5e6,xfoil,1.595,19,yes
+7,DU 97-W-300,1.5e6,rfoil,1.626,12,no
+7,DU 97-W-300,1.5e6,xfoil,1.723,14,no

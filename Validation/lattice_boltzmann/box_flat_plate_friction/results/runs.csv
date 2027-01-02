@@ -1,0 +1,9 @@
+# run length in chords of travel; the means begin after 4 chords; seconds on one RTX 3080
+cells,setting,day,chords,cells_in_all,seconds
+400,default,1 January 2027,16,6944000,311
+300,default,1 January 2027,16,2961000,200
+400,hump,1 January 2027,16,6944000,315
+400,default in December,29 December 2026,8,6944000,196
+300,default in December,29 December 2026,8,2961000,70
+400,hump in December,29 December 2026,8,6944000,167
+200,hump in December,30 December 2026,15,4464000,113

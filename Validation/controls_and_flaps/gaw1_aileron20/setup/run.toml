@@ -1,0 +1,88 @@
+# The runs of this case; run_control.jl beside this file repeats them
+section = "gaw1.dat"          # the section as computed; the app turns the control
+[control]
+hinge = 0.80                  # share of the chord
+height = 0.5                  # hinge halfway up the section there
+[flow]
+reynolds = 2.2e6
+lowspeed_transition = "turbulent"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true
+lowspeed_wall_cap_s = 1800.0  # seconds an angle at most
+# the app's default: no correction for the stall
+[layout.neutral]
+control = 0
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.plus20]
+control = 20
+first = 0.0
+last = 20.0
+step = 2.0
+# with the option "stall correction"
+[layout.neutral_corrected]
+control = 0
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.neutral_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.plus10_corrected]
+control = 10
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.plus10_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.plus20_corrected]
+control = 20
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.plus20_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.minus10_corrected]
+control = -10
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.minus10_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.minus20_corrected]
+control = -20
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.minus20_corrected.flow]
+lowspeed_separation = "corrected"
+# wanted: the mesh check and the two controls that were not run with the default
+[layout.neutral_fine]
+control = 0
+first = 0.0
+last = 12.0
+step = 12.0
+[layout.neutral_fine.flow]
+lowspeed_resolution = "fine"
+[layout.plus20_fine]
+control = 20
+first = 0.0
+last = 12.0
+step = 12.0
+[layout.plus20_fine.flow]
+lowspeed_resolution = "fine"
+[layout.minus10]
+control = -10
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.plus10]
+control = 10
+first = 0.0
+last = 20.0
+step = 2.0
+[layout.minus20]
+control = -20
+first = 0.0
+last = 20.0
+step = 2.0

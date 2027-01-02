@@ -1,0 +1,6 @@
+# ours: top of the parabola through the highest settled point and its neighbours; still_rising = yes: the highest point is the last one computed, so the largest lift is at least this
+flap,cl,alpha,still_rising
+35,3.6702,11.36,no
+40,3.7113,10.02,no
+50,3.4072,9.00,yes
+60,3.4130,5.36,no

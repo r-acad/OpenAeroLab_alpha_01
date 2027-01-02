@@ -1,0 +1,4 @@
+# The same solver in the largest region, 120 chords wide and high: NACA 0012, 8 degrees, Re 1000, laminar; 1 January 2027
+alpha,width,far_boundary,cl,cd,cd_pressure,cd_friction,cm_quarter,vortex,cells,steps
+8,120,uniform stream,0.3194087,0.1395503,0.0643246,0.0752257,0.01714,0,18432,543
+8,120,vortex,0.3194995,0.1395416,0.0643304,0.0752112,0.0171451,0.1597498,18432,622

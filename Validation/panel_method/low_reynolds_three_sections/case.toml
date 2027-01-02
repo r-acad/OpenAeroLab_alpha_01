@@ -1,0 +1,281 @@
+title = "Drag and largest lift at Reynolds numbers of 100 000 to 300 000"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as further rows"
+solver_version = "73f5227 (1 January 2027)"
+section = "E387, FX 63-137, SD7037"
+conditions = "Re 102 000 to 306 000, smooth surface, free transition, Ncrit 9, 160 panels, 9 cases"
+reference = "Selig, Guglielmo, Broeren and Giguere, Summary of Low-Speed Airfoil Data, volume 1, 1995, tables as revised in 1997"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "no: the equations were chosen with other sections at higher Reynolds numbers"
+mesh_check = "no: 160 panels in all runs"
+reviewed = true
+verdict = "PARTLY"
+shows = "drag within 7 % on average, better than with XFOIL's equations; largest lift worse than with them, and one wrong answer called converged"
+
+[[result]]
+name = "Drag at the measured lift, E387, Re 102 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 1}
+reference_where = {case = 1}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, E387, Re 153 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 2}
+reference_where = {case = 2}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, E387, Re 204 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 3}
+reference_where = {case = 3}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, E387, Re 305 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 4}
+reference_where = {case = 4}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, FX 63-137, Re 204 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 5}
+reference_where = {case = 5}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, FX 63-137, Re 306 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 6}
+reference_where = {case = 6}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, SD7037, Re 102 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 7}
+reference_where = {case = 7}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, SD7037, Re 204 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 8}
+reference_where = {case = 8}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the measured lift, SD7037, Re 304 000"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil", case = 9}
+reference_where = {case = 9}
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Largest lift, nine cases"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "rfoil"}
+measure = "mean_abs_percent"
+allowed = 5
+
+[[result]]
+name = "Angle of the largest lift, nine cases"
+unit = "degrees"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "its_angle"
+ours_where = {equations = "rfoil"}
+measure = "mean_abs"
+allowed = 1.5
+
+[[result]]
+name = "Largest lift, worst case: the wrong answer"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "rfoil"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Largest lift without the wrong answer"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "rfoil", false_answer = "no"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Largest lift without the wrong answer, worst case"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "rfoil", false_answer = "no"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "XFOIL's equations: largest lift, nine cases"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "xfoil"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "XFOIL's equations: angle of the largest lift"
+unit = "degrees"
+ours = "results/summary_of_polars.csv"
+reference = "reference/largest_lift.csv"
+x = "case"
+y = "its_angle"
+ours_where = {equations = "xfoil"}
+measure = "mean_abs"
+
+[[result]]
+name = "Drag at all lifts that both sets reach"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil"}
+reference_where = {in_both = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "The same, worst point"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil"}
+reference_where = {in_both = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "XFOIL's equations: drag at the same lifts"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "xfoil"}
+reference_where = {in_both = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Against the first tables, of 1995: drag"
+ours = "results/drag_at_lift_of_1995.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+reference_y = "cd_1995"
+at = "reference"
+ours_where = {equations = "rfoil"}
+reference_where = {in_both_1995 = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Against the first tables, of 1995: drag, XFOIL's equations"
+ours = "results/drag_at_lift_of_1995.csv"
+reference = "reference/drag.csv"
+x = "point"
+y = "cd"
+reference_y = "cd_1995"
+at = "reference"
+ours_where = {equations = "xfoil"}
+reference_where = {in_both_1995 = "yes"}
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "Drag against lift at low Reynolds numbers"
+[[figure.panel]]
+title = "E387, Re 204 000"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0.0, 1.5]
+ylim = [0.005, 0.05]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {case = 3}, label = "tunnel, tables of 1997", role = "reference"}, {file = "reference/drag.csv", x = "cl_1995", y = "cd_1995", where = {case = 3}, label = "the same, printed in 1995", role = "reference2"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "E387", re = 2.038e5, equations = "rfoil", settled = "yes"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "E387", re = 2.038e5, equations = "xfoil", settled = "yes"}, label = "ours, XFOIL's equations", role = "other", marks_up_to = 0}]
+[[figure.panel]]
+title = "SD7037, Re 102 000"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0.0, 1.5]
+ylim = [0.005, 0.05]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {case = 7}, label = "tunnel, tables of 1997", role = "reference"}, {file = "reference/drag.csv", x = "cl_1995", y = "cd_1995", where = {case = 7}, label = "the same, printed in 1995", role = "reference2"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "SD7037", re = 1.018e5, equations = "rfoil", settled = "yes"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "SD7037", re = 1.018e5, equations = "xfoil", settled = "yes"}, label = "ours, XFOIL's equations", role = "other", marks_up_to = 0}]
+
+[[figure]]
+file = "results/largest_lift.png"
+title = "Largest lift, and the wrong answer"
+[[figure.panel]]
+title = "Nine cases, numbered as in the tables"
+xlabel = "case"
+ylabel = "largest lift coefficient"
+xlim = [0, 10]
+ylim = [1.0, 2.0]
+series = [{file = "reference/largest_lift.csv", x = "case", y = "largest_lift", label = "tunnel, tables of 1997", role = "reference"}, {file = "results/summary_of_polars.csv", x = "case", y = "largest_lift", where = {equations = "rfoil"}, label = "ours, default", role = "ours"}, {file = "results/summary_of_polars.csv", x = "case", y = "largest_lift", where = {equations = "xfoil"}, label = "ours, XFOIL's equations", role = "other"}]
+[[figure.panel]]
+title = "E387, Re 204 000, with the measured top"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/largest_lift.csv", x = "its_angle", y = "largest_lift", where = {case = 3}, label = "tunnel, tables of 1997", role = "reference"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {section = "E387", re = 2.038e5, equations = "rfoil", settled = "yes"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {section = "E387", re = 2.038e5, equations = "xfoil", settled = "yes"}, label = "ours, XFOIL's equations", role = "other", marks_up_to = 0}]

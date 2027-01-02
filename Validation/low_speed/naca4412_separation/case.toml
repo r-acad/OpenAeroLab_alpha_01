@@ -1,0 +1,243 @@
+title = "NACA 4412: separated flow at the trailing edge, hot-wire measurements"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent from the nose or from 1 % of the chord on; the program's default model, and its option against late separation (stall correction)"
+solver_version = "27 and 28 December 2026; the same equations and the correction are in the public version since 29 December 2026"
+section = "NACA 4412, sharp trailing edge"
+conditions = "13.87 degrees, Re 1.52 million; tunnel: strips at 2.5 % (upper) and 10.3 % (lower side) of the chord"
+reference = "Coles and Wadcock, 1979, by way of NASA's Turbulence Modeling Resource"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "nothing"
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "why the optional stall correction can give a good largest lift for a wrong reason: here it separates far too early"
+
+[[result]]
+name = "Default: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Default: pressure coefficient, upper side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "default", side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Default: pressure coefficient, lower side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "default", side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Default: separation, against the first line with backward flow"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {model = "default"}
+measure = "difference"
+
+[[result]]
+name = "Default: momentum thickness of the layer on six lines"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "x"
+y = "momentum"
+ours_where = {model = "default"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Default, laminar over the first 1 %: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default from 1 %"}
+measure = "percent"
+
+[[result]]
+name = "Default, laminar over the first 1 %: pressure coefficient, upper side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "default from 1 %", side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Default, laminar over the first 1 %: pressure coefficient, lower side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "default from 1 %", side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Default, laminar over the first 1 %: separation, against the first line with backward flow"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {model = "default from 1 %"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction: pressure coefficient, upper side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "corrected", side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "With the stall correction: pressure coefficient, lower side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "corrected", side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "With the stall correction: separation, against the first line with backward flow"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {model = "corrected"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction: momentum thickness of the layer on six lines"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "x"
+y = "momentum"
+ours_where = {model = "corrected"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "NASA's CFL3D, nearly the same model as our default: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "CFL3D"}
+measure = "percent"
+
+[[result]]
+name = "NASA's CFL3D, nearly the same model as our default: pressure coefficient, upper side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "CFL3D", side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "NASA's CFL3D, nearly the same model as our default: pressure coefficient, lower side, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {model = "CFL3D", side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "NASA's CFL3D, nearly the same model as our default: separation, against the first line with backward flow"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {model = "CFL3D"}
+measure = "difference"
+
+[[result]]
+name = "NASA's CFL3D, nearly the same model as our default: momentum thickness of the layer on six lines"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "x"
+y = "momentum"
+ours_where = {model = "CFL3D"}
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 4412, 13.87 degrees, Re 1.52 million"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {side = "upper"}, label = "Coles and Wadcock", role = "reference"},
+  {file = "reference/pressure.csv", x = "x", y = "cp", where = {side = "lower"}, label = "Coles and Wadcock", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "default", side = "upper"}, label = "ours, default", role = "ours"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "default", side = "lower"}, label = "ours, default", role = "ours"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "corrected", side = "upper"}, label = "ours, stall correction", role = "ours2"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "corrected", side = "lower"}, label = "ours, stall correction", role = "ours2"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "CFL3D", side = "upper"}, label = "NASA's CFL3D, SST", role = "other"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {model = "CFL3D", side = "lower"}, label = "NASA's CFL3D, SST", role = "other"}]
+
+[[figure]]
+file = "results/layer.png"
+title = "The layer over the rear of the upper side"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "displacement thickness, 1/1000 chord"
+series = [{file = "reference/layer.csv", x = "x", y = "displacement", label = "Coles and Wadcock", role = "reference"},
+  {file = "results/layer.csv", x = "x", y = "displacement", where = {model = "CFL3D"}, label = "NASA's CFL3D, SST", role = "other"},
+  {file = "results/layer.csv", x = "x", y = "displacement", where = {model = "default"}, label = "ours, default", role = "ours"},
+  {file = "results/layer.csv", x = "x", y = "displacement", where = {model = "corrected"}, label = "ours, stall correction", role = "ours2"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "momentum thickness, 1/1000 chord"
+series = [{file = "reference/layer.csv", x = "x", y = "momentum", label = "Coles and Wadcock", role = "reference"},
+  {file = "results/layer.csv", x = "x", y = "momentum", where = {model = "CFL3D"}, label = "NASA's CFL3D, SST", role = "other"},
+  {file = "results/layer.csv", x = "x", y = "momentum", where = {model = "default"}, label = "ours, default", role = "ours"},
+  {file = "results/layer.csv", x = "x", y = "momentum", where = {model = "corrected"}, label = "ours, stall correction", role = "ours2"}]

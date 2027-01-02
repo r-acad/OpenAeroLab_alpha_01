@@ -1,0 +1,8 @@
+# Mean error of u, solved together, with logarithms
+box,log2_cells,log10_u
+closed,4,-1.955605966
+closed,5,-2.538354977
+closed,6,-3.163507855
+periodic,4,-1.828480158
+periodic,5,-2.455040425
+periodic,6,-3.07205782

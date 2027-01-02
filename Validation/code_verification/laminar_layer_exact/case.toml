@@ -1,0 +1,193 @@
+title = "The laminar layer behind the prediction of transition"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), its laminar layer (transition.jl)"
+solver_version = "1 January 2027"
+section = "none: flat plate, falling speed, sin s, s^m"
+conditions = "given speed along a wall, Re 1 million (plate: 10 million)"
+reference = "the boundary-layer equations solved on a fine grid, checked against a published value"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "stations along the wall varied; the exact solution on three grids"
+reviewed = true
+verdict = "PARTLY"
+shows = "separation is found within 4 % of the exact place; on a flat plate transition comes a third too late, a property of XFOIL's relations that the solver uses"
+
+[[result]]
+name = "Speed falling in a line, 4,000 stations: separation, share of the distance to rest"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "4000 even"}
+range = [1, 1]
+measure = "difference"
+allowed = 0.006
+
+[[result]]
+name = "The same, 42 stations near the separation 0.012 apart, 61 positions: first place"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "faces of 0.012 first place"}
+range = [1, 1]
+measure = "difference"
+allowed = 0.006
+
+[[result]]
+name = "The same: last place"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "faces of 0.012 last place"}
+range = [1, 1]
+measure = "difference"
+allowed = 0.006
+
+[[result]]
+name = "Speed sin s, 4,000 stations: separation"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "4000 even"}
+range = [2, 2]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Speed sin s, 100 stations: separation"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "100 even"}
+range = [2, 2]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Speed s^m: steepest m that the layer bears"
+ours = "results/separation.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "4200 growing"}
+range = [3, 3]
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Flat plate, waves grown by e^9, against the exact layer: Re of the distance, millions"
+ours = "results/plate.csv"
+reference = "reference/plate.csv"
+x = "growth"
+y = "million"
+reference_where = {layer = "exact"}
+range = [9, 9]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Flat plate, e^5, against the exact layer"
+ours = "results/plate.csv"
+reference = "reference/plate.csv"
+x = "growth"
+y = "million"
+reference_where = {layer = "exact"}
+range = [5, 5]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Flat plate, e^9, against the layer of the program's own relations"
+ours = "results/plate.csv"
+reference = "reference/plate.csv"
+x = "growth"
+y = "million"
+reference_where = {layer = "program's relations"}
+range = [9, 9]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Flat plate, e^5, against the layer of the program's own relations"
+ours = "results/plate.csv"
+reference = "reference/plate.csv"
+x = "growth"
+y = "million"
+reference_where = {layer = "program's relations"}
+range = [5, 5]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Flat plate: shape factor of the layer"
+ours = "results/plate_layer.csv"
+reference = "reference/plate_layer.csv"
+x = "id"
+y = "value"
+range = [1, 1]
+measure = "percent"
+
+[[result]]
+name = "Flat plate: momentum thickness times the root of Re, over s"
+ours = "results/plate_layer.csv"
+reference = "reference/plate_layer.csv"
+x = "id"
+y = "value"
+range = [2, 2]
+measure = "percent"
+
+[[result]]
+name = "Relation for the friction, all layers that keep their shape"
+ours = "results/relations.csv"
+reference = "reference/relations.csv"
+x = "shape_factor"
+y = "friction"
+measure = "mean_abs"
+
+[[result]]
+name = "Relation for the dissipation, the same layers"
+ours = "results/relations.csv"
+reference = "reference/relations.csv"
+x = "shape_factor"
+y = "dissipation"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "The reference itself: our solution of the equations against the published place of separation"
+ours = "reference/grids.csv"
+reference = "reference/separation.csv"
+x = "id"
+y = "value"
+ours_where = {stations = "401 points across the layer"}
+range = [4, 4]
+measure = "percent"
+
+[[figure]]
+file = "results/plate.png"
+title = "Flat plate: growth of the waves"
+[[figure.panel]]
+xlabel = "Reynolds number of the distance, millions"
+ylabel = "exponent of the growth"
+series = [{file = "reference/plate.csv", x = "million", y = "growth", where = {layer = "exact"}, label = "exact layer", role = "reference"},
+  {file = "reference/plate.csv", x = "million", y = "growth", where = {layer = "program's relations"}, label = "program's relations", role = "other"},
+  {file = "results/plate.csv", x = "million", y = "growth", label = "program", role = "ours"}]
+
+[[figure]]
+file = "results/relations.png"
+title = "Layers that keep their shape: exact, and the relations of the program"
+[[figure.panel]]
+xlabel = "shape factor"
+ylabel = "friction times thickness"
+series = [{file = "reference/relations.csv", x = "shape_factor", y = "friction", label = "exact", role = "reference"},
+  {file = "results/relations.csv", x = "shape_factor", y = "friction", label = "program's relation", role = "ours"}]
+[[figure.panel]]
+xlabel = "shape factor"
+ylabel = "dissipation times thickness"
+series = [{file = "reference/relations.csv", x = "shape_factor", y = "dissipation", label = "exact", role = "reference"},
+  {file = "results/relations.csv", x = "shape_factor", y = "dissipation", label = "program's relation", role = "ours"}]

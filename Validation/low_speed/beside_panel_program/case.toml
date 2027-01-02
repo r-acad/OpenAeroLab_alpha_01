@@ -1,0 +1,190 @@
+title = "The flow solver beside the panel method: transition and drag"
+area = "low_speed"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST; predicted transition, or turbulent from 1 % of the chord on"
+solver_version = "25 and 26 December 2026; the same method is in the public version since 27 December 2026"
+section = "NACA 0012 (sharp trailing edge), 0006, 2412 and 4412 (blunt)"
+conditions = "Re 0.5, 1 and 3 million, incompressible"
+reference = "the panel method JXfoil of this repository"
+reference_kind = "another method, not the truth"
+limits = "transition at Re 1 million: before the run; everything else: common"
+tuned = "nothing"
+mesh_check = "drag: two meshes; transition: none"
+reviewed = true
+verdict = "PARTLY"
+shows = "two quite different methods put transition at nearly the same place, but at the same lift their drag differs by 5 to 9 %, and at the same angle their lift by up to 11 %"
+
+[[result]]
+name = "Re 1 million, 8 to 11 degrees: place of transition, upper side, largest distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "upper"
+ours_where = {re = 1000000}
+reference_where = {equations = "default", re = 1000000}
+at = "ours"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Re 0.5 million, 0 to 8 degrees: place of transition, upper side, largest distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "upper"
+ours_where = {re = 500000}
+reference_where = {equations = "default", re = 500000}
+at = "ours"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Re 1 million, 8 to 11 degrees: lift at the same angle"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "cl"
+ours_where = {re = 1000000}
+reference_where = {equations = "default", re = 1000000}
+at = "ours"
+measure = "mean_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Re 0.5 million, 2 to 8 degrees: lift at the same angle"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "cl"
+ours_where = {re = 500000}
+reference_where = {equations = "default", re = 500000}
+at = "ours"
+range = [2, 8]
+measure = "mean_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Re 1 million: drag at the same lift"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "cd"
+ours_where = {re = 1000000}
+reference_where = {equations = "default", re = 1000000}
+at = "ours"
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Re 0.5 million: drag at the same lift"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "cd"
+ours_where = {re = 500000}
+reference_where = {equations = "default", re = 500000}
+at = "ours"
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Re 3 million, same transition: drag at the same lift, four points"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cd"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "default", lower_strip = "3 %"}
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Re 3 million, same transition: drag at the same lift, worst point"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cd"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "default", lower_strip = "3 %"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Re 3 million: lift at the same angle, four points"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cl"
+reference_y = "cl_at_our_angle"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "default", lower_strip = "3 %"}
+measure = "mean_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "XFOIL's equations: drag at the same lift, four points"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cd"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "XFOIL's", lower_strip = "3 %"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "XFOIL's equations: drag at the same lift, worst point"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cd"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "XFOIL's", lower_strip = "3 %"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "XFOIL's equations, lower strip ahead of the stagnation point: drag, worst point"
+ours = "results/drag.csv"
+reference = "reference/drag_at_our_lift.csv"
+x = "case"
+y = "cd"
+ours_where = {mesh = "Fine"}
+reference_where = {equations = "XFOIL's", lower_strip = "1 %"}
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/transition.png"
+title = "NACA 0012, natural transition on the upper side"
+[[figure.panel]]
+xlabel = "angle (degrees)"
+ylabel = "transition, share of the chord"
+title = "Re 0.5 million"
+series = [{file = "reference/transition.csv", x = "alpha", y = "upper", where = {equations = "default", re = 500000}, label = "panel method", role = "other"},
+  {file = "results/transition.csv", x = "alpha", y = "upper", where = {re = 500000}, label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "angle (degrees)"
+ylabel = "transition, share of the chord"
+title = "Re 1 million"
+ylim = [0.0, 0.06]
+series = [{file = "reference/transition.csv", x = "alpha", y = "upper", where = {equations = "default", re = 1000000}, label = "panel method", role = "other"},
+  {file = "results/transition.csv", x = "alpha", y = "upper", where = {re = 1000000}, label = "ours", role = "ours"}]
+
+[[figure]]
+file = "results/drag.png"
+title = "Drag at Re 3 million, turbulent from 1 % of the chord on"
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+title = "NACA 2412"
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "default", lower_strip = "3 %", section = "NACA 2412"}, label = "panel method, default equations", role = "other"},
+  {file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "XFOIL's", lower_strip = "3 %", section = "NACA 2412"}, label = "panel method, XFOIL's equations", role = "other2"},
+  {file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "XFOIL's", lower_strip = "1 %", section = "NACA 2412"}, label = "the same, strip ahead of the stagnation point", role = "reference"},
+  {file = "results/drag.csv", x = "cl", y = "cd", where = {mesh = "Fine", section = "NACA 2412"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+title = "NACA 4412"
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "default", lower_strip = "3 %", section = "NACA 4412"}, label = "panel method, default equations", role = "other"},
+  {file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "XFOIL's", lower_strip = "3 %", section = "NACA 4412"}, label = "panel method, XFOIL's equations", role = "other2"},
+  {file = "reference/drag.csv", x = "cl", y = "cd", where = {equations = "XFOIL's", lower_strip = "1 %", section = "NACA 4412"}, label = "the same, strip ahead of the stagnation point", role = "reference"},
+  {file = "results/drag.csv", x = "cl", y = "cd", where = {mesh = "Fine", section = "NACA 4412"}, label = "ours", role = "ours"}]

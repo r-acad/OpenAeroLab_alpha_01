@@ -1,0 +1,92 @@
+# The runs of this case. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free. equations: "xfoil" = XFOIL's own; the program's default is "rfoil".
+equations = ["xfoil"]
+
+[[polar]]
+name = "naca0012_re1m"
+section = "naca0012.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca0012_re3m"
+section = "naca0012.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca0012_re6m"
+section = "naca0012.dat"
+reynolds = 6.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca2412_re1m"
+section = "naca2412.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca2412_re3m"
+section = "naca2412.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca2412_re6m"
+section = "naca2412.dat"
+reynolds = 6.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca4412_re1m"
+section = "naca4412.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca4412_re3m"
+section = "naca4412.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca6412_re1m"
+section = "naca6412.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]
+
+[[polar]]
+name = "naca6412_re3m"
+section = "naca6412.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0]

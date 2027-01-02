@@ -1,0 +1,11 @@
+# NASA TM 4074: pitching moment about the quarter chord near 10 degrees
+point,polar,re,alpha,cm_quarter
+1,re2m_strips,2.0,10.24,0.0112
+2,re4m_strips,3.99,10.19,0.0069
+3,re6m_strips,6.0,10.12,0.0052
+4,re6m_strips,6.0,10.1,0.0049
+5,re6m_strips,6.0,10.18,0.005
+6,re2m_free,2.0,10.15,0.012
+7,re4m_free,3.94,10.02,0.0071
+8,re6m_free,5.97,10.18,0.007
+9,re9m_free,8.86,10.3,0.008

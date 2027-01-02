@@ -1,0 +1,15 @@
+# The calculations of this case. Directions: thickness = every ordinate scaled; camber = 0.01 chord times sin(pi x) added to every ordinate; angle in degrees.
+section = "naca4_airfoil(12)"            # the package's NACA 0012, 161 points
+[without_friction]
+angle = 5.0
+call = "solve_inviscid_case"
+steps = [1e-2, 3e-3, 1e-3, 3e-4, 1e-4, 3e-5]
+script = "studies/jxfoil_battery_20261211/a3a_precision.jl"
+[with_friction]
+angles = [4.0, 10.0]
+reynolds = 6e6
+ncrit = 9.0
+call = "viscal_derivatives"
+steps_camber_and_angle = [0.2, 0.1]
+steps_thickness = [0.02, 0.01]
+equations = "xfoil"                       # the default of that day; today model = BLModelParams(equations = :xfoil)

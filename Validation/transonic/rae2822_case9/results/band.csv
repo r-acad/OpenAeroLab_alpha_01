@@ -1,0 +1,8 @@
+# on the family's middle mesh (196,608 cells), runs of 2 January 2027: the case as on the page, with the other turbulence model, at the tunnel's printed Mach number, and at 0.1 degree less and more than the 2.79 of the page
+# the Spalart-Allmaras run did not meet the solver's test for a settled flow in 600 steps; its lift still moved by 0.00004 over the last 100
+run,cl,cd,cm,shock
+as on the page,0.790616,0.017230,-0.088672,0.580650
+Spalart-Allmaras model,0.813072,0.017873,-0.093180,0.586094
+Mach 0.730,0.791863,0.015609,-0.086274,0.561415
+2.69 degrees,0.775454,0.016175,-0.088701,0.57724
+2.89 degrees,0.805049,0.018385,-0.088674,0.58411

@@ -1,0 +1,15 @@
+# Shock kept at rest, 16 cells per length; two sizes: the shock stands exactly where the cell size changes; time in units of length over (sound speed in front / sqrt(1.4))
+# place: of the shock less the exact one, lengths; behind: largest error of density, pressure and gas speed one to two lengths behind it, percent; width: of the shock in cells of the larger size, from 10 to 90 % of the pressure jump
+mach,mesh,time,place,behind,width
+1.2,one size,2,-0.00189,-0.0402,2.26
+1.2,one size,6,-0.00172,-0.0539,2.22
+1.2,two sizes,2,-0.00054,0.1063,1.28
+1.2,two sizes,6,0.0011,-0.1426,1.57
+2,one size,2,-0.00293,-0.2152,1.91
+2,one size,6,-0.00761,0.5342,1.43
+2,two sizes,2,-0.00168,0.0,1.41
+2,two sizes,6,-0.00168,0.0,1.41
+3,one size,2,-0.00784,-0.7082,1.41
+3,one size,6,-0.00229,0.6459,1.85
+3,two sizes,2,-0.00256,0.0,1.41
+3,two sizes,6,-0.00256,0.0,1.41

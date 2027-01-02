@@ -1,0 +1,6 @@
+# for the figure: smallest and largest drag at each angle
+alpha,cl,cd
+0,0.485,0.00511
+0,0.485,0.00614
+4,0.9447,0.00622
+4,0.9447,0.00788

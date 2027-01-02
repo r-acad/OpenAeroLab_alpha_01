@@ -1,0 +1,101 @@
+title = "Strips that force transition, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil with XFOIL's own boundary-layer equations (not the program's default)"
+solver_version = "5a48efd (10 December 2026)"
+section = "NACA 0012, NACA 66(mod)-312, and a 9 % thick NACA 66(mod) hydrofoil section"
+conditions = "Re 0.5 to 6 million, -2 to 10 degrees, Mach 0, Ncrit 9, strips between 0.5 % and 92 % of the chord, 160 panels"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "before the run"
+tuned = "no"
+mesh_check = "not needed: both programs use the same 160 panels"
+reviewed = true
+verdict = "AGREES"
+shows = "forced transition on either side gives XFOIL's lift, drag and moment to the last printed digit or next to it"
+
+[[result]]
+name = "Lift, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cl"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0003
+
+[[result]]
+name = "Drag, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cd"
+at = "reference"
+measure = "max_abs"
+allowed = 0.00002
+
+[[result]]
+name = "Pitching moment, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0002
+
+[[result]]
+name = "Lift in per cent, worst point with a lift above 0.1"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {"lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Drag in per cent, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cd"
+at = "reference"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Transition, upper side"
+unit = "chord"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "x_upper"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Transition, lower side"
+unit = "chord"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "x_lower"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[figure]]
+file = "results/strips.png"
+title = "Forced transition: JXfoil with XFOIL's equations against XFOIL"
+[[figure.panel]]
+title = "NACA 66(mod)-312, Re 3 million"
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.0125]
+series = [{file = "reference/xfoil.csv", x = "alpha", y = "cd", where = {section = "NACA 66(mod)-312 a=0.8"}, label = "XFOIL, every setting", role = "reference"}, {file = "results/ours.csv", x = "alpha", y = "cd", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.005}, label = "ours, strips at 0.5 % on both sides", role = "ours", marks_up_to = 0}, {file = "results/ours.csv", x = "alpha", y = "cd", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.3}, label = "ours, strip at 30 % on the upper side only", role = "ours2", marks_up_to = 0}, {file = "results/ours.csv", x = "alpha", y = "cd", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.681}, label = "ours, strips at 68 and 84 %", role = "other", marks_up_to = 0}]
+[[figure.panel]]
+title = "The same runs"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/xfoil.csv", x = "alpha", y = "cl", where = {section = "NACA 66(mod)-312 a=0.8"}, label = "XFOIL, every setting", role = "reference"}, {file = "results/ours.csv", x = "alpha", y = "cl", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.005}, label = "ours, strips at 0.5 % on both sides", role = "ours", marks_up_to = 0}, {file = "results/ours.csv", x = "alpha", y = "cl", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.3}, label = "ours, strip at 30 % on the upper side only", role = "ours2", marks_up_to = 0}, {file = "results/ours.csv", x = "alpha", y = "cl", where = {section = "NACA 66(mod)-312 a=0.8", strip_upper = 0.681}, label = "ours, strips at 68 and 84 %", role = "other", marks_up_to = 0}]

@@ -1,0 +1,6 @@
+# same model at 4 degrees: lift and drag without vapour, GALCIT report HSWT 1142, summary sheets, PDF page 55; run 135 is without the correction for the mounting plate, so its drag is not comparable
+# sigma_inception = the cavitation number at which the first vapour was seen (run 128); first_cell_shown = place in the figure only
+run,nose,cl,cd,sigma_inception,first_cell_shown
+128,rough,0.633,0.0147,1.707,0
+135,rough repeat,0.632,0.0172,,
+198,smooth,0.597,0.0132,,0

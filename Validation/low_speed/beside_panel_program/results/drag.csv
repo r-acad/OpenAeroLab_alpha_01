@@ -1,0 +1,10 @@
+# Low-speed solver, Re 3 million, turbulent from 1 % of the chord on, blunt trailing edge, mesh for blunt edges in use since 26 December 2026; all settled
+case,section,mesh,alpha,cl,cd,cd_pressure,cd_friction,steps
+1,NACA 0006,Standard,4,0.440441,0.008261,0.001571,0.00669,147
+1,NACA 0006,Fine,4,0.439956,0.008446,0.001633,0.006813,257
+2,NACA 2412,Standard,2,0.444146,0.009137,0.001883,0.007254,128
+2,NACA 2412,Fine,2,0.443081,0.009322,0.001923,0.007399,318
+3,NACA 2412,Standard,8,1.077798,0.012032,0.005052,0.00698,165
+3,NACA 2412,Fine,8,1.07476,0.01233,0.005231,0.007099,342
+4,NACA 4412,Standard,10,1.447341,0.015621,0.008672,0.006949,217
+4,NACA 4412,Fine,10,1.442236,0.016008,0.008957,0.00705,672

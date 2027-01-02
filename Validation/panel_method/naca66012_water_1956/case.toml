@@ -1,0 +1,181 @@
+title = "NACA 66(1)-012 in a water tunnel at Re 1.2 to 1.65 million, without vapour, panel method"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 66(1)-012"
+conditions = "water without vapour, Re 1.185, 1.425 and 1.65 million, 0 to 6 degrees, smooth surface, free transition with Ncrit 9 and, for information, 3; 160 panels"
+reference = "Kermeen, Caltech Hydrodynamics Laboratory report 47-7, 1956"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none for this section; on the NACA 0012 120 to 320 panels move lift and drag by less than 1 %"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "lift 17 to 20 % too high, drag 13 to 26 % off in the mean, mostly too low"
+
+[[result]]
+name = "Lift at the same angle, Re 1.185 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1185k_n9", equations = "rfoil"}
+reference_where = {re = 1185000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 5
+
+[[result]]
+name = "Drag at the same lift, Re 1.185 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1185k_n9", equations = "rfoil"}
+reference_where = {re = 1185000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Lift at the same angle, Re 1.425 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1425k_n9", equations = "rfoil"}
+reference_where = {re = 1425000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 5
+
+[[result]]
+name = "Drag at the same lift, Re 1.425 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1425k_n9", equations = "rfoil"}
+reference_where = {re = 1425000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Lift at the same angle, Re 1.65 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1650k_n9", equations = "rfoil"}
+reference_where = {re = 1650000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 5
+
+[[result]]
+name = "Drag at the same lift, Re 1.65 million"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1650k_n9", equations = "rfoil"}
+reference_where = {re = 1650000}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Lift at the same angle, Re 1.185 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1185k_n3", equations = "rfoil"}
+reference_where = {re = 1185000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at the same lift, Re 1.185 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1185k_n3", equations = "rfoil"}
+reference_where = {re = 1185000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Lift at the same angle, Re 1.425 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1425k_n3", equations = "rfoil"}
+reference_where = {re = 1425000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at the same lift, Re 1.425 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1425k_n3", equations = "rfoil"}
+reference_where = {re = 1425000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Lift at the same angle, Re 1.65 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+ours_x = "alpha"
+reference_x = "angle"
+y = "cl"
+range = [0.5, 6.5]
+ours_where = {polar = "re1650k_n3", equations = "rfoil"}
+reference_where = {re = 1650000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at the same lift, Re 1.65 million, turbulent stream (Ncrit 3)"
+ours = "results/polars.csv"
+reference = "reference/loads.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re1650k_n3", equations = "rfoil"}
+reference_where = {re = 1650000}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/loads.png"
+title = "NACA 66(1)-012 in a water tunnel, Re 1.425 million, no vapour"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+xlim = [-0.5, 7]
+ylim = [-0.1, 0.8]
+series = [{file = "reference/loads.csv", x = "angle", y = "cl", where = {re = 1425000}, label = "water tunnel", role = "reference"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {polar = "re1425k_n9"}, label = "ours, quiet stream", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {polar = "re1425k_n3"}, label = "ours, turbulent stream", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.05, 0.65]
+ylim = [0.0, 0.02]
+series = [{file = "reference/loads.csv", x = "cl", y = "cd", where = {re = 1425000}, label = "water tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re1425k_n9"}, label = "ours, quiet stream", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re1425k_n3"}, label = "ours, turbulent stream", role = "ours2", marks_up_to = 0}]

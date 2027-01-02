@@ -1,0 +1,260 @@
+title = "Hydrofoil solver: how fast the error falls on finer meshes"
+area = "code_verification"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), part by part"
+solver_version = "version before publication, 11 December 2026"
+section = "none (a unit square, and a small mesh with a wake line)"
+conditions = "made-up smooth flows with and without friction, vapour and turbulence; Re 20 to 1000"
+reference = "flows made up for the purpose, with the source that keeps them in place; designed order 2"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "the case is a mesh family: 32 to 256 cells a side, on square, stretched and curved meshes"
+reviewed = false
+verdict = "PARTLY"
+shows = "flow without friction and the forming of vapour are second order, also across the seam behind the edge without friction; every other part is not, as delivered, and the turbulence quantities do not improve at all on curved meshes"
+
+[[result]]
+name = "Flow without friction"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 1}
+reference_where = {point = 1}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Vapour forming"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 2}
+reference_where = {point = 2}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Laminar friction (see the first remark)"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 3}
+reference_where = {point = 3}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Vapour condensing (see the first remark)"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 4}
+reference_where = {point = 4}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "With the Spalart-Allmaras turbulence model"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 5}
+reference_where = {point = 5}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "With the SST turbulence model"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 6}
+reference_where = {point = 6}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "At a wall"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 7}
+reference_where = {point = 7}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "At the outlet"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 8}
+reference_where = {point = 8}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "At the far field"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 9}
+reference_where = {point = 9}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "At a frictionless outer wall"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 10}
+reference_where = {point = 10}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Across the wake line, without friction"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 11}
+reference_where = {point = 11}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Across the wake line, with friction"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 12}
+reference_where = {point = 12}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Across the seam of the strip behind the edge, without friction"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 13}
+reference_where = {point = 13}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Across the seam of the strip behind the edge, with friction"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 14}
+reference_where = {point = 14}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Eddy viscosity variable itself, optional switches on"
+ours = "results/turbulence.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 1}
+reference_where = {point = 1}
+measure = "difference"
+
+[[result]]
+name = "k and omega themselves, optional switches on"
+ours = "results/turbulence.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 2}
+reference_where = {point = 2}
+measure = "difference"
+
+[[result]]
+name = "At a wall, switches on"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 7}
+reference_where = {point = 7}
+measure = "difference"
+
+[[result]]
+name = "At the outlet, switches on"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 8}
+reference_where = {point = 8}
+measure = "difference"
+
+[[result]]
+name = "At the far field, switches on"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 9}
+reference_where = {point = 9}
+measure = "difference"
+
+[[result]]
+name = "Across the wake line with friction, switches on"
+ours = "results/lowest.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_y = "order_with_switches"
+reference_y = "order"
+ours_where = {point = 12}
+reference_where = {point = 12}
+measure = "difference"
+
+[[figure]]
+file = "results/errors.png"
+title = "Made-up flows in the hydrofoil solver: error against mesh"
+[[figure.panel]]
+title = "vapour forming: share of vapour, curved mesh"
+xlabel = "cells along the mesh, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "cells", y = "error", where = {case = "vapour"}, label = "falls as second order", role = "other"}, {file = "results/for_the_figure.csv", x = "cells", y = "error", where = {case = "vapour", solver = "as delivered"}, label = "ours, as delivered", role = "ours"}]
+[[figure.panel]]
+title = "Spalart-Allmaras variable, curved mesh"
+xlabel = "cells along the mesh, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "cells", y = "error", where = {case = "eddy viscosity"}, label = "falls as second order", role = "other"}, {file = "results/for_the_figure.csv", x = "cells", y = "error", where = {case = "eddy viscosity", solver = "as delivered"}, label = "ours, as delivered", role = "ours"}, {file = "results/for_the_figure.csv", x = "cells", y = "error", where = {case = "eddy viscosity", solver = "with the switches"}, label = "ours, switches on", role = "ours2"}]
+[[figure.panel]]
+title = "speed along x, across the wake line"
+xlabel = "cells along the mesh, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "cells", y = "error", where = {case = "wake line"}, label = "falls as second order", role = "other"}, {file = "results/for_the_figure.csv", x = "cells", y = "error", where = {case = "wake line", solver = "as delivered"}, label = "ours, as delivered", role = "ours"}, {file = "results/for_the_figure.csv", x = "cells", y = "error", where = {case = "wake line", solver = "with the switches"}, label = "ours, switches on", role = "ours2"}]

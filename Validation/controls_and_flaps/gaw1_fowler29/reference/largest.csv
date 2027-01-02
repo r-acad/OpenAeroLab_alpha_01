@@ -1,0 +1,6 @@
+# highest measured point of each flap angle, from lift.csv
+flap,cl,alpha
+35,3.656,10.20
+40,3.648,10.18
+50,3.656,7.66
+60,3.335,5.25

@@ -1,0 +1,5 @@
+# Lowest measured pressure of each angle
+angle,cp,x
+0,-0.41941,0.0976194
+10,-5.24068,0.00873362
+15,-10.1789,0.0024302

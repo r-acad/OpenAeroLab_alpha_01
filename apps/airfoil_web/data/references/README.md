@@ -13,7 +13,9 @@ results. No journal paper is redistributed.
   free-air values (M=0.734, alpha=2.79°, Re=6.5 million, trips=0.03c), distinct
   from the original tunnel settings (M=0.730, alpha=3.19°).
 * `rae2822_case6_cp.gen`: unchanged [NASA experimental file](https://www.grc.nasa.gov/www/wind/valid/raetaf/raetaf04/cp.exp.gen).
-  Its second column is **minus Cp**; the reader reverses that sign.
+  Its second column is **minus Cp**; the reader reverses that sign. At the upper
+  tap x = 0.0002 the file has the wrong sign: the report prints Cp = +0.4219
+  (table 6.7, page A6-17). The reader corrects that one value.
 * `onera_oat15a.dat`: normalized ONERA OAT15A coordinates from the
   [DPW geometry release, 5 September 2024](https://media.githubusercontent.com/media/dpw-committee/aiaa-dpw/main/Geometry/ONERA-OAT15A-090524.zip).
 * `onera_oat15a_cp.dat`: unchanged Cp.dat from the

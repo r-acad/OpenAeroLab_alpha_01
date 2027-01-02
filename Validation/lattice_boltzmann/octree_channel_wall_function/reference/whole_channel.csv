@@ -1,0 +1,3 @@
+# bulk: mean speed over the whole height in friction speeds, integral of the complete published profile (384 points, trapezoid rule); friction: by the balance of forces; law: friction speed that the wall law gives over the true one
+row,bulk,friction,law
+1,21.796,1,1

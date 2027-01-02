@@ -1,0 +1,4 @@
+# The limit, for the figure: 2 per cent in speed at 64 cells.
+cells,speed_error
+16,2
+64,2

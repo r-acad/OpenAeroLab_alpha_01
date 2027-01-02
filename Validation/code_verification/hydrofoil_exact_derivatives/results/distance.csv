@@ -1,0 +1,101 @@
+# Distance of the exact derivative from the difference of two flows, in percent. quiet: the three steps of the difference lie within 0.01 % (the condition set before the check).
+point,shape,reynolds,variable,quantity,distance_percent,quiet
+1,without flap,8000000,lower side at 0.006,drag,-0.00017,yes
+2,without flap,8000000,lower side at 0.006,lift,-0.00011,yes
+3,without flap,8000000,lower side at 0.006,lowest pressure,1.0e-5,yes
+4,without flap,8000000,upper side at 0.003,drag,-0.04409,no
+5,without flap,8000000,upper side at 0.003,lift,0.00143,yes
+6,without flap,8000000,upper side at 0.003,lowest pressure,0,yes
+7,without flap,8000000,upper side at 0.031,drag,-0.00529,yes
+8,without flap,8000000,upper side at 0.031,lift,0.00093,yes
+9,without flap,8000000,upper side at 0.031,lowest pressure,-0.0001,yes
+10,without flap,8000000,upper side at 0.609,drag,0.00133,yes
+11,without flap,8000000,upper side at 0.609,lift,3.0e-5,yes
+12,without flap,8000000,upper side at 0.609,lowest pressure,1.0e-5,yes
+13,without flap,8000000,angle,drag,0.00959,yes
+14,without flap,8000000,angle,lift,3.0e-5,yes
+15,without flap,8000000,angle,lowest pressure,3.0e-5,yes
+16,without flap,3500000,lower side at 0.006,drag,0.00349,yes
+17,without flap,3500000,lower side at 0.006,lift,-0.00071,yes
+18,without flap,3500000,lower side at 0.006,lowest pressure,2.0e-5,yes
+19,without flap,3500000,upper side at 0.003,drag,-0.00029,yes
+20,without flap,3500000,upper side at 0.003,lift,-0.00017,yes
+21,without flap,3500000,upper side at 0.003,lowest pressure,1.0e-5,yes
+22,without flap,3500000,upper side at 0.031,drag,-0.00103,yes
+23,without flap,3500000,upper side at 0.031,lift,-9.0e-5,yes
+24,without flap,3500000,upper side at 0.031,lowest pressure,0,yes
+25,without flap,3500000,upper side at 0.609,drag,0.00043,yes
+26,without flap,3500000,upper side at 0.609,lift,0.00018,yes
+27,without flap,3500000,upper side at 0.609,lowest pressure,0.00054,yes
+28,without flap,3500000,angle,drag,5.0e-5,yes
+29,without flap,3500000,angle,lift,-1.0e-5,yes
+30,without flap,3500000,angle,lowest pressure,2.0e-5,yes
+31,without flap,4000000,lower side at 0.006,drag,0.00087,yes
+32,without flap,4000000,lower side at 0.006,lift,-0.00059,yes
+33,without flap,4000000,lower side at 0.006,lowest pressure,0.00026,yes
+34,without flap,4000000,upper side at 0.003,drag,-0.00082,yes
+35,without flap,4000000,upper side at 0.003,lift,-0.00026,yes
+36,without flap,4000000,upper side at 0.003,lowest pressure,-5.0e-5,yes
+37,without flap,4000000,upper side at 0.031,drag,0.00012,yes
+38,without flap,4000000,upper side at 0.031,lift,0.00044,yes
+39,without flap,4000000,upper side at 0.031,lowest pressure,3.0e-5,yes
+40,without flap,4000000,upper side at 0.609,drag,-0.00024,yes
+41,without flap,4000000,upper side at 0.609,lift,1.0e-5,yes
+42,without flap,4000000,upper side at 0.609,lowest pressure,-0.00016,yes
+43,without flap,4000000,angle,drag,1.0e-5,yes
+44,without flap,4000000,angle,lift,-1.0e-5,yes
+45,without flap,4000000,angle,lowest pressure,-5.0e-5,yes
+46,with flap,3500000,lower side at 0.006,drag,0.00111,yes
+47,with flap,3500000,lower side at 0.006,lift,-0.00202,yes
+48,with flap,3500000,lower side at 0.006,lowest pressure,0,yes
+49,with flap,3500000,upper side at 0.003,drag,-0.00038,yes
+50,with flap,3500000,upper side at 0.003,lift,-0.001,yes
+51,with flap,3500000,upper side at 0.003,lowest pressure,3.0e-5,yes
+52,with flap,3500000,upper side at 0.032,drag,0.00026,yes
+53,with flap,3500000,upper side at 0.032,lift,0.00028,yes
+54,with flap,3500000,upper side at 0.032,lowest pressure,2.0e-5,yes
+55,with flap,3500000,upper side at 0.610,drag,0.00034,yes
+56,with flap,3500000,upper side at 0.610,lift,-0.0003,yes
+57,with flap,3500000,upper side at 0.610,lowest pressure,0.00092,yes
+58,with flap,3500000,angle,drag,0.00011,yes
+59,with flap,3500000,angle,lift,-2.0e-5,yes
+60,with flap,3500000,angle,lowest pressure,-1.0e-5,yes
+61,with flap,3500000,flap,drag,2.0e-5,yes
+62,with flap,3500000,flap,lift,-2.0e-5,yes
+63,with flap,3500000,flap,lowest pressure,0,yes
+64,with flap,4000000,lower side at 0.006,drag,0.00053,yes
+65,with flap,4000000,lower side at 0.006,lift,-0.0006,yes
+66,with flap,4000000,lower side at 0.006,lowest pressure,0.00015,yes
+67,with flap,4000000,upper side at 0.003,drag,0.00117,yes
+68,with flap,4000000,upper side at 0.003,lift,0.00174,yes
+69,with flap,4000000,upper side at 0.003,lowest pressure,-3.0e-5,yes
+70,with flap,4000000,upper side at 0.032,drag,-0.00067,yes
+71,with flap,4000000,upper side at 0.032,lift,-0.00044,yes
+72,with flap,4000000,upper side at 0.032,lowest pressure,-1.0e-5,yes
+73,with flap,4000000,upper side at 0.610,drag,-0.00108,yes
+74,with flap,4000000,upper side at 0.610,lift,0.00036,yes
+75,with flap,4000000,upper side at 0.610,lowest pressure,-9.0e-5,yes
+76,with flap,4000000,angle,drag,-0.00084,yes
+77,with flap,4000000,angle,lift,4.0e-5,yes
+78,with flap,4000000,angle,lowest pressure,1.0e-5,yes
+79,with flap,4000000,flap,drag,-0.00099,yes
+80,with flap,4000000,flap,lift,8.0e-5,yes
+81,with flap,4000000,flap,lowest pressure,9.0e-5,yes
+82,with flap,8000000,lower side at 0.006,drag,0.00052,yes
+83,with flap,8000000,lower side at 0.006,lift,-0.00064,yes
+84,with flap,8000000,lower side at 0.006,lowest pressure,1.0e-5,yes
+85,with flap,8000000,upper side at 0.003,drag,0.00204,yes
+86,with flap,8000000,upper side at 0.003,lift,0.00075,yes
+87,with flap,8000000,upper side at 0.003,lowest pressure,-1.0e-5,yes
+88,with flap,8000000,upper side at 0.032,drag,-0.0006,yes
+89,with flap,8000000,upper side at 0.032,lift,-8.0e-5,yes
+90,with flap,8000000,upper side at 0.032,lowest pressure,-0.00013,yes
+91,with flap,8000000,upper side at 0.610,drag,-0.00092,yes
+92,with flap,8000000,upper side at 0.610,lift,-1.0e-5,yes
+93,with flap,8000000,upper side at 0.610,lowest pressure,-0.00012,yes
+94,with flap,8000000,angle,drag,-0.0008,yes
+95,with flap,8000000,angle,lift,-1.0e-5,yes
+96,with flap,8000000,angle,lowest pressure,-4.0e-5,yes
+97,with flap,8000000,flap,drag,0.0004,yes
+98,with flap,8000000,flap,lift,-1.0e-5,yes
+99,with flap,8000000,flap,lowest pressure,3.0e-5,yes

@@ -1,0 +1,6 @@
+# Same model at 4 degrees, rough nose, GALCIT report HSWT 1142: lift and drag from the summary sheet, PDF page 55 (runs 130, 132, 134).
+# length_from, length_to: the two pressure taps between which the sheet must end (last tap at the vapour pressure, first tap clearly above it); length: their middle.
+sigma,cl,cd,length_from,length_to,length
+0.994,0.664,0.0164,0.16,0.26,0.21
+0.842,0.713,0.0198,0.45,0.68,0.565
+0.765,0.712,0.0314,0.56,0.81,0.685

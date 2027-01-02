@@ -1,0 +1,98 @@
+title = "A mixing layer alone, between two streams"
+area = "lattice_boltzmann"
+kind = "validation"
+solver = "Turbulence box (solvers/turbulence_box/box.jl), 19 directions, large eddies resolved, WALE eddy model, no wall"
+solver_version = "30 December 2026; the public box.jl at 73f5227 differs from it in remarks only"
+section = "no body: two streams of different speed, growing in time, in a box that repeats on all sides"
+conditions = "first thickness of the layer 4 and 8 cells, disturbed by 2 and 10 % at the start; almost no viscosity"
+reference = "simulations of Rogers and Moser 1994, Almagro et al. 2017, Baltzer and Livescu 2020; measured layers"
+reference_kind = "direct simulation"
+limits = "before the run"
+tuned = "No."
+mesh_check = "first thickness 4 and 8 cells; with 4 the strong mixing at the start lasts longer"
+reviewed = true
+verdict = "PARTLY"
+shows = "a grown layer mixes as known after a weak start and a fifth too weakly after a strong one; a young one, up to five times its first thickness, half as strongly again"
+
+[[result]]
+name = "Growth rate from 20 cells of thickness on, strong start, 8 cells: distance from the middle of the allowed range"
+ours = "results/layers.csv"
+reference = "reference/range.csv"
+x = "thickness"
+y = "growth"
+ours_where = {first = 8, start = "strong", middle = "moving"}
+range = [20, 200]
+measure = "max_abs"
+allowed = 0.004
+
+[[result]]
+name = "Greatest shear stress, the same"
+ours = "results/layers.csv"
+reference = "reference/range.csv"
+x = "thickness"
+y = "stress"
+ours_where = {first = 8, start = "strong", middle = "moving"}
+range = [20, 200]
+measure = "max_abs"
+allowed = 0.00275
+
+[[result]]
+name = "Shear stress with the layer moving along the grid and at rest"
+ours = "results/at_rest.csv"
+reference = "reference/moving.csv"
+x = "time"
+y = "stress"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Grown layer (5.6 times its first thickness or more), weak start: growth rate"
+ours = "results/grown.csv"
+reference = "reference/middle.csv"
+x = "row"
+y = "growth"
+ours_where = {start = "weak"}
+measure = "percent"
+
+[[result]]
+name = "The same, greatest shear stress"
+ours = "results/grown.csv"
+reference = "reference/middle.csv"
+x = "row"
+y = "stress"
+ours_where = {start = "weak"}
+measure = "percent"
+
+[[result]]
+name = "Grown layer, strong start: growth rate"
+ours = "results/grown.csv"
+reference = "reference/middle.csv"
+x = "row"
+y = "growth"
+ours_where = {start = "strong"}
+measure = "percent"
+
+[[result]]
+name = "The same, greatest shear stress"
+ours = "results/grown.csv"
+reference = "reference/middle.csv"
+x = "row"
+y = "stress"
+ours_where = {start = "strong"}
+measure = "percent"
+
+[[figure]]
+file = "results/growth_and_stress.png"
+title = "Mixing layer, first thickness 8 cells"
+[[figure.panel]]
+xlabel = "thickness over first thickness"
+ylabel = "growth of the momentum thickness"
+xlim = [0.8, 9.2]
+ylim = [0, 0.028]
+series = [{file = "reference/lines.csv", x = "grown", y = "growth_low", label = "known, lowest and highest", role = "other"}, {file = "reference/lines.csv", x = "grown", y = "growth_high", label = "known, lowest and highest", role = "other"}, {file = "results/layers.csv", x = "grown", y = "growth", where = {first = 8, start = "weak"}, label = "weak start", role = "ours"}, {file = "results/layers.csv", x = "grown", y = "growth", where = {first = 8, start = "strong"}, label = "strong start", role = "ours2"}]
+[[figure.panel]]
+xlabel = "thickness over first thickness"
+ylabel = "greatest shear stress"
+xlim = [0.8, 9.2]
+ylim = [0, 0.022]
+series = [{file = "reference/lines.csv", x = "grown", y = "stress_low", label = "known, lowest and highest", role = "other"}, {file = "reference/lines.csv", x = "grown", y = "stress_high", label = "known, lowest and highest", role = "other"}, {file = "results/layers.csv", x = "grown", y = "stress", where = {first = 8, start = "weak"}, label = "weak start", role = "ours"}, {file = "results/layers.csv", x = "grown", y = "stress", where = {first = 8, start = "strong"}, label = "strong start", role = "ours2"}]

@@ -1,0 +1,94 @@
+# from results/polars.csv and reference/ladson.csv. ours: the error, or our value; measured: zero, or the measured value
+row,polar,equations,quantity,ours,measured
+11,re6m_strips,rfoil,lift up to 10 degrees: root mean square error,0.03209456198011826,0
+12,re6m_strips,rfoil,lift up to 10 degrees: worst error,0.06057000000000001,0
+13,re6m_strips,rfoil,slope of the lift from -4 to 8 degrees: per degree,0.11561530207158187,0.10882709804101096
+14,re6m_strips,rfoil,drag up to 8 degrees: root mean square error in per cent,4.760176479545021,0
+15,re6m_strips,rfoil,drag up to 8 degrees: worst error in per cent,10.558194774346784,0
+16,re6m_strips,rfoil,drag up to 8 degrees: mean error in per cent,3.6105829499023883,0
+17,re6m_strips,rfoil,largest lift,1.62669,1.6227333333333334
+18,re6m_strips,rfoil,angle of the largest lift,16.33,17.166666666666668
+21,re2m_strips,rfoil,lift up to 10 degrees: root mean square error,0.04291656731380086,0
+22,re2m_strips,rfoil,lift up to 10 degrees: worst error,0.08655000000000002,0
+23,re2m_strips,rfoil,slope of the lift from -4 to 8 degrees: per degree,0.11398521754505311,0.10498535315015904
+24,re2m_strips,rfoil,drag up to 8 degrees: root mean square error in per cent,3.0432822172307885,0
+25,re2m_strips,rfoil,drag up to 8 degrees: worst error in per cent,5.140449438202244,0
+26,re2m_strips,rfoil,drag up to 8 degrees: mean error in per cent,2.4124128329363583,0
+27,re2m_strips,rfoil,largest lift,1.40679,1.3748
+28,re2m_strips,rfoil,angle of the largest lift,15.16,15.16
+31,re4m_strips,rfoil,lift up to 10 degrees: root mean square error,0.036255938823867205,0
+32,re4m_strips,rfoil,lift up to 10 degrees: worst error,0.06507000000000007,0
+33,re4m_strips,rfoil,slope of the lift from -4 to 8 degrees: per degree,0.11504856774250376,0.10710074893239052
+34,re4m_strips,rfoil,drag up to 8 degrees: root mean square error in per cent,4.77914256278692,0
+35,re4m_strips,rfoil,drag up to 8 degrees: worst error in per cent,8.822246455834248,0
+36,re4m_strips,rfoil,drag up to 8 degrees: mean error in per cent,3.7565669768242125,0
+37,re4m_strips,rfoil,largest lift,1.55449,1.5692
+38,re4m_strips,rfoil,angle of the largest lift,16.15,17.26
+41,re2m_free,rfoil,lift up to 10 degrees: root mean square error,0.0425879451421241,0
+42,re2m_free,rfoil,lift up to 10 degrees: worst error,0.09050000000000002,0
+43,re2m_free,rfoil,slope of the lift from -4 to 8 degrees: per degree,0.11072551717615907,0.10342128283329786
+44,re2m_free,rfoil,drag up to 8 degrees: root mean square error in per cent,6.133142193769664,0
+45,re2m_free,rfoil,drag up to 8 degrees: worst error in per cent,-9.983870967741936,0
+46,re2m_free,rfoil,drag up to 8 degrees: mean error in per cent,-1.7511418367955727,0
+47,re2m_free,rfoil,largest lift,1.4071,1.408
+48,re2m_free,rfoil,angle of the largest lift,14.25,15.25
+61,re4m_strips_grit120,rfoil,lift up to 10 degrees: root mean square error,0.03365763342096412,0
+62,re4m_strips_grit120,rfoil,lift up to 10 degrees: worst error,0.059900000000000064,0
+63,re4m_strips_grit120,rfoil,slope of the lift from -4 to 8 degrees: per degree,0.11505767316556559,0.10822492720235374
+64,re4m_strips_grit120,rfoil,drag up to 8 degrees: root mean square error in per cent,4.480966574399928,0
+65,re4m_strips_grit120,rfoil,drag up to 8 degrees: worst error in per cent,7.683982683982693,0
+66,re4m_strips_grit120,rfoil,drag up to 8 degrees: mean error in per cent,3.7398939481364204,0
+67,re4m_strips_grit120,rfoil,largest lift,1.55248,1.5919
+68,re4m_strips_grit120,rfoil,angle of the largest lift,16.25,17.29
+111,re6m_strips,xfoil,lift up to 10 degrees: root mean square error,0.03323571134631621,0
+112,re6m_strips,xfoil,lift up to 10 degrees: worst error,0.06340000000000001,0
+113,re6m_strips,xfoil,slope of the lift from -4 to 8 degrees: per degree,0.1158331351670283,0.10882709804101096
+114,re6m_strips,xfoil,drag up to 8 degrees: root mean square error in per cent,2.959608063222932,0
+115,re6m_strips,xfoil,drag up to 8 degrees: worst error in per cent,-5.870307167235489,0
+116,re6m_strips,xfoil,drag up to 8 degrees: mean error in per cent,-0.9884154624170494,0
+117,re6m_strips,xfoil,largest lift,1.74829,1.6227333333333334
+118,re6m_strips,xfoil,angle of the largest lift,18.21,17.166666666666668
+121,re2m_strips,xfoil,lift up to 10 degrees: root mean square error,0.04454670526537288,0
+122,re2m_strips,xfoil,lift up to 10 degrees: worst error,0.09041999999999994,0
+123,re2m_strips,xfoil,slope of the lift from -4 to 8 degrees: per degree,0.11429013049556548,0.10498535315015904
+124,re2m_strips,xfoil,drag up to 8 degrees: root mean square error in per cent,2.1818712687886923,0
+125,re2m_strips,xfoil,drag up to 8 degrees: worst error in per cent,-3.6582914572864333,0
+126,re2m_strips,xfoil,drag up to 8 degrees: mean error in per cent,-1.5228313300074032,0
+127,re2m_strips,xfoil,largest lift,1.51284,1.3748
+128,re2m_strips,xfoil,angle of the largest lift,16.02,15.16
+131,re4m_strips,xfoil,lift up to 10 degrees: root mean square error,0.03755491678861771,0
+132,re4m_strips,xfoil,lift up to 10 degrees: worst error,0.06823000000000001,0
+133,re4m_strips,xfoil,slope of the lift from -4 to 8 degrees: per degree,0.1152997245411619,0.10710074893239052
+134,re4m_strips,xfoil,drag up to 8 degrees: root mean square error in per cent,2.6752131423726984,0
+135,re4m_strips,xfoil,drag up to 8 degrees: worst error in per cent,-4.698924731182796,0
+136,re4m_strips,xfoil,drag up to 8 degrees: mean error in per cent,-0.6326681053298778,0
+137,re4m_strips,xfoil,largest lift,1.67502,1.5692
+138,re4m_strips,xfoil,angle of the largest lift,18.03,17.26
+141,re2m_free,xfoil,lift up to 10 degrees: root mean square error,0.043708382327813114,0
+142,re2m_free,xfoil,lift up to 10 degrees: worst error,0.09301000000000004,0
+143,re2m_free,xfoil,slope of the lift from -4 to 8 degrees: per degree,0.11090563396931225,0.10342128283329786
+144,re2m_free,xfoil,drag up to 8 degrees: root mean square error in per cent,10.212643854431427,0
+145,re2m_free,xfoil,drag up to 8 degrees: worst error in per cent,-16.161290322580633,0
+146,re2m_free,xfoil,drag up to 8 degrees: mean error in per cent,-8.708356729919512,0
+147,re2m_free,xfoil,largest lift,1.51502,1.408
+148,re2m_free,xfoil,angle of the largest lift,16.25,15.25
+161,re4m_strips_grit120,xfoil,lift up to 10 degrees: root mean square error,0.03494371009208954,0
+162,re4m_strips_grit120,xfoil,lift up to 10 degrees: worst error,0.06310000000000004,0
+163,re4m_strips_grit120,xfoil,slope of the lift from -4 to 8 degrees: per degree,0.11530631165539097,0.10822492720235374
+164,re4m_strips_grit120,xfoil,drag up to 8 degrees: root mean square error in per cent,2.230359265180419,0
+165,re4m_strips_grit120,xfoil,drag up to 8 degrees: worst error in per cent,-3.6904761904761774,0
+166,re4m_strips_grit120,xfoil,drag up to 8 degrees: mean error in per cent,-0.6373599542538831,0
+167,re4m_strips_grit120,xfoil,largest lift,1.67281,1.5919
+168,re4m_strips_grit120,xfoil,angle of the largest lift,18.05,17.29
+71,re4m and re6m and re9m free,rfoil,drag of the six points: root mean square error in per cent,16.214016271370255,0
+51,re2m and re4m strips,rfoil,lift: larger root mean square error,0.04291656731380086,0
+52,re2m and re4m strips,rfoil,lift: worst error,0.08655000000000002,0
+53,re2m and re4m strips,rfoil,slope: worse of the two,0.11398521754505311,0.10498535315015904
+54,re2m and re4m strips,rfoil,drag: larger root mean square error in per cent,4.77914256278692,0
+55,re2m and re4m strips,rfoil,drag: worst error in per cent,8.822246455834248,0
+171,re4m and re6m and re9m free,xfoil,drag of the six points: root mean square error in per cent,16.703992759530973,0
+151,re2m and re4m strips,xfoil,lift: larger root mean square error,0.04454670526537288,0
+152,re2m and re4m strips,xfoil,lift: worst error,0.09041999999999994,0
+153,re2m and re4m strips,xfoil,slope: worse of the two,0.11429013049556548,0.10498535315015904
+154,re2m and re4m strips,xfoil,drag: larger root mean square error in per cent,2.6752131423726984,0
+155,re2m and re4m strips,xfoil,drag: worst error in per cent,-4.698924731182796,0

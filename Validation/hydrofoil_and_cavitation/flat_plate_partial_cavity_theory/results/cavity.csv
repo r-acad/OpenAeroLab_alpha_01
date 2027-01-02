@@ -1,0 +1,13 @@
+# ours: NACA 0004 at 3 degrees, Re 6 million, 16 to 18 December 2026; lift without vapour 0.33937
+# length = stretch of the upper side above which some cell holds more than a tenth of vapour; length_pressure = first stretch of the upper side where the pressure coefficient is below -0.9 times the cavitation number
+# sigma_ratio = cavitation number of our cavity over that of the theory at the same length
+# sigma_ratio_pressure: the same with length_pressure; sigma_ratio_one_cell_shorter: the same with length less the last wall cell
+sigma,length,lift,lift_ratio,drag,sigma_ratio,residual,state,length_pressure,sigma_ratio_pressure,sigma_ratio_one_cell_shorter
+1.33,0.05396,0.329444,0.97075,0.011268,0.7375,7.43e-9,settled,0.04469,0.67119,0.70028
+1.08,0.10195,0.329841,0.97192,0.012485,0.82274,1.37e-10,settled,0.08536,0.75299,0.78471
+0.94,0.14312,0.331487,0.97677,0.013404,0.84782,4.65e-10,settled,0.12735,0.80001,0.81109
+0.84,0.19689,0.334263,0.98495,0.014278,0.88729,3.75e-7,settled,0.17474,0.83649,0.85197
+0.77,0.22885,0.337836,0.99547,0.015095,0.87584,3.68e-10,settled,0.22159,0.86210,0.84275
+0.67,0.34438,0.348242,1.02614,0.016873,0.92848,6.68e-9,settled,0.32055,0.89742,0.90021
+0.61,,,,,,0.002115,not settled,,,
+0.57,,,,,,0.0004281,not settled,,,

@@ -1,0 +1,219 @@
+title = "NACA 4412 near the stall, against NASA's code"
+area = "low_speed"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent from the nose"
+solver_version = "27 December 2026; the same equations as in the public version since 29 December 2026"
+section = "NACA 4412, sharp trailing edge"
+conditions = "13.87 degrees, Re 1.52 million; turbulent everywhere; NASA at Mach 0.09, ours incompressible"
+reference = "NASA Turbulence Modeling Resource, CFL3D and FUN3D with SST"
+reference_kind = "other programs, nearly the same model"
+limits = "separation and lift: before the run; the rest: common"
+tuned = "nothing"
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "separated flow with nearly the same turbulence model in three programs: the lift agrees with both of NASA's, the place of separation with CFL3D's; the drag is 1.9 % below the one and 4.6 % below the other; a laminar stretch of 1 % at the nose alone takes 6 % off the drag"
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: place where the upper side separates"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {run = "turbulent from the nose"}
+reference_where = {code = "CFL3D"}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: lift against CFL3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {run = "turbulent from the nose"}
+reference_where = {code = "CFL3D"}
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: lift against FUN3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {run = "turbulent from the nose"}
+reference_where = {code = "FUN3D"}
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: drag against CFL3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "turbulent from the nose"}
+reference_where = {code = "CFL3D"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: drag against FUN3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "turbulent from the nose"}
+reference_where = {code = "FUN3D"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: pressure coefficient, upper side, 0.5 to 98 % of the chord, mean distance"
+ours = "results/pressure_at.csv"
+reference = "reference/pressure_at.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "turbulent from the nose", side = "upper"}
+reference_where = {side = "upper"}
+at = "ours"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: pressure coefficient, lower side, 0.5 to 98 % of the chord, mean distance"
+ours = "results/pressure_at.csv"
+reference = "reference/pressure_at.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "turbulent from the nose", side = "lower"}
+reference_where = {side = "lower"}
+at = "ours"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: wall friction, upper side, 5 to 60 % of the chord, mean distance"
+ours = "results/friction.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf"
+ours_where = {run = "turbulent from the nose"}
+range = [0.05, 0.6]
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Laminar over the first 1 %: place where the upper side separates"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "separation"
+ours_where = {run = "laminar over the first 1 %"}
+reference_where = {code = "CFL3D"}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Laminar over the first 1 %: lift against CFL3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cl"
+ours_where = {run = "laminar over the first 1 %"}
+reference_where = {code = "CFL3D"}
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Laminar over the first 1 %: drag against CFL3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "laminar over the first 1 %"}
+reference_where = {code = "CFL3D"}
+measure = "percent"
+
+[[result]]
+name = "Laminar over the first 1 %: drag against FUN3D"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "case"
+y = "cd"
+ours_where = {run = "laminar over the first 1 %"}
+reference_where = {code = "FUN3D"}
+measure = "percent"
+
+[[result]]
+name = "Laminar over the first 1 %: pressure coefficient, upper side, 0.5 to 98 % of the chord, mean distance"
+ours = "results/pressure_at.csv"
+reference = "reference/pressure_at.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "laminar over the first 1 %", side = "upper"}
+reference_where = {side = "upper"}
+at = "ours"
+measure = "mean_abs"
+
+[[result]]
+name = "Laminar over the first 1 %: pressure coefficient, lower side, 0.5 to 98 % of the chord, mean distance"
+ours = "results/pressure_at.csv"
+reference = "reference/pressure_at.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "laminar over the first 1 %", side = "lower"}
+reference_where = {side = "lower"}
+at = "ours"
+measure = "mean_abs"
+
+[[result]]
+name = "Laminar over the first 1 %: wall friction, upper side, 5 to 60 % of the chord, mean distance"
+ours = "results/friction.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf"
+ours_where = {run = "laminar over the first 1 %"}
+range = [0.05, 0.6]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: displacement thickness of the layer on six lines"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "x"
+y = "displacement"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Turbulent from the nose, as NASA's: momentum thickness of the layer on six lines"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "x"
+y = "momentum"
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/wall.png"
+title = "NACA 4412, 13.87 degrees, Re 1.52 million, nearly the same turbulence model"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+title = "pressure"
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {side = "upper"}, label = "NASA's CFL3D, SST", role = "other"},
+  {file = "reference/pressure.csv", x = "x", y = "cp", where = {side = "lower"}, label = "NASA's CFL3D, SST", role = "other"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "turbulent from the nose", side = "upper"}, label = "ours, turbulent from the nose", role = "ours"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "turbulent from the nose", side = "lower"}, label = "ours, turbulent from the nose", role = "ours"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "friction coefficient, upper side"
+title = "friction; below 0 the flow runs backwards"
+xlim = [0.0, 1.0]
+ylim = [-0.003, 0.02]
+series = [{file = "reference/friction.csv", x = "x", y = "cf", label = "NASA's CFL3D, SST", role = "other"},
+  {file = "results/friction.csv", x = "x", y = "cf", where = {run = "turbulent from the nose"}, label = "ours, turbulent from the nose", role = "ours"},
+  {file = "results/friction.csv", x = "x", y = "cf", where = {run = "laminar over the first 1 %"}, label = "ours, laminar over the first 1 %", role = "ours2"}]

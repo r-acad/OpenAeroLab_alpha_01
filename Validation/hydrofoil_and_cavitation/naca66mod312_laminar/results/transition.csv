@@ -1,0 +1,10 @@
+# ours: positions read from the flow; empty = not settled, or held (4 degrees lower side: we kept transition at 0.92 because the calculation cannot follow it further back)
+point,n,alpha,side,x
+1,5,0,upper,0.7223
+2,5,0,lower,0.669
+3,9,4,upper,0.2254
+4,9,4,lower,
+5,9,0,upper,
+6,9,0,lower,
+7,9,2,upper,
+8,9,2,lower,

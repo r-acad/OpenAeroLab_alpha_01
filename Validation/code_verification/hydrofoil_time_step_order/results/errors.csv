@@ -1,0 +1,15 @@
+# Distance of each march from the reference march (second order, two corrections, 64 steps) after 0.04 chord times.
+# Lift and drag as coefficients, vapour volume in chord squared, density and composition as root mean square over the mesh.
+scheme,time_step,steps,lift,drag,vapour_volume,density,composition
+first order,0.01,4,9.04e-5,1.03e-5,2.74e-6,2.38e-5,2.32e-5
+first order,0.005,8,5.13e-5,6.03e-6,1.37e-6,1.22e-5,1.19e-5
+first order,0.0025,16,2.58e-5,2.99e-6,6.81e-7,6.21e-6,6.03e-6
+first order with one correction,0.01,4,5.31e-5,4.08e-6,2.69e-6,1.72e-5,1.71e-5
+first order with one correction,0.005,8,3.1e-5,2.66e-6,1.35e-6,9.24e-6,9.11e-6
+first order with one correction,0.0025,16,1.62e-5,1.39e-6,6.73e-7,4.78e-6,4.68e-6
+second order without correction,0.01,4,7.29e-5,9.86e-6,1.04e-6,1.47e-5,1.39e-5
+second order without correction,0.005,8,2.86e-5,4.15e-6,2.71e-7,5.85e-6,5.6e-6
+second order without correction,0.0025,16,1.5e-5,2.4e-6,7.03e-8,2.64e-6,2.55e-6
+second order with one correction,0.01,4,2.28e-5,1.94e-6,9.93e-7,5.94e-6,5.91e-6
+second order with one correction,0.005,8,3.39e-7,4.01e-7,2.47e-7,1.5e-6,1.47e-6
+second order with one correction,0.0025,16,3.1e-7,1.14e-7,5.88e-8,3.65e-7,3.48e-7

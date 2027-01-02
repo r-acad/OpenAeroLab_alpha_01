@@ -1,0 +1,12 @@
+# Shock running two lengths into gas at rest; cells: per length, larger size; two sizes: cells of half the size on a part that the shock enters and leaves again
+# speed: error of the shock's mean speed; behind: largest error of density, pressure and gas speed behind it; density: that of the density alone; percent
+mach,mesh,cells,speed,behind,density
+1.2,one size,32,0.1544,-0.0015,-0.0015
+1.2,one size,64,0.0775,-0.0001,-0.0001
+1.2,two sizes,32,0.1504,-0.026,-0.0260
+2,one size,32,0.2534,-0.3184,-0.3184
+2,one size,64,0.1276,-0.1658,-0.1658
+2,two sizes,32,0.2542,-0.4154,-0.4154
+3,one size,32,0.3565,-0.545,-0.5450
+3,one size,64,0.1786,-0.2455,-0.2455
+3,two sizes,32,0.3598,-0.5052,-0.5052

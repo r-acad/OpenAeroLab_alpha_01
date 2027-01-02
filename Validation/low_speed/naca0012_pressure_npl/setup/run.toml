@@ -1,0 +1,12 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl low_speed/naca0012_pressure_npl <output folder> repeats them
+section = "naca0012.dat"
+name = "NACA 0012"
+alphas = [0, 10, 15]
+[flow]
+reynolds = 2.88e6
+lowspeed_march = "steady"
+lowspeed_transition = "predicted"
+ncrit = 6.0
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

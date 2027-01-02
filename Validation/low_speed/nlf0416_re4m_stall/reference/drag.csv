@@ -1,0 +1,17 @@
+# Measured drag of the NLF(1)-0416, Re 4.0 million. NASA TP-1861, figure 11(d), smooth surface, read from the page image
+# alpha is empty where the mark of this Reynolds number is hidden on the lift curve
+alpha,cl,cd,surface,before_stall
+1.02,0.566,0.00593,smooth,yes
+2.06,0.681,0.00613,smooth,yes
+3.06,0.787,0.00618,smooth,yes
+4.08,0.903,0.00669,smooth,yes
+5.08,1.012,0.00762,smooth,yes
+6.1,1.116,0.00871,smooth,yes
+7.11,1.222,0.00973,smooth,yes
+8.17,1.324,0.01074,smooth,yes
+9.15,1.422,0.01165,smooth,yes
+10.2,1.513,0.01324,smooth,yes
+11.23,1.597,0.01505,smooth,yes
+12.22,1.676,0.01784,smooth,yes
+13.26,1.739,0.02124,smooth,yes
+14.23,1.773,0.02487,smooth,yes

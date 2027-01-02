@@ -1,0 +1,5 @@
+# ours, SST, finest mesh; cm about the quarter chord, nose-up positive; residual = largest remaining imbalance of the flow equations over its starting value
+alpha,cells,cl,cd,cd_pressure,cd_friction,cm,residual,seconds,threads
+0,196608,-0.000000,0.0081277,0.0013173,0.0068104,-0.000000,1.6e-7,2183,8
+10,196608,1.075824,0.0127951,0.0065608,0.0062343,0.009120,2.4e-8,4598,4
+15,196608,1.494182,0.0233176,0.0179516,0.0053659,0.022494,2.3e-8,2926,8

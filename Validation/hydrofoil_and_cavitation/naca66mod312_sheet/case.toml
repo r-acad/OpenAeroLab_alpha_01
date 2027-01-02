@@ -1,0 +1,103 @@
+title = "NACA 66(mod)-312 in a narrow water tunnel: the vapour sheet at 6 degrees"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, marched in time, SST, turbulent from the nose"
+solver_version = "version before publication, 27 November to 8 December 2026"
+section = "NACA 66(mod)-312, 12 % thick, 2 % camber, sharp trailing edge, as tested"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), 6 degrees, Re 0.8 million, tunnel 1.28 chords high, cavitation number at the inlet 1.42"
+reference = "Leroux, Astolfi, Billard, J. Fluids Eng. 126, 2004, table 2 and figure 6"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "the computed sheet swings between 0.30 and 0.48 chord where the tunnel's stays near 0.30, and it lowers the lift where the tunnel's raises it"
+
+[[result]]
+name = "Length of the sheet, mean in time"
+unit = "chord"
+ours = "results/sheet.csv"
+reference = "reference/sheet.csv"
+x = "sigma"
+ours_x = "tunnel_sigma"
+reference_x = "sigma"
+y = "length"
+ours_where = {run = "in time"}
+reference_where = {sigma = 1.41}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Length of the sheet, largest"
+unit = "chord"
+ours = "results/sheet.csv"
+reference = "reference/sheet.csv"
+x = "sigma"
+ours_x = "tunnel_sigma"
+reference_x = "sigma"
+y = "length"
+ours_y = "largest"
+reference_y = "length"
+ours_where = {run = "in time"}
+reference_where = {sigma = 1.41}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Lift, mean in time"
+ours = "results/sheet.csv"
+reference = "reference/loads.csv"
+x = "length"
+ours_x = "tunnel_length"
+reference_x = "length"
+y = "cl"
+ours_where = {run = "in time"}
+reference_where = {length = 0.30}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag, mean in time"
+ours = "results/sheet.csv"
+reference = "reference/loads.csv"
+x = "length"
+ours_x = "tunnel_length"
+reference_x = "length"
+y = "cd"
+ours_where = {run = "in time"}
+reference_where = {length = 0.30}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "What the sheet adds to the lift"
+reference_value = 0.073
+ours_value = -0.0791
+from = "tunnel 0.864 - 0.791 (reference/loads.csv); ours 0.8779 - 0.9570 (results/sheet.csv and the case without vapour)"
+measure = "difference"
+
+[[figure]]
+file = "results/length.png"
+title = "NACA 66(mod)-312, 6 degrees, Re 0.8 million: length of the vapour sheet"
+[[figure.panel]]
+title = "in time, cavitation number 1.42 at the inlet"
+xlabel = "time, chord over inlet speed"
+ylabel = "length of the sheet, chords"
+xlim = [6.0, 27.0]
+ylim = [0.0, 0.6]
+series = [{file = "results/length_history.csv", x = "time", y = "length", label = "ours", role = "ours"}, {file = "reference/length_line.csv", x = "time", y = "length", label = "tunnel, stable sheet", role = "other"}]
+[[figure.panel]]
+title = "against the cavitation number"
+xlabel = "cavitation number at the inlet"
+ylabel = "length of the sheet, chords"
+xlim = [1.2, 1.8]
+ylim = [0.0, 0.6]
+series = [{file = "reference/sheet.csv", x = "sigma", y = "length", label = "tunnel, stable sheets", role = "reference"}, {file = "results/sheet.csv", x = "sigma", y = "length", label = "ours, mean", role = "ours"}, {file = "results/range.csv", x = "sigma", y = "length", label = "ours, range in time", role = "ours2"}]
+[[figure.panel]]
+title = "lift against the length"
+xlabel = "length of the sheet, chords"
+ylabel = "lift coefficient"
+xlim = [-0.05, 0.8]
+ylim = [0.7, 1.0]
+series = [{file = "reference/loads.csv", x = "length", y = "cl", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "length", y = "cl", label = "ours", role = "ours"}]

@@ -1,0 +1,29 @@
+# Clark-Y 11.7 %: largest length of the vapour sheet, in chords, mean of three series of pictures
+# Hasani Malekshah, Wroblewski, Majkut, Eur. J. Mech. B/Fluids 109 (2025) 162-169, table 4; sigma = the table's sigma/alpha (1/rad) times the angle; kind after the paper: steady below 0.75 chord
+angle,sigma_over_alpha,sigma,length,kind
+4,14.03,0.9794788,0.94,breathing
+4,15.89,1.109331,0.65,steady
+6,9.26,0.9697049,1.05,breathing
+6,10.88,1.139351,0.97,breathing
+6,12.6,1.319469,0.78,breathing
+6,14.13,1.47969,0.5,steady
+8,7.3,1.019272,1.05,breathing
+8,7.8,1.089085,1.03,breathing
+8,9.66,1.34879,1.03,breathing
+8,10.67,1.489813,0.93,breathing
+8,12.03,1.679705,0.59,steady
+8,14.1,1.968731,0.32,steady
+10,6.01,1.048943,1.17,breathing
+10,6.81,1.188569,1.07,breathing
+10,7.5,1.308997,1.05,breathing
+10,8.59,1.499238,0.97,breathing
+10,9.62,1.679007,0.82,breathing
+10,11.34,1.979203,0.64,steady
+10,12.71,2.218313,0.49,steady
+12,4.87,1.01997,1.34,breathing
+12,5.96,1.248259,1.25,breathing
+12,6.63,1.388584,1.2,breathing
+12,7.4,1.549852,1.13,breathing
+12,8.3,1.738348,0.99,breathing
+12,9.59,2.008525,0.73,steady
+12,10.74,2.24938,0.67,steady

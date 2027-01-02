@@ -1,0 +1,6 @@
+# The exact solution has no error; shock: its exact place at the end of the run
+tube,cells,density,speed,pressure,ratio,shock
+Sod,100,0,0,0,0,0.850431
+Sod,400,0,0,0,0,0.850431
+Lax,100,0,0,0,0,0.822312
+Lax,400,0,0,0,0,0.822312

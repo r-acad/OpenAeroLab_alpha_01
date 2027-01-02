@@ -1,0 +1,22 @@
+# ours: mean square error; cells = power of two of the cells along the mesh (7 is 128), error = power of ten
+case,solver,cells,error
+eddy viscosity,as delivered,5,-4.6138
+eddy viscosity,as delivered,6,-4.7792
+eddy viscosity,as delivered,7,-4.853
+eddy viscosity,as delivered,8,-4.8683
+eddy viscosity,with the switches,5,-5.9212
+eddy viscosity,with the switches,6,-6.5073
+eddy viscosity,with the switches,7,-7.1021
+eddy viscosity,with the switches,8,-7.6991
+vapour,as delivered,5,-4.2606
+vapour,as delivered,6,-4.8851
+vapour,as delivered,7,-5.4849
+vapour,as delivered,8,-6.0783
+wake line,as delivered,6.322,-3.9609
+wake line,as delivered,7.322,-4.3545
+wake line,as delivered,8.322,-4.686
+wake line,as delivered,9.322,-4.9915
+wake line,with the switches,6.322,-4.0854
+wake line,with the switches,7.322,-4.6913
+wake line,with the switches,8.322,-5.2864
+wake line,with the switches,9.322,-5.8759

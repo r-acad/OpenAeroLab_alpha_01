@@ -1,0 +1,42 @@
+# NACA 66 (MOD), 9 % thick, 4 degrees, 39 ft/s; pressure coefficient at the taps
+# GALCIT report HSWT 1142, appendix B.1: run 128 (rough nose, first vapour, cavitation number 1.707), run 135 (rough nose, no vapour), run 198 (smooth nose, no vapour)
+run,nose,side,x,cp
+135,rough repeat,lower,0.09,0.276
+135,rough repeat,upper,0.03,-0.983
+135,rough repeat,upper,0.06,-0.829
+135,rough repeat,upper,0.11,-0.739
+135,rough repeat,upper,0.16,-0.69
+135,rough repeat,upper,0.26,-0.629
+135,rough repeat,upper,0.33,-0.595
+135,rough repeat,upper,0.45,-0.555
+135,rough repeat,upper,0.56,-0.515
+135,rough repeat,upper,0.68,-0.433
+135,rough repeat,upper,0.81,-0.3
+135,rough repeat,upper,0.9,-0.106
+135,rough repeat,upper,0.95,-0.001
+198,smooth,lower,0.09,0.272
+198,smooth,upper,0.03,-0.967
+198,smooth,upper,0.06,-0.814
+198,smooth,upper,0.11,-0.735
+198,smooth,upper,0.16,-0.655
+198,smooth,upper,0.26,-0.616
+198,smooth,upper,0.33,-0.59
+198,smooth,upper,0.45,-0.552
+198,smooth,upper,0.56,-0.513
+198,smooth,upper,0.68,-0.439
+198,smooth,upper,0.81,-0.304
+198,smooth,upper,0.9,-0.11
+198,smooth,upper,0.95,0
+128,rough,lower,0.09,0.301
+128,rough,upper,0.03,-0.998
+128,rough,upper,0.06,-0.844
+128,rough,upper,0.11,-0.753
+128,rough,upper,0.16,-0.703
+128,rough,upper,0.26,-0.639
+128,rough,upper,0.33,-0.609
+128,rough,upper,0.45,-0.565
+128,rough,upper,0.56,-0.521
+128,rough,upper,0.68,-0.443
+128,rough,upper,0.81,-0.302
+128,rough,upper,0.9,-0.109
+128,rough,upper,0.95,-0.004

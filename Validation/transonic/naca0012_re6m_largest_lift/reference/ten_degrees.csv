@@ -1,0 +1,7 @@
+# lift and drag at 10 degrees: straight lines between the two measured angles next to it, for each grit, and their mean
+# cm: moment about the quarter chord at the measured angle nearest 10 degrees (10.10 to 10.18), from tables IX, XI and XIII of the report
+alpha,grit,cl,cd,cm
+10,80,1.0586,0.011910,0.0052
+10,120,1.0672,0.011661,0.0049
+10,180,1.0626,0.011495,0.005
+10,mean,1.0628,0.011689,0.00503

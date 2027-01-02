@@ -1,0 +1,48 @@
+# The flow of this case with the present solver and the app's own control; ../../gaw1_aileron20/setup/run_control.jl repeats it. (The runs of the report used the outlines naca65415_flap*.dat and a mesh of 86,016 cells.)
+section = "naca65415.dat"
+[control]
+hinge = 0.75                  # share of the chord
+height = 0.0                  # hinge on the lower surface
+[flow]
+reynolds = 2.2e6
+lowspeed_transition = "predicted"
+ncrit = 9.0
+lowspeed_resolution = "standard"
+lowspeed_gpu = true
+lowspeed_wall_cap_s = 1800.0
+[layout.flap0]
+control = 0
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap10]
+control = 10
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap15]
+control = 15
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap0_corrected]
+control = 0
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap0_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.flap10_corrected]
+control = 10
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap10_corrected.flow]
+lowspeed_separation = "corrected"
+[layout.flap15_corrected]
+control = 15
+first = 0.0
+last = 18.0
+step = 2.0
+[layout.flap15_corrected.flow]
+lowspeed_separation = "corrected"

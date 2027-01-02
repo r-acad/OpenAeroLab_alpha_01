@@ -1,0 +1,192 @@
+title = "NACA 66(MOD), 9 % thick, in a water tunnel: the older cavitation solver"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Older cavitation solver (src/cavitation), march in time, graphics card, stand-in liquid"
+solver_version = "September to November 2026"
+section = "NACA 66(MOD), 9 % thick, 2 % camber"
+conditions = "Re 1.5 to 3.1 million, 1 to 6 degrees without vapour, 4 degrees with sheets of vapour"
+reference = "high-speed water tunnel of the California Institute of Technology, report HSWT 1142 (1987)"
+reference_kind = "water tunnel"
+limits = "before the run"
+tuned = "one run, shown for information: the strength of the eddy viscosity correction was chosen on this very case"
+mesh_check = "partly: cells at the trailing edge and at the nose were varied without vapour at 3 degrees; none with vapour"
+reviewed = true
+verdict = "PARTLY"
+shows = "drag without vapour 29 % too low once the nose is resolved; with vapour the middle sheet comes out about right, the shorter one too long, the longest collapses"
+
+[[result]]
+name = "Lift without vapour, 3 degrees, short cells at the nose"
+ours = "results/edge.csv"
+reference = "reference/edge.csv"
+x = "point"
+y = "cl"
+range = [1, 1]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag without vapour, 3 degrees, short cells at the nose"
+ours = "results/edge.csv"
+reference = "reference/edge.csv"
+x = "point"
+y = "cd"
+range = [1, 1]
+measure = "percent"
+allowed = 15.0
+
+[[result]]
+name = "Lift, cavitation number 0.994 (not settled)"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cl"
+range = [0.99, 1.0]
+ours_where = {kind = "latest"}
+measure = "percent"
+
+[[result]]
+name = "Drag, 0.994 (not settled)"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cd"
+range = [0.99, 1.0]
+ours_where = {kind = "latest"}
+measure = "percent"
+
+[[result]]
+name = "Length of the sheet in chords, 0.994 (not settled)"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "length"
+range = [0.99, 1.0]
+ours_where = {kind = "latest"}
+measure = "difference"
+
+[[result]]
+name = "Lift, 0.842, mean of one slow swing"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cl"
+range = [0.84, 0.85]
+ours_where = {kind = "latest"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag, 0.842, mean of one slow swing"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cd"
+range = [0.84, 0.85]
+ours_where = {kind = "latest"}
+measure = "percent"
+allowed = 15.0
+
+[[result]]
+name = "Length, 0.842, mean of one slow swing"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "length"
+range = [0.84, 0.85]
+ours_where = {kind = "latest"}
+measure = "difference"
+allowed = 0.115
+
+[[result]]
+name = "Lift, 0.765 (the sheet collapses)"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cl"
+range = [0.76, 0.77]
+ours_where = {kind = "latest"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Length, 0.765 (the sheet collapses)"
+ours = "results/sheets.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "length"
+range = [0.76, 0.77]
+ours_where = {kind = "latest"}
+measure = "difference"
+allowed = 0.125
+
+[[result]]
+name = "Lift without vapour, six points, long cells at the nose"
+ours = "results/without_vapour_coarse_nose.csv"
+reference = "reference/without_vapour.csv"
+x = "point"
+y = "cl"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Drag without vapour, six points, long cells at the nose"
+ours = "results/without_vapour_coarse_nose.csv"
+reference = "reference/without_vapour.csv"
+x = "point"
+y = "cd"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Lift, 3 degrees, trailing edge 0.6 % thick"
+ours = "results/edge.csv"
+reference = "reference/edge.csv"
+x = "point"
+y = "cl"
+range = [4, 4]
+measure = "percent"
+
+[[result]]
+name = "Drag, 3 degrees, trailing edge 0.6 % thick"
+ours = "results/edge.csv"
+reference = "reference/edge.csv"
+x = "point"
+y = "cd"
+range = [4, 4]
+measure = "percent"
+
+[[result]]
+name = "Lift, 0.842, eddy viscosity reduced (tuned on this case)"
+ours = "results/breathing.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cl"
+measure = "percent"
+
+[[result]]
+name = "Drag, 0.842, eddy viscosity reduced (tuned on this case)"
+ours = "results/breathing.csv"
+reference = "reference/sheets.csv"
+x = "sigma"
+y = "cd"
+measure = "percent"
+
+[[figure]]
+file = "results/loads.png"
+title = "NACA 66(MOD), 9 % thick, in a water tunnel: the older cavitation solver"
+[[figure.panel]]
+title = "drag without vapour"
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.025]
+series = [{file = "reference/without_vapour.csv", x = "alpha", y = "cd", label = "water tunnel", role = "reference"}, {file = "results/without_vapour_coarse_nose.csv", x = "alpha", y = "cd", label = "ours, long cells at the nose", role = "other"}, {file = "results/edge.csv", x = "alpha", y = "cd", label = "ours, short cells at the nose", role = "ours"}]
+[[figure.panel]]
+title = "length of the vapour sheet, 4 degrees"
+xlabel = "cavitation number"
+ylabel = "length, chords"
+ylim = [0.0, 1.0]
+series = [{file = "reference/sheets.csv", x = "sigma", y = "length_from", label = "water tunnel, last tap inside the sheet", role = "reference"}, {file = "reference/sheets.csv", x = "sigma", y = "length_to", label = "water tunnel, first tap behind it", role = "reference2"}, {file = "results/sheets.csv", x = "sigma", y = "length", where = {kind = "latest"}, label = "ours, October", role = "ours"}]
+[[figure.panel]]
+title = "lift in time, 0.842, eddy viscosity reduced"
+xlabel = "passages of the stream"
+ylabel = "lift coefficient, mean of each passage"
+ylim = [0.4, 1.0]
+series = [{file = "reference/breathing_lift.csv", x = "passage", y = "cl", label = "water tunnel, mean", role = "other2"}, {file = "results/breathing_history.csv", x = "passage", y = "cl", label = "ours, breathing cavity", role = "ours2"}]

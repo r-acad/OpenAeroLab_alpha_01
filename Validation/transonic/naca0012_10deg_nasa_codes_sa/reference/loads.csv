@@ -1,0 +1,5 @@
+# CFL3D: NASA's file n0012clcd_cfl3d_sa.dat, values unchanged
+# mean: our average of the programs in codes.csv, for information
+code,alpha,cl,cd
+CFL3D,10,1.090915,0.0123105
+mean,10,1.09351,0.012356

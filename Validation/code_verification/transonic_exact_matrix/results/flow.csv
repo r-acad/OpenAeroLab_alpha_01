@@ -1,0 +1,4 @@
+# the flow at which the matrix is taken; setting 1 = with the limiter, 2 = without; seconds = to build the matrix
+setting,cells,unknowns,entries,seconds,cl,cd
+1,12288,73729,3492097,36.8,0.319864,0.009489
+2,12288,73729,3489695,24.2,0.341641,0.007833

@@ -1,0 +1,8 @@
+# The same solver on the mesh for several elements with one element: rows along the wall and a short wake, outside them triangles cut into four-sided cells. The last row: the repository's mesh maker of 1 January 2027, trailing edge 0.25 % thick
+mesh,level,alpha,cells,cl,cd,cd_pressure,cd_friction,cm_quarter,steps,seconds,thousand_cells,cd_counts
+with triangles,coarse,4,33352,0.426912,0.009421,0.002248,0.007174,0.004195,165,316.4,33.352,94.21
+with triangles,standard,4,60100,0.435579,0.009381,0.002162,0.007219,0.002522,156,408.9,60.1,93.81
+with triangles,fine,4,115426,0.434613,0.00948,0.002255,0.007224,0.002632,169,688.3,115.426,94.8
+far boundary at 80 chords,standard,4,61540,0.435566,0.00938,0.002163,0.007217,0.002511,153,409.5,61.54,93.8
+triangles grow half as fast,standard,4,97264,0.435429,0.00936,0.002145,0.007215,0.002519,159,739.1,97.264,93.6
+mesh maker of today,standard,4,55404,0.44243,0.009395,0.002201,0.007194,0.00103,164,958,55.404,93.95

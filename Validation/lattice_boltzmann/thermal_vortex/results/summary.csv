@@ -1,0 +1,5 @@
+# short_of_second: 2 less the order of accuracy read from the mean errors, zero if the order is above 2; cells: the finer of the two meshes; fine_part: mean error with the smaller cells in the middle over that without
+cells,short_of_second,order,fine_part
+32,,,0.754
+64,0.0,2.18,0.841
+128,0.0,2.2,

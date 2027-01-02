@@ -1,0 +1,13 @@
+# Transition position against lift, Re 4.0e6, M 0.10: faired curves of NASA TP-1861, figures 9 and 10 (reading error 0.02; microphones 0.05 chord apart). The lower curve begins at a lift of 0.45; its first two points were read on 1 January 2027
+side,cl,x
+upper,0.0,0.46
+upper,0.2,0.43
+upper,0.4,0.40
+upper,0.6,0.37
+lower,0.45,0.525
+lower,0.5,0.55
+lower,0.6,0.59
+lower,0.8,0.62
+lower,1.0,0.63
+lower,1.2,0.63
+lower,1.4,0.64

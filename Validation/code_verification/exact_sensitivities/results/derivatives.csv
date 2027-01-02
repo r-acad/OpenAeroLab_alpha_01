@@ -1,0 +1,58 @@
+# Derivatives from one solve for each load. Rows 1 to 4: 30 December 2026, per degree. The others: 1 January 2027, the repository's test (tools/tests/pbcav_sensitivity.jl),
+# by the angle per degree, by a transition point per chord, by the shape per unit of the change that the test defines.
+row,flow,cells,by,load,derivative
+1,NACA 65(2)-415 at 8 deg,73728,angle,lift,0.09394485
+2,NACA 65(2)-415 at 8 deg,73728,angle,drag,0.00126927
+3,NACA 65(2)-415 at 0 deg,18432,angle,lift,0.11199241
+4,NACA 65(2)-415 at 0 deg,18432,angle,drag,0.00017545
+5,fully turbulent,960,angle,lift,0.1191938467
+6,fully turbulent,960,angle,drag,0.001566230223
+7,fully turbulent,960,angle,moment,-0.001374086727
+8,fully turbulent,960,thickness,lift,0.3609307428
+9,fully turbulent,960,thickness,drag,0.01492646407
+10,fully turbulent,960,thickness,moment,-0.05040119351
+11,fully turbulent,960,camber,lift,14.79565754
+12,fully turbulent,960,camber,drag,0.02936871994
+13,fully turbulent,960,camber,moment,-3.540224831
+14,fully turbulent,960,nose,lift,0.03421411848
+15,fully turbulent,960,nose,drag,-0.002233154475
+16,fully turbulent,960,nose,moment,0.00738846526
+17,no vortex,960,angle,lift,0.1186837442
+18,no vortex,960,angle,drag,0.001634332221
+19,no vortex,960,angle,moment,-0.001371135504
+20,stations and the separation correction,960,angle,lift,0.1186979947
+21,stations and the separation correction,960,angle,drag,0.001538207277
+22,stations and the separation correction,960,angle,moment,-0.001315307837
+23,stations and the separation correction,960,upper transition point,lift,2.413198473e-05
+24,stations and the separation correction,960,upper transition point,drag,-8.151867233e-06
+25,stations and the separation correction,960,upper transition point,moment,-3.989451583e-06
+26,stations and the separation correction,960,lower transition point,lift,-0.005976505488
+27,stations and the separation correction,960,lower transition point,drag,2.658172252e-05
+28,stations and the separation correction,960,lower transition point,moment,0.001434711395
+29,stations and the separation correction,960,thickness,lift,0.3925104293
+30,stations and the separation correction,960,thickness,drag,0.02636459148
+31,stations and the separation correction,960,thickness,moment,-0.05575071398
+32,stations and the separation correction,960,camber,lift,14.71990328
+33,stations and the separation correction,960,camber,drag,0.02698702378
+34,stations and the separation correction,960,camber,moment,-3.536917245
+35,stations and the separation correction,960,nose,lift,0.03375326588
+36,stations and the separation correction,960,nose,drag,-0.0003088905021
+37,stations and the separation correction,960,nose,moment,0.007969727791
+38,blunt edge C+H,5312,angle,lift,0.09506647003
+39,blunt edge C+H,5312,angle,drag,0.001614747367
+40,blunt edge C+H,5312,angle,moment,0.001976216478
+41,blunt edge C+H,5312,upper transition point,lift,0.08207854226
+42,blunt edge C+H,5312,upper transition point,drag,-0.01017554436
+43,blunt edge C+H,5312,upper transition point,moment,-0.009349427837
+44,blunt edge C+H,5312,lower transition point,lift,0.0002247024068
+45,blunt edge C+H,5312,lower transition point,drag,5.650318173e-05
+46,blunt edge C+H,5312,lower transition point,moment,-2.064816145e-05
+47,blunt edge C+H,5312,camber,lift,11.22572946
+48,blunt edge C+H,5312,camber,drag,-0.000858895481
+49,blunt edge C+H,5312,camber,moment,-2.736838521
+50,blunt edge C+H,5312,base,lift,-76.16613937
+51,blunt edge C+H,5312,base,drag,-0.6941768742
+52,blunt edge C+H,5312,base,moment,17.59667903
+53,stations found,960,camber,lift,13.74605957
+54,stations found,960,camber,drag,0.02547947952
+55,stations found,960,camber,moment,-3.304932643

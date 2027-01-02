@@ -1,0 +1,259 @@
+title = "The outline of a plain flap, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil: its flap tool, and its flow with XFOIL's own boundary-layer equations (not the program's default)"
+solver_version = "03441c7 (flap cut, default since 29 December 2026); polars: 4f13c53 (29 December 2026)"
+section = "NACA 0012, 4412, 65(2)-415 and 66(mod)-312 with plain flaps"
+conditions = "180 flaps without friction: hinge at 70, 75 and 80 % of the chord, 3 to 30 degrees up and down; polars of the 65(2)-415 with a 25 % flap at 5 degrees, Re 2.2 million, Mach 0.15, 160 panels"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "before the run"
+tuned = "no"
+mesh_check = "not needed: both programs use the same 160 panels"
+reviewed = true
+verdict = "PARTLY"
+shows = "our flap is cut a little differently from XFOIL's on the side that opens: unimportant with strips, but up to 0.012 in lift and a mean of 3 % in drag with free transition"
+
+[[result]]
+name = "Outline on the side that closes, near the hinge: worst of 180 flaps"
+unit = "chord"
+ours = "results/flaps.csv"
+reference = "results/flaps.csv"
+x = "point"
+ours_y = "distance_closing_side"
+reference_y = "equal"
+y = "equal"
+at = "reference"
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Outline anywhere: worst of 180 flaps"
+unit = "chord"
+ours = "results/flaps.csv"
+reference = "results/flaps.csv"
+x = "point"
+ours_y = "distance_anywhere"
+reference_y = "equal"
+y = "equal"
+at = "reference"
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Lift without friction: worst of 180 flaps"
+ours = "results/flaps.csv"
+reference = "reference/xfoil_flaps.csv"
+x = "point"
+y = "cl"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0005
+
+[[result]]
+name = "The same in per cent, lift above 0.1"
+ours = "results/flaps.csv"
+reference = "reference/xfoil_flaps.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {"lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Polar with strips, -10 to 10 degrees: lift, worst point (lift above 0.1)"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes", "lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Polar with strips: lift, largest distance"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes"}
+measure = "max_abs"
+
+[[result]]
+name = "Polar with strips: drag, mean"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cd"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes"}
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Polar with strips: pitching moment"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes"}
+measure = "max_abs"
+allowed = 0.002
+
+[[result]]
+name = "Polar with strips: transition, upper side"
+unit = "chord"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "x_upper"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Polar with strips: transition, lower side"
+unit = "chord"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "x_lower"
+at = "reference"
+reference_where = {transition = "strips at 5 %", judged = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Polar with free transition, -10 to 10 degrees: lift, worst point (lift above 0.1)"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {transition = "free", judged = "yes", "lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Polar with free transition: lift, largest distance"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {transition = "free", judged = "yes"}
+measure = "max_abs"
+
+[[result]]
+name = "Polar with free transition: drag, mean"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cd"
+at = "reference"
+reference_where = {transition = "free", judged = "yes"}
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Polar with free transition: pitching moment"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+reference_where = {transition = "free", judged = "yes"}
+measure = "max_abs"
+allowed = 0.002
+
+[[result]]
+name = "Polar with free transition: transition, upper side"
+unit = "chord"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "x_upper"
+at = "reference"
+reference_where = {transition = "free", judged = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Polar with free transition: transition, lower side"
+unit = "chord"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "x_lower"
+at = "reference"
+reference_where = {transition = "free", judged = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Both programs on XFOIL's outline, free transition, 0 degrees: lift"
+ours = "results/same_outline.csv"
+reference = "results/same_outline.csv"
+x = "row"
+y = "cl_ours"
+reference_y = "cl_xfoil"
+ours_where = {row = 1}
+reference_where = {row = 1}
+measure = "percent"
+
+[[result]]
+name = "Both programs on our outline, free transition, 0 degrees: lift"
+ours = "results/same_outline.csv"
+reference = "results/same_outline.csv"
+x = "row"
+y = "cl_ours"
+reference_y = "cl_xfoil"
+ours_where = {row = 2}
+reference_where = {row = 2}
+measure = "percent"
+
+[[result]]
+name = "Both programs on XFOIL's outline, strips, 0 degrees: lift"
+ours = "results/same_outline.csv"
+reference = "results/same_outline.csv"
+x = "row"
+y = "cl_ours"
+reference_y = "cl_xfoil"
+ours_where = {row = 3}
+reference_where = {row = 3}
+measure = "percent"
+
+[[result]]
+name = "Both programs on our outline, strips, 0 degrees: lift"
+ours = "results/same_outline.csv"
+reference = "results/same_outline.csv"
+x = "row"
+y = "cl_ours"
+reference_y = "cl_xfoil"
+ours_where = {row = 4}
+reference_where = {row = 4}
+measure = "percent"
+
+[[figure]]
+file = "results/flap_polars.png"
+title = "NACA 65(2)-415, flap down 5 degrees, each program with its own outline of the flap"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/xfoil_polars.csv", x = "alpha", y = "cl", where = {transition = "free"}, label = "XFOIL, free transition", role = "reference"}, {file = "reference/xfoil_polars.csv", x = "alpha", y = "cl", where = {transition = "strips at 5 %"}, label = "XFOIL, strips", role = "reference2"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {transition = "free", settled = "yes"}, label = "ours, free transition", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {transition = "strips at 5 %", settled = "yes"}, label = "ours, strips", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.03]
+series = [{file = "reference/xfoil_polars.csv", x = "cl", y = "cd", where = {transition = "free"}, label = "XFOIL, free transition", role = "reference"}, {file = "reference/xfoil_polars.csv", x = "cl", y = "cd", where = {transition = "strips at 5 %"}, label = "XFOIL, strips", role = "reference2"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {transition = "free", settled = "yes"}, label = "ours, free transition", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {transition = "strips at 5 %", settled = "yes"}, label = "ours, strips", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "Free transition, where the two differ most"
+xlabel = "transition on the upper side, share of the chord"
+ylabel = "angle of attack, degrees"
+xlim = [0.5, 1.0]
+ylim = [-12, 4]
+series = [{file = "reference/xfoil_polars.csv", x = "x_upper", y = "alpha", where = {transition = "free"}, label = "XFOIL, free transition", role = "reference"}, {file = "results/polars.csv", x = "x_upper", y = "alpha", where = {transition = "free", settled = "yes"}, label = "ours, free transition", role = "ours", marks_up_to = 0}]

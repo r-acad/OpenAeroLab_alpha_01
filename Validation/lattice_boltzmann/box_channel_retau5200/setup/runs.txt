@@ -1,0 +1,12 @@
+# name and settings of the runs, as given to solvers/turbulence_box/channel.jl (one line a run). Only retau differs from the channel at 2000.
+# geo, slope: walls flat, or rising `slope` cells in one; H: cells in half the width (20 if not given); lx, ly: length and width of the box in half-widths
+# sample: height in cells at which the wall law reads the speed; mix: strength of the extra mixing at the wall; units, skip: units of time (half-width over friction speed) run, and left out of the mean
+r5200_flat     geo=flat retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+r5200_14       geo=tilted slope=0.25 retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+r5200_27       geo=tilted slope=0.5 retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+r5200_45       geo=tilted slope=1 retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+# two trials after the run at 14 degrees had broken down, not judged: walls shifted by half a cell; light damping of the shortest waves
+r5200_14b      geo=tilted slope=0.25 off=0.5 retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+r5200_14d      geo=tilted slope=0.25 sigma=0.98 retau=5185.9 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+# 40 cells in half the width, flat walls, a smaller box
+r5200_flat40   geo=flat H=40 retau=5185.9 sample=3.5 mix=2 lx=3.2 ly=2 units=30 skip=14

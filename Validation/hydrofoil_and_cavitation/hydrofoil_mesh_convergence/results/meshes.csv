@@ -1,0 +1,5 @@
+# ours, 11 December 2026: one section, one angle, three meshes, each 1.5 and 1.33 times finer than the last in both directions; h = cell size against the finest mesh
+mesh,cells,h,lift,drag,pressure_drag,friction_drag,lowest_cp,residual
+448 x 128,57344,2,0.5054228,0.0092875,0.0018827,0.0074049,-0.8270109,1.33e-9
+672 x 192,129024,1.333333,0.505289,0.0092358,0.0018361,0.0073997,-0.8277693,1.25e-10
+896 x 256,229376,1,0.5051833,0.0092184,0.0018205,0.0073978,-0.8279366,3.57e-10

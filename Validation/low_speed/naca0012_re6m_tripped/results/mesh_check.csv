@@ -1,0 +1,4 @@
+# 14 degrees, turbulent from the nose, mesh study of December 2026 (the app's Standard and Fine meshes)
+cells,alpha,cl,cd
+73728,14,1.43331,0.018284
+127232,14,1.42039,0.01916

@@ -1,0 +1,8 @@
+# The lift of the marches in time, a decaying oscillation fitted over the window (chord passages): rate of decay per chord passage, Strouhal number, and the largest distance of the predicted curve
+# from the lift, in per cent of the start (only the start of that curve is fitted). id: a number for the run.
+id,disturbance,from,to,decay_rate,strouhal,predicted_curve_off_percent
+0.002,+0.002 %,2,60,0.09279508148,0.01600053692,0.0004190521051
+0.02,+0.02 %,2,60,0.09280124765,0.0160029166,0.004598119038
+0.2,+0.2 %,2,23,0.07580753067,2.793967724e-12,13.2439823
+1,+1 %,2,60,0.08841562852,0.01847706348,3.637139546
+1.5,-1 %,2,39.5,0.061863119,0.009556713495,12.6972289

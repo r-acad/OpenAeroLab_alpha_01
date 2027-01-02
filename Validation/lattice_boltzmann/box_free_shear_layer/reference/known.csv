@@ -1,0 +1,7 @@
+# kind: direct simulation or measurement; growth of the momentum thickness over the speed difference; stress: greatest -uw over its square (read off a figure)
+source,kind,growth_low,growth_high,stress_low,stress_high
+Rogers and Moser 1994,simulation,0.014,0.014,0.0102,0.0102
+Baltzer and Livescu 2020,simulation,0.012,0.012,,
+Almagro et al. 2017,simulation,0.0168,0.017,0.0125,0.0125
+Bell and Mehta 1990; Spencer and Jones 1971,measurement,0.016,0.016,0.01,0.0135
+Dimotakis 1991 (collection),measurement,0.014,0.022,,

@@ -1,0 +1,109 @@
+title = "Order of the time scheme of the transonic solver"
+area = "code_verification"
+kind = "verification"
+solver = "Transonic solver (src/compressible, solvers/transonic), implicit method, Airfoil Lab's face flux"
+solver_version = "public version of 1 January 2027"
+section = "NACA 0012"
+conditions = "NACA 0012, Mach 0.3, Re 100,000, flow turned from 4 to 6 degrees at one blow"
+reference = "second order, by the design of the scheme, and exact equality for the two other checks"
+reference_kind = "theory"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: all runs use one mesh, so the cells' error drops out"
+reviewed = false
+verdict = "PARTLY"
+shows = "second order in lift, drag, velocity and eddy viscosity when the flow changes smoothly; right after a sudden jump, while sound runs to and fro, shorter steps do not bring the lift closer"
+
+[[result]]
+name = "Smooth change: order in lift, three shortest steps"
+reference_value = 2.0
+ours_value = 2.0139
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth change: order in drag, three shortest steps"
+reference_value = 2.0
+ours_value = 1.9984
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth change: order in velocity in all cells, three shortest steps"
+reference_value = 2.0
+ours_value = 2.0168
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth change: order in eddy viscosity in all cells, three shortest steps"
+reference_value = 2.0
+ours_value = 2.0124
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Right after the blow: order in lift, three shortest steps"
+reference_value = 2.0
+ours_value = -0.1083
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Right after the blow: order in drag, three shortest steps"
+reference_value = 2.0
+ours_value = -0.0772
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Right after the blow: order in velocity in all cells, three shortest steps"
+reference_value = 2.0
+ours_value = 2.0496
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Right after the blow: order in eddy viscosity in all cells, three shortest steps"
+reference_value = 2.0
+ours_value = 1.5221
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "A step of infinite length against a step of the steady method, largest relative difference"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+allowed = 1.0e-9
+
+[[result]]
+name = "Run cut in two and continued from a file: values that differ"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+allowed = 0.0
+
+[[figure]]
+file = "results/order.png"
+title = "Difference between a run and the one with half its time step"
+[[figure.panel]]
+title = "smooth change, from two chord times after the blow"
+xlabel = "time step in chord times, as a power of ten"
+ylabel = "distance to half the step, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log10_step", y = "log10_distance", where = {part = 2}, label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "cl", where = {part = 2}, label = "lift", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "cd", where = {part = 2}, label = "drag", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "ux", where = {part = 2}, label = "velocity in all cells", role = "other"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "nut", where = {part = 2}, label = "eddy viscosity in all cells", role = "other2"}]
+[[figure.panel]]
+title = "right after the blow"
+xlabel = "time step in chord times, as a power of ten"
+ylabel = "distance to half the step, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log10_step", y = "log10_distance", where = {part = 1}, label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "cl", where = {part = 1}, label = "lift", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "cd", where = {part = 1}, label = "drag", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "ux", where = {part = 1}, label = "velocity in all cells", role = "other"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "nut", where = {part = 1}, label = "eddy viscosity in all cells", role = "other2"}]

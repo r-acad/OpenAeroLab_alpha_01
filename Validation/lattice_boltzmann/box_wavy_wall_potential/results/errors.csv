@@ -1,0 +1,14 @@
+# extra: additional viscosity in thin cut cells, cells squared a step (0: the program's default; 0.02: the value used over NASA's hump); height (+-) and length of the wave in cells
+# mean_square, largest: pressure at the wall minus the exact one, percent of the exact swing of the pressure; smallest_cell: fluid in the smallest cut cell, share of a cell
+# Empty: height 8, length 160, extra 0: this run blew up
+extra,height,length,slope,smallest_cell,mean_square,largest,log10_length,log10_mean_square
+0,2,40,0.314,0.0116,1.722,8.43,1.602,0.236
+0,4,80,0.314,0.0050,0.479,2.23,1.903,-0.3197
+0,1,80,0.079,0.0222,0.469,2.25,1.903,-0.3288
+0,4,40,0.628,0.0024,2.775,13.11,1.602,0.4433
+0,8,160,0.314,0.0042,,,2.204,
+0.02,2,40,0.314,0.0116,2.219,11.79,1.602,0.3462
+0.02,4,80,0.314,0.0050,0.711,3.81,1.903,-0.1481
+0.02,1,80,0.079,0.0222,0.925,5.68,1.903,-0.03386
+0.02,4,40,0.628,0.0024,3.328,15.68,1.602,0.5222
+0.02,8,160,0.314,0.0042,0.278,1.76,2.204,-0.556

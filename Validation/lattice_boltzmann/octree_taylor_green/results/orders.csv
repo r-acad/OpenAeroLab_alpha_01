@@ -1,0 +1,4 @@
+# Order of accuracy between two meshes, and by how much it stays below 2
+cells,order,shortfall
+32,2.195,0.0
+64,1.983,0.0166

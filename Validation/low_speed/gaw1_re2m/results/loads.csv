@@ -1,0 +1,26 @@
+# GA(W)-1, Re 2.2 million, turbulent from the nose, blunt trailing edge kept. default: SST as the program runs it; corrected: with the option against late separation
+# settled: the run reached its steady answer; where it did not, the values are empty and cl_when_stopped holds the lift at which it was stopped. attached: settled, 0 to 8 degrees; the corrected angles from 12 degrees are those of the repeat on 1 January 2027
+model,alpha,cl,cd,cm,settled,attached,cl_when_stopped
+default,0,0.4527206,0.01111483,-0.1009879,yes,yes,
+default,2,0.6787519,0.01173596,-0.1030811,yes,yes,
+default,4,0.8954708,0.01275578,-0.103627,yes,yes,
+default,6,1.09819,0.01427869,-0.1020495,yes,yes,
+default,8,1.280182,0.01657503,-0.09768921,yes,yes,
+default,10,1.436411,0.02013959,-0.09086578,yes,no,
+default,12,1.562112,0.02570576,-0.0824144,yes,no,
+default,14,1.655696,0.03397518,-0.07355803,yes,no,
+default,16,1.719391,0.04541822,-0.06572,yes,no,
+default,18,1.747981,0.06131326,-0.06027338,yes,no,
+corrected,-12,-0.8224054,0.02260848,-0.07247508,yes,no,
+corrected,-8,-0.5019637,0.01297369,-0.07640267,yes,no,
+corrected,-4,-0.03330493,0.01090556,-0.08902167,yes,no,
+corrected,0,0.4256398,0.01112303,-0.09527636,yes,yes,
+corrected,2,0.6384082,0.01190686,-0.09509128,yes,yes,
+corrected,4,0.839713,0.01321378,-0.09318362,yes,yes,
+corrected,6,1.023248,0.01533666,-0.08921933,yes,yes,
+corrected,8,1.174653,0.01924602,-0.08260851,yes,yes,
+corrected,10,1.293747,0.025841,-0.0751527,yes,no,
+corrected,12,1.377276,0.03600432,-0.06786538,yes,no,
+corrected,14,1.430962,0.04998641,-0.06226405,yes,no,
+corrected,16,,,,no,no,1.409663
+corrected,18,1.204902,0.1325612,-0.07816064,yes,no,

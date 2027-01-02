@@ -1,0 +1,5 @@
+# ours without laminar flow, 0 degrees, Re 3 million
+case,cells_along_section,cl,cd
+Spalart-Allmaras,256,0.21753,0.009446
+Spalart-Allmaras finer,512,0.21785,0.009426
+SST,256,0.205,0.00937

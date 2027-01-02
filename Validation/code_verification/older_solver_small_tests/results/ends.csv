@@ -1,0 +1,6 @@
+# A pressure pulse in liquid at rest: share that comes back from the end, and error of its speed in per cent. point 1: outlet with fixed pressure; 2: open inlet.
+version,end,point,reflection,speed_error
+September 2026,fixed pressure,1,-1.000607,-0.2643
+September 2026,open,2,-0.00248,-1.2773
+public version of January 2027,fixed pressure,1,-1.000607,-0.2643
+public version of January 2027,open,2,-0.00248,-1.2773

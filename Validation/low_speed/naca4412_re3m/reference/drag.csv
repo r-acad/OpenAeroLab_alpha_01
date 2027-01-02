@@ -1,0 +1,9 @@
+# Measured drag of the NACA 4412, Re 3.0 million. NACA Report 824, printed page 141, smooth surface, read from the page image
+# alpha is empty where the mark of this Reynolds number is hidden on the lift curve
+alpha,cl,cd,surface,before_stall
+,0.59,0.00689,smooth,yes
+,0.835,0.0069,smooth,yes
+,1.029,0.00857,smooth,yes
+7.63,1.17,0.01253,smooth,yes
+9.65,1.318,0.01632,smooth,yes
+11.86,1.429,0.02077,smooth,yes

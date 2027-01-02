@@ -1,0 +1,26 @@
+# a part of the outline from a wanted speed (XFOIL's QDES): largest distance between our nodes and XFOIL's, how far the design moved the nodes (chords), and the largest gap of the four free parameters (shares of the stream's speed); 8 December 2026
+# XFOIL's QDES takes its input from the mouse; for this comparison three commands were added to its menu, its equations were not touched
+case,name,kind,largest_distance,largest_movement,largest_parameter_gap,outcome,equal,compared,parameters_compared
+1,same_4412,ordinary,3.66e-06,3.66e-06,7.29e-05,designed,0,yes,yes
+2,bump_4412_up,ordinary,3.44e-06,3.14e-03,6.86e-05,designed,0,yes,yes
+3,bump_4412_lo,ordinary,4.91e-06,5.15e-03,5.18e-05,designed,0,yes,yes
+4,bump_4412_nose,ordinary,3.16e-06,2.17e-03,1.47e-04,designed,0,yes,yes
+5,ramp_4412,ordinary,2.16e-06,1.66e-04,5.42e-05,designed,0,yes,yes
+6,cpxx_4412,end conditions,3.09e-05,2.16e-03,9.43e-04,designed,0,yes,yes
+7,cpxx_ramp_4412,end conditions,2.79e-05,5.00e-03,8.98e-04,designed,0,yes,yes
+8,te_4412,ordinary,1.11e-05,2.46e-03,1.84e-04,designed,0,yes,yes
+9,smoo_4412,ordinary,2.76e-06,4.90e-05,5.99e-05,designed,0,yes,yes
+10,smoo_slop_4412,ordinary,4.00e-06,5.01e-05,5.49e-05,designed,0,yes,yes
+11,smoo3_4412,ordinary,3.81e-06,4.23e-05,7.40e-05,designed,0,yes,yes
+12,twice_4412,ordinary,3.31e-06,3.14e-03,6.33e-05,designed,0,yes,yes
+13,rest_4412,ordinary,2.81e-08,2.81e-08,,designed,0,yes,no
+14,mach_4412,ordinary,2.61e-06,2.50e-03,7.17e-05,designed,0,yes,yes
+15,bump_n12,ordinary,1.75e-06,3.89e-03,1.96e-05,designed,0,yes,yes
+16,bump_n66_up,ordinary,7.11e-06,3.79e-03,9.49e-05,designed,0,yes,yes
+17,bump_n66_lo,ordinary,1.02e-05,3.62e-03,1.16e-04,designed,0,yes,yes
+18,cpxx_n66,end conditions,9.26e-05,2.51e-03,2.35e-03,designed,0,yes,yes
+19,te_n66,ends at a sharp edge,,,,runs away in both programs,0,no,no
+20,te2_n66,ends at a sharp edge,7.72e-05,1.40e-03,1.40e-03,designed,0,yes,yes
+21,qset_4412,ordinary,2.33e-06,3.14e-03,1.81e-05,designed,0,yes,yes
+22,mach_n66,ordinary,1.19e-05,2.88e-03,6.50e-05,designed,0,yes,yes
+23,bump_n66c,ordinary,3.98e-06,3.88e-03,3.61e-05,designed,0,yes,yes

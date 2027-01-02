@@ -1,0 +1,105 @@
+title = "NACA 66(MOD) 9 % with a vapour sheet over a fifth of the chord"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, SST, turbulent from the nose"
+solver_version = "version before publication, 4 December 2026"
+section = "NACA 66(MOD), 9 % thick, 2 % camber, sharp trailing edge"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), Re 2.05 million, 4 degrees, tunnel 5 chords high, cavitation number 1.014 at the inlet"
+reference = "Dimotakis, Gaebler, Hamaguchi, Lang, Shen, GALCIT report HSWT 1142, 1987"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing was chosen with these data in this run. The constants of the vapour model are the published ones."
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "a short steady vapour sheet: its end and the wall pressure agree, lift within 4 %, drag 29 % too low"
+
+[[result]]
+name = "End of the sheet (taps: between 0.16 and 0.26 of the chord)"
+unit = "chord"
+reference_value = 0.21
+ours_value = 0.2174
+from = "reference/pressure.csv, run 130: last tap on the plateau and first tap behind it; results/loads.csv"
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Pressure coefficient, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "with vapour", side = "upper"}
+reference_where = {run = 130, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Lift at the same cavitation number"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+ours_x = "sigma_inlet"
+reference_x = "sigma"
+y = "cl"
+ours_where = {run = "with vapour"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag at the same cavitation number"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+ours_x = "sigma_inlet"
+reference_x = "sigma"
+y = "cd"
+ours_where = {run = "with vapour"}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Pressure coefficient, worst tap"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "with vapour", side = "upper"}
+reference_where = {run = 130, side = "upper"}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Change of lift from no vapour to this sheet"
+reference_value = 0.031
+ours_value = -0.03014
+from = "reference/loads.csv, cavitation numbers 1.707 and 0.994; results/loads.csv"
+measure = "difference"
+
+[[result]]
+name = "Change of drag from no vapour to this sheet"
+reference_value = 0.0017
+ours_value = 0.001024
+from = "reference/loads.csv, cavitation numbers 1.707 and 0.994; results/loads.csv"
+measure = "difference"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 66(MOD) 9 %, 4 degrees, vapour sheet at cavitation number 1.01"
+[[figure.panel]]
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient, upper side"
+y_reversed = true
+ylim = [-1.5, 0.5]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {run = 130, side = "upper"}, label = "tunnel, with vapour", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "with vapour", side = "upper"}, label = "ours, with vapour", role = "ours"}, {file = "reference/pressure.csv", x = "x", y = "cp", where = {run = 128, side = "upper"}, label = "tunnel, first vapour", role = "reference2"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "without vapour", side = "upper"}, label = "ours, without vapour", role = "other"}]
+[[figure.panel]]
+xlabel = "cavitation number"
+ylabel = "lift coefficient"
+xlim = [0.7, 1.8]
+ylim = [0.55, 0.75]
+series = [{file = "reference/loads.csv", x = "sigma", y = "cl", label = "tunnel, with vapour", role = "reference"}, {file = "results/loads.csv", x = "sigma_inlet", y = "cl", where = {run = "with vapour"}, label = "ours, with vapour", role = "ours"}]
+[[figure.panel]]
+xlabel = "cavitation number"
+ylabel = "drag coefficient"
+xlim = [0.7, 1.8]
+ylim = [0.0, 0.035]
+series = [{file = "reference/loads.csv", x = "sigma", y = "cd", label = "tunnel, with vapour", role = "reference"}, {file = "results/loads.csv", x = "sigma_inlet", y = "cd", where = {run = "with vapour"}, label = "ours, with vapour", role = "ours"}]

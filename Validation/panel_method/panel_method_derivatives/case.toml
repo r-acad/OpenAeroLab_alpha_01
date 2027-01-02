@@ -1,0 +1,158 @@
+title = "Exact derivatives of the panel method against differences of two calculations"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil, derivatives carried through the calculation (dual numbers), XFOIL's boundary-layer equations"
+solver_version = "5a48efd (10 December 2026)"
+section = "NACA 0012"
+conditions = "without friction at 5 degrees; with friction at 4 and 10 degrees, Re 6 million, free transition, Ncrit 9, 160 panels"
+reference = "central differences of our own program, two calculations each"
+reference_kind = "the same program, differences"
+limits = "before the run"
+tuned = "no"
+mesh_check = "not needed: derivative and difference use the same panels"
+reviewed = true
+verdict = "PARTLY"
+shows = "the derivatives of the lift by thickness and camber are right to 7 digits without friction in double precision, and to 1 % with friction for camber and angle; for thickness with friction not decided; a limit that single precision cannot meet was missed"
+
+[[result]]
+name = "Without friction, as the program runs: by thickness"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 1}
+reference_where = {row = 1}
+measure = "percent"
+allowed = 0.01
+
+[[result]]
+name = "Without friction, as the program runs: by camber"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 2}
+reference_where = {row = 2}
+measure = "percent"
+allowed = 0.01
+
+[[result]]
+name = "Without friction, as the program runs: by angle, per degree"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 3}
+reference_where = {row = 3}
+measure = "percent"
+allowed = 0.01
+
+[[result]]
+name = "Without friction, in double precision: by thickness"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 10}
+reference_where = {row = 10}
+measure = "percent"
+
+[[result]]
+name = "Without friction, in double precision: by camber"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 11}
+reference_where = {row = 11}
+measure = "percent"
+
+[[result]]
+name = "With friction, 4 degrees: by camber"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 4}
+reference_where = {row = 4}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "With friction, 4 degrees: by angle, per degree"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 6}
+reference_where = {row = 6}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "With friction, 10 degrees: by camber"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 7}
+reference_where = {row = 7}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "With friction, 10 degrees: by angle, per degree"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 9}
+reference_where = {row = 9}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "With friction, 4 degrees: by thickness (the differences are not settled)"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 5}
+reference_where = {row = 5}
+measure = "percent"
+
+[[result]]
+name = "With friction, 10 degrees: by thickness (the differences are not settled)"
+ours = "results/derivatives.csv"
+reference = "results/derivatives.csv"
+x = "row"
+y = "ours"
+reference_y = "difference"
+ours_where = {row = 8}
+reference_where = {row = 8}
+measure = "percent"
+
+[[figure]]
+file = "results/steps.png"
+title = "NACA 0012 at 5 degrees without friction: derivative of the lift by the thickness"
+[[figure.panel]]
+title = "All differences"
+xlabel = "number of the step, 0.01 down to 0.00003"
+ylabel = "derivative of the lift coefficient"
+series = [{file = "results/steps.csv", x = "number", y = "difference", where = {precision = "as used"}, label = "differences, as the program runs", role = "reference"}, {file = "results/steps.csv", x = "number", y = "difference", where = {precision = "double precision"}, label = "differences, double precision", role = "reference2"}, {file = "results/steps.csv", x = "number", y = "exact", where = {precision = "double precision"}, label = "our exact derivative", role = "ours", marks_up_to = 0}]
+[[figure.panel]]
+title = "The same, closer"
+ylim = [0.045, 0.065]
+xlabel = "number of the step, 0.01 down to 0.00003"
+ylabel = "derivative of the lift coefficient"
+series = [{file = "results/steps.csv", x = "number", y = "difference", where = {precision = "as used"}, label = "differences, as the program runs", role = "reference"}, {file = "results/steps.csv", x = "number", y = "difference", where = {precision = "double precision"}, label = "differences, double precision", role = "reference2"}, {file = "results/steps.csv", x = "number", y = "exact", where = {precision = "double precision"}, label = "our exact derivative", role = "ours", marks_up_to = 0}]

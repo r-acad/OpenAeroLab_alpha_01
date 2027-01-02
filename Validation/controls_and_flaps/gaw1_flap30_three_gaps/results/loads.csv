@@ -1,0 +1,13 @@
+# ours: GA(W)-1 with 30 % Fowler flap at 35 degrees, overlap 1.2 %, turbulence model SST; gap in per cent of the chord, Re 2.2 million, lift, drag and moment for the chord of the section with everything folded in; settled = no: the steady march did not reach its limit, the loads are left empty; cl_last_step: the lift of its last step, no result
+gap,alpha,cl,cd,cd_pressure,cm_quarter,cells,steps,seconds,settled,cl_last_step
+2,0.10,2.83563,0.030873,0.019776,-0.80084,87911,258,167,yes,
+2,5.30,3.46797,0.041375,0.030631,-0.81449,87911,228,105,yes,
+2,10.40,3.70648,0.070589,0.061004,-0.72286,87911,355,190,yes,
+3,0.10,2.70605,0.033392,0.022486,-0.77297,86963,304,206,yes,
+3,5.30,3.35703,0.042545,0.031940,-0.79222,86963,328,193,yes,
+3,10.40,3.82658,0.067687,0.057943,-0.77101,86963,207,109,yes,
+3,11.50,3.81299,0.080034,0.070663,-0.73841,86963,409,246,yes,
+3,12.70,3.61577,0.110037,0.101335,-0.67243,86963,375,183,yes,
+5,0.10,2.42610,0.040841,0.030390,-0.70785,86486,308,178,yes,
+5,5.30,2.99664,0.051439,0.041407,-0.70222,86486,297,166,yes,
+5,10.40,3.51269,0.069024,0.059787,-0.69391,86486,323,166,yes,

@@ -1,0 +1,16 @@
+# ours: the lowest order of each part, over all quantities and meshes, and where it is
+point,part,order,where,order_with_switches,where_with_switches
+1,no friction,1.96,speed along y; stretched,,
+2,vapour forming,1.93,speed along y; stretched,,
+3,laminar friction,1.35,density; curved,,
+4,vapour condensing,1.51,density; square,,
+5,Spalart-Allmaras,-0.07,speed along x; curved,1.39,density; stretched
+6,SST,0.11,speed along x; curved,1.39,density; stretched
+7,wall,1.57,density; square,1.62,density; stretched
+8,outlet,1.52,density; square,1.95,speed along y; stretched
+9,far field,1.42,density; curved,2.03,speed along y; stretched
+10,frictionless outer wall,1.44,speed along x; stretched,2.02,speed along x; curved
+11,wake line without friction,1.55,density; two blocks,1.92,speed along x; two blocks
+12,wake line with friction,1.01,speed along x; two blocks,1.96,density; two blocks
+13,seam of the strip without friction,1.9,speed along x; two blocks,,
+14,seam of the strip with friction,1.75,density; two blocks,,

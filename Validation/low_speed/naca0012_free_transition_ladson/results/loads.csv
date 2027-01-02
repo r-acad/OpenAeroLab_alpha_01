@@ -1,0 +1,39 @@
+# NACA 0012 with a closed trailing edge, Standard mesh of 73728 cells, each point at the tunnel's angle and Reynolds number
+# upper, lower: place of transition, share of the chord; cause: amplification (growing waves), separation (of the laminar layer) or limit (0.9, the last place the method allows)
+transition,case,near,re_million,alpha,cl,cd,upper,upper_cause,lower,lower_cause,settled
+Ncrit 9,1,0,2,0,-5e-06,0.005078,0.574007,amplification,0.574037,amplification,yes
+Ncrit 9,2,10,2,10.15,1.061296,0.012345,0.017462,separation,0.9,limit,yes
+Ncrit 9,3,15,2,15.25,1.490124,0.023067,0.01016,separation,0.9,limit,yes
+Ncrit 9,5,0,3.94,-0.04,-0.004217,0.004975,0.473821,amplification,0.466429,amplification,yes
+Ncrit 9,6,10,3.94,10.02,1.068032,0.010449,0.014924,separation,0.9,limit,yes
+Ncrit 9,7,15,3.94,15.14,1.539392,0.018338,0.008339,separation,0.9,limit,yes
+Ncrit 9,9,0,5.97,0.05,0.005322,0.00493,0.406011,amplification,0.414703,amplification,yes
+Ncrit 9,10,10,5.97,10.18,1.094968,0.009708,0.013634,separation,0.9,limit,yes
+Ncrit 9,11,15,5.97,15.2,1.569326,0.016622,0.007473,separation,0.9,limit,yes
+Ncrit 9,13,0,8.86,-0.1,-0.010943,0.00489,0.364052,amplification,0.34888,amplification,yes
+Ncrit 9,14,10,8.86,10.3,1.115686,0.009138,0.012218,separation,0.9,limit,yes
+Ncrit 9,15,15,8.86,15.12,1.58048,0.015207,0.006887,separation,0.9,limit,yes
+Ncrit 5,1,0,2,0,0,0.006226,0.428502,amplification,0.428499,amplification,yes
+Ncrit 5,2,10,2,10.15,1.059949,0.012474,0.013906,separation,0.9,limit,yes
+Ncrit 5,3,15,2,15.25,1.487596,0.023281,0.007888,separation,0.9,limit,yes
+Ncrit 5,5,0,3.94,-0.04,-0.004363,0.005952,0.342001,amplification,0.335942,amplification,yes
+Ncrit 5,6,10,3.94,10.02,1.067305,0.010518,0.013295,separation,0.9,limit,yes
+Ncrit 5,7,15,3.94,15.14,1.536127,0.018603,0.006773,separation,0.9,limit,yes
+Ncrit 5,9,0,5.97,0.05,0.005362,0.0058,0.285964,amplification,0.292958,amplification,yes
+Ncrit 5,10,10,5.97,10.18,1.093845,0.009813,0.011416,separation,0.9,limit,yes
+Ncrit 5,11,15,5.97,15.2,1.566234,0.016869,0.006288,separation,0.9,limit,yes
+Ncrit 5,13,0,8.86,-0.1,-0.010937,0.005667,0.253126,amplification,0.240052,amplification,yes
+Ncrit 5,14,10,8.86,10.3,1.114592,0.009239,0.010205,separation,0.9,limit,yes
+Ncrit 5,15,15,8.86,15.12,1.577105,0.015475,0.005844,separation,0.9,limit,yes
+turbulent from the nose,1,0,2,0,0,0.009532,,,,,yes
+turbulent from the nose,2,10,2,10.15,1.060423,0.014823,,,,,yes
+turbulent from the nose,3,15,2,15.25,1.446093,0.027752,,,,,yes
+turbulent from the nose,5,0,3.94,-0.04,-0.004406,0.008422,,,,,yes
+turbulent from the nose,6,10,3.94,10.02,1.066221,0.012916,,,,,yes
+turbulent from the nose,7,15,3.94,15.14,1.490138,0.023221,,,,,yes
+turbulent from the nose,9,0,5.97,0.05,0.005546,0.007813,,,,,yes
+turbulent from the nose,10,10,5.97,10.18,1.091631,0.012168,,,,,yes
+turbulent from the nose,11,15,5.97,15.2,1.517255,0.021606,,,,,yes
+turbulent from the nose,13,0,8.86,-0.1,-0.011163,0.007294,,,,,yes
+turbulent from the nose,14,10,8.86,10.3,1.110984,0.011594,,,,,yes
+turbulent from the nose,15,15,8.86,15.12,1.528335,0.020144,,,,,yes

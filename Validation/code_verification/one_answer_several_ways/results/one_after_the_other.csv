@@ -1,0 +1,20 @@
+# Mean errors against the made-up exact flow, velocity and pressure solved one after the other; 1 January 2027
+row,box,cells,quantity,error,outcome
+1,closed,16,u,0.01107628275,STEADY
+2,closed,16,v,0.008119107771,STEADY
+3,closed,16,pressure,0.007915321886,STEADY
+4,closed,32,u,0.002894976369,STEADY
+5,closed,32,v,0.002084210095,STEADY
+6,closed,32,pressure,0.002069091647,STEADY
+7,closed,64,u,0.0006862654666,STEADY
+8,closed,64,v,0.0005245476251,STEADY
+9,closed,64,pressure,0.0005021289418,STEADY
+10,periodic,16,u,0.01484293694,STEADY
+11,periodic,16,v,0.01387503737,STEADY
+12,periodic,16,pressure,0.009635482495,STEADY
+13,periodic,32,u,0.003507192264,STEADY
+14,periodic,32,v,0.003374040338,STEADY
+15,periodic,32,pressure,0.002315939093,STEADY
+16,periodic,64,u,0.0008471146284,STEADY
+17,periodic,64,v,0.0007898077791,STEADY
+18,periodic,64,pressure,0.0005614683467,STEADY

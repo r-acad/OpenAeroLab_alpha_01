@@ -1,0 +1,152 @@
+title = "Where a wall given as a body acts, and its friction (3D card solver)"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Three-dimensional card solver (src) and the copy of it that the web app runs (solvers/lbm_lbmtau), 27 directions, cumulant collision"
+solver_version = "public version at 8b8047f, 1 January 2027"
+section = "flat plate 768 cells long, 8.5 to 9.5 cells thick"
+conditions = "stream of 0.08 cells a step (0.086 to 0.090 beside the plate) that the plate begins to hold at the first step, viscosity 0.005, read after 1200 and 2400 steps"
+reference = "exact solution (Stokes' first problem)"
+reference_kind = "exact solution"
+limits = "before the run; the friction from the stress tensor is not judged, the box being too small for it"
+tuned = "No."
+mesh_check = "three places of the surface within its cell and two thicknesses of the layer; no run with other cells"
+reviewed = false
+verdict = "DOES NOT AGREE"
+shows = "walls given as a body act 0.6 to 1.3 cells inside the fluid, and the default friction is 0.19 to 0.71 of the exact one"
+
+[[result]]
+name = "First cell 1/4 of a cell from the surface: cells the wall acts inside the fluid"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "inside"
+ours_where = {wall = "grad", gap = 0.25, program = "solver", sum = "default"}
+measure = "max_abs"
+allowed = 0.25
+
+[[result]]
+name = "First cell 3/4 of a cell from the surface: cells the wall acts inside the fluid"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "inside"
+ours_where = {wall = "grad", gap = 0.75, program = "solver", sum = "default"}
+measure = "max_abs"
+allowed = 0.25
+
+[[result]]
+name = "The same, 7/8, solver's default wall form (bouzidi_linear)"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "inside"
+ours_where = {wall = "linear", gap = 0.875, program = "solver", sum = "default"}
+measure = "max_abs"
+allowed = 0.25
+
+[[result]]
+name = "The same, 7/8, web app's wall form (grad)"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "inside"
+ours_where = {wall = "grad", gap = 0.875, program = "solver", sum = "default"}
+measure = "max_abs"
+allowed = 0.25
+
+[[result]]
+name = "The same, 7/8, the web app's copy of the solver"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "inside"
+ours_where = {wall = "grad", gap = 0.875, program = "app copy", sum = "default"}
+measure = "max_abs"
+allowed = 0.25
+
+[[result]]
+name = "Friction reported over the exact one, 1/4"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.25, program = "solver", sum = "default"}
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Friction, 3/4"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.75, program = "solver", sum = "default"}
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Friction, 7/8, default wall form"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "linear", gap = 0.875, program = "solver", sum = "default"}
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Friction, 7/8, app's wall form"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.875, program = "solver", sum = "default"}
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Friction, 7/8, app's copy"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.875, program = "app copy", sum = "default"}
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Friction added up from the stress tensor, 1/4"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.25, program = "solver", sum = "stress tensor"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "The same, 3/4"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.75, program = "solver", sum = "stress tensor"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "The same, 7/8"
+ours = "results/wall.csv"
+reference = "reference/exact.csv"
+x = "step"
+y = "friction"
+ours_where = {wall = "grad", gap = 0.875, program = "solver", sum = "stress tensor"}
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/profiles.png"
+title = "Stream held by a plate, 2400 steps"
+[[figure.panel]]
+xlabel = "distance from the surface, cells"
+ylabel = "speed over that far away"
+xlim = [0, 12]
+ylim = [0, 1.05]
+series = [{file = "reference/profile.csv", x = "distance", y = "speed", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {wall = "grad", gap = 0.875}, label = "first cell 7/8 away", role = "ours"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {wall = "grad", gap = 0.25}, label = "1/4 away", role = "ours2"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {wall = "grad", gap = 0.75}, label = "3/4 away", role = "other"}]

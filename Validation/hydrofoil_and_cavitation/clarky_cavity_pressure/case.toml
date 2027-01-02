@@ -1,0 +1,79 @@
+title = "Clark-Y 11.7 %: wall pressure under a vapour sheet"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, steady, SST, turbulent from the nose"
+solver_version = "version before publication, 4 December 2026"
+section = "Clark-Y 11.7 %, trailing edge closed"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), 8 degrees at Re 510,000 and 10 degrees at Re 470,000, tunnel 2.7 chords high, cavitation number 2.21 and 2.24 at the inlet"
+reference = "Hasani Malekshah, Wroblewski, Majkut, Eur. J. Mech. B/Fluids 109, 2025, table 3"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing in the final runs. The line from which the angle is measured was settled with the wall pressures of the same tests."
+mesh_check = "none"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "the sheet ends too early at 10 degrees, where the pressure is wrong by up to 0.74, and too late at 8 degrees"
+
+[[result]]
+name = "Pressure coefficient at 8 degrees, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "8 degrees", side = "upper"}
+reference_where = {angle = 8}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient at 10 degrees, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "10 degrees", side = "upper"}
+reference_where = {angle = 10}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "8 degrees, worst tap (at 0.12 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "8 degrees", side = "upper"}
+reference_where = {angle = 8}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "10 degrees, worst tap (at 0.28 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "10 degrees", side = "upper"}
+reference_where = {angle = 10}
+at = "reference"
+measure = "max_abs"
+
+[[figure]]
+file = "results/pressure.png"
+title = "Clark-Y 11.7 % in a water tunnel, cavitation number 2.2"
+[[figure.panel]]
+title = "8 degrees"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-2.6, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 8}, label = "tunnel, upper side", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "8 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "8 degrees", side = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "10 degrees"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-2.6, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 10}, label = "tunnel, upper side", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "10 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "10 degrees", side = "lower"}, label = "ours", role = "ours"}]

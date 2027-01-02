@@ -1,0 +1,48 @@
+# Computed place of transition against our own lift, settled angles up to the model's largest lift
+model,side,cl,x
+default,upper,0.9395624,0.3336658
+default,upper,1.155376,0.2384745
+default,upper,1.362843,0.1540894
+default,upper,1.553003,0.08006556
+default,upper,1.641521,0.05587629
+default,upper,1.724846,0.0383234
+default,upper,1.797337,0.02389775
+default,upper,1.849838,0.01014928
+default,upper,1.897023,0.007326476
+default,upper,1.923908,0.006264067
+corrected,upper,0.9297124,0.3346765
+corrected,upper,1.13958,0.2401195
+corrected,upper,1.337235,0.1574645
+corrected,upper,1.510129,0.08494257
+corrected,upper,1.586551,0.06141226
+corrected,upper,1.648406,0.04444841
+corrected,upper,1.683598,0.03085007
+default with Ncrit 5,upper,0.9306676,0.2529607
+default with Ncrit 5,upper,1.145775,0.1726826
+default with Ncrit 5,upper,1.352421,0.1063214
+corrected with Ncrit 5 (4 to 8 degrees),upper,0.9200328,0.2546483
+corrected with Ncrit 5 (4 to 8 degrees),upper,1.128524,0.175001
+corrected with Ncrit 5 (4 to 8 degrees),upper,1.324016,0.1091745
+default,lower,0.9395624,0.6456723
+default,lower,1.155376,0.6556586
+default,lower,1.362843,0.6594676
+default,lower,1.553003,0.6643146
+default,lower,1.641521,0.6661702
+default,lower,1.724846,0.6689347
+default,lower,1.797337,0.6723864
+default,lower,1.849838,0.6747084
+default,lower,1.897023,0.6787821
+default,lower,1.923908,0.6838768
+corrected,lower,0.9297124,0.6456687
+corrected,lower,1.13958,0.6557134
+corrected,lower,1.337235,0.6595554
+corrected,lower,1.510129,0.6644619
+corrected,lower,1.586551,0.6661972
+corrected,lower,1.648406,0.6685344
+corrected,lower,1.683598,0.6713452
+default with Ncrit 5,lower,0.9306676,0.6331818
+default with Ncrit 5,lower,1.145775,0.639342
+default with Ncrit 5,lower,1.352421,0.645424
+corrected with Ncrit 5 (4 to 8 degrees),lower,0.9200328,0.6331863
+corrected with Ncrit 5 (4 to 8 degrees),lower,1.128524,0.6394931
+corrected with Ncrit 5 (4 to 8 degrees),lower,1.324016,0.6459508

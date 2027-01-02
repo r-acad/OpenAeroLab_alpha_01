@@ -16,6 +16,8 @@ Saved meshes and states of the octree solver are made again; a run stopped with 
 
 ### New
 
+- **Validation:** 134 cases, one folder each, compare the solvers with measurements, exact solutions and other programs, and say where they are weak: [Validation](Validation/README.md). A tool draws the figures and works out every number of the tables from the stored results. The ZIP download leaves the folder out.
+- **Airfoil Lab, RAE 2822, NASA's Case 6:** one measured pressure at the nose has the wrong sign in NASA's file; it is corrected from the printed report.
 - **Studies:** ten studies and 21 independent reviews as they stand on 2 January, in [studies](studies/README.md).
 - **Panel method:** derivatives by thickness, camber and angle with friction agree with exact references, and are refused where the restarted solution is not the given one. The guide says how many panels are enough, from forty counted cases.
 - **Octree solver:** a misspelt or contradictory setting stops the run and is named. A resumed run equals the unbroken one to the last bit.

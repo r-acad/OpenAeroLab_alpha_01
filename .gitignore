@@ -13,6 +13,8 @@
 /solvers/transonic/exact/work/
 /solvers/transonic/unsteady/results*/
 /solvers/low_speed_stability/runs/
+# reports and papers of others, kept beside the cases on the computer only
+/Validation/**/reference/papers/
 *.log
 *.pid
 __pycache__/

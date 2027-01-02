@@ -1,0 +1,30 @@
+# Measured transition of the S814, Re 1.5 million. NREL/SR-440-6919, figure 10(c): infrared pictures
+# With a laminar separation bubble the place is where the flow reattaches turbulent, not where it separates (the report says so)
+side,cl,x,x_from,x_to,before_stall
+upper,-0.077,0.585,0.585,0.585,yes
+upper,0.041,0.55,0.55,0.55,yes
+upper,0.161,0.525,0.525,0.525,yes
+upper,0.278,0.5,0.5,0.5,yes
+upper,0.399,0.48,0.48,0.48,yes
+upper,0.519,0.465,0.465,0.465,yes
+upper,0.636,0.45,0.45,0.45,yes
+upper,0.754,0.441,0.441,0.441,yes
+upper,0.869,0.421,0.421,0.421,yes
+upper,0.982,0.41,0.41,0.41,yes
+upper,1.089,0.4,0.4,0.4,yes
+upper,1.185,0.37,0.37,0.37,yes
+upper,1.221,0.355,0.355,0.355,yes
+upper,1.24,0.275,0.275,0.275,yes
+upper,1.276,0.165,0.165,0.165,yes
+upper,1.309,0.11,0.11,0.11,yes
+upper,1.301,0.08,0.08,0.08,no
+upper,1.16,0.07,0.07,0.07,no
+lower,-0.077,0.295,0.295,0.295,yes
+lower,0.16,0.3,0.3,0.3,yes
+lower,0.399,0.306,0.306,0.306,yes
+lower,0.635,0.316,0.316,0.316,yes
+lower,0.868,0.326,0.326,0.326,yes
+lower,1.089,0.34,0.34,0.34,yes
+lower,1.24,0.36,0.36,0.36,yes
+lower,1.308,0.37,0.37,0.37,yes
+lower,1.16,0.38,0.38,0.38,no

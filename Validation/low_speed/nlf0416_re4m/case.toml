@@ -1,0 +1,100 @@
+title = "NLF(1)-0416 with natural transition, Re 4 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition"
+solver_version = "165f034 (27 December 2026)"
+section = "NLF(1)-0416"
+conditions = "Re 4.0 million, Mach 0.10 in the tunnel (ours is incompressible), -4 to 13 degrees, smooth surface"
+reference = "Somers, NASA TP-1861, 1981"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "The level of stream disturbance, Ncrit 5, was chosen so that the panel method's upper transition positions fit this tunnel's measured ones at Re 1 to 4 million. Lift, drag and the lower side's transition were not used."
+mesh_check = "one angle on a mesh 1.7 times larger"
+reviewed = true
+verdict = "AGREES"
+shows = "lift, drag and the length of laminar flow of a natural-laminar section, up to just before the stall"
+
+[[result]]
+name = "Lift at the same angle, -3 to 13 degrees"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "alpha"
+y = "cl"
+range = [-3, 13]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Lift at the same angle, largest distance"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "alpha"
+y = "cl"
+measure = "max_abs"
+
+[[result]]
+name = "Drag at the same lift"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "cl"
+y = "cd"
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Drag at the same lift, worst point"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "cl"
+y = "cd"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Transition, lower side, at the same lift"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Transition, upper side, at the same lift (Ncrit was fitted to it)"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Mesh check at 0 degrees: drag on 127,232 cells against 73,728"
+reference_value = 0.00575
+ours_value = 0.005639
+from = "results/mesh_check.csv"
+measure = "percent"
+
+[[figure]]
+file = "results/polar.png"
+title = "NLF(1)-0416, Re 4 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/polar.csv", x = "alpha", y = "cl", label = "NASA TP-1861", role = "reference"}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "drag coefficient"
+ylabel = "lift coefficient"
+xlim = [0.0, 0.026]
+series = [{file = "reference/polar.csv", x = "cd", y = "cl", label = "NASA TP-1861", role = "reference"}, {file = "results/loads.csv", x = "cd", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "transition, share of the chord"
+ylabel = "lift coefficient"
+xlim = [0.0, 0.8]
+series = [{file = "reference/transition.csv", x = "x", y = "cl", where = {side = "upper"}, label = "NASA TP-1861", role = "reference"}, {file = "reference/transition.csv", x = "x", y = "cl", where = {side = "lower"}, label = "NASA TP-1861, lower side", role = "reference2"}, {file = "results/transition.csv", x = "x", y = "cl", where = {side = "upper"}, label = "ours", role = "ours"}, {file = "results/transition.csv", x = "x", y = "cl", where = {side = "lower"}, label = "ours, lower side", role = "ours2"}]

@@ -1,0 +1,12 @@
+# Number of swings in the time the stream needs for one chord, Kurtulus 2015: printed in the text (8 and 9 degrees) or as labels in figures 20 and 21; 20 degrees read from Kurtulus 2016, figure 15.
+alpha,frequency,how
+8,0.876,text
+9,0.89,text
+10,0.876,label
+11,0.835,label
+12,0.794,label
+13,0.753,label
+14,0.726,label
+15,0.712,label
+19,0.575,label
+20,0.53,axis

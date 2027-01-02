@@ -1,0 +1,5 @@
+# ours: the two runs (the paper gives no lift or drag); at 12 degrees no steady flow was found below cavitation number 2.48
+run,sigma_inlet,cl,cd,cavity_from,cavity_to,residual,state
+8 degrees,2.2077,1.2325,0.018586,0.0006,0.2084,9.89e-9,settled
+10 degrees,2.2389,1.19625,0.043772,0.0004,0.2339,1.84e-9,settled
+12 degrees,,,,,,,no steady flow

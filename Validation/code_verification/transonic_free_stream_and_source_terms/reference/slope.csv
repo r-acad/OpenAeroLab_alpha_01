@@ -1,0 +1,7 @@
+# second order, for the figure: the error falls with the square of the cell size, through the error of the density on the coarsest mesh; powers of ten
+log10_cells,log10_error
+1.3010,-3.8838
+1.6021,-4.4858
+1.9031,-5.0879
+2.2041,-5.6900
+2.5051,-6.2920

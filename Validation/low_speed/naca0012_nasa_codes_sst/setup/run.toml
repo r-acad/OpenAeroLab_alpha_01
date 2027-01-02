@@ -1,0 +1,13 @@
+# NACA 0012 (NASA's sharp shape) as in the comparison with NASA's programs: the same free-stream turbulence (0.05164 %, eddy viscosity 0.009 of the laminar one), turbulent everywhere, Fine mesh.
+# julia --project=third_party/JXfoil Validation/tools/run_low_speed.jl low_speed/naca0012_nasa_codes_sst <output folder>
+section = "naca0012_sharp.dat"
+name = "NACA 0012"
+alphas = [0.0, 10.0, 15.0]
+[flow]
+reynolds = 6.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_resolution = "fine"
+lowspeed_tu = 0.0005164
+lowspeed_mut_ratio = 0.009
+lowspeed_gpu = true

@@ -1,0 +1,78 @@
+title = "NLF(1)-0416: place of transition at Re 1 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition"
+solver_version = "26 December 2026; public since 27 December 2026 (165f034)"
+section = "NLF(1)-0416"
+conditions = "Re 1.0 million, Mach 0.10 in the tunnel (ours is incompressible), -0.4, 1.4 and 3.2 degrees, smooth surface"
+reference = "Somers, NASA TP-1861, 1981"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "The level of stream disturbance, Ncrit 5, was chosen from this tunnel's transition on the upper side at Re 1 to 4 million, with the panel method. The lower side was not used."
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "AGREES"
+shows = "where the boundary layer turns turbulent when a laminar bubble ends the laminar flow"
+
+[[result]]
+name = "Transition, upper side, at the same lift, largest distance (Ncrit was fitted to this side)"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "upper"}
+reference_where = {side = "upper"}
+measure = "max_abs"
+
+[[result]]
+name = "Transition, upper side, at the same lift, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "upper"}
+reference_where = {side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Transition, lower side, at the same lift, largest distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Transition, lower side, at the same lift, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+measure = "mean_abs"
+
+[[figure]]
+file = "results/transition.png"
+title = "NLF(1)-0416, Re 1 million: where the boundary layer turns turbulent"
+[[figure.panel]]
+xlabel = "transition, share of the chord"
+ylabel = "lift coefficient"
+title = "upper side"
+xlim = [0.0, 0.8]
+series = [{file = "reference/transition.csv", x = "x", y = "cl", where = {side = "upper"}, label = "NASA TP-1861", role = "reference"},
+  {file = "results/transition.csv", x = "x", y = "cl", where = {side = "upper"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "transition, share of the chord"
+ylabel = "lift coefficient"
+title = "lower side"
+xlim = [0.0, 0.8]
+series = [{file = "reference/transition.csv", x = "x", y = "cl", where = {side = "lower"}, label = "NASA TP-1861", role = "reference"},
+  {file = "results/transition.csv", x = "x", y = "cl", where = {side = "lower"}, label = "ours", role = "ours"}]

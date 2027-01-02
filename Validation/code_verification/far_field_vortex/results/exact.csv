@@ -1,0 +1,7 @@
+# The program's values of the five checks
+check,what,unit,value,difference
+1,largest error of the vortex's velocity at four points,stream,2.16840434497101e-19,2.17e-19
+2,circulation of a vortex of 0.37 on a circle round it,chord times stream,0.369999999999985,-1.48e-14
+3,force along x of a pressure that grows by 0.7 a chord along x,area and slope,-0.056530295542964,0
+4,force along y of a pressure that falls by 1.1 a chord along y,area and slope,0.0888333215675148,-5.55e-17
+5,largest change of a uniform stream in five steps,stream,0,0

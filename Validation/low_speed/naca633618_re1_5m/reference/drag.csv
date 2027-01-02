@@ -1,0 +1,12 @@
+# Measured drag of the NACA 63(3)-618, Re 1.5 million. Alber and others, Wind Energy Science 7 (2022), figure 8(a), smooth surface, digitised; valid up to the stall, says the paper
+# alpha is empty where the mark of this Reynolds number is hidden on the lift curve
+alpha,cl,cd,surface,before_stall
+2.24,0.701,0.00887,smooth,yes
+3.29,0.824,0.00882,smooth,yes
+4.33,0.947,0.00939,smooth,yes
+5.37,1.065,0.01022,smooth,yes
+6.41,1.18,0.01081,smooth,yes
+7.44,1.279,0.01264,smooth,yes
+8.47,1.365,0.01649,smooth,yes
+9.49,1.415,0.02413,smooth,yes
+10.49,1.423,0.03229,smooth,yes

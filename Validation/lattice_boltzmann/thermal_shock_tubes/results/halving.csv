@@ -1,0 +1,8 @@
+# Largest ratio, over density, speed and pressure, of the mean error with cells half as large to the error before; 0.5 is first order
+tube,mesh,cells,ratio
+Sod,one size,200,0.515
+Sod,one size,400,0.545
+Sod,two sizes,200,0.546
+Lax,one size,200,0.587
+Lax,one size,400,0.543
+Lax,two sizes,200,0.608

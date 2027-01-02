@@ -1,0 +1,19 @@
+# The operations of this case are listed one by one in results/outlines.csv with the commands of XFOIL's menus (GDES, PPAR, CADD); these are our functions for them (package JXfoil).
+# Sections and both programs' outlines: the repository's folder studies/jxfoil_parity_20261207.
+TSET = "set_thickness_camber"
+TFAC = "scale_thickness_camber"
+HIGH = "set_highpoints"
+LERA = "scale_le_radius"
+TGAP = "set_te_gap"
+UNIT = "normalize_airfoil"
+ADEG = "rotate_airfoil"
+DERO = "derotate_airfoil"
+TRAN = "translate_airfoil"
+SCAL = "scale_airfoil"
+CANG = "corner_angles"
+BEND = "bending_properties"
+INTE = "interpolate_airfoils"
+PANE = "repanel_airfoil"
+scripts = ["battery_gdes.jl", "battery_pane.jl", "battery_point.jl"]
+tolerance_of_xfoil = 1e-5
+tolerance_by_default = 1e-12

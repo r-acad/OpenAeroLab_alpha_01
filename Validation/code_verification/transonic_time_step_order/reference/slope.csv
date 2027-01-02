@@ -1,0 +1,10 @@
+# second order, for the figure: the distance falls with the square of the time step, through the distance in lift at the largest step; powers of ten
+part,log10_step,log10_distance
+1,-1.0000,-2.3438
+1,-1.3010,-2.9458
+1,-1.6021,-3.5479
+1,-1.9031,-4.1500
+2,-1.0000,-3.7043
+2,-1.3010,-4.3063
+2,-1.6021,-4.9084
+2,-1.9031,-5.5105

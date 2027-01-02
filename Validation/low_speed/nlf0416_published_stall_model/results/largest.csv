@@ -1,0 +1,4 @@
+# Ours: the highest settled lift, one point a degree near the top
+model,case,alpha,cl
+default,1,16,1.929429
+corrected,1,13,1.603404

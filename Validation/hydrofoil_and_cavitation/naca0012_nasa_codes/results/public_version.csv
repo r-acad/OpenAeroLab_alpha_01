@@ -1,0 +1,5 @@
+# The stored flow before publication, and the same flow after the public version of 1 January 2027 has gone on from it until nothing changed. residual: what is left of the equations, relative.
+flow,cl_stored,cl_public,cd_stored,cd_public,residual,steps
+SST 0 degrees,0,0,0.008049,0.008049,8.67e-12,2
+SST 10 degrees,1.08112,1.08112,0.012962,0.012962,2.69e-11,2
+SA 10 degrees,1.09188,1.09188,0.013052,0.013052,2.64e-11,5

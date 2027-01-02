@@ -1,0 +1,6 @@
+# Order of accuracy from the profile errors: from 6 to 12 cells, 12 to 24, and over both halvings; shortfall: by how much the last one stays below 2
+angle,order_6_12,order_12_24,order,shortfall
+0,2.5,2.173,2.337,0.0
+15,2.042,2.018,2.03,0.0
+30,1.648,2.029,1.839,0.1615
+45,1.607,2.516,2.061,0.0

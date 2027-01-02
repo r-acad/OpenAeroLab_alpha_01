@@ -1,0 +1,4 @@
+# Largest settled lift of each sweep
+model,case,cl,alpha,remark
+default,1,1.355381,13,the lift falls after it
+corrected,1,1.166186,14,the lift falls after it

@@ -1,0 +1,283 @@
+title = "NACA 65(2)-415 with a plain flap and a smooth nose, Re 2.2 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition"
+solver_version = "1901afc (30 December 2026)"
+section = "NACA 65(2)-415 with a 25 % plain flap at 0, 10 and 15 degrees, gap sealed"
+conditions = "Re 2.2 million, 0 to 18 degrees, smooth surface, Ncrit 9"
+reference = "Horton, Racisz and Paradiso, NACA TN 2149, 1950"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing; Ncrit 9 is the usual value for a quiet stream"
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "a smooth section with a plain flap: with the stall correction the largest lift is within 3 %, without it 14 to 16 % too high"
+
+[[result]]
+name = "Largest lift, flap 0 (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Its angle, flap 0 (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+
+[[result]]
+name = "Largest lift, flap 10 (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 10}
+reference_where = {control = 10}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Its angle, flap 10 (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "default", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+
+[[result]]
+name = "Largest lift, flap 15 (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 15}
+reference_where = {control = 15}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Its angle, flap 15 (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "default", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+
+[[result]]
+name = "Change of the largest lift, flap 10 (one top not reached)"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+
+[[result]]
+name = "Change of the largest lift, flap 15 (one top not reached)"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+
+[[result]]
+name = "Lift at 0 degrees, flap 0"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "Lift at 0 degrees, flap 10"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "default", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "Lift at 0 degrees, flap 15"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "default", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, largest lift, flap 0"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, flap 0"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, largest lift, flap 10"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, flap 10"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, largest lift, flap 15"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 15}
+reference_where = {control = 15}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, flap 15"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, change of the largest lift, flap 10"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "With the stall correction, change of the largest lift, flap 15"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+allowed = 0.0405
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, flap 0"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, flap 10"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, flap 15"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 15}
+reference_where = {control = 15}
+measure = "difference"
+allowed = 0.06
+
+[[figure]]
+file = "results/lift.png"
+title = "NACA 65(2)-415, 25 % flap, smooth, Re 2.2 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap 0 degrees"
+xlim = [-1, 19]
+ylim = [0.0, 2.1]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NACA TN 2149", role = "reference", where = {control = 0}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours", where = {model = "default", control = 0}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = 0}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap 10 degrees"
+xlim = [-1, 19]
+ylim = [0.0, 2.1]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NACA TN 2149", role = "reference", where = {control = 10}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours", where = {model = "default", control = 10}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = 10}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap 15 degrees"
+xlim = [-1, 19]
+ylim = [0.0, 2.1]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NACA TN 2149", role = "reference", where = {control = 15}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours", where = {model = "default", control = 15}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = 15}}]

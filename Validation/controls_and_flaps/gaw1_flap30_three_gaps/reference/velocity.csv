@@ -1,0 +1,29 @@
+# speed along the stream over the stream's speed, near the upper wall, gap 3 %, 5.2 degrees, NASA CR-3687, Figure 22a; read by eye, about 0.02; the tunnel's speeds are not corrected for its walls (about 2 % high)
+# station: part and place in chords (main: from the nose of the section; flap: from the nose of the flap); height above the wall, across the stream, in chords
+station,height,u
+main_0.6,0.0004,1.02
+main_0.6,0.0012,1.23
+main_0.6,0.0025,1.33
+main_0.6,0.0042,1.42
+main_0.6,0.0058,1.5
+main_0.6,0.0088,1.63
+main_0.8,0.0004,0.85
+main_0.8,0.0012,0.98
+main_0.8,0.0025,1.04
+main_0.8,0.0042,1.11
+main_0.8,0.0058,1.19
+main_0.8,0.0088,1.3
+flap_0.075,0.0004,0.8
+flap_0.075,0.0012,1.06
+flap_0.075,0.0025,1.14
+flap_0.075,0.0042,1.16
+flap_0.075,0.0088,1.16
+flap_0.15,0.0004,0.57
+flap_0.15,0.0012,0.53
+flap_0.15,0.0025,0.62
+flap_0.15,0.0042,0.77
+flap_0.15,0.0058,0.88
+flap_0.15,0.0088,0.92
+flap_0.30,0.0033,0.3
+flap_0.30,0.0058,0.33
+flap_0.30,0.0088,0.36

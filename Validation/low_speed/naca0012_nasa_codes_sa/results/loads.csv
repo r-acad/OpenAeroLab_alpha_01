@@ -1,0 +1,8 @@
+# NACA 0012, Re 6 million, Spalart-Allmaras, turbulent everywhere, all settled. 'public solver': runs of 29 December 2026 with the model as it is in the repository; 'finer mesh': runs of 10 December 2026 with the first form of the same model
+# cl, cl_mach, cl_pg: as computed; with the wall pressures converted to Mach 0.15 by Karman and Tsien's rule; by Prandtl and Glauert's
+run,cells,alpha,cl,cl_mach,cl_pg,cd,cd_pressure,cd_friction
+public solver,81920,0,0,0,0,0.008252,0.001384,0.006867
+public solver,81920,10,1.08166,1.103366,1.094038,0.012531,0.006255,0.006277
+public solver,81920,15,1.52981,1.571582,1.547316,0.021314,0.01596,0.005354
+finer mesh,127232,0,0,-1.593851e-07,-1.593851e-07,0.008230786,0.001381718,0.006849068
+finer mesh,127232,10,1.077885,1.099507,1.09022,0.01246594,0.006208753,0.006257188

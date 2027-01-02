@@ -1,0 +1,5 @@
+# ours: 448 x 128 cells, 27 November to 3 December 2026
+solver,model,alpha,cl,cd,lowest_cp,residual
+before publication,SST,0,0,0.008049,-0.41513,1.23e-9
+before publication,SST,10,1.08112,0.012962,-5.61169,1.97e-9
+before publication,SA,10,1.09188,0.013052,-5.66209,3.15e-10

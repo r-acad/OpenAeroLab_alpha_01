@@ -1,0 +1,11 @@
+# The order the time scheme is designed for (one step back, implicit)
+time_step,quantity,order
+0.01,u,1
+0.01,v,1
+0.01,p,1
+0.005,u,1
+0.005,v,1
+0.005,p,1
+0.0025,u,1
+0.0025,v,1
+0.0025,p,1

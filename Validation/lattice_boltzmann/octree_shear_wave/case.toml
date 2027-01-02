@@ -1,0 +1,71 @@
+title = "Decay of a shear wave: is the viscosity the one asked for?"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive regularised collision"
+solver_version = "73f5227 (1 January 2027)"
+section = "no body, a box that repeats in all directions"
+conditions = "relaxation times 0.52 and 0.505, 64 and 32 cells a wave, numbers of 32 and 64 bits, stabiliser off"
+reference = "exact solution"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "two meshes, and three (16, 32, 64 cells a wave) for the figure"
+reviewed = false
+verdict = "AGREES"
+shows = "the viscosity of the flow is the one asked for within 0.1 % at 64 cells a wave, and within about 0.3 % in single precision"
+
+[[result]]
+name = "Viscosity, 64 cells a wave, 64-bit numbers"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {cells = 64, bits = 64}
+measure = "max_abs"
+allowed = 0.5
+
+[[result]]
+name = "Viscosity, 64 cells a wave, 32-bit numbers"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {cells = 64, bits = 32}
+measure = "max_abs"
+allowed = 1.0
+
+[[result]]
+name = "Viscosity, 32 cells a wave, 64-bit numbers"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {cells = 32}
+measure = "max_abs"
+
+[[result]]
+name = "Viscosity, 16 cells a wave, relaxation time 0.53"
+unit = "%"
+ours = "results/meshes.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {cells = 16}
+measure = "max_abs"
+
+[[figure]]
+file = "results/shear_wave.png"
+title = "Decay of a shear wave"
+[[figure.panel]]
+xlabel = "time over (wave length squared / viscosity / 4 pi²)"
+ylabel = "height of the wave"
+xlim = [0, 1.55]
+ylim = [0, 1.05]
+series = [{file = "reference/decay.csv", x = "time", y = "height", label = "exact", role = "reference"}, {file = "results/decay.csv", x = "time", y = "height", where = {cells = 16}, label = "16 cells a wave", role = "ours2"}, {file = "results/decay.csv", x = "time", y = "height", where = {cells = 32}, label = "32 cells a wave", role = "ours"}]
+[[figure.panel]]
+xlabel = "cells a wave, log10"
+ylabel = "error of the viscosity in percent, log10"
+series = [{file = "results/meshes.csv", x = "log10_cells", y = "log10_error", label = "error, relaxation time 0.53", role = "ours"}]

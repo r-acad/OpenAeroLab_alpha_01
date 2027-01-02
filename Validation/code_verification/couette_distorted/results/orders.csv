@@ -1,0 +1,8 @@
+# Order of accuracy from the mesh before to this one, worked out from errors.csv
+cells,quantity,order_mean,order_worst
+32,u,1.998518117,1.926835014
+32,v,1.998800271,1.973067698
+32,p,2.038055976,2.023125248
+64,u,1.995220851,1.986644313
+64,v,2.000057823,2.005087858
+64,p,2.015403576,2.017348596

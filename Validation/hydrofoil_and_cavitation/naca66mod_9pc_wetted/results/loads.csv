@@ -1,0 +1,12 @@
+# ours: lift, drag and lowest pressure at 4 degrees; first_cell = height of the first cell at the wall in chords; sigma_inception = minus the lowest pressure coefficient, referred to the inlet
+solver,model,first_cell,cells_normal,cl,cd,sigma_inception,residual
+before publication,SST,8.0e-5,64,0.66764,0.010539,2.12124,1.84e-9
+before publication,SST,4.0e-5,70,0.6732,0.01013,2.17789,2.08e-10
+before publication,SST,2.0e-5,74,0.67245,0.010224,2.17151,1.96e-10
+before publication,SST,1.0e-5,80,0.67146,0.01042,2.16604,1.91e-9
+before publication,SST,5.0e-6,85,0.66852,0.01057,2.15039,1.24e-9
+before publication,SA,8.0e-5,64,0.67395,0.011844,2.15649,1.71e-12
+before publication,SA,4.0e-5,70,0.68226,0.011073,2.23016,2.42e-10
+before publication,SA,2.0e-5,74,0.68468,0.010852,2.2414,3.81e-10
+before publication,SA,1.0e-5,80,0.68682,0.010787,2.2535,8.5e-12
+before publication,SA,5.0e-6,85,0.68614,0.010758,2.25027,3.13e-11

@@ -1,0 +1,14 @@
+# NACA 65(2)-415 with 25 % plain flap, gap sealed, Re 2.2 million, smooth nose, NACA TN 2149, Figure 13; read by eye, about 0.02 in lift and 0.5 degree at the largest lift; control: angle of the flap, trailing edge down positive
+control,alpha,cl
+0,0.0,0.36
+0,8.0,1.12
+0,15.0,1.4
+0,18.0,1.28
+10,0.0,0.92
+10,8.0,1.38
+10,13.5,1.57
+10,18.0,1.31
+15,0.0,1.15
+15,8.0,1.52
+15,14.0,1.67
+15,16.4,1.56

@@ -1,0 +1,145 @@
+# a sphere at Reynolds number 50 in a box that repeats sideways every 12 m; three cell sizes; moved_sphere.jl puts the name of the body in place of BODY
+basic:
+  stl_file: ["BODY"]
+  stl_scale: 1.0
+  alpha: 0.0
+  beta: 0.0
+  surface_resolution: 16
+  num_levels: 3
+  reference_area_of_full_model: 0.7854
+  reference_chord: 1.0
+  reference_length_for_meshing: 1.0
+  reference_dimension: "x"
+  minimum_facet_size: 0.0
+  subdivision: false
+  fluid:
+    density: 1.0
+    kinematic_viscosity: 0.686
+    speed_of_sound: 343.0
+  flow:
+    velocity: 34.3
+  simulation:
+    steps: 200
+    ramp_steps: 0
+    output_freq: 201
+    slice_output_freq: 200
+    output_startup_slices: false
+    output_startup_volume: false
+    output_dir: "RESULTS"
+    output_fields:
+      density: true
+      velocity: true
+      velocity_magnitude: true
+      pressure: true
+      mach: false
+      temperature: false
+      schlieren: false
+      wall_distance: false
+      obstacle: true
+      level: true
+      bouzidi: false
+advanced:
+  solver_preset: "vanilla"
+  initial_condition:
+    type: "uniform"
+    uniform:
+      use_freestream_velocity: true
+  numerics:
+    lattice: "d3q27"
+    compressible_mode: false
+    compressibility_correction: false
+    collision_operator: "cumulant"
+    adaptive_omega_4: true
+    limiter: "factored"
+    u_lattice: 0.08
+    c_wale: 0.5
+    tau_min: 0.501
+    tau_safety_factor: 1.0
+    inlet_turbulence_intensity: 0.0
+    nu_sgs_background: 0.0
+    sponge_blend_distributions: false
+    temporal_interpolation: true
+    interface_macro_temporal_interpolation: true
+    recursive_regularization:
+      enabled: false
+      min_level: 1
+    variable_nu_sgs:
+      enabled: false
+    svv_yz:
+      enabled: true
+      epsilon: 0.002
+      min_level: 1
+    svv_x:
+      enabled: true
+      epsilon: 0.002
+      max_level: 6
+    hrr_hybridization: false
+    hrr_sigma_per_level: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+  thermal:
+    enabled: false
+  high_re:
+    auto_levels: false
+    min_coarse_blocks: 1
+    wall_model:
+      enabled: false
+      type: "equilibrium"
+      y_plus_target: 100.0
+  domain:
+    upstream: 2.0
+    downstream: 3.0
+    lateral: 0.5
+    height: 1.5
+    span_override: 12.0
+
+    sponge_thickness: 0.20
+  refinement:
+    block_size: 8
+    margin: 1
+    margin_upstream: 1
+    margin_downstream: 1
+    margin_span: 1
+    margin_up: 1
+    margin_down: 1
+    strategy: "geometry_first"
+    symmetric_analysis: false
+    marker_only: false
+    wake_enabled: false
+    wake_length: 1.0
+    body_shell_blocks: 1
+    quintic_bspline_prolongation: true
+    interface_cubic_temporal: true
+    interface_quintic_temporal: true
+  boundary:
+    method: "bouzidi"
+    bc_scheme: "grad"
+    grad_velocity_mode: "q_blend"
+    bouzidi_levels: 1
+    use_float16_qmap: false
+    q_min_threshold: 0.02
+    ff_fallback: "wall_eq"
+    missed_link_fix: "bounded_blend"
+    q_geometry: "stl_ray"
+    outlet_mode: "extrapolate"
+    inlet_density: "local"
+    periodic_y: true
+    periodic_y_amr: true
+    outlet_nscbc:
+      enabled: false
+  forces:
+    enabled: true
+    output_freq: 8
+  diagnostics:
+    freq: 8
+    stability_check: true
+    print_tau_warning: true
+    mass_conservation_diagnostics: false
+    amr_interface_diagnostics: false
+    amr_seam_all_steps: false
+    raw_state_dump_freq: 200
+
+  slice:
+    mode: "production"
+    cosmetic_filtering: false
+  gpu:
+    async_depth: 8

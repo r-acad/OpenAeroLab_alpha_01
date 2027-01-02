@@ -1,0 +1,17 @@
+# The terms of the Spalart-Allmaras model on 127,232 cells from the same flow (NACA 0012, 10 degrees): largest difference entry by entry, and as a share of the largest entry. nt_solved: the model's quantity after one solve. 10 December 2026.
+term,entry_by_entry,share_of_the_largest
+mut,0,0
+fv1,0,0
+P,2.33e-09,1.379e-12
+dP,3.456e-09,1.735e-11
+D,5.716e-11,8.907e-12
+dD,1.144e-10,1.562e-11
+C2,5.077e-15,8.839e-16
+muf,3.277e-16,1.546e-16
+mub,0,0
+diag,1.011e-11,8.922e-15
+rhs,2.487e-11,9.977e-16
+upper,6.686e-16,8.301e-18
+lower,6.34e-16,1.247e-17
+shr,2.03e-07,1.323e-15
+nt_solved,2.38e-12,1.145e-14

@@ -1,0 +1,4 @@
+# Exact for a plane wave: a fixed pressure sends it back with the opposite sign, an open end lets it out.
+end,point,reflection,speed_error
+fixed pressure,1,-1,0
+open,2,0,0

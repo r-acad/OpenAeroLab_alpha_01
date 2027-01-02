@@ -1,0 +1,154 @@
+title = "NACA 66(mod)-312 in a narrow water tunnel, without vapour"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), SST, turbulent from the nose; an older solver of this project beside it"
+solver_version = "version before publication, 27 November 2026; older solver of September 2026"
+section = "NACA 66(mod)-312, 12 % thick, 2 % camber, sharp trailing edge, as tested"
+conditions = "water, Re 0.8 million, 6 degrees (3 to 8 degrees with the older solver), tunnel 1.28 chords high, no vapour"
+reference = "Leroux, Astolfi, Billard, J. Fluids Eng. 126, 2004, and 9es Journees de l'Hydrodynamique, 2003"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "at 6 degrees in a narrow tunnel the lift is 21 % too high, the drag 44 % too low and the suction too strong over the whole chord"
+
+[[result]]
+name = "Lift, 6 degrees"
+reference_value = 0.791
+ours_value = 0.95699
+from = "reference/loads.csv; results/loads.csv, hydrofoil solver"
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag, 6 degrees"
+reference_value = 0.032
+ours_value = 0.017789
+from = "reference/loads.csv; results/loads.csv, hydrofoil solver"
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Pressure coefficient, 6 degrees, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees", side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient, worst place (0.05 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees", side = "upper"}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Lift in less compressible water, 6 degrees"
+reference_value = 0.791
+ours_value = 0.92712
+from = "reference/loads.csv; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Drag in less compressible water, 6 degrees"
+reference_value = 0.032
+ours_value = 0.017063
+from = "reference/loads.csv; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Older solver: pressure coefficient, 6 degrees"
+ours = "results/pressure_older_solver.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Older solver: lift, 6 degrees"
+reference_value = 0.791
+ours_value = 0.951
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: drag, 6 degrees"
+reference_value = 0.032
+ours_value = 0.02
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: lift, 8 degrees"
+reference_value = 0.95
+ours_value = 1.151
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: drag, 8 degrees"
+reference_value = 0.038
+ours_value = 0.027
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: lift, 4 degrees"
+reference_value = 0.72
+ours_value = 0.7233
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: drag, 4 degrees"
+reference_value = 0.025
+ours_value = 0.01618
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: lift, 3 degrees"
+reference_value = 0.627
+ours_value = 0.6038
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[result]]
+name = "Older solver: drag, 3 degrees"
+reference_value = 0.02
+ours_value = 0.01509
+from = "reference/loads.csv; results/loads.csv, older solver"
+measure = "percent"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 66(mod)-312 in a tunnel 1.28 chords high, Re 0.8 million, no vapour"
+[[figure.panel]]
+title = "6 degrees"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient, upper side"
+y_reversed = true
+ylim = [-3.3, 0.5]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", label = "tunnel", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "6 degrees", side = "upper"}, label = "hydrofoil solver", role = "ours"}, {file = "results/pressure_older_solver.csv", x = "x", y = "cp", label = "older solver", role = "ours2"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+xlim = [2.5, 8.5]
+ylim = [0.5, 1.25]
+series = [{file = "reference/loads.csv", x = "angle", y = "cl", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "angle", y = "cl", where = {solver = "hydrofoil solver"}, label = "hydrofoil solver", role = "ours"}, {file = "results/loads.csv", x = "angle", y = "cl", where = {solver = "older solver"}, label = "older solver", role = "ours2"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+xlim = [2.5, 8.5]
+ylim = [0.0, 0.042]
+series = [{file = "reference/loads.csv", x = "angle", y = "cd", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "angle", y = "cd", where = {solver = "hydrofoil solver"}, label = "hydrofoil solver", role = "ours"}, {file = "results/loads.csv", x = "angle", y = "cd", where = {solver = "older solver"}, label = "older solver", role = "ours2"}]

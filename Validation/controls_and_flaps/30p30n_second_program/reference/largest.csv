@@ -1,0 +1,3 @@
+# highest computed point of CFL3D, from lift.csv
+case,cl,alpha
+1,4.21,23.0

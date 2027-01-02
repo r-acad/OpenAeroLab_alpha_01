@@ -1,0 +1,3 @@
+# ours, SST, 6 degrees, Re 0.8 million, computed from nothing on 1 January 2027 with the public solver by setup/run.sh and the key mach=0.05: the speed of the stream is 0.05 of the speed of sound in the stand-in water, instead of 0.25
+angle,cl,cd,residual
+6,0.92712,0.017063,5.92e-10

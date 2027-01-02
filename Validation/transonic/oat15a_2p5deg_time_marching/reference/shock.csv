@@ -1,0 +1,3 @@
+# computed from pressures.csv: upper pressure rising through the sonic value at Mach 0.73, points joined by straight lines
+case,shock
+2.5,0.5673

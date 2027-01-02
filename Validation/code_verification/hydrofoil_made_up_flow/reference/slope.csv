@@ -1,0 +1,14 @@
+# lines that fall with the square of the cell size, through our coarsest mesh
+case,cells,error
+eddy viscosity,5,-4.6138
+eddy viscosity,6,-5.2159
+eddy viscosity,7,-5.8179
+eddy viscosity,8,-6.42
+vapour,5,-4.2606
+vapour,6,-4.8626
+vapour,7,-5.4647
+vapour,8,-6.0668
+wake line,6.322,-3.9609
+wake line,7.322,-4.563
+wake line,8.322,-5.165
+wake line,9.322,-5.7671

@@ -1,0 +1,117 @@
+area = "code_verification"
+kind = "verification"
+title = "Made-up exact flow in a closed box"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (a unit square)"
+conditions = "steady laminar flow, viscosity 0.01, distorted cells, velocity given on all four sides"
+reference = "an exact solution made up for the purpose, with the source that keeps it in place"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "the case is a mesh family: 5 meshes, 16 to 256 cells a side"
+reviewed = true
+shows = "errors of velocity and pressure fall fourfold when the cells are halved, on distorted cells with boundaries"
+verdict = "AGREES"
+
+[[result]]
+name = "Order of u, 64 to 128 cells a side, mean error"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_mean"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "u"}
+reference_where = {quantity = "u"}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Order of v, 64 to 128 cells a side, mean error"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_mean"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "v"}
+reference_where = {quantity = "v"}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Order of p, 64 to 128 cells a side, mean error"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_mean"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "p"}
+reference_where = {quantity = "p"}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Order of u, 64 to 128 cells a side, worst cell"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_worst"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "u"}
+reference_where = {quantity = "u"}
+measure = "difference"
+allowed = 1.1
+
+[[result]]
+name = "Order of v, 64 to 128 cells a side, worst cell"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_worst"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "v"}
+reference_where = {quantity = "v"}
+measure = "difference"
+allowed = 1.1
+
+[[result]]
+name = "Order of p, 64 to 128 cells a side, worst cell"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+ours_y = "order_worst"
+reference_y = "order"
+y = "order"
+range = [128, 128]
+ours_where = {quantity = "p"}
+reference_where = {quantity = "p"}
+measure = "difference"
+allowed = 1.1
+
+[[result]]
+name = "Mean error of u today against October's solver, all meshes"
+ours = "results/errors.csv"
+reference = "results/october.csv"
+x = "cells"
+y = "u_mean"
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/errors.png"
+title = "Made-up flow in a closed box: error against mesh"
+[[figure.panel]]
+title = "Mean error"
+xlabel = "cells a side, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten (-4 is 0.0001)"
+series = [{file = "reference/slope.csv", x = "log2_cells", y = "log10_error", label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_u", label = "u", role = "ours"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_v", label = "v", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_p", label = "pressure", role = "other"}]
+

@@ -1,0 +1,3 @@
+# Coles and Wadcock, NACA 4412, 13.87 degrees, Re 1.52 million. Lift: from the measured wall pressures; separation: the first of six hot-wire lines with backward flow (none at 0.8418)
+case,cl,separation
+1,1.6683,0.8973

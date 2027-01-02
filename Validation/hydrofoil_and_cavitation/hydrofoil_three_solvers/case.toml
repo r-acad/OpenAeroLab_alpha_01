@@ -1,0 +1,116 @@
+title = "A hydrofoil section in three of our solvers"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), no vapour, SA, turbulent from the nose"
+solver_version = "version before publication, 18 to 24 December 2026; low-speed solver of 25 December 2026"
+section = "designed hydrofoil section, 10 % thick, with a plain flap set for each condition"
+conditions = "water, six conditions of a foiling yacht: lift 0.13 to 0.50, Re 3.5 to 8 million, no vapour"
+reference = "the low-speed solver of this project (SST, Fine mesh); the panel method JXfoil beside it"
+reference_kind = "other program"
+limits = "common"
+tuned = "Nothing. But the section was designed with the hydrofoil solver, against a limit on this very pressure."
+mesh_check = "low-speed solver: four meshes at condition 1 (0.007 in the lowest pressure from Standard to Fine, 0.002 beyond); hydrofoil solver: see hydrofoil_mesh_convergence"
+reviewed = true
+verdict = "PARTLY"
+shows = "lowest pressure at the required lift within 0.01 on average; at the same angle drag 1.6 % apart on average, but 3.5 to 5 % more lift than the low-speed solver"
+
+[[result]]
+name = "Lift at the same angle, six conditions"
+ours = "results/at_the_angle.csv"
+reference = "reference/at_the_angle.csv"
+x = "condition"
+y = "cl"
+measure = "mean_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag at the same angle"
+ours = "results/at_the_angle.csv"
+reference = "reference/at_the_angle.csv"
+x = "condition"
+y = "cd"
+measure = "mean_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Lowest pressure coefficient at the required lift"
+ours = "results/at_the_lift.csv"
+reference = "reference/at_the_lift.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Lowest pressure coefficient, worst condition (the first, lift 0.50)"
+ours = "results/at_the_lift.csv"
+reference = "reference/at_the_lift.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "max_abs"
+
+[[result]]
+name = "Lift at the same angle, worst condition (the sixth)"
+ours = "results/at_the_angle.csv"
+reference = "reference/at_the_angle.csv"
+x = "condition"
+y = "cl"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Angle for the required lift, degrees"
+ours = "results/at_the_lift.csv"
+reference = "reference/at_the_lift.csv"
+x = "condition"
+y = "angle"
+measure = "mean_abs"
+
+[[result]]
+name = "A later section, lowest pressure coefficient at the required lift"
+ours = "results/next_design.csv"
+reference = "reference/next_design.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "mean_abs"
+
+[[result]]
+name = "Lowest pressure coefficient against JXfoil"
+ours = "results/at_the_lift.csv"
+reference = "reference/at_the_lift_panel_method.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "mean_abs"
+
+[[result]]
+name = "Angle for the required lift against JXfoil, degrees, worst condition"
+ours = "results/at_the_lift.csv"
+reference = "reference/at_the_lift_panel_method.csv"
+x = "condition"
+y = "angle"
+measure = "max_abs"
+
+[[figure]]
+file = "results/pressure.png"
+title = "Hydrofoil section in three solvers, six conditions"
+[[figure.panel]]
+title = "at the required lift"
+xlabel = "condition"
+ylabel = "lowest pressure coefficient"
+y_reversed = true
+xlim = [0.5, 6.5]
+ylim = [-0.85, -0.25]
+series = [{file = "reference/at_the_lift.csv", x = "condition", y = "lowest_cp", label = "low-speed solver", role = "reference"}, {file = "reference/at_the_lift_panel_method.csv", x = "condition", y = "lowest_cp", label = "JXfoil (panels)", role = "reference2"}, {file = "results/at_the_lift.csv", x = "condition", y = "lowest_cp", label = "hydrofoil solver", role = "ours"}, {file = "results/at_the_lift.csv", x = "condition", y = "limit", label = "limit of the design", role = "other"}]
+[[figure.panel]]
+title = "at the same angle"
+xlabel = "condition"
+ylabel = "lift coefficient"
+xlim = [0.5, 6.5]
+ylim = [0.0, 0.6]
+series = [{file = "reference/at_the_angle.csv", x = "condition", y = "cl", label = "low-speed solver", role = "reference"}, {file = "results/at_the_angle.csv", x = "condition", y = "cl", label = "hydrofoil solver", role = "ours"}]
+[[figure.panel]]
+title = "at the same angle"
+xlabel = "condition"
+ylabel = "drag coefficient"
+xlim = [0.5, 6.5]
+ylim = [0.0, 0.011]
+series = [{file = "reference/at_the_angle.csv", x = "condition", y = "cd", label = "low-speed solver", role = "reference"}, {file = "results/at_the_angle.csv", x = "condition", y = "cd", label = "hydrofoil solver", role = "ours"}]

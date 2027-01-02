@@ -1,0 +1,4 @@
+# 9 % NACA 66 (MOD), 4 degrees, SST, standard mesh, public version of 1 January 2027: with and without the solver's guard for the free stream (sst_guard=2)
+guard,cl,cd,residual
+off (this page),0.66764,0.010539,3.63e-10
+on (the other tunnel cases),0.65889,0.010468,1.1e-9

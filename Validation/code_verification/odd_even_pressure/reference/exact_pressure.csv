@@ -1,0 +1,7 @@
+# The same measure of the exact pressure on the inner square. It is not zero, because a smooth curve also changes from cell to cell.
+cells,inner_square
+16,0.06869668418
+32,0.02025380728
+64,0.005117646796
+128,0.001309773086
+256,0.0003286455811

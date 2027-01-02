@@ -46,7 +46,7 @@ Point 1 lies 0.037 from the hydrofoil solver and 0.20 from JXfoil: the case "bet
 
 ## Open
 
-- JXfoil needs 0.9 to 1.1° more angle than the two field solvers at point 1. The cause is not found. Its pressures are not used as a limit until it is.
+- JXfoil needed 0.9 to 1.1° more angle than the two field solvers at point 1. Cause found on 2 January 2027: this section ends in a closed edge, where the method taken from XFOIL loses lift with friction. Repaired, JXfoil needs 1.26° against 1.21° in the low-speed solver, with the lowest pressure at −0.59 to −0.60 against −0.58. The repair is not in the published version yet; until it is, its pressures on this section are not used as a limit.
 - This is about pressure in flow without vapour. It does not say when vapour forms, or what the loads are once it does.
 
 Picture: `pictures/p1_it42.png` (Standard mesh, turbulent from the nose).

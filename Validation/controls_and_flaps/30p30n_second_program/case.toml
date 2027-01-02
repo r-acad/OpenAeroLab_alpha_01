@@ -1,0 +1,103 @@
+title = "30P-30N beside CFL3D with nearly the same turbulence model"
+area = "controls_and_flaps"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030) on a mesh for several elements, SST, turbulent from the noses"
+solver_version = "9327188 (29 December 2026)"
+section = "McDonnell Douglas 30P-30N, slat and flap at 30 degrees"
+conditions = "Re 5.0 million, 0 to 25 degrees; CFL3D at Mach 0.20, ours incompressible"
+reference = "CFL3D with SST, run by Zhang, Li and Zhang, arXiv 2402.17332, 2024"
+reference_kind = "other program"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "two angles on a mesh 1.8 times larger: lift 0.3 % higher"
+reviewed = true
+verdict = "PARTLY"
+shows = "the same section in another program with nearly the same turbulence model: close near the largest lift, up to 10 % less lift at low angles"
+
+[[result]]
+name = "Lift, 0 to 21 degrees, worst angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 21]
+measure = "max_abs_percent"
+allowed = 4.0
+
+[[result]]
+name = "Lift, 15 to 21 degrees, worst angle (part of the row above)"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [15, 21]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Lift, 0 to 21 degrees, mean"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 21]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Angle of largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+measure = "difference"
+allowed = 3.0
+
+[[result]]
+name = "Lift of the flap alone, 0 to 10 degrees, worst angle"
+ours = "results/parts_lift.csv"
+reference = "reference/flap_lift.csv"
+ours_y = "flap"
+reference_y = "cl"
+y = "cl"
+reference_where = {source = "cfl3d"}
+range = [0, 10]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Lift of the flap alone, 15 to 25 degrees, worst angle"
+ours = "results/parts_lift.csv"
+reference = "reference/flap_lift.csv"
+ours_y = "flap"
+reference_y = "cl"
+y = "cl"
+reference_where = {source = "cfl3d"}
+range = [15, 25]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Mesh check at 6 degrees: lift on 273,440 cells against 151,811"
+ours = "results/mesh_check.csv"
+reference = "results/mesh_check.csv"
+y = "cl"
+ours_where = {mesh = "fine"}
+reference_where = {mesh = "standard"}
+range = [5, 7]
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "30P-30N, Re 5 million, model SST"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "CFL3D", role = "reference"}, {file = "../30p30n_lift/reference/lift.csv", x = "alpha", y = "cl", where = {test = "first"}, label = "tunnel, first test (left)", role = "reference2"}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift of the flap alone"
+series = [{file = "reference/flap_lift.csv", x = "alpha", y = "cl", where = {source = "cfl3d"}, label = "CFL3D", role = "reference"}, {file = "reference/flap_lift.csv", x = "alpha", y = "cl", where = {source = "tunnel"}, label = "tunnel, second test (right)", role = "reference2"}, {file = "results/parts_lift.csv", x = "alpha", y = "flap", label = "ours", role = "ours"}]

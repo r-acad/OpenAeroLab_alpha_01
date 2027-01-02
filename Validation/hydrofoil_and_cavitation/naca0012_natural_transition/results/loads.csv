@@ -1,0 +1,7 @@
+# ours: hydrofoil solver, Spalart-Allmaras, 448 x 128 cells, 6 December 2026; transition = where the e^N rule finds it in our own wall pressure, after the loop has closed
+case,alpha,cl,cd,transition_upper,transition_lower,residual
+free,0,0,0.004935,0.5043,0.5043,1.49e-9
+free,2,0.21721,0.005187,0.3181,0.69,5.88e-10
+free,4,0.43248,0.006005,0.1497,0.8537,1.1e-9
+fixed at 0.51,0,0,0.005081,0.51,0.51,2.21e-10
+turbulent from the nose,0,0,0.009142,,,6.54e-10

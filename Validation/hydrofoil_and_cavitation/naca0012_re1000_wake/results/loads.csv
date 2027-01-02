@@ -1,0 +1,5 @@
+# Mean lift and drag, number of swings in the time the stream needs for one chord, and the swing of the lift (largest minus smallest).
+# 10 degrees: mean over 30 to 40 passages of the stream; 20 degrees: over 10 to 20 passages, the swing over the last four.
+alpha,cl,cd,frequency,lift_swing
+10,0.4224,0.1688,0.859,0.0808
+20,0.912,0.454,0.5,0.539

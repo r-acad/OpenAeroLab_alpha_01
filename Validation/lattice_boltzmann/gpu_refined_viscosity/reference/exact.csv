@@ -1,0 +1,4 @@
+# The exact viscosity has no error
+cells,error,ratio
+32,0,1
+64,0,1

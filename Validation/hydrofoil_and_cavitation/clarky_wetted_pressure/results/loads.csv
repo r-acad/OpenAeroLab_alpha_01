@@ -1,0 +1,9 @@
+# ours: lift and drag coefficient (the paper gives none); angle = angle of the chord line
+run,angle,sigma_inlet,cl,cd,lowest_cp,residual
+4 degrees,4,8.0064,0.80575,0.015039,-1.2625,1.14e-9
+6 degrees,6,8.0073,1.01604,0.017312,-1.80711,1.55e-9
+4 degrees at the tunnel's cavitation number,4,2.2062,0.79776,0.014898,-1.24973,1.95e-9
+4 degrees unsmoothed coordinates,4,8.0063,0.80736,0.014765,-1.29276,1.25e-9
+6 degrees unsmoothed coordinates,6,8.0072,1.01689,0.016994,-1.90357,1.52e-9
+4 degrees from the flat bottom,6.1035,8.0073,1.02732,0.017144,-1.9825,1.68e-9
+6 degrees from the flat bottom,8.1035,8.009,1.21556,0.021093,-3.60416,3.46e-10

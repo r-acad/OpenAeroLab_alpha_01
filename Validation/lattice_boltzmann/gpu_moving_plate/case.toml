@@ -1,0 +1,138 @@
+title = "Walls that stop the flow at once (3D card solver)"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Three-dimensional card solver (src), 27 directions, cumulant collision, walls without slip at the top and bottom of the box"
+solver_version = "public version at 8b8047f, 1 January 2027; the two rows with two cell sizes: 28 October 2026"
+section = "channel"
+conditions = "stream of 0.08 cells a step that two walls begin to slow at the first step, viscosity 0.005, 240 cells high, 2400 and 4800 steps"
+reference = "exact solution (Stokes' first problem)"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "the layer is 3.9 cells thick at the first reading and 5.5 at the second; no run with other cells"
+reviewed = true
+verdict = "PARTLY"
+shows = "walls without slip slow a stream as they should, with layers only four to six cells thick; where two cell sizes meet a wall the default transfer spoils the cells at the wall"
+
+[[result]]
+name = "Thickness of the slowed layer, largest error, 2400 steps"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {run = "2400 steps", quantity = "thickness"}
+reference_where = {quantity = "thickness"}
+measure = "difference"
+allowed = 5
+
+[[result]]
+name = "The same, 4800 steps"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {run = "4800 steps", quantity = "thickness"}
+reference_where = {quantity = "thickness"}
+measure = "difference"
+allowed = 5
+
+[[result]]
+name = "Speed in the first cell at the wall, largest error"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "first_cell"}
+reference_where = {quantity = "first_cell"}
+measure = "max_abs"
+allowed = 7
+
+[[result]]
+name = "Profile, largest distance, stream speeds"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "profile"}
+reference_where = {quantity = "profile"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Difference between the two walls"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "between_walls"}
+reference_where = {quantity = "between_walls"}
+measure = "max_abs"
+allowed = 0.1
+
+[[result]]
+name = "Thickness the same all along the channel"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "along_channel"}
+reference_where = {quantity = "along_channel"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "Box eight cells wide **without** `periodic_y_amr`: thickness, largest error"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {run = "box that does not repeat sideways", quantity = "thickness"}
+reference_where = {quantity = "thickness"}
+measure = "difference"
+allowed = 5
+
+[[result]]
+name = "Two cell sizes at a frictionless wall, **default transfer**: error in the cells at the wall"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {run = "two sizes default transfer", quantity = "wall_cells"}
+reference_where = {quantity = "wall_cells"}
+measure = "difference"
+allowed = 0.5
+
+[[result]]
+name = "The same, linear transfer"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {run = "two sizes linear transfer", quantity = "wall_cells"}
+reference_where = {quantity = "wall_cells"}
+measure = "difference"
+allowed = 0.5
+
+[[figure]]
+file = "results/profiles.png"
+title = "Stream stopped at a wall"
+[[figure.panel]]
+xlabel = "distance from the wall over 2 sqrt(viscosity x time)"
+ylabel = "speed over that in the middle"
+xlim = [0, 2]
+ylim = [0, 1.05]
+series = [{file = "reference/profile.csv", x = "stretched", y = "speed", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "stretched", y = "lower", where = {step = 2400}, label = "2400 steps", role = "ours"}, {file = "results/profiles.csv", x = "stretched", y = "lower", where = {step = 4800}, label = "4800 steps", role = "ours2"}]
+[[figure.panel]]
+xlabel = "place along the channel, cells"
+ylabel = "layer thickness over the exact one"
+xlim = [380, 820]
+ylim = [0.94, 1.02]
+series = [{file = "reference/place.csv", x = "x", y = "ratio", label = "exact", role = "reference"}, {file = "results/thickness.csv", x = "x", y = "lower_ratio", where = {step = 2400, sideways = "repeats"}, label = "2400 steps", role = "ours"}, {file = "results/thickness.csv", x = "x", y = "lower_ratio", where = {step = 4800, sideways = "repeats"}, label = "4800 steps", role = "ours2"}]

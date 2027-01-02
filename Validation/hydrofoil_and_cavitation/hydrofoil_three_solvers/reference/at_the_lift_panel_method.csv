@@ -1,0 +1,8 @@
+# JXfoil, the panel method of this project, turbulent from 0.01 of the chord
+condition,lift,re_million,angle,lowest_cp
+1,0.5,3.5,2.1041,-0.7812
+2,0.26,5,1.348,-0.3919
+3,0.19,6,0.7276,-0.3393
+4,0.37,4,1.6228,-0.4721
+5,0.18,6,0.9035,-0.3379
+6,0.13,8,0.9349,-0.3126

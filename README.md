@@ -86,8 +86,10 @@ it is proven. These are started from a command line:
 with its drawing files and what is known about it.
 [CHANGES.md](CHANGES.md) lists what is new and which results change.
 
-[studies](studies/README.md) holds the working records behind the solvers; the ZIP download
-leaves them out.
+[Validation](Validation/README.md) compares the solvers with measurements, exact solutions and other
+programs, one folder for each case, and says where they are weak.
+[studies](studies/README.md) holds the working records behind the solvers. The ZIP download
+leaves both out.
 
 ## Workbench workflow
 

@@ -1,0 +1,281 @@
+title = "Where the flow turns turbulent: four sections, panel method against tunnels"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as a further row"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NLF(1)-0416 and NACA 0012; as information S814 and S805"
+conditions = "smooth surface, Re 1 to 4 million, Mach 0, disturbance level Ncrit 9 (the default), 160 panels"
+reference = "Somers, NASA TP-1861, 1981; Gregory and O'Reilly, ARC R&M 3726, 1970; Somers, NREL/SR-440-6919 and 6917, 1997"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "no for Ncrit 9; the rows with Ncrit 5 and 6 are information, because these values were picked with the same data"
+mesh_check = "no: 160 panels in all runs"
+reviewed = true
+verdict = "PARTLY"
+shows = "with the usual Ncrit 9 the computed transition lies 0.04 to 0.05 of the chord too far back on average, 0.13 on the lower side of the NACA 0012 (three points); single points up to 0.34 too far back, and up to 0.52 too far forward on the S805"
+
+[[result]]
+name = "NLF(1)-0416, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "NLF(1)-0416, lower side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "lower"}
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "NACA 0012, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NACA 0012", side = "upper"}
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "NACA 0012, lower side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NACA 0012", side = "lower"}
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "NLF(1)-0416, upper side, worst point"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "max_abs"
+
+[[result]]
+name = "NLF(1)-0416, lower side, worst point"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "lower"}
+measure = "max_abs"
+
+[[result]]
+name = "NACA 0012, upper side, worst point"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NACA 0012", side = "upper"}
+measure = "max_abs"
+
+[[result]]
+name = "XFOIL's equations: NLF(1)-0416, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "xfoil", ncrit = 9}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Ncrit 6: NLF(1)-0416, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 6}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Ncrit 6: NACA 0012, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 6}
+at = "reference"
+reference_where = {section = "NACA 0012", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Ncrit 5: NLF(1)-0416, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 5}
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Ncrit 5: NACA 0012, upper side, mean distance"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x_transition"
+ours_where = {equations = "rfoil", ncrit = 5}
+at = "reference"
+reference_where = {section = "NACA 0012", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, NLF(1)-0416, upper side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, NLF(1)-0416, upper side, worst point"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "upper"}
+measure = "max_abs"
+
+[[result]]
+name = "Single points, NLF(1)-0416, lower side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "NLF(1)-0416", side = "lower"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, S814, upper side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "S814", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, S814, lower side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "S814", side = "lower"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, S805, upper side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "S805", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, S805, lower side, mean distance"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "S805", side = "lower"}
+measure = "mean_abs"
+
+[[result]]
+name = "Single points, S805, lower side, worst point"
+unit = "chord"
+ours = "results/transition_points.csv"
+reference = "reference/transition_points.csv"
+x = "point"
+y = "x_transition"
+reference_y = "middle"
+at = "reference"
+reference_where = {section = "S805", side = "lower"}
+measure = "max_abs"
+
+[[figure]]
+file = "results/transition.png"
+title = "Place of transition, smooth surface, Ncrit 9"
+[[figure.panel]]
+title = "NLF(1)-0416, upper side, Re 1 and 4 million"
+xlabel = "lift coefficient"
+ylabel = "transition, share of the chord"
+ylim = [0.0, 0.7]
+series = [{file = "reference/transition.csv", x = "value", y = "x_transition", where = {section = "NLF(1)-0416", re = 1e6, side = "upper"}, label = "tunnel, 1 million", role = "reference"}, {file = "reference/transition.csv", x = "value", y = "x_transition", where = {section = "NLF(1)-0416", re = 4e6, side = "upper"}, label = "tunnel, 4 million", role = "reference2"}, {file = "results/transition.csv", x = "value", y = "x_transition", where = {section = "NLF(1)-0416", re = 1e6, side = "upper", equations = "rfoil", ncrit = 9}, label = "ours, 1 million", role = "ours", marks_up_to = 0}, {file = "results/transition.csv", x = "value", y = "x_transition", where = {section = "NLF(1)-0416", re = 4e6, side = "upper", equations = "rfoil", ncrit = 9}, label = "ours, 4 million", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "NACA 0012, upper side, Re 2.88 million"
+xlabel = "angle of attack, degrees"
+ylabel = "transition, share of the chord"
+ylim = [0.0, 0.7]
+series = [{file = "reference/transition.csv", x = "value", y = "x_transition", where = {section = "NACA 0012", re = 2.88e6, side = "upper"}, label = "tunnel", role = "reference"}, {file = "results/transition.csv", x = "value", y = "x_transition", where = {section = "NACA 0012", re = 2.88e6, side = "upper", equations = "rfoil", ncrit = 9}, label = "ours", role = "ours", marks_up_to = 0}, {file = "results/transition.csv", x = "value", y = "x_transition", where = {section = "NACA 0012", re = 2.88e6, side = "upper", equations = "rfoil", ncrit = 6}, label = "ours, Ncrit 6", role = "other2"}]
+[[figure.panel]]
+title = "S805, Re 1 million"
+xlabel = "lift coefficient"
+ylabel = "transition, share of the chord"
+ylim = [0.0, 1.05]
+series = [{file = "reference/transition_points.csv", x = "cl", y = "middle", where = {section = "S805", side = "upper"}, label = "tunnel, upper side", role = "reference"}, {file = "reference/transition_points.csv", x = "cl", y = "middle", where = {section = "S805", side = "lower"}, label = "tunnel, lower side", role = "reference2"}, {file = "results/transition_points.csv", x = "cl", y = "x_transition", where = {section = "S805", side = "upper"}, label = "ours, upper side", role = "ours", marks_up_to = 0}, {file = "results/transition_points.csv", x = "cl", y = "x_transition", where = {section = "S805", side = "lower"}, label = "ours, lower side", role = "ours2", marks_up_to = 0}]

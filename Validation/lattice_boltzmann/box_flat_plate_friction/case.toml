@@ -1,0 +1,135 @@
+title = "Turbulent layer on a flat plate: friction behind a made-up inflow"
+area = "lattice_boltzmann"
+kind = "validation"
+solver = "Turbulence box (solvers/turbulence_box), 19 directions, large eddies resolved, wall law, WALE eddy model"
+solver_version = "public solver at 73f5227 for the runs of 1 January 2027; earlier versions for those of December 2026"
+section = "flat plate"
+conditions = "layer a tenth of a chord thick, Reynolds number 936,000 a chord, 9,147 with the layer's momentum thickness at the inflow and about 10,000 one chord on; 200, 300 and 400 cells a chord"
+reference = "flat-plate friction law, Nagib, Chauhan and Monkewitz, Phil. Trans. R. Soc. A 365, 2007; shear stress from the balance of momentum"
+reference_kind = "correlation"
+limits = "before the run"
+tuned = "The layer given at the inflow is built from the same friction law that judges it. Nothing else for the friction. The wall's setting comes from a channel; the setting called 'hump' was found on NASA's hump."
+mesh_check = "200, 300 and 400 cells a chord; the friction moves by less than 3 %, the eddies' stress has not settled"
+reviewed = false
+verdict = "PARTLY"
+shows = "made-up eddies do not spoil a layer that starts with the right friction: after one chord it is right within a tenth; its shear stress needs 40 cells in the layer"
+
+[[result]]
+name = "Friction over the law, 0.95 to 1.10 chord behind the inflow, 400 cells, default setting"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "ratio"
+ours_where = {cells = 400, setting = "default"}
+range = [0.94, 1.11]
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "The same, 300 cells"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "ratio"
+ours_where = {cells = 300, setting = "default"}
+range = [0.94, 1.11]
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "The same, 400 cells, the setting used over NASA's hump"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "ratio"
+ours_where = {cells = 400, setting = "hump"}
+range = [0.94, 1.11]
+measure = "max_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Shear stress of the eddies at 0.3 of the layer over the friction, distance from 1, 400 cells, default setting"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "shear"
+ours_y = "shear"
+reference_y = "shear_middle"
+ours_where = {cells = 400, setting = "default"}
+range = [0.94, 1.11]
+measure = "max_abs"
+allowed = 0.20
+
+[[result]]
+name = "The same, 300 cells"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "shear"
+ours_y = "shear"
+reference_y = "shear_middle"
+ours_where = {cells = 300, setting = "default"}
+range = [0.94, 1.11]
+measure = "max_abs"
+allowed = 0.20
+
+[[result]]
+name = "The same, 400 cells, the setting used over NASA's hump"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "shear"
+ours_y = "shear"
+reference_y = "shear_middle"
+ours_where = {cells = 400, setting = "hump"}
+range = [0.94, 1.11]
+measure = "max_abs"
+allowed = 0.20
+
+[[result]]
+name = "Friction over the law, anywhere on the plate, all runs"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "ratio"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Shear stress at 0.3 of the layer against the value from the balance of momentum, 0.95 to 1.10 chord, 400 cells, default setting"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "shear"
+ours_y = "shear"
+reference_y = "shear_layer"
+ours_where = {cells = 400, setting = "default"}
+range = [0.94, 1.11]
+measure = "max_abs"
+
+[[result]]
+name = "The same, 200 cells, the setting used over the hump (December 2026)"
+ours = "results/friction.csv"
+reference = "reference/plate.csv"
+x = "x"
+y = "shear"
+ours_y = "shear"
+reference_y = "shear_layer"
+ours_where = {cells = 200, setting = "hump in December"}
+range = [0.94, 1.11]
+measure = "max_abs"
+
+[[figure]]
+file = "results/plate.png"
+title = "Turbulent layer on a flat plate"
+[[figure.panel]]
+xlabel = "chords behind the inflow"
+ylabel = "friction over the flat-plate law"
+xlim = [0, 1.7]
+ylim = [0.9, 1.15]
+series = [{file = "reference/plate.csv", x = "x", y = "ratio", label = "reference", role = "reference"}, {file = "results/friction.csv", x = "x", y = "ratio", where = {cells = 400, setting = "default"}, label = "400 cells", role = "ours"}, {file = "results/friction.csv", x = "x", y = "ratio", where = {cells = 300, setting = "default"}, label = "300 cells", role = "ours2"}, {file = "results/friction.csv", x = "x", y = "ratio", where = {cells = 400, setting = "hump"}, label = "400 cells, setting of the hump", role = "other"}]
+[[figure.panel]]
+xlabel = "height over the layer's thickness, 1 chord behind the inflow"
+ylabel = "shear stress of the eddies over the friction"
+xlim = [0, 1.5]
+ylim = [0, 1.2]
+series = [{file = "reference/shear.csv", x = "height", y = "shear", label = "reference", role = "reference"}, {file = "results/layer.csv", x = "height", y = "shear", where = {cells = 400, setting = "default"}, label = "400 cells", role = "ours"}, {file = "results/layer.csv", x = "height", y = "shear", where = {cells = 300, setting = "default"}, label = "300 cells", role = "ours2"}, {file = "results/layer.csv", x = "height", y = "shear", where = {cells = 400, setting = "hump"}, label = "400 cells, setting of the hump", role = "other"}]

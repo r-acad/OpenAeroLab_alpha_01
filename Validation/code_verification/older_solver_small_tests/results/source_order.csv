@@ -1,0 +1,16 @@
+# Order of accuracy in time of the source term, from 32 to 256 steps (near the vapour pressure to 128).
+point,case,version,order
+1,plain law: plain step,September 2026,1.0008
+2,plain law: damped step,September 2026,1
+3,plain law: full matrix,September 2026,1
+4,vapour forming,September 2026,0.9902
+5,vapour condensing,September 2026,1
+6,near the vapour pressure,September 2026,1.0106
+7,vapour forming; slowed five times,September 2026,0.997
+1,plain law: plain step,public version of January 2027,1.0008
+2,plain law: damped step,public version of January 2027,1
+3,plain law: full matrix,public version of January 2027,1
+4,vapour forming,public version of January 2027,0.9902
+5,vapour condensing,public version of January 2027,1
+6,near the vapour pressure,public version of January 2027,1.0106
+7,vapour forming; slowed five times,public version of January 2027,0.997

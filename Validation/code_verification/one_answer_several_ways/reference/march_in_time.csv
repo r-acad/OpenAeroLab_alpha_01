@@ -1,0 +1,4 @@
+# NACA 0012, Re 6 million, 14 degrees, turbulent, marched in time until steady, on a graphics card; 23 December 2026
+cells,cl,cd,seconds
+73728,1.433307584,0.01828356895,1674.436
+127232,1.420387379,0.01915956013,3909.444

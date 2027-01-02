@@ -1,0 +1,5 @@
+# Exact: nothing lost, nothing late.
+cells,density_error,speed_error,height_lost
+16,0,0,0
+32,0,0,0
+64,0,0,0

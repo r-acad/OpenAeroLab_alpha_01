@@ -1,0 +1,8 @@
+# Tunnel (Coles and Wadcock). station: x over chord; displacement and momentum thickness of the layer over chord times 1000, our integrals over the tunnel's points; slowest: lowest speed along the chord over its largest value (negative: backward); shear: greatest -u'v' times 1000 over the square of the stream's speed (the tunnel's own unit times 0.93 squared)
+station,displacement,momentum,slowest,shear
+0.6753,11.34,4.72,0.0,6.05
+0.7308,15.64,5.96,0.0,7.78
+0.7863,22.87,7.65,0.0,9.69
+0.8418,33.45,9.15,0.0,11.0
+0.8973,46.14,9.98,-0.047,13.0
+0.9528,59.33,10.29,-0.102,14.5

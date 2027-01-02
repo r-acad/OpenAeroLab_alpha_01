@@ -1,0 +1,6 @@
+# ours, Mach 0.73, 2.5 degrees, Re 3 million, transition fixed at 7 %, runs of 2 November 2026
+# cn normal force from cl and cd; shock = place where the upper pressure rises through the sonic value
+# residual_ratio = last imbalance of the mass equation over the one when the damping was switched on; mass_gap = sum of the mass imbalances in percent of what flows through an area of one chord; loads_steady = the program's own test on lift and drag
+case,run,cells,cl,cn,cd,cm,shock,steps,residual_ratio,mass_gap,loads_steady
+2.5,coarser mesh,504576,0.934091,0.934427,0.0280813,-0.134156,0.6138,750000,0.145,0.81,no
+2.5,finer mesh,1338528,0.938316,0.938665,0.0284851,-0.135702,0.6164,750000,0.194,1.00,yes

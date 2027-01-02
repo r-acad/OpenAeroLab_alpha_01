@@ -1,0 +1,114 @@
+title = "Laminar flow between tilted plates"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, interpolated wall for triangles"
+solver_version = "73f5227 (1 January 2027); the run of 3 November 2026 gave the same digits"
+section = "two parallel plates, given as triangles"
+conditions = "laminar, one viscosity, plates turned by 0, 15, 30 and 45 degrees about the flow direction, at random places, 6, 12 and 24 cells from plate to plate"
+reference = "exact solution (parabola)"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "three meshes at every angle"
+reviewed = false
+verdict = "PARTLY"
+shows = "the wall of a body given as triangles is of second order at any angle about the flow direction (a stream across the grid is not tested); with only 6 cells across, its place is off by 0.06 cells"
+
+[[result]]
+name = "Order of accuracy: shortfall below 2, worst angle"
+ours = "results/orders.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "shortfall"
+reference_y = "zero"
+y = "zero"
+measure = "max_abs"
+allowed = 0.2
+
+[[result]]
+name = "Place of the wall, 24 cells across"
+unit = "cells"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "wall"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 24}
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Place of the wall, 12 cells across"
+unit = "cells"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "wall"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 12}
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Place of the wall, 6 cells across"
+unit = "cells"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "wall"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 6}
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Friction on the plates, all meshes, share of the driving force"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "friction"
+reference_y = "zero"
+y = "zero"
+measure = "max_abs"
+allowed = 0.01
+
+[[result]]
+name = "Largest error of the speed, 24 cells across, share of the speed in the middle"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "profile"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 24}
+measure = "max_abs"
+
+[[result]]
+name = "The same, 6 cells across"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "profile"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 6}
+measure = "max_abs"
+
+[[figure]]
+file = "results/channel.png"
+title = "Laminar flow between tilted plates"
+[[figure.panel]]
+title = "only 6 cells from plate to plate"
+xlabel = "distance from the middle over the half-width"
+ylabel = "speed over the exact speed in the middle"
+xlim = [-1, 1]
+ylim = [0, 1.1]
+series = [{file = "reference/parabola.csv", x = "distance", y = "speed", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {angle = 0, cells = 6}, label = "0 degrees", role = "ours"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {angle = 30, cells = 6}, label = "30 degrees", role = "other"}, {file = "results/profiles.csv", x = "distance", y = "speed", where = {angle = 45, cells = 6}, label = "45 degrees", role = "other2"}]
+[[figure.panel]]
+title = "error against cells"
+xlabel = "cells from plate to plate, log10"
+ylabel = "largest error of the speed, log10"
+series = [{file = "results/errors.csv", x = "log10_cells", y = "log10_profile", where = {angle = 0}, label = "0 degrees", role = "ours"}, {file = "results/errors.csv", x = "log10_cells", y = "log10_profile", where = {angle = 15}, label = "15 degrees", role = "ours2"}, {file = "results/errors.csv", x = "log10_cells", y = "log10_profile", where = {angle = 30}, label = "30 degrees", role = "other"}, {file = "results/errors.csv", x = "log10_cells", y = "log10_profile", where = {angle = 45}, label = "45 degrees", role = "other2"}]

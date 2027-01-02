@@ -1,0 +1,4 @@
+# ours: SST, stand-in liquid; 27 November (without vapour) and 4 December 2026 (with vapour); cavity = where more than a tenth of a cell above the wall is vapour
+run,sigma_inlet,cl,cd,cavity_from,cavity_to,cavity_length,vapour_volume,residual
+with vapour,1.0138,0.6375,0.011563,0.0003,0.2174,0.2171,0.0015606,4.78e-9
+without vapour,8.0024,0.66764,0.010539,,,0,0,1.84e-9

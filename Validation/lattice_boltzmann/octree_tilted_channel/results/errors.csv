@@ -1,0 +1,16 @@
+# cells: between the walls; fluid: fluid cells of the calculation
+# profile: largest error of the speed over the exact speed in the middle; wall: distance between the place where the computed parabola reaches zero and the wall, in cells; friction: error of the force on the walls over the driving force
+# log10_cells and log10_profile: for the figure
+angle,cells,fluid,profile,wall,friction,log10_cells,log10_profile
+0,6,1728,0.04995,0.0594,3.275e-6,0.77815,-1.3015
+0,12,15552,0.00883,0.0102,3.55e-6,1.0792,-2.054
+0,24,124416,0.001958,0.0029,3.555e-6,1.3802,-2.7082
+15,6,1776,0.02329,0.0096,3.676e-6,0.77815,-1.6328
+15,12,16092,0.005656,0.0,3.705e-6,1.0792,-2.2475
+15,24,128844,0.001396,-0.0007,3.708e-6,1.3802,-2.8551
+30,6,2000,0.01728,0.0015,4.305e-6,0.77815,-1.7625
+30,12,17946,0.005513,0.0001,4.301e-6,1.0792,-2.2586
+30,24,143640,0.001351,-0.0011,4.309e-6,1.3802,-2.8693
+45,6,2432,0.01627,0.0166,0.0001195,0.77815,-1.7886
+45,12,20736,0.005341,0.0019,8.117e-5,1.0792,-2.2724
+45,24,165852,0.0009339,-0.0002,7.266e-5,1.3802,-3.0297

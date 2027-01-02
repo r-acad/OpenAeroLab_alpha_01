@@ -1,0 +1,9 @@
+# ours at 10 degrees, cavitation number 2.20 at the outlet (2.22 at the inlet), with other choices in the model; the tunnel's sheet is 0.49 chord long there; two more choices did not settle
+choice,length,cl,cd,residual,state
+as in the table,0.2335,1.19078,0.044505,1.62e-9,settled
+without the guard on the turbulence model at low values,0.2335,1.19444,0.045168,1.8e-9,settled
+eddy viscosity lowered inside the vapour,0.2207,1.19568,0.044562,3.79e-9,settled
+turbulence model Spalart-Allmaras,0.2464,1.22939,0.050128,2.57e-9,settled
+first order in a wider zone around the vapour,0.2335,1.19554,0.044913,9.09e-9,settled
+another law for the vapour (Schnerr and Sauer),,,,0.01963,not settled
+first order in a zone twice as wide again,,,,0.03597,not settled

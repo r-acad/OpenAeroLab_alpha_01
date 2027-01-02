@@ -1,0 +1,247 @@
+title = "GA(W)-1 in two wind tunnels, Re 2 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent from the nose; the program's default, and its option against late separation (stall correction)"
+solver_version = "31 December 2026 and 1 January 2027, the version public since 1 January 2027"
+section = "GA(W)-1, 17 % thick, blunt trailing edge of 0.7 % of the chord"
+conditions = "Re 2.2 million, grit near the nose in both tunnels (ours: turbulent from the nose), -12 to 18 degrees; Mach 0.13 to 0.15 in the tunnels, ours incompressible"
+reference = "McGhee and Beasley, NASA TN D-7428, 1973; Wentz, Seetharam and Fiscko, NASA CR-2833, 1977"
+reference_kind = "two wind tunnels"
+limits = "common"
+tuned = "nothing in the default; the constant of the stall correction is its authors' published one"
+mesh_check = "none for this section yet"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "the default's lift lies above both tunnels': by 7 and 16 % up to 8 degrees, by 12 and 14 % at the top; the tunnels themselves differ by up to 0.08 in lift up to 8 degrees"
+
+[[result]]
+name = "Default, NASA's tunnel, wall correction applied: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift_wall_corrected.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+range = [0, 8]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Default, NASA's tunnel, wall correction applied: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest_wall_corrected.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Default, NASA's tunnel, wall correction applied: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest_wall_corrected.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Default, Wichita's tunnel: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "wichita"}
+range = [0, 8]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Default, Wichita's tunnel: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "wichita"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Default, Wichita's tunnel: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "default"}
+reference_where = {tunnel = "wichita"}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, wall correction applied: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift_wall_corrected.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+range = [0, 8]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, wall correction applied: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest_wall_corrected.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, wall correction applied: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest_wall_corrected.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction, Wichita's tunnel: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "wichita"}
+range = [0, 8]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "With the stall correction, Wichita's tunnel: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "wichita"}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction, Wichita's tunnel: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "wichita"}
+measure = "difference"
+
+[[result]]
+name = "Default, NASA's tunnel, as printed: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+range = [0, 8]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Default, NASA's tunnel, as printed: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+measure = "percent"
+
+[[result]]
+name = "Default, NASA's tunnel, as printed: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "default"}
+reference_where = {tunnel = "nasa"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, as printed: lift at the same angle, 0 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+range = [0, 8]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, as printed: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction, NASA's tunnel, as printed: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "corrected"}
+reference_where = {tunnel = "nasa"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction, Wichita's tunnel: lift at -11.9 degrees (downward, ours is stronger)"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected", settled = "yes"}
+reference_where = {tunnel = "wichita"}
+at = "reference"
+range = [-11.9, -11.8]
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "GA(W)-1, Re 2 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/lift_wall_corrected.csv", x = "alpha", y = "cl", where = {tunnel = "nasa"}, label = "NASA's tunnel, wall correction applied", role = "reference"},
+  {file = "reference/lift.csv", x = "alpha", y = "cl", where = {tunnel = "wichita"}, label = "Wichita's tunnel (CR-2833)", role = "reference2"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "default", settled = "yes"}, label = "ours, default", role = "ours"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "corrected", settled = "yes"}, label = "ours, stall correction", role = "ours2"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "near the largest lift"
+xlim = [7, 19]
+ylim = [1.0, 1.8]
+series = [{file = "reference/lift_wall_corrected.csv", x = "alpha", y = "cl", where = {tunnel = "nasa"}, label = "NASA's tunnel, wall correction applied", role = "reference"},
+  {file = "reference/lift.csv", x = "alpha", y = "cl", where = {tunnel = "nasa"}, label = "NASA's tunnel, as printed", role = "other"},
+  {file = "reference/lift.csv", x = "alpha", y = "cl", where = {tunnel = "wichita"}, label = "Wichita's tunnel (CR-2833)", role = "reference2"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "default", settled = "yes"}, label = "ours, default", role = "ours"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "corrected", settled = "yes"}, label = "ours, stall correction", role = "ours2"}]

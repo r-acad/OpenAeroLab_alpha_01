@@ -1,0 +1,8 @@
+# Same model without vapour or at its first appearance, GALCIT report HSWT 1142, summary sheets, PDF pages 54 and 55: runs 156, 155, 144, 143, 128, 120 (rough nose).
+point,alpha,reynolds_million,cl,cd
+1,1,3.11,0.303,0.0108
+2,2,1.53,0.419,0.0132
+3,3,1.53,0.531,0.0135
+4,3,3.07,0.524,0.0095
+5,4,2.05,0.633,0.0147
+6,6,2.05,0.786,0.0217

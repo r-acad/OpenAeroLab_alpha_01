@@ -1,0 +1,6 @@
+# The stored flow before publication, and the same flow after the public version of 1 January 2027 has gone on from it until nothing changed. residual: what is left of the equations, relative.
+# From nothing: computed by setup/run.sh as it is written, without any stored flow; the steps are those of its last run.
+flow,cl_stored,cl_public,cd_stored,cd_public,residual,steps
+SST model,0.66764,0.66764,0.010539,0.010539,3.98e-12,2
+SA model,0.67395,0.67395,0.011844,0.011844,2.14e-13,1
+SST model from nothing with setup/run.sh,0.66764,0.66764,0.010539,0.010539,8.11e-10,10

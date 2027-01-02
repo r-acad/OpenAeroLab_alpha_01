@@ -1,0 +1,10 @@
+# Sheets of vapour at 4 degrees, Re 2.05 million, density ratio 100, cavitation number at the outlet.
+# kind: latest = the run judged on the page. An empty length was not read.
+sigma,kind,cl,cd,length,state
+0.994,latest,0.6934,0.01418,0.286,not settled: vapour still growing
+0.842,latest,0.696,0.0171,0.541,slow swing: mean of one swing of 10.4 chord times
+0.765,latest,0.6111,0.03191,0.5,not settled: sheet collapses; drag falls from 0.066 to 0.009
+0.842,top of the swing,0.7512,0.02167,0.631,the same run read at the largest sheet only
+0.842,outlet further away,0.7247,0.01913,,swing stays (11.35 chord times); mean of the last four
+0.842,September,0.6436,0.0172,0.423,settled
+0.765,September,0.6479,0.02372,0.597,not settled: vapour changes by its own size

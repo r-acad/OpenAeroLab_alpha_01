@@ -1,0 +1,123 @@
+title = "Transonic solver: uniform stream, linear and smooth fields, source terms"
+area = "code_verification"
+kind = "verification"
+solver = "Transonic solver (src/compressible, solvers/transonic), implicit method, Airfoil Lab's face flux"
+solver_version = "public version of 1 January 2027"
+section = "RAE 2822, NACA 0012 and a distorted rectangle"
+conditions = "uniform streams at Mach 0.15 and 0.73 on a mesh around the RAE 2822; known fields on distorted meshes; flow about a NACA 0012 for the source terms"
+reference = "exact answers; for the source terms the formulas on NASA's turbulence site"
+reference_kind = "theory"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "five meshes for the smooth field; the other checks must hold on any mesh"
+reviewed = true
+verdict = "PARTLY"
+shows = "uniform stream, second order on distorted meshes and source terms as they must be; one error of 2e-12 in the linear field misses its limit of 1e-12"
+
+[[result]]
+name = "Uniform stream on a curved mesh, double precision: largest imbalance of a cell"
+reference_value = 0.0
+ours_value = 1.493e-15
+from = "results/uniform_stream.csv"
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "The same in single precision"
+reference_value = 0.0
+ours_value = 7.955e-7
+from = "results/uniform_stream.csv"
+measure = "difference"
+allowed = 1.5e-5
+
+[[result]]
+name = "Linear field carried to the cell faces of a distorted mesh, no limiter: largest error, density and temperature"
+reference_value = 0.0
+ours_value = 6.661e-16
+from = "results/linear_field.csv"
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "The same, largest error of the velocities"
+reference_value = 0.0
+ours_value = 2.249e-12
+from = "results/linear_field.csv"
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Smooth field, no limiter: order of accuracy at the faces, density, two finest meshes"
+reference_value = 2.0
+ours_value = 1.9987
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth field, no limiter: order of accuracy at the faces, velocity along x, two finest meshes"
+reference_value = 2.0
+ours_value = 1.9939
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth field, no limiter: order of accuracy at the faces, velocity along y, two finest meshes"
+reference_value = 2.0
+ours_value = 1.9753
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Smooth field, no limiter: order of accuracy at the faces, temperature, two finest meshes"
+reference_value = 2.0
+ours_value = 1.9625
+from = "results/orders.csv"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Source terms of the Spalart-Allmaras model against the published formulas"
+reference_value = 0.0
+ours_value = 3.908e-15
+from = "results/source_terms.csv"
+measure = "difference"
+allowed = 1.0e-10
+
+[[result]]
+name = "The same with the compressibility term, Mach 0.75"
+reference_value = 0.0
+ours_value = 2.542e-15
+from = "results/source_terms.csv"
+measure = "difference"
+allowed = 1.0e-10
+
+[[result]]
+name = "With the limiter for transonic flow: largest error of the linear field"
+reference_value = 0.0
+ours_value = 8.267e-7
+from = "results/linear_field.csv"
+measure = "difference"
+
+[[result]]
+name = "With the limiter for transonic flow: lowest order of the smooth field, two finest meshes"
+reference_value = 2.0
+ours_value = 1.9625
+from = "results/orders.csv"
+measure = "difference"
+
+[[figure]]
+file = "results/order.png"
+title = "Error at the cell faces of a smooth field on distorted meshes"
+[[figure.panel]]
+title = "no limiter"
+xlabel = "cells along the longer side, as a power of ten"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log10_cells", y = "log10_error", label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "rho", where = {setting = 1}, label = "density", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "ux", where = {setting = 1}, label = "velocity along x", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "temperature", where = {setting = 1}, label = "temperature", role = "other"}]
+[[figure.panel]]
+title = "with the limiter for transonic flow"
+xlabel = "cells along the longer side, as a power of ten"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log10_cells", y = "log10_error", label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "rho", where = {setting = 2}, label = "density", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "ux", where = {setting = 2}, label = "velocity along x", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_cells", y = "temperature", where = {setting = 2}, label = "temperature", role = "other"}]

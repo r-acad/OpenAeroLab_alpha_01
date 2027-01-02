@@ -1,0 +1,9 @@
+# lift and drag of the programs on NASA's page (Spalart-Allmaras), Mach 0.15, Re 6 million, mesh of 897 x 257 points; the lift at 0 degrees is given there as about 0
+code,alpha,cl,cd
+CFL3D,10,1.0909,0.01231
+FUN3D,10,1.0983,0.01242
+NTS,10,1.0891,0.01243
+JOE,10,1.0918,0.01245
+SUMB,10,1.0904,0.01233
+TURNS,10,1.1,0.0123
+GGNS,10,1.0941,0.01225

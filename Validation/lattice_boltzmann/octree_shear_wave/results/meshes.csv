@@ -1,0 +1,5 @@
+# Viscosity 0.01 cells squared a step (relaxation time 0.53), 64 bits, stabiliser off; error of the viscosity in percent
+cells,error,log10_cells,log10_error
+16,1.14,1.2041,0.05706
+32,0.2842,1.5051,-0.5464
+64,0.071,1.8062,-1.149

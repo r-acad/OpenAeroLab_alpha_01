@@ -11,3 +11,5 @@
 # The studies: kept as they were written, and left out of GitHub's ZIP download, which the app's users fetch.
 /studies/** -text
 /studies export-ignore
+# The validation cases: also left out of the ZIP download, which would grow from 8 to 49 MB.
+/Validation export-ignore

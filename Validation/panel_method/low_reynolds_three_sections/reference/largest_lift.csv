@@ -1,0 +1,13 @@
+# Produced under the UIUC Low-Speed Airfoil Test program; values read from its tables, see SOURCES.md
+# largest_lift, its_angle: the top of the lift table with the angle rising, version of December 1997. re: our runs; re_measured: the lift run
+# last_point_of_drag_run: what was taken as the largest lift at first, from the book of 1995; the drag runs end before the top
+case,section,re,re_measured,largest_lift,its_angle,last_point_of_drag_run
+1,E387,101800.0,101900.0,1.202,11.69,1.169
+2,E387,152700.0,152600.0,1.208,14.53,1.159
+3,E387,203800.0,203100.0,1.225,14.59,1.164
+4,E387,305200.0,304400.0,1.26,14.37,1.156
+5,FX 63-137,204000.0,202700.0,1.726,15.69,1.672
+6,FX 63-137,306300.0,303400.0,1.748,18.65,1.657
+7,SD7037,101800.0,101700.0,1.244,12.5,1.221
+8,SD7037,203600.0,202900.0,1.286,12.47,1.263
+9,SD7037,304300.0,304400.0,1.277,12.48,1.258

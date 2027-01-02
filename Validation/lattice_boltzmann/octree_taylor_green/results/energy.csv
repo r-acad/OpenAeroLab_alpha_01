@@ -1,0 +1,5 @@
+# Kinetic energy left at the end of the run over the energy at the start; error over the exact value
+cells,energy,exact,error,log10_error,log10_cells
+16,0.53991,0.539641,0.0004985,-3.3023,1.2041
+32,0.5397,0.539641,0.0001089,-3.963,1.5051
+64,0.539656,0.539641,2.754e-5,-4.56,1.8062

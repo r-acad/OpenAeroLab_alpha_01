@@ -1,0 +1,138 @@
+title = "Hydrofoil solver: exact derivatives for design"
+area = "code_verification"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), flow without vapour"
+solver_version = "versions before publication, 6 to 18 December 2026; small mesh: public version, 31 December 2026"
+section = "two hydrofoil shapes 10 % thick, one of them with a flap; NACA 0012"
+conditions = "three conditions each, lift 0.13 to 0.5, Re 3.5 to 8 million"
+reference = "the same derivatives from pairs of flows settled again with the shape, the angle or the flap changed a little"
+reference_kind = "our own solver, differences"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: both sides use the same mesh of 448 x 128 cells"
+reviewed = true
+verdict = "AGREES"
+shows = "the derivatives of lift, drag and lowest pressure that steer a hydrofoil design are right to 0.05 %, and to 5 % or better when transition moves too"
+
+[[result]]
+name = "Derivatives of drag, largest distance"
+ours = "results/derivatives.csv"
+reference = "reference/differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "drag"}
+reference_where = {quantity = "drag"}
+measure = "max_abs_percent"
+allowed = 0.1
+
+[[result]]
+name = "Derivatives of lift, largest distance"
+ours = "results/derivatives.csv"
+reference = "reference/differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "lift"}
+reference_where = {quantity = "lift"}
+measure = "max_abs_percent"
+allowed = 0.1
+
+[[result]]
+name = "Derivatives of the lowest pressure, largest distance"
+ours = "results/derivatives.csv"
+reference = "reference/differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "lowest pressure"}
+reference_where = {quantity = "lowest pressure"}
+measure = "max_abs_percent"
+allowed = 0.1
+
+[[result]]
+name = "Transition moves with the shape: drag"
+ours = "results/moving_transition.csv"
+reference = "reference/moving_transition_differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "drag"}
+reference_where = {quantity = "drag"}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Transition moves with the shape: its own place, side with the bump"
+ours = "results/moving_transition.csv"
+reference = "reference/moving_transition_differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "transition upper side"}
+reference_where = {quantity = "transition upper side"}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "The same: lift"
+ours = "results/moving_transition.csv"
+reference = "reference/moving_transition_differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "lift"}
+reference_where = {quantity = "lift"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "The same: transition on the other side"
+ours = "results/moving_transition.csv"
+reference = "reference/moving_transition_differences.csv"
+x = "point"
+y = "derivative"
+ours_where = {quantity = "transition lower side"}
+reference_where = {quantity = "transition lower side"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Drag, if transition is wrongly held in place"
+ours = "results/moving_transition.csv"
+reference = "reference/moving_transition_differences.csv"
+x = "point"
+y = "derivative"
+ours_y = "derivative_transition_held"
+reference_y = "derivative"
+ours_where = {quantity = "drag"}
+reference_where = {quantity = "drag"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Small mesh, drag, with the mesh step used until 31 December"
+ours_value = -0.008348
+reference_value = -0.001605
+from = "results/mesh_step.csv and reference/small_mesh_differences.csv"
+measure = "percent"
+
+[[result]]
+name = "Small mesh, drag, with the present mesh step"
+ours_value = -0.001605
+reference_value = -0.001605
+from = "results/mesh_step.csv and reference/small_mesh_differences.csv"
+measure = "percent"
+
+[[figure]]
+file = "results/distance.png"
+title = "Exact derivatives against differences of two flows: 99 checks (limit 0.1 %)"
+[[figure.panel]]
+title = "drag"
+xlabel = "check (1 to 45 without, 46 to 99 with the flap)"
+ylabel = "distance, %"
+ylim = [-0.05, 0.05]
+series = [{file = "results/distance.csv", x = "point", y = "distance_percent", where = {quantity = "drag"}, label = "exact derivative minus difference", role = "reference"}]
+[[figure.panel]]
+title = "lift"
+xlabel = "check"
+ylabel = "distance, %"
+ylim = [-0.05, 0.05]
+series = [{file = "results/distance.csv", x = "point", y = "distance_percent", where = {quantity = "lift"}, label = "exact derivative minus difference", role = "reference"}]
+[[figure.panel]]
+title = "lowest pressure"
+xlabel = "check"
+ylabel = "distance, %"
+ylim = [-0.05, 0.05]
+series = [{file = "results/distance.csv", x = "point", y = "distance_percent", where = {quantity = "lowest pressure"}, label = "exact derivative minus difference", role = "reference"}]

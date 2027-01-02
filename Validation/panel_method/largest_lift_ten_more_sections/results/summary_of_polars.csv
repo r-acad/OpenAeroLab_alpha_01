@@ -1,0 +1,51 @@
+# ours: JXfoil, 160 panels, free transition, Ncrit 9, Mach 0, angles in steps of 1 degree, run by the reviewer on 1 January 2027. equations: rfoil = the program's default, xfoil = XFOIL's own
+# largest_lift: the first maximum going up from 0 degrees; still_rising: no fall of half a per cent before the end of the polar. not_settled: angles left out
+case,section,re,group,in_means,equations,largest_lift,its_angle,still_rising,smallest_drag,not_settled,highest_anywhere
+1,NACA 1408,3.0e6,thin,yes,rfoil,1.49947,14.0,no,0.00449,2,1.49947
+1,NACA 1408,3.0e6,thin,yes,xfoil,1.52876,14.0,no,0.004202,0,1.52876
+2,NACA 1408,6.0e6,thin,yes,rfoil,1.66938,16.0,no,0.004828,1,1.66938
+2,NACA 1408,6.0e6,thin,yes,xfoil,1.74956,17.0,no,0.00456,0,1.74956
+3,NACA 1410,3.0e6,thin,yes,rfoil,1.57709,16.0,no,0.005069,0,1.57709
+3,NACA 1410,3.0e6,thin,yes,xfoil,1.66175,18.0,no,0.004682,0,1.66175
+4,NACA 1410,6.0e6,thin,yes,rfoil,1.71026,17.0,no,0.005168,0,1.71026
+4,NACA 1410,6.0e6,thin,yes,xfoil,1.80645,19.0,no,0.004812,0,1.80645
+5,NACA 2424,2.9e6,thick,yes,rfoil,1.39267,16.0,no,0.008728,0,1.39267
+5,NACA 2424,2.9e6,thick,yes,xfoil,1.62571,19.0,no,0.007335,0,1.62571
+6,NACA 2424,5.9e6,thick,yes,rfoil,1.47723,18.0,no,0.007974,0,1.47723
+6,NACA 2424,5.9e6,thick,yes,xfoil,1.72096,20.0,no,0.006757,0,1.72096
+7,NACA 4424,3.0e6,thick,yes,rfoil,1.53934,16.0,no,0.00922,0,1.53934
+7,NACA 4424,3.0e6,thick,yes,xfoil,1.75371,17.0,no,0.007832,0,1.75371
+8,NACA 4424,6.0e6,thick,yes,rfoil,1.59326,17.0,no,0.008344,0,1.59326
+8,NACA 4424,6.0e6,thick,yes,xfoil,1.81365,18.0,no,0.007014,0,1.81365
+9,NACA 23024,3.0e6,thick,yes,rfoil,1.4799,18.0,no,0.008597,0,1.4799
+9,NACA 23024,3.0e6,thick,yes,xfoil,1.7468,21.0,no,0.007333,0,1.7468
+10,NACA 23024,5.9e6,thick,yes,rfoil,1.61391,19.0,no,0.008017,0,1.61391
+10,NACA 23024,5.9e6,thick,yes,xfoil,1.87056,22.0,no,0.006832,0,1.87056
+11,NACA 64(1)-212,3.0e6,6-series,yes,rfoil,1.41038,14.0,no,0.00473,0,1.41038
+11,NACA 64(1)-212,3.0e6,6-series,yes,xfoil,1.5577,18.0,no,0.004288,0,1.5577
+12,NACA 64(1)-212,6.0e6,6-series,yes,rfoil,1.60468,17.0,no,0.004344,0,1.60468
+12,NACA 64(1)-212,6.0e6,6-series,yes,xfoil,1.74275,20.0,no,0.003937,0,1.74275
+13,NACA 64(2)-415,3.1e6,6-series,yes,rfoil,1.4825,17.0,no,0.005368,0,1.4825
+13,NACA 64(2)-415,3.1e6,6-series,yes,xfoil,1.63354,19.0,no,0.004769,0,1.63354
+14,NACA 64(2)-415,6.0e6,6-series,yes,rfoil,1.60178,19.0,no,0.004853,0,1.60178
+14,NACA 64(2)-415,6.0e6,6-series,yes,xfoil,1.76208,19.0,no,0.004275,1,1.76208
+15,NACA 63(3)-418,3.0e6,6-series,yes,rfoil,1.53003,17.0,no,0.005946,0,1.53003
+15,NACA 63(3)-418,3.0e6,6-series,yes,xfoil,1.74979,19.0,no,0.005244,0,1.74979
+16,NACA 63(3)-418,6.0e6,6-series,yes,rfoil,1.63214,18.0,no,0.005319,0,1.63214
+16,NACA 63(3)-418,6.0e6,6-series,yes,xfoil,1.85848,19.0,no,0.004663,1,1.85848
+17,NACA 65(2)-415,3.0e6,6-series,yes,rfoil,1.42584,18.0,no,0.00508,1,1.42584
+17,NACA 65(2)-415,3.0e6,6-series,yes,xfoil,1.58671,20.0,no,0.004433,0,1.58671
+18,NACA 65(2)-415,6.0e6,6-series,yes,rfoil,1.56634,20.0,no,0.004479,0,1.56634
+18,NACA 65(2)-415,6.0e6,6-series,yes,xfoil,1.74756,21.0,no,0.00386,0,1.74756
+19,GA(W)-1,1.9e6,GA(W)-1,yes,rfoil,1.70417,17.0,no,0.006057,2,1.70417
+19,GA(W)-1,1.9e6,GA(W)-1,yes,xfoil,1.89015,19.0,no,0.005268,0,1.89015
+20,GA(W)-1,3.9e6,GA(W)-1,yes,rfoil,1.80712,19.0,no,0.005223,2,1.80712
+20,GA(W)-1,3.9e6,GA(W)-1,yes,xfoil,2.01426,20.0,no,0.004456,0,2.01426
+21,GA(W)-1,5.7e6,GA(W)-1,yes,rfoil,1.86449,19.0,no,0.005013,3,1.86449
+21,GA(W)-1,5.7e6,GA(W)-1,yes,xfoil,2.08253,21.0,no,0.004268,0,2.08253
+22,NACA 0006,3.0e6,thin,no,rfoil,0.9438,9.0,yes,0.003847,2,0.9438
+22,NACA 0006,3.0e6,thin,no,xfoil,1.02333,10.0,yes,0.00366,2,1.02333
+23,NACA 0006,6.0e6,thin,no,rfoil,1.30082,13.0,yes,0.004463,2,1.30082
+23,NACA 0006,6.0e6,thin,no,xfoil,1.47895,15.0,no,0.004294,2,1.47895
+24,DU 91-W2-250,3.0e6,wind turbine,no,rfoil,1.40635,24.0,yes,0.007575,0,1.40635
+24,DU 91-W2-250,3.0e6,wind turbine,no,xfoil,1.58221,24.0,yes,0.006494,0,1.58221

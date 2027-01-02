@@ -1,0 +1,120 @@
+title = "Compressible flow below the speed of sound, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil with XFOIL's own boundary-layer equations (not the program's default)"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 0012, NACA 66(mod)-312, and a 9 % thick NACA 66(mod) hydrofoil section"
+conditions = "Mach 0.2 to 0.7, Re 0.5 to 6 million, -2 to 10 degrees, Ncrit 9, free transition and strips, 160 panels"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "before the run"
+tuned = "no"
+mesh_check = "not needed: both programs use the same 160 panels"
+reviewed = true
+verdict = "AGREES"
+shows = "the correction for the Mach number gives XFOIL's lift within 0.0003 and its drag and moment to the last printed digit, at all 80 points with a boundary layer, and its lift and moment at 27 without"
+
+[[result]]
+name = "First set, 39 points: lift, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cl"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0003
+
+[[result]]
+name = "First set: drag, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cd"
+at = "reference"
+measure = "max_abs"
+allowed = 0.00001
+
+[[result]]
+name = "First set: pitching moment, worst point"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0001
+
+[[result]]
+name = "First set: transition, upper side"
+unit = "chord"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "x_upper"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "First set: transition, lower side"
+unit = "chord"
+ours = "results/ours.csv"
+reference = "reference/xfoil.csv"
+x = "point"
+y = "x_lower"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "NACA 0012 in steps of half a degree, Mach 0 to 0.7: lift, worst point"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cl"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0003
+
+[[result]]
+name = "The same: drag, worst point"
+ours = "results/polars.csv"
+reference = "reference/xfoil_polars.csv"
+x = "point"
+y = "cd"
+at = "reference"
+measure = "max_abs"
+allowed = 0.00001
+
+[[result]]
+name = "Without friction, 27 points: lift"
+ours = "results/without_friction.csv"
+reference = "reference/xfoil_without_friction.csv"
+x = "point"
+y = "cl"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0003
+
+[[result]]
+name = "Without friction, 27 points: pitching moment"
+ours = "results/without_friction.csv"
+reference = "reference/xfoil_without_friction.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+measure = "max_abs"
+allowed = 0.0001
+
+[[figure]]
+file = "results/mach.png"
+title = "NACA 0012, Re 3 million: JXfoil with XFOIL's equations against XFOIL"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/xfoil_polars.csv", x = "alpha", y = "cl", label = "XFOIL", role = "reference"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {mach = 0.0}, label = "ours, Mach 0.0", role = "other2", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {mach = 0.3}, label = "ours, Mach 0.3", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {mach = 0.5}, label = "ours, Mach 0.5", role = "other", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {mach = 0.7}, label = "ours, Mach 0.7", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.01]
+series = [{file = "reference/xfoil_polars.csv", x = "alpha", y = "cd", label = "XFOIL", role = "reference"}, {file = "results/polars.csv", x = "alpha", y = "cd", where = {mach = 0.0}, label = "ours, Mach 0.0", role = "other2", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cd", where = {mach = 0.3}, label = "ours, Mach 0.3", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cd", where = {mach = 0.5}, label = "ours, Mach 0.5", role = "other", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cd", where = {mach = 0.7}, label = "ours, Mach 0.7", role = "ours2", marks_up_to = 0}]

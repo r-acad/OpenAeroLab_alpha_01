@@ -1,0 +1,4 @@
+# linear field on a distorted mesh of 20 x 16 cells: largest error at a cell face; setting 1 = without limiter, 2 = with the limiter for transonic flow
+setting,rho,ux,uy,temperature
+1,6.661e-16,8.327e-17,2.249e-12,4.441e-16
+2,1.826e-08,1.535e-09,8.267e-07,5.567e-11

@@ -1,0 +1,5 @@
+# NACA 0012, Re 6 million, SST, turbulent everywhere, as the app runs it: its own meshes; runs of 1 January 2027 with the public code. Standard: the app's own free-stream turbulence; Fine: NASA's
+mesh,cells,alpha,cl,cl_mach,cl_pg,cd,cm_quarter
+Standard,73728,0,0,0,0,0.007806024,0
+Standard,73728,10,1.073968,1.095513,1.086258,0.01196852,0.00668185
+Standard,73728,15,1.504647,1.545525,1.521866,0.02096146,0.01823472

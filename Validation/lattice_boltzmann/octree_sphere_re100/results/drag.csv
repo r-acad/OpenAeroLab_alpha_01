@@ -1,0 +1,8 @@
+# cells: in the sphere's diameter at its surface; box: narrow 9 diameters wide, wide 20; sizes: of cells; all_cells: in the box; drag: coefficient, mean over the last quarter of the run; moves_percent: largest less smallest in that quarter
+day,cells,box,sizes,width,all_cells,drag,moves_percent
+January 2027,16,narrow,3,9.0,99712,1.1484,0.00087
+January 2027,32,narrow,4,9.0,168800,1.1162,0.0009
+January 2027,32,wide,5,20.0,200632,1.104,0.0063
+November 2026,16,narrow,1,9.0,,1.1349,0.057
+November 2026,16,narrow,3,9.0,,1.1386,0.052
+November 2026,32,narrow,4,9.0,,1.1133,0.044

@@ -1,0 +1,8 @@
+# a later design of this section at its six conditions, 18 December 2026: drag and lowest pressure at the same lift on a mesh built anew around the final shape
+condition,lift,drag,lowest_cp
+1,0.5,0.009362353,-0.52675
+2,0.26,0.008324467,-0.384347
+3,0.19,0.008039065,-0.333866
+4,0.37,0.008804447,-0.445026
+5,0.18,0.008026149,-0.333845
+6,0.13,0.007663306,-0.311164

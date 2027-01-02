@@ -1,0 +1,5 @@
+# What the exact solutions ask for at every angle, written at 0 and 45 degrees so that the tables can be joined
+# change: a uniform stream along a wall without friction stays as it is; volume: computed fluid volume over the exact one; error: departure from the straight line
+angle,volume,change,error
+0,1,0,0
+45,1,0,0

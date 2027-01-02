@@ -1,0 +1,27 @@
+# Steady flow between two walls that pull in opposite directions; the speed must grow linearly. Errors in units of the speed's rise over one cell
+# wall: used (each part of a cut cell carries the speed at its own centre) or earlier (each part carries the cell's mean; given up)
+wall,angle,shift,largest,inside,across,log10_largest
+used,0.0,0.00,2.9e-05,2.6e-06,8.9e-16,-4.538
+used,0.0,0.23,3.1e-05,2.6e-06,8.0e-16,-4.509
+used,0.0,0.50,3.3e-05,2.7e-06,3.2e-15,-4.481
+used,14.0,0.00,1.4e-03,1.3e-04,7.1e-04,-2.854
+used,14.0,0.23,1.4e-03,1.2e-04,7.2e-04,-2.854
+used,14.0,0.50,1.4e-03,1.3e-04,7.1e-04,-2.854
+used,26.6,0.00,3.3e-04,1.0e-05,5.1e-04,-3.481
+used,26.6,0.23,4.0e-04,1.0e-05,6.8e-04,-3.398
+used,26.6,0.50,3.3e-04,1.0e-05,5.1e-04,-3.481
+used,45.0,0.00,2.0e-04,8.1e-06,5.1e-04,-3.699
+used,45.0,0.23,2.7e-04,7.3e-06,6.6e-04,-3.569
+used,45.0,0.50,2.6e-04,7.9e-06,7.7e-04,-3.585
+earlier,0.0,0.00,2.9e-05,2.6e-06,4.5e-16,-4.538
+earlier,0.0,0.23,1.0e-01,5.6e-03,3.2e-16,-1.0
+earlier,0.0,0.50,1.1e-01,2.5e-06,7.1e-16,-0.9586
+earlier,14.0,0.00,6.5e-02,1.0e-03,1.5e-02,-1.187
+earlier,14.0,0.23,9.1e-02,1.1e-03,1.5e-02,-1.041
+earlier,14.0,0.50,6.5e-02,1.0e-03,1.5e-02,-1.187
+earlier,26.6,0.00,2.9e-02,7.1e-05,1.4e-02,-1.538
+earlier,26.6,0.23,6.0e-02,1.3e-04,9.7e-03,-1.222
+earlier,26.6,0.50,2.9e-02,7.1e-05,1.4e-02,-1.538
+earlier,45.0,0.00,2.1e-02,2.5e-06,1.1e-03,-1.678
+earlier,45.0,0.23,5.7e-02,1.2e-03,1.1e-03,-1.244
+earlier,45.0,0.50,3.5e-02,1.5e-06,1.3e-03,-1.456

@@ -1,0 +1,11 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl low_speed/naca0012_re6m_tripped <output folder> repeats them
+section = "naca0012.dat"
+name = "NACA 0012"
+alphas = [0, 4, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+[flow]
+reynolds = 6.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

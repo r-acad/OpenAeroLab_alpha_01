@@ -1,0 +1,155 @@
+# The runs of this case. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free. equations: "xfoil" = XFOIL's own; the program's default is "rfoil".
+equations = ["xfoil"]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_m0.3_strips1_1"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.3
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0, 6.0, 8.0]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_m0.5_strips1_1"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.5
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0, 6.0]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_m0.7_strips1_1"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.7
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0, 4.5, 5.0, 5.5]
+
+[[polar]]
+name = "naca0012_sharp_re6e6_m0.4_strips1_1"
+section = "naca0012_sharp.dat"
+reynolds = 6.0e6
+mach = 0.4
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 4.0, 8.0, 10.0]
+
+[[polar]]
+name = "naca0012_sharp_re5e5_m0.2_strips1_1"
+section = "naca0012_sharp.dat"
+reynolds = 500000.0
+mach = 0.2
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 3.0, 6.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_m0.3_strips1_1"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.3
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-2.0, 0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_m0.6_strips1_1"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.6
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod_9percent_re1e6_m0.3_strips1_1"
+section = "naca66mod_9percent.dat"
+reynolds = 1.0e6
+mach = 0.3
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod_9percent_re3e6_m0.5_strips1_1"
+section = "naca66mod_9percent.dat"
+reynolds = 3.0e6
+mach = 0.5
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_m0.5_strips0.1_0.1"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.5
+strips = [0.1, 0.1]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0, 6.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_m0.4_strips0.3_0.6"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.4
+strips = [0.3, 0.6]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_m0.7_strips0.05_0.05"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.7
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+# the second set: NACA 0012 in steps of half a degree at four Mach numbers
+[[polar]]
+name = "steps_m0.0"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+from = 0.0
+step = 0.5
+to = 5.0
+
+[[polar]]
+name = "steps_m0.3"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.3
+strips = [1.0, 1.0]
+ncrit = 9.0
+from = 0.0
+step = 0.5
+to = 5.0
+
+[[polar]]
+name = "steps_m0.5"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.5
+strips = [1.0, 1.0]
+ncrit = 9.0
+from = 0.0
+step = 0.5
+to = 5.0
+
+[[polar]]
+name = "steps_m0.7"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.7
+strips = [1.0, 1.0]
+ncrit = 9.0
+from = 0.0
+step = 0.5
+to = 5.0

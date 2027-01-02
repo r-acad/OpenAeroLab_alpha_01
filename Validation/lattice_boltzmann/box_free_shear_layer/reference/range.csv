@@ -1,0 +1,4 @@
+# Middle of the range allowed beforehand: growth 0.012 to 0.020, stress 0.0080 to 0.0135
+thickness,growth,stress
+0,0.016,0.01075
+200,0.016,0.01075

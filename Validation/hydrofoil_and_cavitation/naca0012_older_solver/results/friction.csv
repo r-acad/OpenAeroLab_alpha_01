@@ -1,0 +1,59 @@
+# The same read at every 0.05 chord.
+wall_cell,x,cf
+fine,0.05,0.0056602
+fine,0.1,0.0050886
+fine,0.15,0.0046883
+fine,0.2,0.004362
+fine,0.25,0.0040959
+fine,0.3,0.0038658
+fine,0.35,0.0036614
+fine,0.4,0.0034786
+fine,0.45,0.0033128
+fine,0.5,0.0031621
+fine,0.55,0.0030219
+fine,0.6,0.0028915
+fine,0.65,0.002764
+fine,0.7,0.002638
+fine,0.75,0.0025091
+fine,0.8,0.0023679
+fine,0.85,0.0022021
+fine,0.9,0.0019847
+fine,0.95,0.0016451
+six times coarser,0.05,0.0054099
+six times coarser,0.1,0.0048595
+six times coarser,0.15,0.0044748
+six times coarser,0.2,0.0041624
+six times coarser,0.25,0.0039077
+six times coarser,0.3,0.0036878
+six times coarser,0.35,0.0034943
+six times coarser,0.4,0.0033203
+six times coarser,0.45,0.003165
+six times coarser,0.5,0.0030208
+six times coarser,0.55,0.0028883
+six times coarser,0.6,0.002764
+six times coarser,0.65,0.0026454
+six times coarser,0.7,0.0025274
+six times coarser,0.75,0.0024053
+six times coarser,0.8,0.002271
+six times coarser,0.85,0.0021133
+six times coarser,0.9,0.0019065
+six times coarser,0.95,0.0015838
+thirteen times coarser,0.05,0.0058244
+thirteen times coarser,0.1,0.0051571
+thirteen times coarser,0.15,0.0047002
+thirteen times coarser,0.2,0.0043451
+thirteen times coarser,0.25,0.0040537
+thirteen times coarser,0.3,0.0038043
+thirteen times coarser,0.35,0.003586
+thirteen times coarser,0.4,0.0033915
+thirteen times coarser,0.45,0.0032168
+thirteen times coarser,0.5,0.0030594
+thirteen times coarser,0.55,0.0029129
+thirteen times coarser,0.6,0.0027774
+thirteen times coarser,0.65,0.0026469
+thirteen times coarser,0.7,0.0025211
+thirteen times coarser,0.75,0.0023908
+thirteen times coarser,0.8,0.0022497
+thirteen times coarser,0.85,0.0020855
+thirteen times coarser,0.9,0.0018752
+thirteen times coarser,0.95,0.0015515

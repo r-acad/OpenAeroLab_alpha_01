@@ -1,0 +1,3 @@
+# ours at the tunnel's own Mach number 0.750, 2.81 degrees; columns as in loads.csv, shock with the sonic value of Mach 0.750
+case,mach,cn,cl,cd,cm,shock
+10,0.75,0.756355,0.756080,0.0241617,-0.095348,0.6309

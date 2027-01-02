@@ -1,0 +1,170 @@
+title = "NLF(1)-0416: the optional stall correction against its authors' calculation"
+area = "low_speed"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, and its option against late separation (stall correction)"
+solver_version = "27 December 2026; the same equations and the correction are in the public version since 29 December 2026"
+section = "NLF(1)-0416, sharp trailing edge"
+conditions = "Re 4 million, 4 to 17 degrees; turbulent, in our main runs from 1 % of the chord on"
+reference = "Griffin and others 2026, their own calculation with the program Nalu-Wind"
+reference_kind = "other program, same correction on a slightly different SST model"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "two meshes at 12 and 14 degrees with the correction: lift -1.1 and -1.9 %"
+reviewed = true
+verdict = "PARTLY"
+shows = "the published stall correction is built in as its authors describe it: same largest lift within 1 %, one degree later"
+
+[[result]]
+name = "Default: lift at the same angle, 4 to 12 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {model = "default"}
+at = "ours"
+range = [4, 12]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Default: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+reference_where = {model = "default"}
+measure = "percent"
+
+[[result]]
+name = "Default: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "default"}
+reference_where = {model = "default"}
+measure = "difference"
+
+[[result]]
+name = "Default, turbulent from the nose: lift at 14 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default from the nose"}
+reference_where = {model = "default"}
+at = "ours"
+range = [14, 14]
+measure = "percent"
+
+[[result]]
+name = "With the stall correction: lift at the same angle, 8 to 12 degrees, largest difference"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {model = "corrected"}
+at = "ours"
+range = [8, 12]
+measure = "max_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "With the stall correction: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {model = "corrected"}
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "With the stall correction: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "corrected"}
+reference_where = {model = "corrected"}
+measure = "difference"
+allowed = 1.0
+
+[[result]]
+name = "With the stall correction: lift past the top, at 14 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+reference_where = {model = "corrected"}
+at = "ours"
+range = [14, 14]
+measure = "percent"
+allowed = 8.0
+
+[[result]]
+name = "With the stall correction, turbulent from the nose: lift at 14 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected from the nose"}
+reference_where = {model = "corrected"}
+at = "ours"
+range = [14, 14]
+measure = "percent"
+
+[[result]]
+name = "Change of lift by the correction, 4 to 14 degrees, mean distance"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "alpha"
+y = "change"
+measure = "mean_abs"
+
+[[result]]
+name = "With the stall correction: lift at 12 degrees on 127,232 cells against 73,728"
+ours = "results/loads.csv"
+reference = "results/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected on the Fine mesh"}
+reference_where = {model = "corrected"}
+range = [12, 12]
+measure = "percent"
+
+[[result]]
+name = "With the stall correction: lift at 14 degrees on 127,232 cells against 73,728"
+ours = "results/loads.csv"
+reference = "results/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected on the Fine mesh"}
+reference_where = {model = "corrected"}
+range = [14, 14]
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "NLF(1)-0416, Re 4 million: the stall correction in two programs"
+[[figure.panel]]
+xlabel = "angle (degrees)"
+ylabel = "lift coefficient"
+title = "without the correction"
+ylim = [0.4, 2.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", where = {model = "default"}, label = "Griffin and others, SST", role = "other"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "default"}, label = "ours, default (SST)", role = "ours"}]
+[[figure.panel]]
+xlabel = "angle (degrees)"
+ylabel = "lift coefficient"
+title = "with the correction"
+ylim = [0.4, 2.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", where = {model = "corrected"}, label = "Griffin and others, with their correction", role = "other2"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "corrected"}, label = "ours, stall correction", role = "ours2"},
+  {file = "reference/lift.csv", x = "alpha", y = "cl", where = {model = "measured"}, label = "wind tunnel, as they show it", role = "reference"}]

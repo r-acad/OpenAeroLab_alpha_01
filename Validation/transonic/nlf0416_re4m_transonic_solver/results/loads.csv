@@ -1,0 +1,4 @@
+# ours: means over steps 1000 to 1500 of a march that did not settle, with the smallest and the largest value in those steps; x_upper, x_lower = where transition was held. From studies/cross_20261230/R3.md
+alpha,cl,cl_smallest,cl_largest,cd,cd_smallest,cd_largest,x_upper,x_lower
+0,0.485,0.484,0.4867,0.00554,0.00511,0.00614,0.389,0.517
+4,0.9447,0.9423,0.9463,0.00713,0.00622,0.00788,0.251,0.628

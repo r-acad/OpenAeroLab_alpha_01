@@ -1,0 +1,5 @@
+# angle: of the walls to the grid, degrees (tangents 0, 1/4, 1/2, 1); cells_half: cells in half the channel's width; a row without values is a run that broke down after the number of steps given, or one that is missing; way: as planned, or one of two trials after the breakdown at 14 degrees; lasted: share of the planned time
+# bulk: mean speed, friction speeds; friction: taken by the walls over the driving force; apart: largest difference of the mean speed at the same distance from the two walls, 0.1 to 0.5 of the half-width; steady: bulk speed of the last quarter of the reading time over the quarter before
+angle,cells_half,way,cells,steps,lasted,bulk,friction,apart,steady,error_percent
+0,20,plan,352256,200000,1,20.123,1.0091,0.0433,0.999914,0.666
+14,20,plan,357120,198900,1,20.148,1.0019,0.603,1.00054,0.79

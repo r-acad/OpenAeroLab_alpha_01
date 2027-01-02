@@ -1,0 +1,8 @@
+# Layer over the rear of the upper side on six lines, from CFL3D's velocities (n4412_cfl3d_vel_sst.dat): displacement and momentum thickness in thousandths of the chord
+x,displacement,momentum
+0.6753,11.15,5.04
+0.7308,15.99,6.15
+0.7863,23.09,7.2
+0.8418,32.3,7.9
+0.8973,43.73,8.45
+0.9528,57.16,9

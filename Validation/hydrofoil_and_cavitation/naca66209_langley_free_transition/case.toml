@@ -1,0 +1,125 @@
+title = "NACA 66-209 in the Langley wind tunnel: drag with predicted transition"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), Spalart-Allmaras, transition by the e^N rule read from its own wall pressure"
+solver_version = "public version of 1 January 2027"
+section = "NACA 66-209, sharp trailing edge"
+conditions = "air, smooth surface, Re 3 million, 0 to 5 degrees, N = 9, Mach 0.15"
+reference = "Abbott, von Doenhoff and Stivers, NACA ACR L5C05, 1945"
+reference_kind = "wind tunnel"
+limits = "common, written down before the run"
+tuned = "Nothing."
+mesh_check = "none"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "at 4 degrees the drag with predicted transition is 11 % too high at the same lift, just outside the limit, and the lift 10 % too high at the same angle; with the solver's own shorter growth of turbulence behind transition the drag is 3 % too low; at 5 degrees the place of transition never comes to rest, so there is no result"
+
+[[result]]
+name = "Drag at the same lift, 4 degrees, transition predicted"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "predicted", alpha = 4}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Lift at the same angle, 4 degrees, transition predicted"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "predicted", alpha = 4}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag at the same lift, 4 degrees, transition predicted, turbulence growing over 0.02 chord"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "predicted_short", alpha = 4}
+measure = "percent"
+
+[[result]]
+name = "Lift at the same angle, 4 degrees, transition predicted, turbulence growing over 0.02 chord"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "predicted_short", alpha = 4}
+measure = "percent"
+
+[[result]]
+name = "Lift at 0 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 0}
+measure = "difference"
+
+[[result]]
+name = "Lift at 2 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 2}
+measure = "percent"
+
+[[result]]
+name = "Lift at 5 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 5}
+measure = "percent"
+
+[[result]]
+name = "Drag at the same lift, 4 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "turbulent", alpha = 4}
+measure = "percent"
+
+[[result]]
+name = "Drag at the same lift, 5 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "turbulent", alpha = 5}
+measure = "percent"
+
+[[result]]
+name = "Drag at the same lift, 2 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "turbulent", alpha = 2}
+measure = "percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "NACA 66-209, smooth, Re 3 million"
+[[figure.panel]]
+title = "drag against lift"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0, 0.85]
+ylim = [0.002, 0.02]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "turbulent"}, label = "ours, turbulent from the nose", role = "other"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "predicted"}, label = "predicted, 4 degrees", role = "reference2"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "predicted_short"}, label = "4 degrees, 0.02 chord", role = "other2"}, {file = "results/passes_5deg.csv", x = "cl", y = "cd", label = "5 degrees, all passes", role = "ours2"}]
+[[figure.panel]]
+title = "5 degrees: place of transition, pass after pass"
+xlabel = "pass"
+ylabel = "distance from the nose, upper side, chords"
+xlim = [0, 15]
+ylim = [0, 0.1]
+series = [{file = "results/passes_5deg.csv", x = "pass", y = "read", label = "where the rule puts it", role = "reference"}, {file = "results/passes_5deg.csv", x = "pass", y = "used", label = "where the flow was given it", role = "ours"}]

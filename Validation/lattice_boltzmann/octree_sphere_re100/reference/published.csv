@@ -1,0 +1,7 @@
+# all drag coefficients at Reynolds number 100 in that table
+source,drag
+Liska and Colonius 2016 (coarse),1.084
+Liska and Colonius 2016 (fine),1.086
+Johnson and Patel 1999,1.1
+Kim Kim and Choi 2001,1.087
+Wang and Zhang 2011,1.13

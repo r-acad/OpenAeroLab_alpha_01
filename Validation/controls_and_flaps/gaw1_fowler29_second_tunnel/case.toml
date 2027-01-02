@@ -1,0 +1,152 @@
+title = "GA(W)-1 with a slotted flap in a second tunnel, Re 0.62 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030) on a mesh for several elements, SST, turbulent from the noses"
+solver_version = "several-element branch before its merge (29 December 2026)"
+section = "GA(W)-1 with 29 % Fowler flap at 30 and 40 degrees"
+conditions = "Re 0.62 million, 0 to 12 degrees"
+reference = "Braden, Whipkey, Jones and Lilley, NASA CR-166018, 1983"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "the slotted flap at a low Reynolds number, in another tunnel"
+
+[[result]]
+name = "Flap 30 degrees: lift from 0 to 6 degrees, worst settled angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 30}
+reference_where = {flap = 30}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 30 degrees: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 30}
+reference_where = {flap = 30}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Flap 30 degrees: its angle"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 30}
+reference_where = {flap = 30}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Flap 40 degrees: lift from 0 to 6 degrees, worst settled angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 40 degrees: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Flap 40 degrees: its angle"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Flap 40 degrees, after the largest lift, 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+at = "reference"
+range = [9.9, 10.1]
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+
+[[result]]
+name = "Spalart-Allmaras model, flap 30 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads_sa.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 30}
+reference_where = {flap = 30}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Spalart-Allmaras model, flap 30 degrees: largest lift (at least)"
+ours = "results/largest_sa.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 30}
+reference_where = {flap = 30}
+measure = "percent"
+
+[[result]]
+name = "Spalart-Allmaras model, flap 40 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads_sa.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Spalart-Allmaras model, flap 40 degrees: largest lift"
+ours = "results/largest_sa.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "GA(W)-1 with 29 % slotted flap, Re 0.62 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 30 degrees"
+xlim = [-4, 13]
+ylim = [1.8, 3.6]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-166018", role = "reference", where = {flap = 30}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 30}}, {file = "results/loads_sa.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 30}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 40 degrees"
+xlim = [-4, 13]
+ylim = [1.8, 3.6]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-166018", role = "reference", where = {flap = 40}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 40}}, {file = "results/loads_sa.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 40}}]

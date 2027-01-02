@@ -1,0 +1,14 @@
+# the thickness derivative without friction at 5 degrees: differences of two calculations with ever smaller steps, and our exact derivative
+precision,number,step,difference,exact
+as used,1,1e-02,0.0541180,0.0563407
+as used,2,3e-03,0.0600815,0.0563407
+as used,3,1e-03,0.0535250,0.0563407
+as used,4,3e-04,-0.0727177,0.0563407
+as used,5,1e-04,-0.4750490,0.0563407
+as used,6,3e-05,0.2900759,0.0563407
+double precision,1,1e-02,0.0563752,0.0563751
+double precision,2,3e-03,0.0563751,0.0563751
+double precision,3,1e-03,0.0563751,0.0563751
+double precision,4,3e-04,0.0563751,0.0563751
+double precision,5,1e-04,0.0563751,0.0563751
+double precision,6,3e-05,0.0563751,0.0563751

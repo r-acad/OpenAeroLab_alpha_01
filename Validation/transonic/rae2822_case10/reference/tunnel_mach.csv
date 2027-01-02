@@ -1,0 +1,4 @@
+# the measured values of loads.csv; shock with the sonic value of Mach 0.750
+# cn_corrected, cm_corrected: the same with the report's own correction for the tunnel walls, page A6-6, item 6.2.1 (see SOURCES.md); the table itself is without it (item 6.3.4)
+case,cn,cm,cd,shock,cn_corrected,cm_corrected
+10,0.743,-0.106,0.0242,0.6163,0.7263,-0.1018

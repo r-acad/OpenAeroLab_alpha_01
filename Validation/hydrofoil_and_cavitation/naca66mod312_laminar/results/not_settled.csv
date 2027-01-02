@@ -1,0 +1,4 @@
+# ours: smallest and largest value over the last six passes of the two cases whose transition loop did not close; cl_last and cd_last = the flow kept at the end
+n,alpha,upper_min,upper_max,lower_min,lower_max,cl_min,cl_max,cd_min,cd_max,cl_last,cd_last
+9,0,0.742,0.758,0.7355,0.7544,0.26046,0.26188,0.003334,0.003538,0.26134,0.003313
+9,2,0.6752,0.6899,0.8064,0.8483,0.47289,0.47517,0.00351,0.003551,0.47348,0.003543

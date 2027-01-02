@@ -1,0 +1,7 @@
+# Clark-Y 11.7 %: largest length (table 4, in chords) and frequency (table 5) at the same points
+# strouhal_printed = frequency times chord over 10.5 m/s, as the paper defines it; strouhal_inlet = the same with the speed at the inlet, which we work out from the cavitation number and the middle of the paper's range of inlet pressures (55 kPa, range 52 to 58: +-3 %)
+angle,sigma,largest_length,strouhal_printed,inlet_speed,strouhal_inlet
+4,1.109331,0.65,0.09,9.776121,0.09666411
+8,1.679705,0.59,0.088,7.944759,0.1163031
+10,1.979203,0.64,0.086,7.319004,0.1233774
+12,2.24938,0.67,0.081,6.865399,0.1238821

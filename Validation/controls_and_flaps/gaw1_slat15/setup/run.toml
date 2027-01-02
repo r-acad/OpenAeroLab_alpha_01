@@ -1,0 +1,25 @@
+# The runs of this case; ../../30p30n_lift/setup/run_elements.jl repeats them (the mesh is made by the solver's mesh maker of today, not by the one of these runs)
+reynolds = 620000.0
+turbulence = "sst"            # turbulent from the noses of all parts
+seconds_an_angle = 900
+[layout.slat]
+outlines = "outlines_slat.csv"
+elements = 2
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.0, 4.0, 8.0, 12.0, 16.0, 18.0, 20.0, 22.0]
+[layout.slat_flap30]
+outlines = "outlines_slat_flap30.csv"
+elements = 3
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.0, 4.0, 8.0, 12.0, 14.0, 15.0, 16.0, 17.0, 18.0]
+[layout.slat_flap40]
+outlines = "outlines_slat_flap40.csv"
+elements = 3
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.0, 4.0, 8.0, 10.0, 11.0, 12.0, 13.0, 14.0]
+[layout.slat_flap30_fine]
+outlines = "outlines_slat_flap30.csv"
+elements = 3
+first_row = 7e-6             # height of the first row, in chords
+fine = 1.5                   # every spacing but the first row's height divided by this
+angles = [8.0, 15.0]

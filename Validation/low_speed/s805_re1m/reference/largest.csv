@@ -1,0 +1,3 @@
+# Largest measured lift and its angle. The highest point of lift.csv; the lift is flat (1.17 to 1.185) from 11 to 14 degrees; the report's text says approximately 1.18 and puts it at 14.19 degrees
+case,cl,alpha
+1,1.185,14.2

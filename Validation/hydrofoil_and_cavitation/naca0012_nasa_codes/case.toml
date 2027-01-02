@@ -1,0 +1,153 @@
+title = "NACA 0012 against NASA's comparison programs, hydrofoil solver"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), no vapour, SST and SA, turbulent everywhere"
+solver_version = "version before publication, 27 November to 3 December 2026"
+section = "NACA 0012, sharp trailing edge"
+conditions = "open water, Re 6 million, 0 and 10 degrees"
+reference = "NASA Turbulence Modeling Resource: CFL3D, FUN3D, NTS and others on 897 x 257 points"
+reference_kind = "other program"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none for this section"
+reviewed = true
+verdict = "PARTLY"
+shows = "lift and wall pressure agree at 0 and 10 degrees, drag at 0 degrees too; at 10 degrees the drag is 4 % (SST) and 6 % (SA) too high"
+
+[[result]]
+name = "Drag, 0 degrees, SST"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {model = "SST", alpha = 0, solver = "before publication"}
+reference_where = {model = "SST", code = "mean", alpha = 0}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Lift, 10 degrees, SST"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "SST", alpha = 10, solver = "before publication"}
+reference_where = {model = "SST", code = "mean", alpha = 10}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag, 10 degrees, SST"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {model = "SST", alpha = 10, solver = "before publication"}
+reference_where = {model = "SST", code = "mean", alpha = 10}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Lift, 10 degrees, SA"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "SA", alpha = 10, solver = "before publication"}
+reference_where = {model = "SA", code = "mean", alpha = 10}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag, 10 degrees, SA"
+ours = "results/forces.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {model = "SA", alpha = 10, solver = "before publication"}
+reference_where = {model = "SA", code = "mean", alpha = 10}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Wall pressure, 0 degrees, SST, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST 0 degrees", side = "upper"}
+reference_where = {model = "SST", alpha = 0, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, SST, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST 10 degrees", side = "upper"}
+reference_where = {model = "SST", alpha = 10, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, SST, lower side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST 10 degrees", side = "lower"}
+reference_where = {model = "SST", alpha = 10, side = "lower"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, SA, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SA 10 degrees", side = "upper"}
+reference_where = {model = "SA", alpha = 10, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Lowest pressure coefficient, 10 degrees, SST (CFL3D)"
+ours = "results/forces.csv"
+reference = "reference/peak.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {model = "SST", alpha = 10, solver = "before publication"}
+reference_where = {model = "SST", alpha = 10}
+measure = "percent"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 0012, Re 6 million: wall pressure against NASA's CFL3D"
+[[figure.panel]]
+title = "0 degrees, SST"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-0.6, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {model = "SST", alpha = 0, mark = "yes"}, label = "CFL3D", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST 0 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST 0 degrees", side = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "10 degrees, SST"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-6.0, 1.2]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {model = "SST", alpha = 10, mark = "yes"}, label = "CFL3D", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST 10 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST 10 degrees", side = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "10 degrees, SA"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-6.0, 1.2]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {model = "SA", alpha = 10, mark = "yes"}, label = "CFL3D", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SA 10 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SA 10 degrees", side = "lower"}, label = "ours", role = "ours"}]

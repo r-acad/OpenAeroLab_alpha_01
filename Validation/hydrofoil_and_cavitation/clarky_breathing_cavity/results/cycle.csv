@@ -1,0 +1,7 @@
+# ours: inlet_sigma at the end of the run; period in chord times from one largest length to the next (8 degrees: from one largest vapour volume to the next); at 4 degrees no whole cycle was computed, at 8 degrees on the standard mesh the flow is steady
+run,angle,inlet_sigma,largest_length,smallest_length,period,strouhal
+4 degrees,4,1.1099,0.4958,0.4231,,
+8 degrees,8,1.6808,0.3474,0.3344,,
+8 degrees fine mesh,8,1.68,0.4163,0.2442,8.78,0.1138952
+10 degrees,10,1.9901,0.3851,0,8.9,0.1123596
+12 degrees,12,2.2559,0.298,0,7.8,0.1282051

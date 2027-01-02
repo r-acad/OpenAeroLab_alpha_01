@@ -1,0 +1,14 @@
+# faults put into the matrix on purpose, one at a time, by the reviewer of 2 January 2027: flow with the limiter, one random vector, move 1e-7
+# whole = difference for all equations together; worst_equation = the largest of the six flow equations by themselves; the limit is 1e-6 for both
+fault,whole,worst_equation
+none,3.4e-9,1.3e-7
+mass equation 1 % too large,3.4e-9,1.0e-2
+momentum equation along x 1 % too large,3.4e-9,1.0e-2
+momentum equation along y 1 % too large,3.4e-9,1.0e-2
+energy equation 1 % too large,3.4e-9,1.0e-2
+k equation 1 % too large,3.4e-9,1.0e-2
+omega equation 1 % too large,1.0e-2,1.0e-2
+no derivative with respect to k in the momentum equations,3.4e-9,2.7e-6
+no derivative with respect to temperature in the omega equation,1.6e-1,1.6e-1
+column of the vortex set to zero,3.4e-9,1.6e-5
+row of the vortex set to zero (seen only in the vortex equation itself),3.4e-9,1.3e-7

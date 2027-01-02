@@ -1,0 +1,11 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl low_speed/nlf0416_published_stall_model <output folder> repeats them
+section = "nlf0416.dat"
+name = "NLF(1)-0416"
+alphas = [4, 8, 10, 11, 12, 13, 14]
+[flow]
+reynolds = 4.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_separation = "corrected"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

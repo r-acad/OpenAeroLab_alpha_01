@@ -1,0 +1,4 @@
+# the published numbers (FeatFlow), the pressure difference divided by the square of the mean speed 0.2; two rows, because they do not depend on the cells
+cells,drag,pressure,lift,moves_percent
+1,5.57953523384,2.938004,0.010618948146,0
+100,5.57953523384,2.938004,0.010618948146,0
