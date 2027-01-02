@@ -9,10 +9,10 @@ reference = "Greenblatt et al., AIAA J. 44, 2006, from NASA's Turbulence Modelin
 reference_kind = "wind tunnel"
 limits = "before the run"
 tuned = "In part. The width of the box, the cells at the edge and a damping of 2 % were settled in nine earlier runs of this same flow. The limits were not moved."
-mesh_check = "no: the length of the separated flow went from 0.16 to 0.44 chord when the cells at the edge were halved, and a step further was not run"
+mesh_check = "no: the length of the separated flow went from 0.20 to 0.46 chord when the cells at the edge were halved, and a step further was not run"
 reviewed = true
 verdict = "PARTLY"
-shows = "length of the separated flow within 5 %; the speed profiles behind the hump are off by twice what was allowed"
+shows = "length of the separated flow within 2 %; the speed profiles behind the hump are off by twice what was allowed"
 
 [[result]]
 name = "Length of the separated flow, chords"

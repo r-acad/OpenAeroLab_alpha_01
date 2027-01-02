@@ -1,6 +1,6 @@
 # NASA's wall-mounted hump, flow that leaves the wall and returns
 
-**In one sentence:** the turbulence box gives the length of the separated flow behind the hump 4.5 % too short, where steady methods make it about 40 % too long, but the speed profiles behind the hump are off by twice what we had allowed.
+**In one sentence:** the turbulence box gives the length of the separated flow behind the hump within 2 %, where steady methods make it about 40 % too long, but the speed profiles behind the hump are off by twice what we had allowed.
 
 ## What is tested
 The flow over a smooth hump on a tunnel floor leaves the wall at a sharp bend in the rear and comes back to it behind the hump. Steady methods (RANS) mix too little there and make the separated flow too long; this is a known weakness of all of them. The box resolves the large eddies and should do better.
@@ -21,14 +21,14 @@ Wind tunnel, NASA's workshop CFDVAL2004, case 3 without flow control. The flow l
 <!-- results: written by tools/validation.jl, do not edit -->
 | Quantity | Reference | Ours | Difference | Allowed | |
 |---|---|---|---|---|---|
-| Length of the separated flow, chords | 0.435 | 0.415 | -4.51 % | 10.0 % | agrees |
+| Length of the separated flow, chords | 0.435 | 0.443 | +1.84 % | 10.0 % | agrees |
 | Speed profiles at six places behind the edge, distance from the tunnel (root of the mean square), over the stream's speed | 0 | 0.0803 | +0.0803 | 0.0400 | **does not agree** |
-| Length read in two halves of the time, percent apart | 0 % | 0.985 % | +0.985 % | 5.00 % | agrees |
-| Flow leaves the wall at, chords | 0.665 | 0.680 | +0.0150 | for information |  |
-| Flow returns at, chords | 1.10 | 1.10 | -0.00460 | for information |  |
+| Length read in two halves of the time, percent apart | 0 % | 0.0371 % | +0.0371 % | 5.00 % | agrees |
+| Flow leaves the wall at, chords | 0.665 | 0.665 | -0.000400 | for information |  |
+| Flow returns at, chords | 1.10 | 1.11 | +0.00760 | for information |  |
 | Pressure coefficient at the taps | see figure | see figure | 0.0218 (mean of 110 points) | for information |  |
 | Greatest shear stress at 0.8 chord, times 1000 | 20.3 | 31.2 | +53.7 % | for information |  |
-| Friction coefficient behind the hump, 1.15 to 1.6 chord, times 1000 | see figure | see figure | 0.934 (mean of 21 of 23 points) | for information |  |
+| Friction coefficient behind the hump, 1.15 to 1.6 chord, times 1000 | see figure | see figure | 0.927 (mean of 21 of 23 points) | for information |  |
 <!-- end of results -->
 
 Limits: written on 29 December 2026 before the first run of the hump. All three had to be met for a pass, so **by our own rule this is not a pass.**
@@ -41,7 +41,7 @@ How other calculations of the same flow do, as published, and read by us in the 
 
 | | million cells | length | speed profiles off by |
 |---|---|---|---|
-| **this run** | 43 | **-4.5 %** | **0.084** |
+| **this run** | 43 | **+1.8 %** | **0.084** |
 | Uzun et al., every eddy resolved at the wall | 420 | -1.1 % | 0.074 |
 | NASA, modelled at the wall, eddies outside (ZDES) | 11 | +5.1 % | 0.038 |
 | NASA, lattice-Boltzmann | 105 | +7.1 % | 0.041 |
@@ -51,13 +51,14 @@ How other calculations of the same flow do, as published, and read by us in the 
 The same paper has two more runs that resolve eddies, with another switch between modelled and resolved flow (DDES). Their separated flow is 57 % too long, and 31 % with made-up eddies ahead. We did not read their speed profiles.
 
 ## What to keep in mind
-- **The length depends on the cells at the edge, and it is not shown to have settled.** With 600 instead of 1200 cells a chord there it was 0.16 chord, not 0.42. In a box half as wide the same two meshes gave 0.33 and 0.54. A still finer mesh was not run.
+- **The length depends on the cells at the edge, and it is not shown to have settled.** With 600 instead of 1200 cells a chord there it was 0.20 chord, not 0.46 (both read over 10 chords). In a box half as wide the same two meshes gave 0.36 and 0.57. A still finer mesh was not run.
 - **The setting was found while watching this flow:** width, finer cells and damping changed over nine runs. The limits stayed.
 - **Two errors pull the length in opposite directions:** the eddies mix half as strongly again as in the tunnel right behind the edge (31 against 20) and too weakly further back (22 against 27 at 1.1 chord). All runs in the table that resolve the eddies share the first one.
 - The limit for the speed profiles, 0.040, was set from the steady results. Only one of the four published runs above with resolved eddies meets it. It was not changed after the fact.
 - The layer that arrives at the edge has the tunnel's thickness, but twice its fluctuations near the wall, and the stream above it is 2.5 % slow.
 - The tunnel has side walls. Part of the error in the profiles may come from them: PowerFLOW went from 0.082 to 0.043 when they were added.
-- A shorter reading (10 chords) gave 0.437, nearly exact. That was partly chance and does not count.
+- A shorter reading of a first run (10 chords) gave 0.461, 5.9 % too long.
+- **Corrected on 2 January 2027.** This page said 4.5 % too short. That was read from the friction on the 300-cell mesh, also where finer cells lie over it. Now the friction comes from the finest cells at each place. The run itself is the same, and so are the verdicts.
 - **Behind the hump the friction is much too low** (from 1.15 to 1.6 chord about half the tunnel's): the flow is back at the wall at the right place but recovers too slowly. On the crest it agrees.
 - **Review:** on 1 January 2027 an independent reviewer read this page against its tables and compared a sample of the reference values with their source. The corrections asked for were made the same day and have not been reviewed again.
 
