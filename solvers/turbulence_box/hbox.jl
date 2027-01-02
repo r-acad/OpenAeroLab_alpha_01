@@ -6,7 +6,7 @@
 # thin: the least distance from the wall (cells) with which the mixing length of a wall cell is formed. A thin cut cell on a wall with friction lies at nearly none, mixes nothing and fails the same way.
 # slim: extra viscosity (cells^2 a step) of thin cut cells: all of it in a cell with next to no fluid, none from half full up. The friction of the wall is set at the facets, so it does not change; what changes is only how a thin cell passes momentum on.
 # ex (State): extra friction along the wall for each column of facets, in box units, renewed from outside (law.jl) for a layer that is not in balance; zero: none, and the same numbers as without it.
-# open: a patch of finer cells (patch.jl): the walls go on level beyond both ends instead of repeating; the two outer columns at each end are filled from outside.
+# ends: inflow and outflow. open: a patch of finer cells (patch.jl). In both the flow does not repeat along the box: the walls go on level beyond both ends, slopes there are formed from the cells inside only, no facet takes anything from the other end, and the two outer columns at each end are given from outside (ends!, patch.jl).
 # soft: 1 lets pressure waves leave through the inflow: its speed along the stream gives way to the density's departure from its own slow mean (rate rin a step) as in a wave running out, u = given - soft*cs*(density - mean). 0: the given speeds are kept and every wave is thrown back into the box.
 module HBox
 using KernelAbstractions, Printf, LinearAlgebra
@@ -94,14 +94,14 @@ end
         ub[c] = ux; ub[c+N] = uy; ub[c+N2] = uz; ub[c+N3] = dv - s
     end
 end
-# inflow (first column): given speeds um + up, density of the next column; outflow (last column): copy of the one before
+# inflow (first two columns): given speeds um + up, density of the third column; outflow (last two columns): copy of the one before them. Two columns, because the facets of the first and the last column miss what would reach them from beyond the end
 @kernel function ends!(fb, ub, dm, @Const(um), @Const(up), @Const(flag), nup, p::Par{T}, N) where T
     j, k = @index(Global, NTuple)
     @inbounds begin
         nx, ny = Int(p.nx), Int(p.ny); a = 1 + nx*(j - 1 + ny*(k - 1)); z = zero(T)
-        if flag[1, k] != 0x00; dv = ub[a+1+3N]; f1 = z; f2 = z; f3 = z; if k <= nup; f1 = up[j, k, 1]; f2 = up[j, k, 2]; f3 = up[j, k, 3]; end; ux = um[k] + f1; if p.soft > z; m = dm[j, k]; m += p.rin*(dv - m); dm[j, k] = m; ux -= p.soft*sqrt(one(T)/T(3))*(dv - m); end
-            o = populations(dv, one(T) + dv, ux, f2, f3, (z, z, z, z, z, z), z); Base.Cartesian.@nexprs 19 q -> fb[a + N*(q - 1)] = o[q]; ub[a] = ux; ub[a+N] = f2; ub[a+2N] = f3; ub[a+3N] = dv; end
-        if flag[nx, k] != 0x00; b = a + nx - 1; Base.Cartesian.@nexprs 19 q -> fb[b + N*(q - 1)] = fb[b - 1 + N*(q - 1)]; Base.Cartesian.@nexprs 4 q -> ub[b + N*(q - 1)] = ub[b - 1 + N*(q - 1)]; end
+        if flag[1, k] != 0x00; dv = ub[a+2+3N]; f1 = z; f2 = z; f3 = z; if k <= nup; f1 = up[j, k, 1]; f2 = up[j, k, 2]; f3 = up[j, k, 3]; end; ux = um[k] + f1; if p.soft > z; m = dm[j, k]; m += p.rin*(dv - m); dm[j, k] = m; ux -= p.soft*sqrt(one(T)/T(3))*(dv - m); end
+            o = populations(dv, one(T) + dv, ux, f2, f3, (z, z, z, z, z, z), z); for c in (a, a + 1); Base.Cartesian.@nexprs 19 q -> fb[c + N*(q - 1)] = o[q]; ub[c] = ux; ub[c+N] = f2; ub[c+2N] = f3; ub[c+3N] = dv; end; end
+        if flag[nx, k] != 0x00; e = a + nx - 3; for b in (e + 1, e + 2); Base.Cartesian.@nexprs 19 q -> fb[b + N*(q - 1)] = fb[e + N*(q - 1)]; Base.Cartesian.@nexprs 4 q -> ub[b + N*(q - 1)] = ub[e + N*(q - 1)]; end; end
     end
 end
 @kernel function init!(fa, ua, @Const(u2), @Const(flag), @Const(noise), nn, p::Par{T}, N) where T
@@ -125,13 +125,18 @@ mutable struct State{T}; p::Par{T}; N::Int; fa; fb; ua; ub; flag; near; wut; wm;
 
 """
     setup(; nx, ny, nz, zl, zu, nu, friction=(true, false), u2=(x, z) -> (u, v, w, noise), ends=false, um, nup, sponge=(1, nx) -> 0 ...)
+
+sgs: the model of the unresolved eddies, :wale, :vreman or :none, with its constant csgs (usual values 0.5 and 0.07). sigma: the part of the measured stress that a collision keeps; give 0.98 to a box that will hold patches (patch.jl): with 1 a false jump of pressure stands at a patch's front. draw(n): n normal random numbers for the starting noise; give a generator of your own where a run must start alike on the processor and on the card.
 """
-function setup(; nx, ny, nz, zl, zu, nu, F=(0., 0., 0.), friction=(true, false), stress=(0., 0.), sample=3.5, tf=1., sgs=:wale, csgs=0.5, sigma=1., mix=2., sw=1., sp=1., top=0., thin=.05, slim=0., soft=0., rin=0., open=false, u2=(x, z) -> (0., 0., 0., 0.), ends=false, um=nothing, nup=1, sponge=x -> (0., 0.), backend=CPU(), T=Float32, small=1e-3, quiet=true)
-    N = nx*ny*nz; length(zl) == length(zu) == nx + 1 || error("wall lines of $(nx + 1) points"); open || abs(zl[1] - zl[end]) < 1e-9 && abs(zu[1] - zu[end]) < 1e-9 || error("the walls must end as high as they begin"); H(lw) = lw == 1 ? zl : zu
-    hgt(lw, i) = open && i < 1 ? (H(lw)[1], H(lw)[1]) : open && i > nx ? (H(lw)[nx+1], H(lw)[nx+1]) : (ii = mod1(i, nx); (H(lw)[ii], H(lw)[ii+1])); function plane(lw, i); a, b = hgt(lw, i); S = b - a; c = 1/sqrt(1 + S^2); n = lw == 1 ? (-S*c, 0., c) : (S*c, 0., -c); n, dot3(n, (i - 1., 0., a)); end
+const MODELS = Dict(:none => 0, :wale => 1, :vreman => 2)
+function setup(; nx, ny, nz, zl, zu, nu, F=(0., 0., 0.), friction=(true, false), stress=(0., 0.), sample=3.5, tf=1., sgs=:wale, csgs=0.5, sigma=1., mix=2., sw=1., sp=1., top=0., thin=.05, slim=0., soft=0., rin=0., open=false, u2=(x, z) -> (0., 0., 0., 0.), ends=false, um=nothing, nup=1, sponge=x -> (0., 0.), backend=CPU(), T=Float32, small=1e-3, quiet=true, draw=n -> randn(n))
+    haskey(MODELS, sgs) || error("sgs=$sgs is no eddy model of this box: none, wale or vreman"); out = open || ends      # out: what lies beyond the ends is not the other end
+    N = nx*ny*nz; length(zl) == length(zu) == nx + 1 || error("wall lines of $(nx + 1) points"); out || abs(zl[1] - zl[end]) < 1e-9 && abs(zu[1] - zu[end]) < 1e-9 || error("the walls must end as high as they begin"); H(lw) = lw == 1 ? zl : zu
+    hgt(lw, i) = out && i < 1 ? (H(lw)[1], H(lw)[1]) : out && i > nx ? (H(lw)[nx+1], H(lw)[nx+1]) : (ii = mod1(i, nx); (H(lw)[ii], H(lw)[ii+1])); function plane(lw, i); a, b = hgt(lw, i); S = b - a; c = 1/sqrt(1 + S^2); n = lw == 1 ? (-S*c, 0., c) : (S*c, 0., -c); n, dot3(n, (i - 1., 0., a)); end
     pls = Dict((lw, i) => plane(lw, i) for lw in 1:2, i in -2:nx+3); both(i, k) = [pls[(lw, i)] for lw in 1:2 if (a = hgt(lw, i); lw == 1 ? max(a...) > k - 3 : min(a...) < k + 2)]
     P = zeros(nx, nz); C = zeros(3, nx, nz); for k in 1:nz, i in 1:nx; V, c = cut((i - 1., 0., k - 1.), both(i, k)); V < small && (V = 0.); V > 1 - 1e-12 && (V = 1.; c = (i - .5, .5, k - .5)); P[i, k] = V; C[:, i, k] .= V > 0 ? c .- (i - 1., 0., k - 1.) : (.5, .5, .5); end
-    all(P[:, 1:2] .== 0) && all(P[:, nz-1:nz] .== 0) || error("two layers of wall are needed below and above"); I2(i) = open ? clamp(i, 1, nx) : mod1(i, nx); K2(k) = mod1(k, nz); cell(i, k) = I2(i) + nx*ny*(k - 1); Pa(i, k) = P[I2(i), K2(k)]; lo(i, k) = (C[1, I2(i), K2(k)], C[2, I2(i), K2(k)], C[3, I2(i), K2(k)])
+    all(P[:, 1:2] .== 0) && all(P[:, nz-1:nz] .== 0) || error("two layers of wall are needed below and above"); I2(i) = out ? clamp(i, 1, nx) : mod1(i, nx); K2(k) = mod1(k, nz); cell(i, k) = I2(i) + nx*ny*(k - 1); Pa(i, k) = P[I2(i), K2(k)]; lo(i, k) = (C[1, I2(i), K2(k)], C[2, I2(i), K2(k)], C[3, I2(i), K2(k)])
+    ends && any((P[i, k] > 0) != (P[i2, k] > 0) for k in 1:nz, (i, i2) in ((1, 3), (2, 3), (nx, nx - 2), (nx - 1, nx - 2))) && error("the walls must be level over the first three and the last three columns: inflow and outflow are given there")
     # the volume each cell takes over from its neighbour in direction q, its centroid, and what is left for the wall
     ns = 2nx; pr = [(cx, cz) for cx in -1:1, cz in -1:1][:]; pq = [findfirst(==((CX[q], CZ[q])), pr) for q in 1:Q]; band = [k for k in 1:nz if any(i -> 0 < P[i, k] < 1 || P[i, k] == 0, 1:nx) || any(i -> Pa(i, k - 1) < 1 || Pa(i, k + 1) < 1, 1:nx)]
     keep = ones(9, nx, nz); kc = zeros(3, 9, nx, nz); for k in band, i in 1:nx, (m, (cx, cz)) in enumerate(pr); P[i, k] > 0 || continue; (cx, cz) == (0, 0) && (keep[m, i, k] = P[i, k]; kc[:, m, i, k] .= C[:, i, k]; continue); if Pa(i - cx, k - cz) == 0; keep[m, i, k] = 0.; continue; end
@@ -140,7 +145,7 @@ function setup(; nx, ny, nz, zl, zu, nu, F=(0., 0., 0.), friction=(true, false),
     Pc = NamedTuple{(:s, :dj, :v, :c),Tuple{Int,Int,Float64,P3}}; got = Dict{NTuple{3,Int},Vector{Pc}}(); area = zeros(ns)
     for lw in 1:2, i in 1:nx; s = i + (lw - 1)*nx; n, _ = pls[(lw, i)]; a, b = hgt(lw, i); S = b - a; p0 = (i - 1., 0., a); e1 = (1., 0., S); e2 = (0., 1., 0.); area[s] = sqrt(1 + S^2)
         for q in 2:Q; c = (Float64(CX[q]), Float64(CY[q]), Float64(CZ[q])); dot3(c, n) > 1e-9 || continue; pl = sweep(p0, e1, e2, c); cor = [p0 .+ x .* e1 .+ y .* e2 .+ w .* c for x in 0:1, y in 0:1, w in 0:1][:]; r(d) = floor(Int, minimum(p[d] for p in cor) + 1e-9):ceil(Int, maximum(p[d] for p in cor) - 1e-9) - 1
-            for z in r(3), y in r(2), x in r(1); open && !(1 <= x + 1 <= nx) && continue; Pa(x + 1, z + 1) > 0 || continue; v, cv = cut((float(x), float(y), float(z)), [pl; both(x + 1, z + 1)]); v > 1e-9 && push!(get!(got, (I2(x + 1), z + 1, q), Pc[]), (s=s, dj=y, v=v, c=cv .- (float(x), float(y), float(z)))); end; end; end
+            for z in r(3), y in r(2), x in r(1); out && !(1 <= x + 1 <= nx) && continue; Pa(x + 1, z + 1) > 0 || continue; v, cv = cut((float(x), float(y), float(z)), [pl; both(x + 1, z + 1)]); v > 1e-9 && push!(get!(got, (I2(x + 1), z + 1, q), Pc[]), (s=s, dj=y, v=v, c=cv .- (float(x), float(y), float(z)))); end; end; end
     far = 0.; for k in band, i in 1:nx, q in 2:Q; P[i, k] > 0 || continue; t = P[i, k] - keep[pq[q], i, k]; g = get(got, (i, k, q), Pc[]); if t < 1e-9; delete!(got, (i, k, q)); continue; end
         if isempty(g); lw = k - .5 < (zl[i] + zu[i])/2 ? 1 : 2; g = [(s=i + (lw - 1)*nx, dj=0, v=t, c=lo(i, k))]; far = max(far, t); end
         z = t/sum(e.v for e in g); v = [z*e.v for e in g]; want = (P[i, k] .* lo(i, k) .- keep[pq[q], i, k] .* Tuple(kc[:, pq[q], i, k])) ./ t; sh = want .- reduce((a, b) -> a .+ b, [v[m] .* e.c for (m, e) in enumerate(g)]) ./ t; got[(i, k, q)] = [(s=e.s, dj=e.dj, v=v[m], c=e.c .+ (sh[1], sh[2]*0, sh[3])) for (m, e) in enumerate(g)]; end
@@ -167,10 +172,10 @@ function setup(; nx, ny, nz, zl, zu, nu, F=(0., 0., 0.), friction=(true, false),
     for (w, (i, k)) in enumerate(W); cp[1, w] = 1 + length(cs)
         for q in 1:Q; g = get(got, (i, k, q), Pc[]); t = sum(e.v for e in g; init=0.); wth[q, w] = 1 - t/P[i, k]; wth[q, w] < 1e-12 && (wth[q, w] = 0.); for e in g; push!(cs, slot[(e.s, q)] + MD*(e.s - 1)); push!(cj, -e.dj); push!(cw, e.v/P[i, k]); fi0 = e.s > nx ? e.s - nx : e.s; ai = i - fi0 > nx ÷ 2 ? i - nx : fi0 - i > nx ÷ 2 ? i + nx : i; push!(cr, e.c .+ (ai - 1., float(e.dj), k - 1.) .- mid[(e.s, q)]); end; cp[q+1, w] = 1 + length(cs)
             if q > 1 && wth[q, w] > 0; d = Tuple(kc[:, pq[q], i, k]) .- lo(i - CX[q], k - CZ[q]); if maximum(abs, d) > 1e-10; wg[q, w] = iw[I2(i - CX[q]), K2(k - CZ[q])]; wg[q, w] > 0 || error("a cell without a gradient"); wr[:, q, w] .= d; end; end; end
-        A = zeros(3, 3); for q in 2:Q; Pa(i + CX[q], k + CZ[q]) > 0 || continue; r = collect((CX[q], CY[q], CZ[q]) .+ lo(i + CX[q], k + CZ[q]) .- lo(i, k)); z = Pa(i + CX[q], k + CZ[q])/sum(abs2, r); A .+= z .* r .* r'; lsw[:, q, w] .= z .* r; end; lsw[:, :, w] .= A \ lsw[:, :, w]; end
+        A = zeros(3, 3); for q in 2:Q; out && !(1 <= i + CX[q] <= nx) && continue; Pa(i + CX[q], k + CZ[q]) > 0 || continue; r = collect((CX[q], CY[q], CZ[q]) .+ lo(i + CX[q], k + CZ[q]) .- lo(i, k)); z = Pa(i + CX[q], k + CZ[q])/sum(abs2, r); A .+= z .* r .* r'; lsw[:, q, w] .= z .* r; end; lsw[:, :, w] .= A \ lsw[:, :, w]; end
     up(x) = (z = KernelAbstractions.allocate(backend, eltype(x), size(x)); copyto!(z, x); z); zer(d...) = (z = KernelAbstractions.allocate(backend, T, d); fill!(z, zero(T)); z); m3(v) = T[r[d] for d in 1:3, r in v]
-    p = Par{T}(nx, ny, nz, ns, nw, nu, sigma, Dict(:none => 0, :wale => 1, :vreman => 2)[sgs], csgs, F..., tf, mix, sw, sp, soft, rin); so = zeros(T, 2, nx); for i in 1:nx; so[:, i] .= sponge(i - .5); end
-    v2 = zeros(T, 4, nx, nz); for k in 1:nz, i in 1:nx; P[i, k] > 0 && (v2[:, i, k] .= u2(i - 1 + C[1, i, k], k - 1 + C[3, i, k])); end; noise = T.(randn(100003)); wut = zer(ns*ny); fill!(wut, T(1e-3))
+    p = Par{T}(nx, ny, nz, ns, nw, nu, sigma, MODELS[sgs], csgs, F..., tf, mix, sw, sp, soft, rin); so = zeros(T, 2, nx); for i in 1:nx; so[:, i] .= sponge(i - .5); end
+    v2 = zeros(T, 4, nx, nz); for k in 1:nz, i in 1:nx; P[i, k] > 0 && (v2[:, i, k] .= u2(i - 1 + C[1, i, k], k - 1 + C[3, i, k])); end; noise = T.(draw(100003)); wut = zer(ns*ny); fill!(wut, T(1e-3))
     tr(x) = permutedims(x); N*Q < 2^31 || error("too many cells for 32-bit places"); all(all(diff(findall(>(0), fq[:, s])) .== 1) && fq[1, s] > 0 for s in 1:ns if any(>(0), fq[:, s])) || error("gaps among a facet's directions")
     tab = (fp=up(tr(fp)), fi=up(fi), fj=up(fj), fg=up(fg), fw=up(T.(fw)), fr=up(tr(m3(fr))), fv=up(T.(fv)), fq=up(fq), fcn=up(tr(T.(fcn))), fo=up(Int32[fq[m, s] > 0 ? N*(OPP[fq[m, s]] - 1) : 0 for s in 1:ns, m in 1:MD]), fc=up(T[(q = fq[m, s]; q == 0 ? 0 : (CX[q], CY[q], CZ[q], WT[q], iso(q))[d]) for s in 1:ns, m in 1:MD, d in 1:5]), sn=up(tr(T.(sn))), ws=up(tr(ws)), wsw=up(tr(T.(wsw))), wi=up(Int32[a[1] for a in W]), wk=up(Int32[a[2] for a in W]), wth=up(tr(T.(wth))), cp=up(tr(cp)), cs=up(Int32[(a - 1) ÷ MD + 1 for a in cs]), cm=up(Int32[(a - 1) % MD + 1 for a in cs]), cj=up(cj), cw=up(T.(cw)), cr=up(tr(m3(cr))), wd=up(T[max(dist[a...], thin) for a in W]), wx=up(T[(near[a...] == 0 ? top : 0.) + slim*max(0., 1 - 2P[a...]) for a in W]), wnr=up(Int32[near[a...] for a in W]), wg=up(tr(wg)), wr=up(permutedims(T.(wr), (3, 1, 2))), lw=up(permutedims(T.(lsw), (3, 1, 2))))
     fl = up(flag); fa = zer(N*Q); ua = zer(4N); init!(backend)(fa, ua, up(v2), fl, up(noise), length(noise), p, N; ndrange=(nx, ny, nz)); fb = copy(fa); ub = copy(ua); kk = (bulk!(backend), grad!(backend), facet!(backend), wall!(backend), ends!(backend), tally!(backend), tallyw!(backend))
