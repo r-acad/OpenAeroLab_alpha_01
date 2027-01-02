@@ -297,14 +297,39 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   ok(vm.runInContext('validCfdPolarPoint(polarPoint)',context),'A settled Implicit Newton point is a polar point');
   newtonPoint.status='not_converged';newtonPoint.diagnostics.convergence_guard.status='loads_not_settled';
   ok(!vm.runInContext('validCfdPolarPoint(polarPoint)',context),'An unsettled Implicit Newton point is not a polar point');
-  vm.runInContext(appFunction('largestLiftNote'),context,{filename:'app.js:largestLiftNote'});
+  // The bands come from the file that Validation/tools/validation.jl writes, loaded before app.js; here with numbers that the page does not know.
+  const page=fs.readFileSync(path.join(root,'apps/airfoil_web/static/index.html'),'utf8');
+  ok(page.indexOf('/static/scripts/error_bands.js')>0&&page.indexOf('/static/scripts/error_bands.js')<page.indexOf('/static/scripts/app.js'),'The error bands are loaded before app.js');
+  const written=vm.runInNewContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/error_bands.js'),'utf8')+';ERROR_BANDS');
+  const band=(sections,low,high,range=null)=>({percent:true,unit:'%',setting:'',sections,low,high,mean:0,range});
+  context.ERROR_BANDS={lowspeed_largest_predicted:band(6,9,22,[25,60]),lowspeed_largest_turbulent:band(2,-20,25),lowspeed_largest_corrected:band(8,-7,5,[-20,0]),lowspeed_largest_control:band(1,40,40),
+    lowspeed_lift_predicted:band(6,0,0,[-3.3,8.7]),lowspeed_lift_turbulent:band(2,1,12),lowspeed_drag_ncrit9:band(6,0,0,[-27,-3]),lowspeed_drag_suited:band(5,0,0,[-14,-1]),lowspeed_drag_turbulent:band(1,2,2),
+    panel_largest_thin:band(4,9,31),panel_largest_middle:band(15,0,0,[-3,12]),panel_largest_thick:band(6,0,0,[5,27]),panel_largest_low_re:band(3,-6,14),panel_drag_at_lift:band(11,0,0,[-7,4]),panel_drag_low_re:band(3,-3,1)};
+  ok(Object.keys(context.ERROR_BANDS).every(id=>written[id]&&written[id].sections>0),'Every band the page asks for is in the written file');
+  ok(Object.values(written).every(b=>(b.range===null)===(b.sections<5)),'A range is given from five sections on, and only then');
+  for(const name of ['bandPercent','bandSpan','bandSections','lowspeedCompared','largestLiftNote','attachedLoadsNote','outlineThickness','panelBandNote'])vm.runInContext(appFunction(name),context,{filename:'app.js:'+name});
   const lifts=(pairs,flow,control)=>{context.liftArgs=[pairs.map(([a,cl,settled=true])=>({backend:'lowspeed',status:'converged',alpha_deg:a,cl,cd:.01,diagnostics:{solver_outcome:settled?'STEADY':'INCOMPLETE'}})),flow,control];return vm.runInContext('largestLiftNote(...liftArgs)',context);};
-  ok(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]])==='Largest lift at a settled angle: 1.40 at 12°. On six sections measured in wind tunnels this model gave 9 to 22 % too much: a tunnel would then measure 1.15 to 1.28.','The largest lift is told with the range of the tunnels');
+  const sweep=[[0,.1],[8,1],[12,1.4],[14,1.3]];
+  ok(lifts(sweep,{lowspeed_transition:'predicted',reynolds:3e6})==='Largest lift at a settled angle: 1.40 at 12°. A wind tunnel would probably measure 0.87 to 1.12: on a new section this setting is +25 to +60 % off, four times in five (6 sections compared).','The largest lift is told with the range of its own setting');
+  ok(lifts(sweep,{lowspeed_transition:'turbulent'})==='Largest lift at a settled angle: 1.40 at 12°. On the 2 sections compared with this setting it was −20 to +25 % off, which would mean 1.12 to 1.75 in a wind tunnel; that is too few sections for a range.','Too few sections: what was seen, and no range');
   ok(lifts([[0,.1],[4,.5],[8,1]])===''&&lifts([[12,1.4],[14,1.3]])==='','A sweep that has not seen its top says nothing');
   const open=lifts([[0,.1],[8,1],[12,1.4],[14,1.6,false],[13,1.5,false]]);
   ok(open.startsWith('Largest lift at a settled angle: 1.40 at 12°. 13°, 14° did not settle and are not counted, so the largest lift may lie higher.'),'An angle that did not settle is named and never the largest lift');
-  ok(/between 7 % too little and 5 % too much: a tunnel would then measure 1.33 to 1.51\.$/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{lowspeed_separation:'corrected'})),'The stall correction has its own range');
-  ok(!/wind tunnels/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{},{hinge:.7,angle_deg:20}))&&/wind tunnels/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{},{hinge:.7,angle_deg:0})),'No range is given for a section with its control turned');
+  ok(/probably measure 1\.40 to 1\.75: .* −20 to 0 % off.*\(8 sections compared\)\.$/.test(lifts(sweep,{lowspeed_transition:'predicted',lowspeed_separation:'corrected'})),'The stall correction has its own range');
+  ok(/On the 1 section compared with this setting it was \+40 % off, which would mean 1\.00 in a wind tunnel/.test(lifts(sweep,{},{hinge:.7,angle_deg:20})),'A control turned down has its own comparison');
+  for(const [flow,control] of [[{},{hinge:.7,angle_deg:-20}],[{lowspeed_separation:'corrected'},{hinge:.7,angle_deg:20}],[{gurney_height:.01},null],[{reynolds:3e5},null]])
+    ok(/No band is given for this setting/.test(lifts(sweep,flow,control)),'A setting that was not compared gets no band: '+JSON.stringify([flow,control]));
+  const loads=(flow,control)=>{context.loadArgs=[[{backend:'lowspeed',status:'converged',alpha_deg:0,cl:.1,cd:.01,diagnostics:{solver_outcome:'STEADY'}}],flow,control];return vm.runInContext('attachedLoadsNote(...loadArgs)',context);};
+  ok(loads({lowspeed_transition:'predicted',ncrit:9})==='Below the stall, smooth section, against wind tunnels, four times in five: lift −3 to +9 %, drag −27 to −3 % (6 sections and 6 compared; Ncrit 9 whatever the tunnel).','Lift and drag below the stall have their bands');
+  ok(/drag −14 to −1 % .*chosen to suit the tunnel/.test(loads({lowspeed_transition:'predicted',ncrit:7}))&&/too few for a range/.test(loads({lowspeed_transition:'turbulent'})),'Drag goes by the disturbance level, and two sections give no range');
+  ok(loads({lowspeed_transition:'predicted'},{hinge:.7,angle_deg:5})===''&&loads({lowspeed_transition:'predicted',reynolds:2e5})==='','No band for a turned control or a Reynolds number that was not compared');
+  // An outline from the trailing edge over the upper side to the nose and back, as thick as asked.
+  const outline=t=>{const s=[...Array(41).keys()].map(i=>1-i/40),half=x=>t*2*Math.sqrt(x*(1-x));return {x:[...s,...s.slice(0,-1).reverse()],y:[...s.map(x=>half(x)/2),...s.slice(0,-1).reverse().map(x=>-half(x)/2)]};};
+  const panel=(flow,t=.12,control=null,converged=true)=>{context.panelArgs=[[0,4,8].map(a=>({backend:'jxfoil',status:converged?'ok':'nonconverged',converged,alpha_deg:a,cl:.1*a,cd:.01})),flow,outline(t),control];return vm.runInContext('panelBandNote(...panelArgs)',context);};
+  context.outlineArg=outline(.12);ok(Math.abs(vm.runInContext('outlineThickness(outlineArg)',context)-.12)<1e-3,'The thickness is read from the outline');
+  ok(panel({reynolds:3e6})==='JXfoil against wind tunnels, smooth sections 11 to 20 % thick: largest lift −3 to +12 % (15 sections), drag at the same lift −7 to +4 % (11 sections).','The panel method has its band by thickness');
+  ok(/under 11 % thick: largest lift \+9 to \+31 % \(4 sections, too few for a range\)/.test(panel({reynolds:3e6},.09))&&/over 20 % thick: largest lift \+5 to \+27 %/.test(panel({reynolds:3e6},.24))&&/Reynolds number 100 000 to 300 000: largest lift −6 to \+14 %/.test(panel({reynolds:2e5})),'Thin, thick and low Reynolds number have their own');
+  for(const args of [[{reynolds:8e5}],[{reynolds:3e6,mach:.5}],[{reynolds:3e6,trip_upper:.05,trip_lower:.05}],[{reynolds:3e6},.12,{angle_deg:10}],[{reynolds:3e6},.12,null,false]])ok(panel(...args)==='','The panel method says nothing outside its comparisons: '+JSON.stringify(args));
   // Validation presets apply their case: RAE 2822 on one C block, ONERA OAT15A on C+H with its trips, viscosity law and
   // (the unsteady angles) physical time, NACA 0012 in the low-speed solver.
   context.Option=function(text,value){const option=document.createElement('option');option.textContent=text;option.value=value;return option;};

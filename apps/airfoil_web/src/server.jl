@@ -77,6 +77,7 @@ const STATIC_FILES = Dict(
     "scripts/workflow_help.js"=>"scripts/workflow_help.js",
     "scripts/workflow.js"=>"scripts/workflow.js",
     "scripts/plot_controls.js"=>"scripts/plot_controls.js",
+    "scripts/error_bands.js"=>"scripts/error_bands.js",
     "scripts/app.js" => "scripts/app.js", "scripts/lbm.js" => "scripts/lbm.js",
     "scripts/babylon_view.js" => "scripts/babylon_view.js",
     "vendor/babylon.js" => "vendor/babylon.js",

@@ -43,6 +43,7 @@ NACA Report 824 for the ten NACA sections, NASA TN D-7428 for the GA(W)-1, both 
 | XFOIL's equations: smallest drag, mean error | 0 per cent | -15.0 per cent | -15.0 per cent | for information |  |
 | XFOIL's equations: drag at the same lifts | see figure | see figure | 16.6 % (mean of 94 points) | for information |  |
 | Left out of the ten: NACA 0006, largest lift | see figure | see figure | +51.3 % (largest of 2 points) | for information |  |
+| Left out of the ten: NACA 0006, smallest drag | see figure | see figure | -12.6 % (largest of 2 points) | for information |  |
 | Left out of the ten: DU 91-W2-250, largest lift | 1.37 | 1.41 | +2.65 % | for information |  |
 | GA(W)-1 with the report's wall correction: largest lift, mean size of the error | 0 per cent | 4.72 per cent | +4.72 per cent | for information |  |
 | Ten sections, with that correction: largest lift, mean error | 0 per cent | 9.24 per cent | +9.24 per cent | for information |  |

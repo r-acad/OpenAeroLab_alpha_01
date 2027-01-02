@@ -1,6 +1,6 @@
 # validation.jl : the cases of this folder, read, recomputed and checked. Only Julia's standard library.
 #   julia --startup-file=no Validation/tools/validation.jl check [case ...]    every case is complete, and every number of its result table follows from its data files
-#   julia --startup-file=no Validation/tools/validation.jl write [case ...]    writes the result table into each report and, when no case is named, the list into Validation/README.md
+#   julia --startup-file=no Validation/tools/validation.jl write [case ...]    writes the result table into each report and, when no case is named, the list into Validation/README.md and the error bands (ERROR_BANDS.md)
 #   julia --startup-file=no Validation/tools/validation.jl show <case>         prints one case's comparison point by point
 # A case is a folder <area>/<case> with case.toml; the fields are described in Validation/README.md.
 module Validation
@@ -116,6 +116,8 @@ function faults(f)
     w
 end
 
+include("error_bands.jl")
+
 function main(args)
     isempty(args) && (args = ["check"]); what, sel = args[1], args[2:end]; fs = isempty(sel) ? folders() : [replace(rstrip(s, '/'), r"^Validation/" => "") for s in sel]; bad = 0
     if what == "show"
@@ -123,10 +125,11 @@ function main(args)
     end
     what in ("check", "write") || (println("check, write or show"); return 2)
     if what == "write"
-        foreach(write_case, fs); p = joinpath(ROOT, "README.md"); isempty(sel) && write(p, between_marks(replace(read(p, String), "\r\n" => "\n"), "index", index(folders())))
+        foreach(write_case, fs); p = joinpath(ROOT, "README.md"); isempty(sel) && write(p, between_marks(replace(read(p, String), "\r\n" => "\n"), "index", index(folders()))); isempty(sel) && write_bands()
     end
     for f in fs; w = faults(f); isempty(w) ? println("ok    ", f) : (bad += 1; println("FAULT ", f); foreach(x -> println("        ", x), w)); end
     if isempty(sel) && what == "check" && bad == 0; occursin(index(fs), replace(read(joinpath(ROOT, "README.md"), String), "\r\n" => "\n")) || (bad += 1; println("FAULT the index in Validation/README.md is not up to date: run `validation.jl write`")); end
+    isempty(sel) && for x in bands_faults(); bad += 1; println("FAULT error bands: ", x); end
     println(length(fs), " cases, ", bad, " with faults"); bad == 0 ? 0 : 1
 end
 end

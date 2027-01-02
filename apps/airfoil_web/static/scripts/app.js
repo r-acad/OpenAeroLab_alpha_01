@@ -2858,19 +2858,52 @@ function polarSeries(rows, key) {
     ].filter(s => s.points.length);
   });
 }
-// The largest lift of a low-speed sweep, from settled angles only, and what wind tunnels say about it (guide, "Largest lift": six sections, smooth or with grit, no control).
-// Nothing is said while the lift still grows at the last angle, as the sweep has not seen its top.
+// What comparisons with wind tunnels say about a sweep. The numbers are those of Validation/ERROR_BANDS.md: scripts/error_bands.js is written from the same data, never by hand.
+// An error is ours less measured, in per cent. A band with a range says where a new section lies four times in five; with fewer than five sections there is only what was seen.
+function bandPercent(x) { const n=Math.round(x); return (n>0?"+":n<0?"−":"")+Math.abs(n); }
+function bandSpan(band) { const [a,b]=(band.range||[band.low,band.high]).map(bandPercent); return (a===b?a:`${a} to ${b}`)+" %"; }
+function bandSections(band) { return `${band.sections} section${band.sections===1?"":"s"}`; }
+// The low-speed comparisons were made at Reynolds numbers of 1 to 6 million; a run well outside them gets no band.
+function lowspeedCompared(flow) { const re=Number(flow?.reynolds); return !(re>0)||re>=8e5&&re<=8e6; }
+// The largest lift of a low-speed sweep, from settled angles only. Nothing is said while the lift still grows at the last angle, as the sweep has not seen its top.
 function largestLiftNote(rows,flow={},control=null) {
   const points=(rows||[]).filter(r=>r.backend==="lowspeed"&&finite(Number(r.alpha_deg))).map(r=>({a:Number(r.alpha_deg),cl:Number(r.cl),ok:finite(r.cl)&&validCfdPolarPoint(r)}));
   const settled=points.filter(p=>p.ok);
   if(settled.length<3) return "";
   const top=settled.reduce((best,p)=>p.cl>best.cl?p:best), lower=settled.some(p=>p.a>top.a), open=points.filter(p=>!p.ok&&p.a>top.a).map(p=>p.a).sort((a,b)=>a-b);
   if(top.cl<=0||!lower&&!open.length) return "";
-  const corrected=flow?.lowspeed_separation==="corrected", range=corrected?[.93,1.05]:[1.09,1.22], show=x=>x.toFixed(2);
-  const turned=control&&Number(control.angle_deg)!==0;
+  const show=x=>x.toFixed(2), corrected=flow?.lowspeed_separation==="corrected", turned=control?Number(control.angle_deg)||0:0;
+  const band=ERROR_BANDS[!lowspeedCompared(flow)?"":turned>0&&!corrected?"lowspeed_largest_control":turned||Number(flow?.gurney_height)>0?"":corrected?"lowspeed_largest_corrected":flow?.lowspeed_transition==="predicted"?"lowspeed_largest_predicted":"lowspeed_largest_turbulent"];
+  const [a,b]=band?(band.range||[band.low,band.high]).map(e=>show(top.cl/(1+e/100))):[];
   return `Largest lift at a settled angle: ${show(top.cl)} at ${top.a}°.`+(open.length?` ${open.map(a=>a+"°").join(", ")} did not settle and ${open.length===1?"is":"are"} not counted${lower?"":", so the largest lift may lie higher"}.`:"")+
-    (turned?" With a control turned its error is larger than on a plain section; the guide gives the cases measured."
-      :` On six sections measured in wind tunnels ${corrected?"the model with the stall correction gave between 7 % too little and 5 % too much":"this model gave 9 to 22 % too much"}: a tunnel would then measure ${show(top.cl/range[1])} to ${show(top.cl/range[0])}.`);
+    (!band?" No band is given for this setting: too little of it was compared with wind tunnels."
+      :band.range?` A wind tunnel would probably measure ${b} to ${a}: on a new section this setting is ${bandSpan(band)} off, four times in five (${bandSections(band)} compared).`
+      :` On the ${bandSections(band)} compared with this setting it was ${bandSpan(band)} off, which would mean ${b===a?a:`${b} to ${a}`} in a wind tunnel; that is too few sections for a range.`);
+}
+// Lift and drag below the stall, low-speed solver: the default model, without a control or a Gurney flap, as compared.
+function attachedLoadsNote(rows,flow={},control=null) {
+  if(!(rows||[]).some(r=>r.backend==="lowspeed"&&validCfdPolarPoint(r))||flow?.lowspeed_separation==="corrected"||Number(control?.angle_deg)||Number(flow?.gurney_height)>0||!lowspeedCompared(flow)) return "";
+  const predicted=flow?.lowspeed_transition==="predicted", lift=ERROR_BANDS[predicted?"lowspeed_lift_predicted":"lowspeed_lift_turbulent"];
+  const drag=ERROR_BANDS[!predicted?"lowspeed_drag_turbulent":Number(flow.ncrit??9)===9?"lowspeed_drag_ncrit9":"lowspeed_drag_suited"];
+  return lift.range&&drag.range?`Below the stall, smooth section, against wind tunnels, four times in five: lift ${bandSpan(lift)}, drag ${bandSpan(drag)} (${bandSections(lift)} and ${drag.sections} compared; Ncrit ${Number(flow.ncrit??9)===9?"9 whatever the tunnel":"chosen to suit the tunnel"}).`
+    :`Below the stall, turbulent from the nose, against wind tunnels: lift ${bandSpan(lift)} on ${bandSections(lift)}, drag ${bandSpan(drag)} on ${bandSections(drag)}; too few for a range.`;
+}
+// The largest thickness of an outline that runs from the trailing edge round the nose and back, in chords.
+function outlineThickness(geometry) {
+  const x=(geometry?.x||[]).map(Number), y=(geometry?.y||[]).map(Number), nose=x.indexOf(Math.min(...x)), chord=Math.max(...x)-x[nose];
+  if(x.length<10||x.length!==y.length||nose<2||nose>x.length-3||!(chord>0)) return null;
+  const at=(from,to,q)=>{ for(let i=from;i<to;i++){ const a=x[i],b=x[i+1]; if((a-q)*(b-q)<=0&&a!==b) return y[i]+(y[i+1]-y[i])*(q-a)/(b-a); } return NaN; };
+  let most=0; for(let k=1;k<60;k++){ const q=x[nose]+chord*k/60, t=Math.abs(at(0,nose,q)-at(nose,x.length-1,q)); if(t>most) most=t; } return most/chord;
+}
+// The panel method JXfoil with free transition, by Reynolds number and thickness as compared; outside them nothing is said.
+function panelBandNote(rows,flow={},geometry=null,control=null) {
+  const re=Number(flow?.reynolds), settled=(rows||[]).filter(r=>r.backend==="jxfoil"&&finite(r.cl)&&r.converged===true);
+  if(settled.length<3||Number(flow?.mach)>.3||Number(control?.angle_deg)||[flow?.trip_upper,flow?.trip_lower].some(t=>Number(t)>0&&Number(t)<1)||flow?.jxfoil_prescribed===true) return "";
+  const low=re>=8e4&&re<=4e5, thick=outlineThickness(geometry);
+  if(!low&&!(re>=1.5e6&&re<=7e6&&thick)) return "";
+  const largest=ERROR_BANDS[low?"panel_largest_low_re":thick<.11?"panel_largest_thin":thick<=.205?"panel_largest_middle":"panel_largest_thick"], drag=ERROR_BANDS[low?"panel_drag_low_re":"panel_drag_at_lift"];
+  const words=band=>`${bandSpan(band)} (${bandSections(band)}${band.range?"":", too few for a range"})`;
+  return `JXfoil against wind tunnels, ${low?"Reynolds number 100 000 to 300 000":`smooth sections ${thick<.11?"under 11 %":thick<=.205?"11 to 20 %":"over 20 %"} thick`}: largest lift ${words(largest)}, drag at the same lift ${words(drag)}.`;
 }
 // Lift against drag: the same series and states as the two curves against the angle.
 function dragPolarSeries(rows) {
@@ -2890,11 +2923,14 @@ function renderPolars() {
   const nearby = el["show-reference"].checked && Array.isArray(state.job?.nearby_experiments) ? state.job.nearby_experiments.filter(e=>Array.isArray(e?.points)&&e.points.length) : [];
   const alphas = rawRows.map(r=>Number(r.alpha_deg)).filter(finite);
   const nearbyRange = alphas.length ? [Math.min(...alphas)-1, Math.max(...alphas)+1] : null;
-  el["polar-note"].classList.toggle("hidden", !cfdRows.length && !reference && !nearby.length);
+  const panelNote=panelBandNote(rawRows,state.analysisCase?.flow,state.result?.geometry,state.analysisCase?.airfoil?.control);
+  el["polar-note"].classList.toggle("hidden", !cfdRows.length && !reference && !nearby.length && !panelNote);
   el["polar-note"].textContent = [
     nearby.length ? `Wind-tunnel lift at nearby conditions, not matched to this case: ${nearby.map(e=>`${e.name} (${e.conditions})`).join("; ")}; digitized by NASA TMR, approximate. The CFD is Re ${finite(Number(state.analysisCase?.flow?.reynolds))?(Number(state.analysisCase.flow.reynolds)/1e6).toPrecision(3)+"M":"as set"}, incompressible and ${cfdRows.some(r=>r.diagnostics?.laminar_nose)?"laminar up to the predicted transition":"fully turbulent"}.` : "",
     cfdRows.some(r=>r.backend==="lowspeed") ? "Connected pressure-solver points passed its steady stop; hollow markers retain incomplete results. Inspect the recorded mesh and residuals. A steady RANS branch near stall is not a time-averaged stall validation." : "",
     largestLiftNote(rawRows,state.analysisCase?.flow,state.analysisCase?.airfoil?.control),
+    attachedLoadsNote(rawRows,state.analysisCase?.flow,state.analysisCase?.airfoil?.control),
+    panelNote,
     cfdRows.some(r=>r.backend==="lbm") ? "LBM 3D points are the means of the last third of each run's force history (periodic span); grid and span independence are not established. Friction (viscous) drag from the LBM surface-force routine is underestimated (measured 0.22-0.71 of exact in a laminar channel test); drag values are mostly pressure drag. Under investigation. The LBM curved-wall conditions place the effective wall about 1.1-1.3 cells inside the fluid (measured in laminar channel tests; independent of resolution), so bodies are effectively about that much thicker on each side and surface shear is misread. Root cause identified (a write-location defect in the linear Bouzidi family, a double relaxation in the grad condition, and the solid-cell marking); fixes are in development. LBM results are development-only until then." : "",
     cfdRows.some(r=>!["lowspeed","lbm"].includes(r.backend)) ? "Connected steady CFD points passed the continuity and force-history guard. Physical means are connected only when sampling, stationarity, block independence and timestep refinement qualify; their legend identifies the mean. Aerodynamic and stall parity remain unvalidated." : "",
     diagnostic.length ? `${diagnostic.length} unverified CFD point${diagnostic.length === 1 ? " is" : "s are"} shown as hollow, unconnected markers.` : "",

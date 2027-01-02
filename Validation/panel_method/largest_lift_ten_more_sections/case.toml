@@ -288,6 +288,17 @@ reference_where = {section = "NACA 0006"}
 measure = "max_abs_percent"
 
 [[result]]
+name = "Left out of the ten: NACA 0006, smallest drag"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "smallest_drag"
+at = "reference"
+ours_where = {equations = "rfoil", section = "NACA 0006"}
+reference_where = {section = "NACA 0006"}
+measure = "max_abs_percent"
+
+[[result]]
 name = "Left out of the ten: DU 91-W2-250, largest lift"
 ours = "results/summary_of_polars.csv"
 reference = "reference/measured.csv"

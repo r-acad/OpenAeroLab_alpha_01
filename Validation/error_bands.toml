@@ -1,0 +1,351 @@
+# Which comparisons make up the error band of each quantity. Read by tools/error_bands.jl, which writes ERROR_BANDS.md and the numbers the app shows.
+# [[band]]   id, solver, quantity, setting; percent = true: errors in per cent of the measured value, otherwise the difference itself in `unit`
+#   from     the page, the comparison on it (its name, or the beginning of it) and the section; the page's own selection of points is used.
+#            by = a column of the page's table that names the section of each point; only = the sections of it that belong to this band.
+#            atleast = true: our largest lift was still rising at the last angle
+#   left_out what could have been here and is not, and why
+# Every unit (section) counts once: its angles, Reynolds numbers and tunnels are averaged first.
+
+# ---------------------------------------------------------------- low-speed solver
+[[band]]
+id = "lowspeed_lift_predicted"
+solver = "Low-speed solver"
+quantity = "lift, attached flow, same angle"
+setting = "predicted transition"
+percent = true
+from = [
+  {page = "low_speed/naca4412_re3m", result = "Default: lift at the same angle, 4 to 8 degrees", section = "NACA 4412"},
+  {page = "low_speed/naca633618_re1_5m", result = "Default: lift at the same angle, 4 to 8 degrees", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "Default: lift at the same angle, 4 to 8 degrees", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "Default: lift at the same angle, 4 to 8 degrees", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: lift at the same angle, 4 to 8 degrees", section = "S814"},
+  {page = "low_speed/naca0012_re2_9m_npl", result = "Lift at the same angle, 2 to 12 degrees", section = "NACA 0012"},
+  {page = "low_speed/naca0012_free_transition_ladson", result = "Ncrit 9, the program's default: lift at 10 degrees", section = "NACA 0012"},
+]
+left_out = [{what = "NLF(1)-0416 from -3 to 13 degrees", why = "the same tunnel and section as the row used, and near zero lift a per cent means nothing"}]
+
+[[band]]
+id = "lowspeed_lift_turbulent"
+solver = "Low-speed solver"
+quantity = "lift, attached flow, same angle"
+setting = "turbulent from the nose"
+percent = true
+from = [
+  {page = "low_speed/naca0012_re6m_tripped", result = "Turbulent from the nose: lift at the same angle, 2 to 12 degrees", section = "NACA 0012"},
+  {page = "low_speed/gaw1_re2m", result = "Default, NASA's tunnel, wall correction applied: lift at the same angle", section = "GA(W)-1"},
+  {page = "low_speed/gaw1_re2m", result = "Default, Wichita's tunnel: lift at the same angle", section = "GA(W)-1"},
+]
+
+[[band]]
+id = "lowspeed_drag_ncrit9"
+solver = "Low-speed solver"
+quantity = "drag, attached flow, same lift"
+setting = "predicted transition, Ncrit 9 whatever the tunnel"
+percent = true
+from = [
+  {page = "low_speed/naca4412_re3m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "NACA 4412"},
+  {page = "low_speed/naca633618_re1_5m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "Default: drag at the same lift, 4 to 8 degrees", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "S814"},
+  {page = "low_speed/naca0012_free_transition_ladson", result = "Ncrit 9, the program's default: drag at 0 degrees", section = "NACA 0012"},
+  {page = "low_speed/naca0012_free_transition_ladson", result = "Ncrit 9, the program's default: drag at 10 degrees", section = "NACA 0012"},
+]
+
+[[band]]
+id = "lowspeed_drag_suited"
+solver = "Low-speed solver"
+quantity = "drag, attached flow, same lift"
+setting = "predicted transition, Ncrit that suits the tunnel"
+percent = true
+from = [
+  {page = "low_speed/naca633618_re1_5m", result = "Default with Ncrit 5: drag at the same lift, 4 to 8 degrees", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "Default with Ncrit 5: drag at the same lift, 4 to 8 degrees", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: drag at the same lift, 4 to 8 degrees", section = "S814"},
+  {page = "low_speed/naca0012_free_transition_ladson", result = "Ncrit 5, this tunnel's level: drag at 0 degrees", section = "NACA 0012"},
+  {page = "low_speed/naca0012_free_transition_ladson", result = "Ncrit 5, this tunnel's level: drag at 10 degrees", section = "NACA 0012"},
+  {page = "low_speed/naca0012_re2_9m_npl", result = "Drag at the same lift, up to 12 degrees", section = "NACA 0012"},
+]
+left_out = [{what = "NACA 4412 with Ncrit 5", why = "this Ncrit was chosen from the measured drag itself"}]
+
+[[band]]
+id = "lowspeed_drag_turbulent"
+solver = "Low-speed solver"
+quantity = "drag, attached flow, same lift"
+setting = "turbulent from the nose"
+percent = true
+from = [{page = "low_speed/naca0012_re6m_tripped", result = "Turbulent from the nose: drag at the same lift, 0 to 12 degrees", section = "NACA 0012"}]
+left_out = [{what = "the smooth NACA 0012 computed turbulent from the nose", why = "the tunnel's flow was laminar over a good part of the chord"}]
+
+[[band]]
+id = "lowspeed_largest_predicted"
+solver = "Low-speed solver"
+quantity = "largest lift"
+setting = "predicted transition"
+percent = true
+from = [
+  {page = "low_speed/naca4412_re3m", result = "Default: largest lift", section = "NACA 4412"},
+  {page = "low_speed/naca633618_re1_5m", result = "Default: largest lift", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "Default: largest lift", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "Default: largest lift", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: largest lift", section = "S814"},
+  {page = "controls_and_flaps/naca65415_flap25_smooth", result = "Largest lift, flap 0", section = "NACA 65(2)-415", atleast = true},
+]
+left_out = [
+  {what = "NACA 0009 (+48 %)", why = "its page calls this measurement a poor judge: 0.92 upwards and 1.10 downwards on a symmetric section. Against a better tunnel it is still 9 % or more too high"},
+  {what = "NACA 65(2)-415 with a rough nose (+28 %)", why = "the solver does not know the roughness of a wall"},
+]
+
+[[band]]
+id = "lowspeed_largest_turbulent"
+solver = "Low-speed solver"
+quantity = "largest lift"
+setting = "turbulent from the nose"
+percent = true
+from = [
+  {page = "low_speed/naca0012_re6m_tripped", result = "Turbulent from the nose: largest lift", section = "NACA 0012"},
+  {page = "low_speed/gaw1_re2m", result = "Default, NASA's tunnel, wall correction applied: largest lift", section = "GA(W)-1"},
+  {page = "low_speed/gaw1_re2m", result = "Default, Wichita's tunnel: largest lift", section = "GA(W)-1"},
+]
+left_out = [{what = "NACA 0012, laminar up to the grit (+11 %)", why = "another setting: the place of transition was given by hand"}]
+
+[[band]]
+id = "lowspeed_largest_corrected"
+solver = "Low-speed solver"
+quantity = "largest lift"
+setting = "with the stall correction"
+percent = true
+from = [
+  {page = "low_speed/naca4412_re3m", result = "With the stall correction: largest lift", section = "NACA 4412"},
+  {page = "low_speed/naca633618_re1_5m", result = "With the stall correction: largest lift", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "With the stall correction: largest lift", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "With the stall correction: largest lift", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "With the stall correction: largest lift", section = "S814"},
+  {page = "low_speed/gaw1_re2m", result = "With the stall correction, NASA's tunnel, wall correction applied: largest lift", section = "GA(W)-1"},
+  {page = "low_speed/gaw1_re2m", result = "With the stall correction, Wichita's tunnel: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/naca65415_flap25_smooth", result = "With the stall correction, largest lift, flap 0", section = "NACA 65(2)-415"},
+  {page = "low_speed/naca0012_re6m_tripped", result = "Laminar up to the grit, stall correction: largest lift", section = "NACA 0012"},
+]
+left_out = [{what = "NACA 0009 (+27 %)", why = "its page calls this measurement a poor judge"}, {what = "NACA 65(2)-415 with a rough nose (+9 %)", why = "the solver does not know the roughness of a wall"}]
+
+[[band]]
+id = "lowspeed_largest_angle_predicted"
+solver = "Low-speed solver"
+quantity = "angle of the largest lift"
+setting = "predicted transition"
+percent = false
+unit = "degrees"
+from = [
+  {page = "low_speed/naca4412_re3m", result = "Default: angle of the largest lift", section = "NACA 4412"},
+  {page = "low_speed/naca633618_re1_5m", result = "Default: angle of the largest lift", section = "NACA 63(3)-618"},
+  {page = "low_speed/nlf0416_re4m_stall", result = "Default: angle of the largest lift", section = "NLF(1)-0416"},
+  {page = "low_speed/s805_re1m", result = "Default: angle of the largest lift", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: angle of the largest lift", section = "S814"},
+  {page = "controls_and_flaps/naca65415_flap25_smooth", result = "Its angle, flap 0", section = "NACA 65(2)-415", atleast = true},
+]
+
+[[band]]
+id = "lowspeed_transition"
+solver = "Low-speed solver"
+quantity = "place of transition, same lift"
+setting = "predicted transition, Ncrit that suits the tunnel"
+percent = false
+unit = "chord"
+from = [
+  {page = "low_speed/nlf0416_re4m", result = "Transition, lower side", section = "NLF(1)-0416"},
+  {page = "low_speed/nlf0416_re1m_transition", result = "Transition, lower side, at the same lift, mean distance", section = "NLF(1)-0416"},
+  {page = "low_speed/naca0012_re2_9m_npl", result = "Transition, lower side", section = "NACA 0012"},
+  {page = "low_speed/s805_re1m", result = "Default: transition, upper side, at the same lift, mean distance", section = "S805"},
+  {page = "low_speed/s805_re1m", result = "Default: transition, lower side, at the same lift, mean distance", section = "S805"},
+  {page = "low_speed/s814_re1_5m", result = "Default: transition, upper side, at the same lift, mean distance", section = "S814"},
+  {page = "low_speed/s814_re1_5m", result = "Default: transition, lower side, at the same lift, mean distance", section = "S814"},
+]
+left_out = [{what = "the upper sides of NLF(1)-0416 and NACA 0012", why = "the Ncrit of these tunnels was chosen from them"}]
+
+[[band]]
+id = "lowspeed_largest_control"
+solver = "Low-speed solver"
+quantity = "largest lift with a plain control turned down"
+setting = "default model"
+percent = true
+from = [
+  {page = "controls_and_flaps/gaw1_aileron20", result = "Largest lift, aileron 20", section = "GA(W)-1"},
+  {page = "controls_and_flaps/naca65415_flap25_smooth", result = "Largest lift, flap 10", section = "NACA 65(2)-415", atleast = true},
+  {page = "controls_and_flaps/naca65415_flap25_smooth", result = "Largest lift, flap 15", section = "NACA 65(2)-415", atleast = true},
+]
+left_out = [{what = "NACA 0009 (+41 %)", why = "its page calls this measurement a poor judge"}, {what = "NACA 65(2)-415 with a rough nose (+25 to +30 %)", why = "the solver does not know the roughness of a wall"}]
+
+[[band]]
+id = "lowspeed_largest_slotted"
+solver = "Low-speed solver"
+quantity = "largest lift with a slotted flap, without or with a slat"
+setting = "turbulent from the noses"
+percent = true
+from = [
+  {page = "controls_and_flaps/gaw1_fowler29", result = "Flap 35 degrees: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/gaw1_fowler29", result = "Flap 40 degrees: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/gaw1_fowler29", result = "Flap 50 degrees: largest lift", section = "GA(W)-1", atleast = true},
+  {page = "controls_and_flaps/gaw1_fowler29", result = "Flap 60 degrees: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/gaw1_fowler29_second_tunnel", result = "Flap 30 degrees: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/gaw1_fowler29_second_tunnel", result = "Flap 40 degrees: largest lift", section = "GA(W)-1"},
+  {page = "controls_and_flaps/30p30n_lift", result = "Largest lift, first test", section = "30P-30N"},
+  {page = "controls_and_flaps/30p30n_lift", result = "Largest lift, second test", section = "30P-30N"},
+]
+left_out = [{what = "GA(W)-1 with a slat at Reynolds number 0.62 million (+9 to +21 %)", why = "another Reynolds number and the slat's gain overrated by a third to a half; see its page"}]
+
+# ---------------------------------------------------------------- transonic solver: two sections only (RAE 2822, OAT15A), so each flow condition counts once
+[[band]]
+id = "transonic_lift"
+solver = "Transonic solver"
+quantity = "normal force, usual free-air conditions of the case"
+setting = "SST, turbulent behind the strip; each flow condition counts once"
+percent = true
+from = [
+  {page = "transonic/rae2822_case6", result = "Normal force", section = "RAE 2822 Case 6"},
+  {page = "transonic/rae2822_case9", result = "Normal force", section = "RAE 2822 Case 9"},
+  {page = "transonic/rae2822_case10", result = "Normal force", section = "RAE 2822 Case 10"},
+]
+
+[[band]]
+id = "transonic_drag"
+solver = "Transonic solver"
+quantity = "drag, usual free-air conditions of the case"
+setting = "SST, turbulent behind the strip; each flow condition counts once"
+percent = true
+from = [
+  {page = "transonic/rae2822_case6", result = "Drag", section = "RAE 2822 Case 6"},
+  {page = "transonic/rae2822_case9", result = "Drag", section = "RAE 2822 Case 9"},
+  {page = "transonic/rae2822_case10", result = "Drag", section = "RAE 2822 Case 10"},
+]
+
+[[band]]
+id = "transonic_shock"
+solver = "Transonic solver"
+quantity = "place of the shock, upper side"
+setting = "SST, turbulent behind the strip; each flow condition counts once"
+percent = false
+unit = "chord"
+from = [
+  {page = "transonic/rae2822_case6", result = "Shock position, upper side", section = "RAE 2822 Case 6"},
+  {page = "transonic/rae2822_case9", result = "Shock position, upper side", section = "RAE 2822 Case 9"},
+  {page = "transonic/rae2822_case10", result = "Shock position, upper side", section = "RAE 2822 Case 10"},
+  {page = "transonic/oat15a_mean_pressures", result = "2.5 degrees: shock position", section = "OAT15A 2.5 degrees"},
+  {page = "transonic/oat15a_mean_pressures", result = "3.0 degrees: shock position", section = "OAT15A 3.0 degrees"},
+]
+left_out = [{what = "the explicit method (Case 9, OAT15A)", why = "its equations were not settled"}]
+
+# ---------------------------------------------------------------- hydrofoil solver
+[[band]]
+id = "hydrofoil_lift"
+solver = "Hydrofoil solver"
+quantity = "lift, no vapour, same angle"
+setting = "smooth surface, 4 to 6 degrees"
+percent = true
+from = [
+  {page = "hydrofoil_and_cavitation/naca66209_langley_free_transition", result = "Lift at the same angle, 4 degrees, transition predicted", section = "NACA 66-209, wind tunnel"},
+  {page = "hydrofoil_and_cavitation/naca66mod312_wetted", result = "Lift, 6 degrees", section = "NACA 66(mod)-312, water"},
+  {page = "hydrofoil_and_cavitation/naca66mod_9pc_wetted", result = "Lift, smooth nose", section = "NACA 66(MOD) 9 %, water"},
+]
+left_out = [{what = "the 9 % section with its rough nose (+5 %)", why = "the solver does not know the roughness of a wall"}]
+
+[[band]]
+id = "hydrofoil_drag"
+solver = "Hydrofoil solver"
+quantity = "drag, no vapour"
+setting = "smooth surface, 4 to 6 degrees"
+percent = true
+from = [
+  {page = "hydrofoil_and_cavitation/naca66209_langley_free_transition", result = "Drag at the same lift, 4 degrees, transition predicted", section = "NACA 66-209, wind tunnel"},
+  {page = "hydrofoil_and_cavitation/naca66mod312_wetted", result = "Drag, 6 degrees", section = "NACA 66(mod)-312, water"},
+  {page = "hydrofoil_and_cavitation/naca66mod_9pc_wetted", result = "Drag, smooth nose", section = "NACA 66(MOD) 9 %, water"},
+]
+left_out = [{what = "the 9 % section with its rough nose (-28 %)", why = "the solver does not know the roughness of a wall"}]
+
+[[band]]
+id = "hydrofoil_sheet"
+solver = "Hydrofoil solver"
+quantity = "length of a steady vapour sheet"
+setting = "usual rates of the vapour model"
+percent = false
+unit = "chord"
+from = [
+  {page = "hydrofoil_and_cavitation/clarky_cavity_length", result = "Length of the sheet, eight conditions", section = "Clark-Y 11.7 %"},
+  {page = "hydrofoil_and_cavitation/naca66mod312_sheet", result = "Length of the sheet, mean in time", section = "NACA 66(mod)-312"},
+  {page = "hydrofoil_and_cavitation/naca66mod_9pc_sheet", result = "End of the sheet", section = "NACA 66(MOD) 9 %"},
+]
+left_out = [{what = "four longer sheets of the Clark-Y", why = "ours do not settle there, so there is no length to compare: the true error is larger than this table says"}]
+
+# ---------------------------------------------------------------- panel method
+[[band]]
+id = "panel_largest_thin"
+solver = "Panel method"
+quantity = "largest lift"
+setting = "thickness under 11 %, Reynolds number 3 to 6 million, smooth"
+percent = true
+from = [
+  {page = "panel_method/largest_lift_twelve_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 0009"]},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 1408", "NACA 1410"]},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Left out of the ten: NACA 0006, largest lift", section = "NACA 0006"},
+]
+
+[[band]]
+id = "panel_largest_middle"
+solver = "Panel method"
+quantity = "largest lift"
+setting = "thickness 11 to 20 %, Reynolds number 2 to 6 million, smooth"
+percent = true
+from = [
+  {page = "panel_method/largest_lift_twelve_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 1412", "NACA 2412", "NACA 2415", "NACA 2418", "NACA 4415", "NACA 4418", "NACA 23012", "NACA 23015", "NACA 23018"]},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 64(1)-212", "NACA 64(2)-415", "NACA 63(3)-418", "NACA 65(2)-415", "GA(W)-1"]},
+  {page = "panel_method/naca0012_ladson_panel", result = "Re 2 million, free: largest lift", section = "NACA 0012"},
+]
+left_out = [{what = "seven sections, among them NLF(1)-0416 and NACA 4412", why = "the equations were chosen with them"}]
+
+[[band]]
+id = "panel_largest_thick"
+solver = "Panel method"
+quantity = "largest lift"
+setting = "thickness over 20 %, Reynolds number 3 to 6 million, smooth"
+percent = true
+from = [
+  {page = "panel_method/largest_lift_twelve_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 4421", "NACA 23021"]},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Largest lift, worst case", by = "section", only = ["NACA 2424", "NACA 4424", "NACA 23024"]},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Left out of the ten: DU 91-W2-250, largest lift", section = "DU 91-W2-250"},
+]
+
+[[band]]
+id = "panel_largest_low_re"
+solver = "Panel method"
+quantity = "largest lift"
+setting = "Reynolds number 100 000 to 300 000"
+percent = true
+from = [{page = "panel_method/low_reynolds_three_sections", result = "Largest lift, nine cases", by = "section", only = ["E387", "FX 63-137", "SD7037"]}]
+
+[[band]]
+id = "panel_smallest_drag"
+solver = "Panel method"
+quantity = "smallest drag"
+setting = "Reynolds number 2 to 6 million, smooth"
+percent = true
+from = [
+  {page = "panel_method/largest_lift_twelve_sections", result = "Smallest drag, worst case", by = "section"},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Smallest drag, worst case", by = "section"},
+  {page = "panel_method/largest_lift_ten_more_sections", result = "Left out of the ten: NACA 0006, smallest drag", section = "NACA 0006"},
+]
+
+[[band]]
+id = "panel_drag_at_lift"
+solver = "Panel method"
+quantity = "drag at middle and high lift"
+setting = "Reynolds number 2 to 6 million, smooth"
+percent = true
+from = [{page = "panel_method/largest_lift_ten_more_sections", result = "Drag at 94 measured lifts", by = "section"}]
+
+[[band]]
+id = "panel_drag_low_re"
+solver = "Panel method"
+quantity = "drag, same lift"
+setting = "Reynolds number 100 000 to 300 000"
+percent = true
+from = [{page = "panel_method/low_reynolds_three_sections", result = "Drag at all lifts that both sets reach", by = "section"}]

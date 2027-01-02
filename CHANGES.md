@@ -22,6 +22,7 @@ Saved meshes and states of the octree solver are made again; a run stopped with 
 - **Studies:** ten studies and 21 independent reviews as they stand on 2 January, in [studies](studies/README.md).
 - **Panel method:** derivatives by thickness, camber and angle with friction agree with exact references, and are refused where the restarted solution is not the given one. The guide says how many panels are enough, from forty counted cases.
 - **Airfoil Lab, low-speed CFD:** the note under the lift curves names the largest lift of the settled angles, the angles that did not settle, and what wind tunnels would probably measure.
+- **Error bands:** for each solver and quantity, how far our results lie from measurements and where a new section will probably lie, computed from the validation cases ([error bands](Validation/ERROR_BANDS.md)). The note under the lift curves uses them, for the low-speed solver and the panel method.
 - **Octree solver:** a misspelt or contradictory setting stops the run and is named. A resumed run equals the unbroken one to the last bit.
 - **Turbulence box:** wrong inputs are refused by name before the run; the same seed gives the same starting noise on processor and card.
 

@@ -439,10 +439,15 @@ Limits of the predicted transition:
   500,000 and one million it can take several times longer.
 
 **Largest lift.** The note under the lift curves names the largest lift of the settled
-angles, the angles that did not settle, and the range that the table below gives for a
-tunnel. The turbulence model lets the flow leave the wall too late, so near
-the stall the lift is too high: by 9 to 22 % at the largest lift of six sections
-measured in wind tunnels. The request key `lowspeed_separation` = `corrected` (API
+angles, the angles that did not settle, and what a wind tunnel would probably measure.
+It also says how far lift and drag below the stall, and the largest lift of the panel
+method, usually lie from a tunnel. These numbers come from the comparisons in
+[Validation](../../Validation/ERROR_BANDS.md), by setting: predicted transition or
+turbulent from the nose, with or without the change below, Reynolds number and thickness.
+A control, a Gurney flap or a setting that was compared too little gets no range. The
+turbulence model lets the flow leave the wall too late, so near the stall the lift is too
+high: with predicted transition by 9 to 22 % at the largest lift of six sections measured
+in wind tunnels; turbulent from the nose by 13 % on one section and not at all on another. The request key `lowspeed_separation` = `corrected` (API
 only; `standard` is the default) switches on the change that Griffin et al. (2026,
 arXiv 2610.33268) make to the model. Here it acts only over the section, not behind its
 trailing edge, where it kept a section with a thick edge from settling; the paper
