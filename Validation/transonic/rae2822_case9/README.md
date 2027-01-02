@@ -57,19 +57,20 @@ Limits: the common ones ([list](../../README.md)), written down for this case be
   | 196,608 | 0.7906 | 0.01723 | -0.0887 | 0.5807 |
   | 786,432 | 0.7909 | 0.01730 | -0.0888 | 0.5810 |
 
-  The middle mesh is close to this page's and to the one Airfoil Lab uses. Its error is about 1.0 % of the drag and 0.0007 chord for the shock. For the lift the rules written before the runs allow no such estimate: the difference shrinks fourteen times from one step to the next, more than the method can do in earnest. They then ask for three times the largest difference, 1.5 %, which misses the 1 % we had set.
-- **What the tunnel's flow leaves open is larger.** On the finest mesh, against the measurement:
+  The middle mesh is close to this page's and to the one Airfoil Lab uses. Its error is about 1.0 % of the drag and 0.0007 chord for the shock. For the lift the rules written before the runs allow no such estimate: the difference shrinks fourteen times from one step to the next, more than the method can do in earnest. They then ask for three times the largest difference, 1.5 %, which misses the limits we had set, 1 % for the middle mesh and 0.5 % for the finest. The moment shrinks almost as oddly. The friction's part of the drag comes to rest more slowly than the whole: its own error on the finest mesh is about 1.8 % of the total drag.
+- **What the tunnel's flow leaves open** covers our differences in lift and drag, not those in the shock and the moment. Nobody knows the angle and the Mach number of the free stream that match this tunnel run exactly. We moved the angle by 0.1 degree either way and the Mach number from 0.734 to 0.730, the printed one, and looked at how far our values can go:
 
-  | | Difference from the tunnel | Error of the mesh | 0.1 degree and Mach 0.734 or 0.730 | The other turbulence model (Spalart-Allmaras) |
-  |---|---:|---:|---:|---:|
-  | Lift, corrected for the walls | +0.6 % | 1.5 % | 1.9 % | +2.8 % |
-  | Drag | +3.0 % | 0.3 % | 11.4 % | +3.7 % |
-  | Shock | -0.016 chord | 0.0002 | 0.020 | +0.005 |
-  | Moment, corrected for the walls | +0.0060 | less than 0.0001 | 0.0024 | -0.0045 |
+  | | Tunnel | Ours, finest mesh | Error of the mesh | Ours over that range | The tunnel's value |
+  |---|---:|---:|---:|---:|---|
+  | Lift, corrected for the walls | 0.786 | 0.791 | 0.012 | 0.776 to 0.807 | inside |
+  | Drag | 0.0168 | 0.0173 | 0.0001 | 0.0146 to 0.0184 | inside |
+  | Shock, chords | 0.597 | 0.581 | 0.0002 | 0.558 to 0.584 | 0.013 behind the range |
+  | Moment, corrected for the walls | -0.0948 | -0.0888 | 0.0025 | -0.0888 to -0.0864 | 0.006 outside |
 
-  Lift, drag and shock differ from the tunnel by less than the third column: closer than that this case cannot judge a program. The moment differs by more, and the mesh is not the reason. The other turbulence model would take away three quarters of it, so the model is the likely cause.
+  In lift and drag this case cannot judge a program more closely than we already agree. **The shock too far forward and the moment too small are differences of ours:** the printed Mach number would make both larger, with the shock 0.036 chord too far forward, past this page's limit. The tunnel's shock itself is known to about 0.0125 chord, half the distance between two taps. Why 0.1 degree: the main constant of the report's wall correction is known to 8 %, which is 0.04 degree, and it is printed for Mach 0.725; carried on to 0.730 it would change by another 0.05 to 0.06 degree, towards a larger angle.
+- **The cause of the moment is open.** One run with the other turbulence model, Spalart-Allmaras, lies nearer to the tunnel in moment (-0.0932) and shock (0.586), but further off in lift (+3.4 %) and drag (+6.4 %). It did not fully settle in 600 steps (the lift still moved in the fifth decimal), and between its two meshes the moment changed by 0.0027, more than half of what the model changes. The mesh of our own runs is not the reason, nor is the angle.
 - The same solver does worse on [Case 6](../rae2822_case6/README.md): there the shock stands 3 to 4 % of the chord too far forward at either of two angles.
-- **Review:** on 1 January 2027 an independent reviewer read this page against its tables, compared a sample of the reference values with their source, traced a sample of our numbers to the raw files and worked out derived figures again. The corrections asked for were made the same day and have not been reviewed again. The mesh family and the table of what the tunnel's flow leaves open were added on 2 January and have not been reviewed.
+- **Review:** on 1 January 2027 an independent reviewer read this page against its tables, compared a sample of the reference values with their source, traced a sample of our numbers to the raw files and worked out derived figures again. The corrections asked for were made the same day and have not been reviewed again. The mesh family and the table of what the tunnel's flow leaves open were added on 2 January and read by another independent reviewer, who worked out all their numbers again. An earlier wording said that the unknown flow also covers the shock and that the turbulence model is the likely cause of the moment; the reviewer showed that neither holds. The new wording has not been reviewed again.
 
 ## Repeat it
 From the repository's folder, on the processor, about 25 minutes with 8 threads:
@@ -83,3 +84,5 @@ The three meshes, about two hours:
 ```
 bash Validation/transonic/rae2822_case9/setup/mesh_family.sh my_results 8
 ```
+
+It writes lift and drag of all three meshes, but the pressure along the wall, from which moment and shock are worked out, only of the finest. To get that of a coarser mesh, end the sequence there, for example with `JOB_LEVELS=4,2` and the two values of `LUDWIG_KINETIC_SHEAR_FLOOR_LEVELS` named in the file.

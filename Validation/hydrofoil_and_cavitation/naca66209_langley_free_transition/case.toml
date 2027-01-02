@@ -10,9 +10,9 @@ reference_kind = "wind tunnel"
 limits = "common, written down before the run"
 tuned = "Nothing."
 mesh_check = "none"
-reviewed = false
+reviewed = true
 verdict = "DOES NOT AGREE"
-shows = "at 4 degrees the drag with predicted transition is 11 % too high, just outside the limit; at 5 degrees the place of transition never comes to rest, so there is no result"
+shows = "at 4 degrees the drag with predicted transition is 11 % too high at the same lift, just outside the limit, and the lift 10 % too high at the same angle; with the solver's own shorter growth of turbulence behind transition the drag is 3 % too low; at 5 degrees the place of transition never comes to rest, so there is no result"
 
 [[result]]
 name = "Drag at the same lift, 4 degrees, transition predicted"
@@ -25,7 +25,62 @@ measure = "percent"
 allowed = 10.0
 
 [[result]]
-name = "Turbulent from the nose, 4 degrees"
+name = "Lift at the same angle, 4 degrees, transition predicted"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "predicted", alpha = 4}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag at the same lift, 4 degrees, transition predicted, turbulence growing over 0.02 chord"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {case = "predicted_short", alpha = 4}
+measure = "percent"
+
+[[result]]
+name = "Lift at the same angle, 4 degrees, transition predicted, turbulence growing over 0.02 chord"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "predicted_short", alpha = 4}
+measure = "percent"
+
+[[result]]
+name = "Lift at 0 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 0}
+measure = "difference"
+
+[[result]]
+name = "Lift at 2 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 2}
+measure = "percent"
+
+[[result]]
+name = "Lift at 5 degrees, turbulent from the nose"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {case = "turbulent", alpha = 5}
+measure = "percent"
+
+[[result]]
+name = "Drag at the same lift, 4 degrees, turbulent from the nose"
 ours = "results/loads.csv"
 reference = "reference/drag.csv"
 x = "cl"
@@ -34,7 +89,7 @@ ours_where = {case = "turbulent", alpha = 4}
 measure = "percent"
 
 [[result]]
-name = "Turbulent from the nose, 5 degrees"
+name = "Drag at the same lift, 5 degrees, turbulent from the nose"
 ours = "results/loads.csv"
 reference = "reference/drag.csv"
 x = "cl"
@@ -43,7 +98,7 @@ ours_where = {case = "turbulent", alpha = 5}
 measure = "percent"
 
 [[result]]
-name = "Turbulent from the nose, 2 degrees"
+name = "Drag at the same lift, 2 degrees, turbulent from the nose"
 ours = "results/loads.csv"
 reference = "reference/drag.csv"
 x = "cl"
@@ -60,7 +115,7 @@ xlabel = "lift coefficient"
 ylabel = "drag coefficient"
 xlim = [0, 0.85]
 ylim = [0.002, 0.02]
-series = [{file = "reference/drag.csv", x = "cl", y = "cd", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "turbulent"}, label = "ours, turbulent from the nose", role = "other"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "predicted"}, label = "ours, transition predicted, 4 degrees", role = "reference2"}, {file = "results/passes_5deg.csv", x = "cl", y = "cd", label = "the same, 5 degrees: the passes, no result", role = "ours2"}]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", label = "tunnel", role = "reference"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "turbulent"}, label = "ours, turbulent from the nose", role = "other"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "predicted"}, label = "predicted, 4 degrees", role = "reference2"}, {file = "results/loads.csv", x = "cl", y = "cd", where = {case = "predicted_short"}, label = "4 degrees, 0.02 chord", role = "other2"}, {file = "results/passes_5deg.csv", x = "cl", y = "cd", label = "5 degrees, all passes", role = "ours2"}]
 [[figure.panel]]
 title = "5 degrees: place of transition, pass after pass"
 xlabel = "pass"

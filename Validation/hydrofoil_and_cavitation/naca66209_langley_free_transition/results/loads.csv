@@ -5,3 +5,5 @@ turbulent,2,0.38933,0.008838,0,0,5.09e-10
 turbulent,4,0.61107,0.009585,0,0,7.87e-10
 turbulent,5,0.72015,0.010160,0,0,5.26e-10
 predicted,4,0.60314,0.008858,0.0056,0.7622,1.35e-09
+# the same with turbulence growing over 0.02 chord behind transition, the solver's default, instead of 0.06
+predicted_short,4,0.61018,0.007758,0.0065,0.7601,4.56e-10
