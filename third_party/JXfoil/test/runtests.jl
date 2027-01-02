@@ -776,3 +776,18 @@ end
         @test isapprox(jx_gradient(g.fy)[1], (f(e).fy - f(-e).fy) / (2e); rtol = 1e-4, atol = 1e-8)
     end
 end
+
+# (2 Jan 2027) viscal_derivatives solves again from the given answer. Here those restarts do not find it, and the function starts from rest; before, it had no derivative for this point.
+# Reference: a copy of JXfoil wholly in double precision, where thickness, a bump and incidence also agree with central differences. And a state whose transition is put one station off must be seen.
+@testset "viscous derivatives where the restart fails; transition where the state has it" begin
+    s = xfoil_naca5_airfoil(23015); m = length(s.x); nose = argmin(s.x); bump = [k < nose ? 0.01 * sin(pi * clamp(s.x[k], 0, 1)^0.6)^3 : 0.0 for k in 1:m]
+    r = solve_coupled_case_viscal(s, -3.0; reynolds = 9e6)
+    g = viscal_derivatives(dual_airfoil(s, zeros(m, 1), reshape(bump, m, 1); extra = 1), dual_scalar(-3.0, 2, 2), r; reynolds = 9e6)
+    @printf("NACA 23015, -3 degrees: status %s, lift %.6f, by a bump %.6f (0.025266), by incidence %.6f (0.112344)\n", g.status, jx_value(g.cl), jx_gradient(g.cl)...)
+    @test g.converged && isapprox(jx_value(g.cl), r.cl; atol = 2e-3) && isapprox(jx_gradient(g.cl)[1], 0.025265650; rtol = 0.01) && isapprox(jx_gradient(g.cl)[2], 0.112344218; rtol = 0.01)
+    @test JXfoil._transition_in_place(g.state, g.flow, 9.0)
+    for is in 1:2, step in (-1, 1)
+        off = deepcopy(g.state); off.itran[is] += step
+        @test !JXfoil._transition_in_place(off, g.flow, 9.0)
+    end
+end
