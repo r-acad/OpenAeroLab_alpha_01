@@ -17,7 +17,7 @@ The list below is long. These are the faults that matter most to a user; each li
 
 ## All cases
 <!-- index: written by tools/validation.jl, do not edit -->
-**133 cases:** 34 agree, 82 agree in part, 14 do not agree, 3 did not settle.
+**134 cases:** 34 agree, 82 agree in part, 15 do not agree, 3 did not settle.
 
 ### Low-speed sections
 
@@ -94,6 +94,7 @@ The list below is long. These are the faults that matter most to a user; each li
 | [NACA 0012 at 0 degrees: the older cavitation solver against NASA's programs](hydrofoil_and_cavitation/naca0012_older_solver/README.md) | three NASA programs | drag, friction and pressure of the older solver agree with NASA's when the cells at the wall are thin enough; 10 degrees was never finished | agrees |
 | [NACA 0012 at Reynolds number 1000: the swinging laminar wake](hydrofoil_and_cavitation/naca0012_re1000_wake/README.md) | published computations | mean lift and drag and the frequency of the wake are right at Re 1000; at 10 degrees the swing of the lift had not settled when the run ended | partly (5 of 6) |
 | [NACA 0015: when does vapour first appear?](hydrofoil_and_cavitation/naca0015_inception/README.md) | water tunnel | the cavitation number at which vapour first appears: between the tunnel's two values at 4 degrees, 10 and 12 % too high at 6 and 8 degrees; inside the wide limits written before, outside the common one | partly (3 of 4) |
+| [NACA 66-209 in the Langley wind tunnel: drag with predicted transition](hydrofoil_and_cavitation/naca66209_langley_free_transition/README.md) | wind tunnel | at 4 degrees the drag with predicted transition is 11 % too high, just outside the limit; at 5 degrees the place of transition never comes to rest, so there is no result | **does not agree** |
 | [NACA 66(mod)-312 in water: a section with much laminar flow](hydrofoil_and_cavitation/naca66mod312_laminar/README.md) | another program of this project | where the calculation settles, transition agrees, but the lift is 6.5 to 8 % higher, and without laminar flow 30 % higher; at two of four cases it does not settle | partly (1 of 5) |
 | [NACA 66(mod)-312 at 8 degrees: clouds of vapour with the older solver](hydrofoil_and_cavitation/naca66mod312_older_solver/README.md) | water tunnel | clouds leave the sheet, but the sheet grows to the whole chord instead of 0.60 and the pressure swings too slowly (2.7 passages instead of 2.0) | **does not agree** |
 | [NACA 66(mod)-312 in a narrow water tunnel: the vapour sheet at 6 degrees](hydrofoil_and_cavitation/naca66mod312_sheet/README.md) | water tunnel | the computed sheet swings between 0.30 and 0.48 chord where the tunnel's stays near 0.30, and it lowers the lift where the tunnel's raises it | partly (1 of 4) |
