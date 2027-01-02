@@ -811,4 +811,9 @@ end
         off = deepcopy(g.state); off.itran[is] += step
         @test !JXfoil._transition_in_place(off, g.flow, 9.0)
     end
+    # a state that says "laminar to the edge" where the given answer turns turbulent before it (review Q: such states passed)
+    @test JXfoil._transition_in_place(g.state, g.flow, 9.0, r); before = [is for is in 1:2 if g.state.itran[is] < g.state.iblte[is] - 1]; @test !isempty(before)
+    for is in before
+        off = deepcopy(g.state); off.itran[is] = off.iblte[is]; @test !JXfoil._transition_in_place(off, g.flow, 9.0, r)
+    end
 end

@@ -38,11 +38,16 @@ function _state_partials(s::ViscalBLState)
 end
 
 "(2 Jan 2027) Does the flow turn turbulent where this state says so? The Newton step keeps the station of transition; a restart can settle with one in whose interval no transition takes place, close in lift to the right answer and with quite other derivatives. Laminar to the edge: true."
-function _transition_in_place(s::ViscalBLState, flow::BLFlowParams, ncrit::Real)
+function _transition_in_place(s::ViscalBLState, flow::BLFlowParams, ncrit::Real, given = nothing)
     v(x) = jx_value.(x)
     p = ViscalBLState(s.nbl, s.iblte, s.itran, v(s.uedg), v(s.thet), v(s.dstr), v(s.ctau), v(s.mass), v(s.xssi), v(s.uinv), v(s.vti), s.ipan, s.isys, s.nsys, jx_value(s.cl), v(s.wgap), v(s.trip))
     return all((1, 2)) do is
-        k = p.itran[is]; (k >= p.iblte[is] || k <= 2) && return true
+        k = p.itran[is]; e = p.iblte[is]
+        if given !== nothing                                # and where the given answer has it, to one station
+            xt = (is == 1 ? given.upper : given.lower).transition_x
+            abs((isfinite(xt) ? min(e, 2 + count(<(xt), view(p.xssi, 2:e, is))) : e) - min(k, e)) <= 1 || return false
+        end
+        (k >= e || k <= 2) && return true
         return p.xssi[k - 1, is] <= _viscal_transition_xsi(p, is; flow = flow, ncrit = float(ncrit)) <= p.xssi[k, is]      # NaN: none there
     end
 end
@@ -62,8 +67,8 @@ Derivatives of the viscous lift and moment of a converged solution `result` (a C
 solve_coupled_polar_viscal for the airfoil's values at the incidence's value) in the directions carried by the dual airfoil `afd`
 (dual_airfoil) and/or the dual incidence `alpha` (dual_scalar). The plain solution is first re-solved from `result` as the solver's
 own continuation seed, or from rest (to recover its converged BL state); it must reproduce result.cl within `cl_match_tol`, with the
-transition of both sides inside the interval where the state has it. Otherwise status = :resolve_mismatch and no derivative.
-Returns (cl, cm: duals; converged::Bool; cl_mismatch: |re-solve C_L - result.cl|; iterations: derivative iterations;
+transition of both sides inside the interval where the state has it and within one station of the given solution's. Otherwise status = :resolve_mismatch and no derivative.
+Returns (cl, cm: duals; converged::Bool; cl_mismatch: |re-solve C_L - result.cl|, with the step from single to double precision, 1e-5 to 4e-4; iterations: derivative iterations;
 change: the last relative change of the derivative parts; status::Symbol; state: the converged dual BL state and flow: its
 flow parameters, from which any other functional of the solution takes its derivatives, e.g. viscal_side_cf).
 """
@@ -116,7 +121,7 @@ function viscal_derivatives(
             max_iter = Int(viscal_max_iter), tol = Float64(viscal_tol), wake_trace = wake_trace, wake_march = wake_init,
             transition_recheck = recheck, state_ref = r)
         m = abs(viscal.cl - result.cl)
-        if viscal.converged && m < mis && _transition_in_place(r[], flowp, nc)
+        if viscal.converged && m < mis && _transition_in_place(r[], flowp, nc, result)
             mis = m; sref = r
         end
         mis <= cl_match_tol && break
@@ -194,7 +199,7 @@ function viscal_derivatives(
     # 6. lift and moment from the viscous edge velocities, as build_viscal_result
     cl, cm, _ = _clcalc_from_surface_speed(inv_d.xnode, inv_d.ynode, qvis_of(st), alpha;
         xref = 0.25, yref = 0.0, qinf = Float64(flowp.qinfbl), minf = Float64(flowp.minf))
-    mis = max(mis, abs(jx_value(cl) - result.cl)); (mis > cl_match_tol || !_transition_in_place(st, flowp, nc)) && return fail(:resolve_mismatch, mis)      # the steps on duals move the plain values too
+    mis = max(mis, abs(jx_value(cl) - result.cl)); (mis > cl_match_tol || !_transition_in_place(st, flowp, nc, result)) && return fail(:resolve_mismatch, mis)      # the steps on duals move the plain values too
     back(x) = _retag(tag(Given), x)
     return (cl = back(cl), cm = back(cm), converged = change < deriv_tol, cl_mismatch = mis, iterations = iters, change = change,
             status = change < deriv_tol ? :converged : :derivatives_not_settled, state = back(st), flow = flowp)
