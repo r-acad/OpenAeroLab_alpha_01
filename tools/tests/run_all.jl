@@ -17,7 +17,7 @@ const TESTS = vcat(
         "airfoil_result_locations", "airfoil_workflow_component", "browser_handoff", "job_cancellation", "job_progress", "pbcav_snapshot_guard", "q19_memory_admission", "q19_octree_app", "q19_output_cadence",
         "section_design", "section_evidence", "solver_fidelity", "telegram_client", "timed_snapshots", "wall_sample_plot", "web_markup"),
     list("panel", APP, "panel_method"; minutes=90),
-    list("lowspeed", APP, "lowspeed_auto_geometry", "lowspeed_initial_flow", "lowspeed_native_cache", "lowspeed_steady_mode", "lowspeed_sweep", "lowspeed_transition"; minutes=60),
+    list("lowspeed", APP, "lowspeed_auto_geometry", "lowspeed_initial_flow", "lowspeed_native_cache", "lowspeed_steady_mode", "lowspeed_sweep", "lowspeed_transition", "pbcav_wall_nodes"; minutes=60),
     list("lowspeed", LOWSPEED, "pbcav_airfoil_geometry", "pbcav_coupled_fgmres", "pbcav_elements", "pbcav_farfield_outflow", "pbcav_hinge", "pbcav_line_split", "pbcav_mesh_refine", "pbcav_native_outputs",
         "pbcav_rans_controls", "pbcav_sensitivity", "pbcav_separation", "pbcav_spalart", "pbcav_sst_inner"; threads=4, minutes=90),
     list("march", LOWSPEED, "pbcav_steady_march"; threads=4, minutes=150),
@@ -35,7 +35,7 @@ const TESTS = vcat(
 const HELPERS = ("run_all", "aero_case_file_keys", "q19_octree_geometry_helpers")                                          # read by tests, none themselves
 const GROUPS = unique(t.group for t in TESTS)
 # package sets that a group's tests reach beside their own: the app loads the lattice solver and starts the others as programs of their own
-const BESIDE = Dict("app" => [LATTICE, LOWSPEED, SOLVERS], "lattice" => [SOLVERS], "solvers" => [LATTICE])
+const BESIDE = Dict("app" => [LATTICE, LOWSPEED, SOLVERS], "lowspeed" => [LOWSPEED], "lattice" => [SOLVERS], "solvers" => [LATTICE])
 packages(tests) = unique(vcat([t.project for t in tests], (get(BESIDE, g, String[]) for g in unique(t.group for t in tests))...))
 
 "What the tables of a log say: (checks in all, those that failed or broke off, those skipped or known to fail, tables). A column's number ends below its title."
