@@ -58,9 +58,9 @@ corner slot touches several faces (DESIGN.md A7): a wall among them bounces back
 the freestream equilibrium (the outlet's own-velocity form fed back on itself at the outlet's edges and grew a reversed
 jet there). `fo` are the cell's own shifted post-collision populations of the previous step.
 
-What arrives through mirror planes alone is not made here but read from the mirrored neighbour (`arriving`), and a
-symmetry plane is taken out of `mask` beforehand: where it meets another face, that face's rule holds, as in the
-whole model.
+What arrives through mirror planes alone is not made here but read from the mirrored neighbour (`arriving`), and the
+mirrors (symmetry planes and slip walls) are taken out of `mask` beforehand: where one meets another face, that face's
+rule holds, as in the whole model.
 """
 @inline function face_population(mask::UInt8, faces::NTuple{6,Symbol}, walls::UInt8, j::Int, fo::NTuple{Q,T}, rho::T, ux::T, uy::T, uz::T, uin::NTuple{3,T}) where T
     i = OPP[j]
@@ -113,8 +113,7 @@ struct StepContext{T}
     qdir::Matrix{Float32}            # per cut cell, q of the cut link per direction
     okdir::Matrix{Bool}              # and whether the Bouzidi partner is a plain fluid slot
     faces::NTuple{6,Symbol}
-    mirrors::UInt8                   # the faces that mirror the flow (symmetry, slip), those of them that are symmetry planes, and the walls
-    symmetry::UInt8
+    mirrors::UInt8                   # the faces that mirror the flow (symmetry, slip), and the walls
     walls::UInt8
     origin::Matrix{Int32}
     dx::Float64
@@ -262,7 +261,7 @@ The momentum exchange of the cut links is added to `acc` when collecting.
                 if axes != 0x00
                     fin[sk, mirrored_direction(axes, j), so]
                 else
-                    face_population(c.bface[sk, so] & ~c.symmetry, c.faces, c.walls, j, fo, rho0, ux0, uy0, uz0, c.uinlet)
+                    face_population(c.bface[sk, so] & ~c.mirrors, c.faces, c.walls, j, fo, rho0, ux0, uy0, uz0, c.uinlet)
                 end
             else
                 # the link opposite to j is cut: Bouzidi from the own populations and the partner;
@@ -320,7 +319,7 @@ function step_level!(st::State{T}, l::Int; collect::Bool=false, scale::Float64=1
     real_octs = S.real_octs; chunks = S.chunks; fmask = S.fmask; smask = S.smask; vmask = S.vmask; scratch = S.scratch
     walled = S.wm_on; mirrors = mirror_faces(cfg.mesh.faces); walls = wall_faces(cfg.mesh.faces)
     ctx = StepContext{T}(fin, uin_a, rho_a, onbr, Lv.kind, Lv.special, Lv.cutidx, Lv.face, Lv.cut_off, Lv.cut_dir, Lv.cut_tri, S.cut_qdir, S.cut_okdir,
-                         cfg.mesh.faces, mirrors, symmetry_faces(cfg.mesh.faces), walls, Lv.origin, Lv.dx, uinlet, collect, scale,
+                         cfg.mesh.faces, mirrors, walls, Lv.origin, Lv.dx, uinlet, collect, scale,
                          walled, cfg.walls.pressure_gradient, nu, S.wm_n, S.wm_y, S.wm_ref, S.wm_yref, S.wm_d, S.wm_us, T(1 / max(1, cfg.walls.filter_steps)), S.tau_w,
                          sgs_code, cw, cs, cv)
     tri_acc = st.thread_tri

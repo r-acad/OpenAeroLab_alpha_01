@@ -141,6 +141,7 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         println(@sprintf("[Refinement] Restored coarse step %d, %.6g s; %d visible fallback cells, max %.6g m; receipt %s",
             st.step,transfer_report["source_physical_time_s"],transfer_report["visible_fallback_cells"],transfer_report["maximum_fallback_distance_m"],receipt));flush(stdout)
     end
+    resume && read_checkpoint!(st, from.path, nothing)          # the whole of it before anything is changed: one that ends too early leaves the folder as it was
     resume && cut_histories!(out, from.step)
     h = open_histories(out; append=resume)
     resume && println("[Run] resumed at step $(resume_checkpoint!(st, out, h))")

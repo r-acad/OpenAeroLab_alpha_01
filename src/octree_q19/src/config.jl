@@ -383,7 +383,8 @@ function field_planes(raw, domain)
             get(p, String(axis), nothing) === nothing && error("advanced.slice.planes: the plane $name needs its place, $axis")
             check_names!(String[], p, ["plane", String(axis)], "advanced.slice.planes"; strict=true)
             pos = _number(p, String(axis); default=0); far = domain[number[axis]]
-            0 <= pos <= far || error("advanced.slice.planes: the plane $name at $axis = $pos m is outside the box, which goes from 0 to $far m")
+            -1e-8 <= pos <= far + 1e-8 || error("advanced.slice.planes: the plane $name at $axis = $pos m is outside the box, which goes from 0 to $far m")
+            pos = clamp(pos, 0, far)                 # a place on the face, rounded up in its last digit
             push!(planes, Plane(axis, pos, "$(name)_$(replace(@sprintf("%.6g", pos), "." => "p"))"))
         else
             push!(planes, Plane(axis, domain[number[axis]] / 2, name))
@@ -467,7 +468,8 @@ function load_case(dir::AbstractString; build_only::Union{Nothing,Bool}=nothing)
     walls = WallSpec(wall_function=_switch(raw, w("enabled")...; default=false), sampling=_choice(raw, w("sampling")...; default=:normal_1, allowed=(:cell, :normal_1, :normal_2)),
                      filter_steps=_whole(raw, w("filter_steps")...; default=50, lo=1), pressure_gradient=_switch(raw, w("pressure_gradient")...; default=false))
     chord = _number(raw, "basic", "reference_chord"; default=ref_len, above=0)
-    half_body = half_y && !(lo[2] < 0 < hi[2])           # its loads are doubled, so the area left out must be that of both halves
+    # the loads of a half model are doubled, so an area left out is that of both halves: twice the part of the body on its side of the plane y = 0 (a drawing can pass the plane by rounding)
+    width = half_y ? 2 * max(hi[2] - max(lo[2], 0), min(hi[2], 0) - lo[2]) : hi[2] - lo[2]
     s(name) = ("basic", "simulation", name); out(name) = ("octree_q19", "outputs", name)
     steps = _whole(raw, s("steps")...; default=1000, lo=0)
     volume_every = _whole(raw, s("output_freq")...; default=steps + 1, lo=1)
@@ -491,7 +493,7 @@ function load_case(dir::AbstractString; build_only::Union{Nothing,Bool}=nothing)
     plane_sample_limit(raw)
     bo = build_only === nothing ? _switch(raw, s("build_only")...; default=false) : build_only
     CaseConfig(String(dir), basename(normpath(dir)), stl_path, stl_scale, bytes2hex(sha256(read(stl_path))), config_sha,
-               precision, flow, chord, _number(raw, "basic", "reference_area_of_full_model"; default=(half_body ? 2 : 1) * (hi[2] - lo[2]) * (hi[3] - lo[3]), above=0), ref_len, moment,
+               precision, flow, chord, _number(raw, "basic", "reference_area_of_full_model"; default=width * (hi[3] - lo[3]), above=0), ref_len, moment,
                mesh, offset, numerics, walls,
                _number(raw, "advanced", "domain", "sponge_thickness"; default=0.2, lo=0), _number(raw, "octree_q19", "sponge", "strength"; default=0.05, lo=0, hi=1),
                _switch(raw, "octree_q19", "mass_control"; default=false), outputs, bo, raw)

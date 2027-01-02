@@ -88,6 +88,10 @@ end
     @test_throws r"holds step 30" run(parts; resume=true)
     @test contents() == before
     rm(other)
+    write(file, good[1:length(good)÷2]); before = contents()                       # cut off in the middle: its head is in order
+    @test_throws EOFError run(parts; resume=true)
+    @test contents() == before
+    write(file, good)
 end
 
 @testset "the means do not depend on where a run was stopped" begin
@@ -104,6 +108,12 @@ end
     bad = copy(good[1]); bad[end] ⊻= 0x01; write(frame, bad); write(points, good[2][1:end-9])
     run(a; resume=true)
     @test (read(frame), read(points)) == good
+end
+
+@testset "a picture of the surface holds the loads of its own step, also where no row is written" begin
+    pictures(dir) = Dict(f => read(joinpath(r, f)) for (r, _, fs) in walkdir(joinpath(dir, "RESULTS")) for f in fs if occursin("000010", f) && occursin("surface", f))
+    a = case("rows", 20); run(a); b = case("few_rows", 20; every=7); run(b)                          # rows of steps 1, 7, 14 and 20; pictures of 10 and 20
+    @test !(10.0 in column(b, "Step")) && length(pictures(a)) > 0 && pictures(a) == pictures(b)
 end
 
 @testset "a finer stage counts the start of its means from the hand-over" begin

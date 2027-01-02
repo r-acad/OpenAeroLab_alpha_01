@@ -13,8 +13,9 @@ function boxtris(lo, hi)
     for f in ((1, 3, 7, 5), (2, 6, 8, 4), (1, 5, 6, 2), (3, 4, 8, 7), (1, 2, 4, 3), (5, 7, 8, 6)); push!(tri, (v[f[1]], v[f[2]], v[f[3]])); push!(tri, (v[f[1]], v[f[3]], v[f[4]])); end
     tri
 end
-for (file, lo) in (("model.stl", 0.0), ("whole.stl", -0.5)); open(joinpath(DIR, file), "w") do io      # the box from the plane y = 0 on, and the same with its other half
-    println(io, "solid b"); for t in boxtris((0.0, lo, 0.0), (1.0, 0.5, 0.25)); println(io, "facet normal 0 0 0\nouter loop"); for v in t; println(io, "vertex ", join(v, " ")); end; println(io, "endloop\nendfacet"); end; println(io, "endsolid b")
+# the box from the plane y = 0 on, the same with its other half, the half past the plane by rounding, off it, and on its other side
+for (file, lo, hi) in (("model.stl", 0.0, 0.5), ("whole.stl", -0.5, 0.5), ("rounded.stl", -1e-7, 0.5), ("apart.stl", 0.1, 0.5), ("other.stl", -0.5, 1e-7)); open(joinpath(DIR, file), "w") do io
+    println(io, "solid b"); for t in boxtris((0.0, lo, 0.0), (1.0, hi, 0.25)); println(io, "facet normal 0 0 0\nouter loop"); for v in t; println(io, "vertex ", join(v, " ")); end; println(io, "endloop\nendfacet"); end; println(io, "endsolid b")
 end; end
 const BASE = """
 basic:
@@ -106,10 +107,14 @@ end
     check("area of a half body", half, "", c -> c.reference_area, 0.25)
     check("area of a whole body in a half model", replace(half, "model.stl" => "whole.stl"), "", c -> c.reference_area, 0.25)
     check("area of a whole model", BASE, "", c -> c.reference_area, 0.125)
+    for (file, area) in (("rounded.stl", 0.25), ("apart.stl", 0.2), ("other.stl", 0.25)); check("area of a half body, $file", replace(half, "model.stl" => file), "", c -> round(c.reference_area; sigdigits=5), area); end
     # places outside the box, and boxes inside out
     check("region with min above max", rep("levels: 2," => "levels: 2, regions: [{type: box, min: [1,1,1], max: [0,0,0]}],"), "regions[1]")
     check("region outside the box", rep("levels: 2," => "levels: 2, regions: [{type: sphere, center: [50,1,1], radius: 1.0}],"), "regions[1]")
     check("plane outside the box", rep("  refinement: {" => "  slice: {planes: [{plane: xz, y: 99.0}]}\n  refinement: {"), "advanced.slice.planes")
+    far = load(BASE).mesh.domain[2]; plane(y) = rep("  refinement: {" => "  slice: {planes: [{plane: xz, y: $y}]}\n  refinement: {")      # the app's rounding can put a plane just beyond the face
+    check("plane on the far face, rounded up", plane(far + 1e-9), "", c -> c.outputs.planes[1].position_m, far)
+    check("plane beyond the far face", plane(far + 1e-6), "advanced.slice.planes")
     check("plane with a second place", rep("  refinement: {" => "  slice: {planes: [{plane: xz, y: 0.5, z: 3}]}\n  refinement: {"), "advanced.slice.planes.z")
     check("two surface files", rep("stl_file: [model.stl]" => "stl_file: [model.stl, other.stl]"), "basic.stl_file")
     check("sponge faces farfield (an earlier name)", rep("strength: 0.05" => "strength: 0.05, faces: farfield"), "", c -> c.sponge_strength, 0.05)

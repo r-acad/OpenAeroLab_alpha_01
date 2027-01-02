@@ -165,7 +165,6 @@ end
 "The faces (tags 1 to 6, bit tag - 1) whose condition is one of `conditions`."
 face_mask(faces::NTuple{6,Symbol}, conditions) = reduce(|, (faces[f] in conditions ? UInt8(1) << (f - 1) : 0x00 for f in 1:6))
 mirror_faces(faces::NTuple{6,Symbol}) = face_mask(faces, (:symmetry, :slip))
-symmetry_faces(faces::NTuple{6,Symbol}) = face_mask(faces, (:symmetry,))
 wall_faces(faces::NTuple{6,Symbol}) = face_mask(faces, (:noslip, :ground))
 "The axes (bit a - 1) across the faces of a bitmask."
 @inline face_axes(m::UInt8) = UInt8((m & 0x03) != 0x00) | (UInt8((m & 0x0c) != 0x00) << 1) | (UInt8((m & 0x30) != 0x00) << 2)

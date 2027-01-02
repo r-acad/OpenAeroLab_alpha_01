@@ -44,13 +44,15 @@ end
 end
 
 @testset "a half sphere carries the load of the whole one, with the change of cell size across the plane" begin
-    function load(half; D=8.0, U=0.06)
-        centre = (2D, half ? 0.0 : 2D, 2D); tri = sphere_tris(12, 24; r=D / 2, c=centre)
+    # wall function: read in the wall cell, which has its mirror image; a sampling point further out stops at the plane. The sphere is then turned a little: where a link meets the edge
+    # between two triangles, half and whole can take the direction of the wall from different ones (8e-8 of the drag)
+    function load(half, face=:symmetry; D=8.0, U=0.06, walls=G.WallSpec(), steps=40, turn=0.0, nu=0.02)
+        centre = (2D, half ? 0.0 : 2D, 2D); tri = [ntuple(i -> G.vadd(G.rotate_alpha_beta(G.vsub(t[i], centre), turn, 0.0), centre), 3) for t in sphere_tris(12, 24; r=D / 2, c=centre)]
         half && (tri = filter(t -> sum(p[2] for p in t) > 0, tri))                              # only the half of the surface, open at the plane
-        spec = G.MeshSpec(domain=(5D, half ? 2D : 4D, 4D), levels=2, dx_finest=1.0, band_fine=3, band=3, faces=(:inlet, :outlet, half ? :symmetry : :freestream, :freestream, :freestream, :freestream))
-        st = G.State(G.generate(tri, spec), G.test_case_config(spec; nu_lattice=0.02, u_lattice=U, precision=Float64, hrr_sigma=0.98, sgs=:wale), Float64)
+        spec = G.MeshSpec(domain=(5D, half ? 2D : 4D, 4D), levels=2, dx_finest=1.0, band_fine=3, band=3, faces=(:inlet, :outlet, half ? face : :freestream, :freestream, :freestream, :freestream))
+        st = G.State(G.generate(tri, spec), G.test_case_config(spec; nu_lattice=nu, u_lattice=U, precision=Float64, hrr_sigma=0.98, sgs=:wale, walls=walls), Float64)
         G.initialise_uniform!(st, 1.0, U, 0.0, 0.0)
-        for s in 1:40; G.advance!(st; collect=s == 40); end
+        for s in 1:steps; G.advance!(st; collect=s == steps); end
         G.forces_newton(st), G.moments_newton(st), st.mesh.counts["fluid_total"]
     end
     F, M, n = load(false); Fh, Mh, nh = load(true)
@@ -58,6 +60,33 @@ end
     @test F[1] > 0
     @test maximum(abs, Fh .- F) < 1e-9 * F[1]
     @test maximum(abs, Mh .- M) < 1e-9 * F[1] * 8
+    # a slip wall is the same mirror, also along its edges with the inlet, the outlet and the free stream; its loads are those of the half drawn
+    wall = G.WallSpec(wall_function=true, sampling=:cell, filter_steps=5); thin = (; steps=60, turn=7.3, nu=0.002); W, MW, = load(false; walls=wall, thin...)
+    @test abs(W[1] - load(false; thin...)[1][1]) > 1e-3 * W[1]                                        # the wall function does act
+    for (face, walls, whole, moment, as) in ((:slip, G.WallSpec(), load(false; steps=60)[1:2]..., (; steps=60)), (:slip, wall, W, MW, thin), (:symmetry, wall, W, MW, thin))
+        Fh, Mh, = load(true, face; walls, as...); n = face == :slip ? 2 : 1
+        println("   half sphere, ", face, walls.wall_function ? ", wall function" : "", ": drag off by ", abs(n * Fh[1] - whole[1]) / whole[1])
+        @test maximum(abs, n .* Fh[[1, 3]] .- whole[[1, 3]]) < 1e-9 * whole[1]
+        @test abs(n * Mh[2] - moment[2]) < 1e-9 * whole[1] * 8
+    end
+end
+
+@testset "what is handed over at the old time comes from the old flow alone" begin
+    # relaxation time 1 in the coarse cells, so the stress comes from the slopes; two shear flows, one put in the place of the other's past
+    spec = G.MeshSpec(domain=(16.0, 16.0, 32.0), periodic=(true, true, false), levels=2, dx_finest=1.0, band_fine=4, band=3,
+                      faces=(:periodic, :periodic, :periodic, :periodic, :noslip, :freestream), regions=[G.Region(:box, 2; lo=(0.0, 0.0, 8.0), hi=(16.0, 16.0, 24.0))])
+    mesh = G.generate(G.Tri[], spec); cfg = G.test_case_config(spec; nu_lattice=1 / 3, u_lattice=0.05, precision=Float64)
+    shear(s) = (st = G.State(mesh, cfg, Float64); G.initialise!(st, p -> (1.0, s * p[3], 0.0, 0.0)); st)
+    a, b = shear(1e-3), shear(-2e-3); ghosts = mesh.levels[2].ghost_slot; at(st) = [st.levels[2].f[G.slot_k(s), i, G.slot_oct(s)] for s in ghosts, i in 1:19]
+    a.levels[1].g .= b.levels[1].f; a.levels[1].v .= b.levels[1].u
+    G.fill_ghosts!(a, 2; weight=0.0); G.fill_ghosts!(b, 2; weight=1.0)
+    @test length(ghosts) > 0 && at(a) == at(b)
+    G.fill_ghosts!(a, 2; weight=1.0); @test at(a) != at(b)
+    # between two coarse steps every giving cell hands over the blend of both, in all ten moments, or, where finer cells cover it, the new ones alone
+    given(w) = (G.fill_ghosts!(a, 2; weight=w); m = copy(a.levels[2].donor_m); size(m, 1) == 10 ? permutedims(m) : m); old, new, mid = given(0.0), given(1.0), given(0.25)
+    blended = [maximum(abs, mid[q, :] .- (0.75 .* old[q, :] .+ 0.25 .* new[q, :])) < 1e-15 for q in axes(mid, 1)]; moved = [maximum(abs, old[q, :] .- new[q, :]) > 1e-5 for q in axes(mid, 1)]
+    println("   giving cells: ", count(moved), " that the two flows tell apart, ", count(blended .& moved), " of them blended")
+    @test all(q -> blended[q] || mid[q, :] == new[q, :], axes(mid, 1)) && count(blended .& moved) > count(moved) ÷ 3
 end
 
 @testset "shear flow along a wall and along the ground, finer cells standing on it" begin
@@ -88,13 +117,16 @@ end
 @testset "the absorbing layer pulls towards the free stream" begin
     open = (:inlet, :outlet, :freestream, :freestream, :freestream, :freestream)
     spec = G.MeshSpec(domain=(16.0, 16.0, 16.0), levels=1, dx_finest=1.0, faces=open); U = 0.05
-    function corner_speed(strength)
+    function corner_speed(strength, at=(8.5, 8.5, 2.5))
         c0 = G.test_case_config(spec; nu_lattice=0.02, u_lattice=U, precision=Float64)
         cfg = G.CaseConfig((n == :sponge_strength ? strength : n == :sponge_thickness ? 0.25 : getfield(c0, n) for n in fieldnames(G.CaseConfig))...)
         st = G.State(G.generate(G.Tri[], spec), cfg, Float64); st.u_inlet = U
         G.initialise!(st, p -> (1.0, 0.5U, 0.0, 0.0)); G.advance!(st); G.advance!(st)
-        s = only(s for s in leaves(st) if place(st, s) == (8.5, 8.5, 2.5)); speed(st, s)[1]      # inside the layer, out of reach of the face in two steps
+        s = only(s for s in leaves(st) if place(st, s) == at); speed(st, s)[1]      # inside the layer, out of reach of the face in two steps
     end
     @test corner_speed(0.0) ≈ 0.5U atol = 1e-12
     @test 0.5U + 1e-3U < corner_speed(0.1) < U
+    for a in 1:3, x in (2.5, 13.5)                                                                # in front of all six faces
+        @test corner_speed(0.1, ntuple(i -> i == a ? x : 8.5, 3)) - 0.5U > 0.5 * (corner_speed(0.1) - 0.5U)
+    end
 end
