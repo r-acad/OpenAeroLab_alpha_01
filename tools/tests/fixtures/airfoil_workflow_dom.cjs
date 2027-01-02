@@ -297,6 +297,14 @@ vm.runInContext(fs.readFileSync(path.join(root,'apps/airfoil_web/static/scripts/
   ok(vm.runInContext('validCfdPolarPoint(polarPoint)',context),'A settled Implicit Newton point is a polar point');
   newtonPoint.status='not_converged';newtonPoint.diagnostics.convergence_guard.status='loads_not_settled';
   ok(!vm.runInContext('validCfdPolarPoint(polarPoint)',context),'An unsettled Implicit Newton point is not a polar point');
+  vm.runInContext(appFunction('largestLiftNote'),context,{filename:'app.js:largestLiftNote'});
+  const lifts=(pairs,flow,control)=>{context.liftArgs=[pairs.map(([a,cl,settled=true])=>({backend:'lowspeed',status:'converged',alpha_deg:a,cl,cd:.01,diagnostics:{solver_outcome:settled?'STEADY':'INCOMPLETE'}})),flow,control];return vm.runInContext('largestLiftNote(...liftArgs)',context);};
+  ok(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]])==='Largest lift at a settled angle: 1.40 at 12°. On six sections measured in wind tunnels this model gave 9 to 22 % too much: a tunnel would then measure 1.15 to 1.28.','The largest lift is told with the range of the tunnels');
+  ok(lifts([[0,.1],[4,.5],[8,1]])===''&&lifts([[12,1.4],[14,1.3]])==='','A sweep that has not seen its top says nothing');
+  const open=lifts([[0,.1],[8,1],[12,1.4],[14,1.6,false],[13,1.5,false]]);
+  ok(open.startsWith('Largest lift at a settled angle: 1.40 at 12°. 13°, 14° did not settle and are not counted, so the largest lift may lie higher.'),'An angle that did not settle is named and never the largest lift');
+  ok(/between 7 % too little and 5 % too much: a tunnel would then measure 1.33 to 1.51\.$/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{lowspeed_separation:'corrected'})),'The stall correction has its own range');
+  ok(!/wind tunnels/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{},{hinge:.7,angle_deg:20}))&&/wind tunnels/.test(lifts([[0,.1],[8,1],[12,1.4],[14,1.3]],{},{hinge:.7,angle_deg:0})),'No range is given for a section with its control turned');
   // Validation presets apply their case: RAE 2822 on one C block, ONERA OAT15A on C+H with its trips, viscosity law and
   // (the unsteady angles) physical time, NACA 0012 in the low-speed solver.
   context.Option=function(text,value){const option=document.createElement('option');option.textContent=text;option.value=value;return option;};

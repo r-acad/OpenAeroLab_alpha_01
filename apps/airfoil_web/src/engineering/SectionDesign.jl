@@ -1,7 +1,7 @@
 # Section screening in the existing Lab process. The optional local catalog is data only.
 module SectionDesign
 using SHA, JSON3, Printf, HTTP, UUIDs
-import ..AirfoilJXBackend, ..AirfoilNurbs, ..AirfoilNurbsExport
+import ..AirfoilJXBackend, ..AirfoilNurbs, ..AirfoilNurbsExport, ..ControlSurface
 const JX=AirfoilJXBackend.JXfoil
 const PACK_DIR=joinpath(AirfoilJXBackend.PRIVATE_ROOT,"apps","airfoil_web","engineering")
 

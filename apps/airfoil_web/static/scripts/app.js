@@ -2858,6 +2858,20 @@ function polarSeries(rows, key) {
     ].filter(s => s.points.length);
   });
 }
+// The largest lift of a low-speed sweep, from settled angles only, and what wind tunnels say about it (guide, "Largest lift": six sections, smooth or with grit, no control).
+// Nothing is said while the lift still grows at the last angle, as the sweep has not seen its top.
+function largestLiftNote(rows,flow={},control=null) {
+  const points=(rows||[]).filter(r=>r.backend==="lowspeed"&&finite(Number(r.alpha_deg))).map(r=>({a:Number(r.alpha_deg),cl:Number(r.cl),ok:finite(r.cl)&&validCfdPolarPoint(r)}));
+  const settled=points.filter(p=>p.ok);
+  if(settled.length<3) return "";
+  const top=settled.reduce((best,p)=>p.cl>best.cl?p:best), lower=settled.some(p=>p.a>top.a), open=points.filter(p=>!p.ok&&p.a>top.a).map(p=>p.a).sort((a,b)=>a-b);
+  if(top.cl<=0||!lower&&!open.length) return "";
+  const corrected=flow?.lowspeed_separation==="corrected", range=corrected?[.93,1.05]:[1.09,1.22], show=x=>x.toFixed(2);
+  const turned=control&&Number(control.angle_deg)!==0;
+  return `Largest lift at a settled angle: ${show(top.cl)} at ${top.a}°.`+(open.length?` ${open.map(a=>a+"°").join(", ")} did not settle and ${open.length===1?"is":"are"} not counted${lower?"":", so the largest lift may lie higher"}.`:"")+
+    (turned?" With a control turned its error is larger than on a plain section; the guide gives the cases measured."
+      :` On six sections measured in wind tunnels ${corrected?"the model with the stall correction gave between 7 % too little and 5 % too much":"this model gave 9 to 22 % too much"}: a tunnel would then measure ${show(top.cl/range[1])} to ${show(top.cl/range[0])}.`);
+}
 // Lift against drag: the same series and states as the two curves against the angle.
 function dragPolarSeries(rows) {
   const lift=polarSeries(rows,"cl"),drag=polarSeries(rows,"cd");
@@ -2880,6 +2894,7 @@ function renderPolars() {
   el["polar-note"].textContent = [
     nearby.length ? `Wind-tunnel lift at nearby conditions, not matched to this case: ${nearby.map(e=>`${e.name} (${e.conditions})`).join("; ")}; digitized by NASA TMR, approximate. The CFD is Re ${finite(Number(state.analysisCase?.flow?.reynolds))?(Number(state.analysisCase.flow.reynolds)/1e6).toPrecision(3)+"M":"as set"}, incompressible and ${cfdRows.some(r=>r.diagnostics?.laminar_nose)?"laminar up to the predicted transition":"fully turbulent"}.` : "",
     cfdRows.some(r=>r.backend==="lowspeed") ? "Connected pressure-solver points passed its steady stop; hollow markers retain incomplete results. Inspect the recorded mesh and residuals. A steady RANS branch near stall is not a time-averaged stall validation." : "",
+    largestLiftNote(rawRows,state.analysisCase?.flow,state.analysisCase?.airfoil?.control),
     cfdRows.some(r=>r.backend==="lbm") ? "LBM 3D points are the means of the last third of each run's force history (periodic span); grid and span independence are not established. Friction (viscous) drag from the LBM surface-force routine is underestimated (measured 0.22-0.71 of exact in a laminar channel test); drag values are mostly pressure drag. Under investigation. The LBM curved-wall conditions place the effective wall about 1.1-1.3 cells inside the fluid (measured in laminar channel tests; independent of resolution), so bodies are effectively about that much thicker on each side and surface shear is misread. Root cause identified (a write-location defect in the linear Bouzidi family, a double relaxation in the grad condition, and the solid-cell marking); fixes are in development. LBM results are development-only until then." : "",
     cfdRows.some(r=>!["lowspeed","lbm"].includes(r.backend)) ? "Connected steady CFD points passed the continuity and force-history guard. Physical means are connected only when sampling, stationarity, block independence and timestep refinement qualify; their legend identifies the mean. Aerodynamic and stall parity remain unvalidated." : "",
     diagnostic.length ? `${diagnostic.length} unverified CFD point${diagnostic.length === 1 ? " is" : "s are"} shown as hollow, unconnected markers.` : "",

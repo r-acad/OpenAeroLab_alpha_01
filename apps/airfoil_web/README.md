@@ -438,7 +438,9 @@ Limits of the predicted transition:
   long bubbles, and the run may not settle; the result then says so. Between
   500,000 and one million it can take several times longer.
 
-**Largest lift.** The turbulence model lets the flow leave the wall too late, so near
+**Largest lift.** The note under the lift curves names the largest lift of the settled
+angles, the angles that did not settle, and the range that the table below gives for a
+tunnel. The turbulence model lets the flow leave the wall too late, so near
 the stall the lift is too high: by 9 to 22 % at the largest lift of six sections
 measured in wind tunnels. The request key `lowspeed_separation` = `corrected` (API
 only; `standard` is the default) switches on the change that Griffin et al. (2026,

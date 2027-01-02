@@ -96,7 +96,9 @@ function shape(f,v,err)
     tf=v.thick/100*(1+err/100)
     z=tf==1 && v.camber==100 ? f : JX.scale_thickness_camber(f;tfac=tf,cfac=v.camber/100)
     if v.flap!=0
-        z=JX.deflect_flap(z,.75,v.flap;arc=:tangent,yhinge=.5,merge=.1)
+        # the Lab's own function, so that both pages and every solver behind them run the same shape
+        a,b=ControlSurface.outline(z,Dict{String,Any}("hinge"=>.75,"angle_deg"=>v.flap,"height"=>.5))
+        z=JX.Airfoil(z.name,a,b)
     end
     AirfoilJXBackend._validate_dat_contour(z.x,z.y)
     m=JX.geometry_parameters(z)

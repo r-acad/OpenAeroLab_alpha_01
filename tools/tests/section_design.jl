@@ -196,6 +196,13 @@ end
     @test [v.flap for v in c]==[0.,-2.,2.] && [unique(r.flap for r in v.rows) for v in c]==[[0.,-3.],[-2.,-5.],[2.,-1.]]
     base=S.source(y).f
     @test [seen[k][1].y for k in (1,4)]==[S.shape(base,(thick=100.,camber=100.,flap),0.).foil.y for flap in (0.,-3.)]
+    # The flap is the Lab's control surface, node by node; without a flap the section keeps its own nodes.
+    for flap in (-3.,2.)
+        a,b=AirfoilWeb.ControlSurface.outline(base,Dict{String,Any}("hinge"=>.75,"angle_deg"=>flap,"height"=>.5))
+        s=S.shape(base,(thick=100.,camber=100.,flap),0.)
+        @test s.foil.x==a && s.foil.y==b && s.profile.x==a && length(a)>400
+    end
+    @test S.shape(base,(thick=100.,camber=100.,flap=0.),0.).foil.x==base.x
     @test [s.flap for s in c[2].shapes]==[-2.,-5.] && allunique(s.id for s in c[2].shapes) && all(r->r.id==only(s.id for s in c[2].shapes if s.flap==r.flap),c[2].rows)
     @test c[1].worst≈41*S.KNOT && c[1].average≈35*S.KNOT
     @test S.export_shape(y,1,"dat",2)!=S.export_shape(y,1,"dat",1)==S.export_shape(y,1,"dat")==S.export_shape(sail((;)),1,"dat")
