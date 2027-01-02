@@ -49,4 +49,4 @@ Limits: written before the runs.
 - **Review:** on 1 January 2027 an independent reviewer read this page against its tables and traced a sample of our numbers to the raw files. There is no measured reference to compare. No correction was asked for.
 
 ## Repeat it
-[`setup/run.sh`](setup/run.sh) holds commands for the public solver. Our runs laid the mesh on the exact curve, which is not in the public folder; with points instead the last digits will differ.
+[`setup/run.sh`](setup/run.sh) holds commands for the public solver. Our runs laid the mesh on the exact curve, which is not in the public folder; with points instead the last digits may differ. The commands for the first mesh were run on 1 January 2027, from nothing: lift 0.50542 and drag 0.009288, as stored. Those for the two finer meshes were not run in this form.

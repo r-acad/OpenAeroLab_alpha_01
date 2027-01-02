@@ -42,4 +42,4 @@ Limits: the common ones for verification ([list](../../README.md)). Before the r
 - **Review:** on 1 January 2027 an independent reviewer read this page against its tables, traced all five of our flows to the raw files and worked out the percentages again. The corrections asked for were made the same day and have not been reviewed again.
 
 ## Repeat it
-[`setup/run.sh`](setup/run.sh) holds the commands for the public solver. Our runs were made before the solver was published and started from other stored flows.
+[`setup/run.sh`](setup/run.sh) holds the commands for the public solver. Run as written on 2 January 2027, from nothing, they repeat our values: at 4 degrees lift 0.63177 and drag 0.006548 (stored 0.63171 and 0.006554), turbulent from the nose the same to the last digit. At 0 and 2 degrees, where the place of transition never comes to rest, they end inside the stored band, or 0.5 % below its lower end in drag. That took 5.5 hours with 4 threads on a busy machine. Our own runs were made before the solver was published and started from other stored flows.

@@ -1,6 +1,6 @@
 #!/bin/bash
 # One hydrofoil section on three meshes, with the public hydrofoil solver, from the repository's folder. The finest mesh takes several hours on four processor cores.
-# Our runs laid the mesh on the exact curve; here the section comes as points, so the last digits will differ. These commands were not run in this form.
+# Our runs laid the mesh on the exact curve; here the section comes as points, so the last digits may differ. The first mesh was run this way on 1 January 2027 and repeated the stored values; the two finer ones were not run in this form.
 S=solvers/hydrofoil; J='julia --startup-file=no --threads=4 --project=src'; F=Validation/hydrofoil_and_cavitation/hydrofoil_mesh_convergence/setup/section.dat
 W="mesh=marched foil=$F far=30 wake_aspect=100 alpha=2.58 re=3.5e6 mach=0.15 sigma=12 wet=1 vortex=0.3 tupdate=log tlim=3"
 M0="nfoil=256 nwake=96 nnormal=128 dn1=2e-6 te_ds=5e-4"

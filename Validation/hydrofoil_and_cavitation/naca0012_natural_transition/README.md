@@ -40,4 +40,4 @@ Limits: the common ones for verification ([list](../../README.md)). Before the r
 - **Review:** on 1 January 2027 an independent reviewer read this page against its tables and traced all five of our flows to the raw files. No correction was asked for.
 
 ## Repeat it
-[`setup/run.sh`](setup/run.sh) holds the commands for the public solver. Our runs were made before the solver was published and started from other stored flows.
+[`setup/run.sh`](setup/run.sh) holds the commands for the public solver. Run as written on 2 January 2027, from nothing, they repeat the table: lift within 0.00003, drag within 0.000001 at 2 and 4 degrees and 0.26 % higher at 0 degrees, in 5 hours with 4 threads on a busy machine. Our own runs were made before the solver was published and started from other stored flows.
