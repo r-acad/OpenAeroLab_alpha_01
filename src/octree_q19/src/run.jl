@@ -69,8 +69,9 @@ end
 """
 Run a case: the time loop over coarse steps from a uniform freestream start, forces every `forces_every` steps, histories,
 field planes, surface and volume outputs, periodic checkpoints, and a final summary. `resume` restarts from the
-latest checkpoint of RESULTS/checkpoints. `from_case` starts on a separately
-built, finer mesh from another completed case's final checkpoint.
+latest checkpoint of RESULTS/checkpoints and refuses when there is none; histories and pictures later than that
+checkpoint are written again. Without `resume` a folder that already holds a run is refused. `from_case` starts on a
+separately built, finer mesh from another completed case's final checkpoint.
 """
 function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,String}=nothing,
                   expected_checkpoint::Union{Nothing,String}=nothing, expected_checkpoint_bytes::Union{Nothing,Int}=nothing,
@@ -89,6 +90,10 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         realpath(from_case) != realpath(cfg.dir) || error("Refinement source and target must be different case directories")
         (isdir(joinpath(out,"csv")) || isdir(joinpath(out,"checkpoints"))) && error("Refinement target already contains run data; choose a new target case")
     end
+    from = latest_checkpoint(out); history = joinpath(out, "csv", "forces.csv")
+    resume && from === nothing && error("--resume: there is no checkpoint in $(joinpath(out, "checkpoints")); start the case without --resume in a folder without results")
+    resume || (from === nothing && (!isfile(history) || countlines(history) <= 1)) ||
+        error("$out already holds a run; continue it with --resume, or start in a new case folder (its checkpoints and pictures would be mixed with the new ones)")
     mkpath(out)
     println("[Run] $(SOLVER_NAME): $(cfg.name), $(cfg.outputs.steps) coarse steps, precision $(cfg.precision), threads $(Threads.nthreads())")
     # A refinement restart must never trigger case_mesh's automatic rebuild,
@@ -113,18 +118,17 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         println(@sprintf("[Refinement] Restored coarse step %d, %.6g s; %d visible fallback cells, max %.6g m; receipt %s",
             st.step,transfer_report["source_physical_time_s"],transfer_report["visible_fallback_cells"],transfer_report["maximum_fallback_distance_m"],receipt));flush(stdout)
     end
+    resume && cut_histories!(out, from.step)
     h = open_histories(out; append=resume)
-    if resume
-        s = resume_checkpoint!(st, out, h)
-        s === nothing ? println("[Run] no checkpoint to resume; starting from step 0") : println("[Run] resumed at step $s")
-    end
+    resume && println("[Run] resumed at step $(resume_checkpoint!(st, out, h))")
+    println(@sprintf("[Run] the means of the loads start %.4g chord flow times into the run; loads are totals, pressure and friction are not told apart (columns _p carry the total)", cfg.outputs.averaging_start_ctu))
     sampler = field_sampler(st)
     wm0 = wall_model_summary(st)
     wm0 === nothing || println(@sprintf("[Walls] wall function on (Reichardt%s, sampling %s, filter %d steps): level %d has %d cut cells, %d with a model (%d sample away from the wall cell)",
             cfg.walls.pressure_gradient ? " with the adverse-pressure-gradient term" : "", cfg.walls.sampling, cfg.walls.filter_steps, wm0.level, wm0.cut_cells, wm0.model_cells, wm0.sampled_away))
     steps = cfg.outputs.steps; o = cfg.outputs
     tri_factor = force_factor(st)
-    F = zeros(3); M = zeros(3); coeffs = zeros(12)
+    F = zeros(3); M = zeros(3); coeffs = copy(h.last)        # of a resumed run: the loads of its checkpoint
     t_last = time(); step_last = st.step; last_ckpt = time()
     write_provenance(out, cfg, mesh.counts["reports"] isa AbstractDict ? get(mesh.counts, "mesh_sha", "") : "")
     if o.startup_slices && !resume && st.step==0
@@ -134,12 +138,14 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
     end
     while st.step < steps
         step = st.step + 1
-        collect = step==1 || step % o.forces_every == 0 || step == steps
+        record = step==1 || step % o.forces_every == 0 || step == steps
+        picture = step % o.slice_every == 0 || step == steps
+        collect = record || (picture && (o.surface_lbmp || o.surface_vtk))        # the surface pictures need the loads of their own step
         advance!(st; collect=collect)
         rmin, rmax, umax = state_extrema(st)
         (isfinite(rmin) && isfinite(rmax) && isfinite(umax) && rmin > 0.2 && umax < 0.5) ||
             error("the state is leaving the stable range at step $step (rho_min $rmin, rho_max $rmax, |u|max $umax); stopping")
-        if collect
+        if record
             F .= forces_newton(st); M .= moments_newton(st)
             coeffs .= coefficients(st, F, M)
             write_forces!(h, st, F, M, coeffs)
@@ -154,12 +160,12 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
             flush(stdout)
             t_last = now; step_last = step
         end
-        if step % o.slice_every == 0 || step == steps
+        if picture
             export_planes(mesh, cfg, sc, step, joinpath(out, "SLICES"); with_fields=true, sampler=sampler)
-            (o.surface_lbmp || o.surface_vtk) && collect && write_surface!(st, out, step, st.tri_force .* tri_factor)
+            (o.surface_lbmp || o.surface_vtk) && write_surface!(st, out, step, st.tri_force .* tri_factor)
             # Pressure sampling is independent of force collection and never inherits a facet average.
             if o.wall_samples && (o.surface_lbmp || o.surface_vtk)
-                wall_frame=write_wall_surface!(st, out, step)
+                wall_frame=write_wall_surface!(st, out, step; replace=resume)
                 o.surface_vtk && write_wall_surface_vtp(wall_frame)
             end
         end
@@ -177,8 +183,13 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         "convergence_assessed"=>false,"converged"=>false,"force_split_available"=>false,
         "force_note"=>"Full-model totals; symmetry mirrored. Pressure/viscous force decomposition is unavailable; legacy _p/_v columns must not be interpreted as a physical split.",
         "wall_seconds" => time() - t_start, "levels" => L, "fluid_cells" => mesh.counts["fluid_total"], "work_per_step" => W,
-        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "Cd_mean" => h.n_avg > 0 ? h.sums[1] / h.n_avg : 0.0,
-        "Cl_mean" => h.n_avg > 0 ? h.sums[2] / h.n_avg : 0.0, "written_utc" => Dates.format(Dates.now(Dates.UTC), "yyyy-mm-ddTHH:MM:SS") * "Z")
+        "Cd" => coeffs[1], "Cl" => coeffs[2], "Cs" => coeffs[3], "averaging_start_ctu" => o.averaging_start_ctu, "mean_samples" => h.n_avg,
+        "written_utc" => Dates.format(Dates.now(Dates.UTC), "yyyy-mm-ddTHH:MM:SS") * "Z")
+    if h.n_avg > 0
+        summary["Cd_mean"] = h.sums[1] / h.n_avg; summary["Cl_mean"] = h.sums[2] / h.n_avg
+    else
+        summary["mean_note"] = "No mean loads: the run ended before its averages start (averaging_start_ctu)."
+    end
     wm1 = wall_model_summary(st)
     if wm1 !== nothing
         summary["wall_function"] = Dict{String,Any}("law" => "reichardt", "pressure_gradient" => cfg.walls.pressure_gradient, "sampling" => String(cfg.walls.sampling), "filter_steps" => cfg.walls.filter_steps,

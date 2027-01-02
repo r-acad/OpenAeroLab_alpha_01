@@ -12,6 +12,7 @@ mutable struct Histories
     n_avg::Int
     sums::Vector{Float64}        # running sums of the nine coefficients
     t_wall0::Float64
+    last::Vector{Float64}        # the twelve coefficients of the last row
 end
 
 function open_histories(out::AbstractString; append::Bool=false)
@@ -23,7 +24,7 @@ function open_histories(out::AbstractString; append::Bool=false)
         println(forces, FORCES_HEADER)
         println(res, "Step,Elapsed_s,RAM_used_MiB,Iter_per_s,MLUPS")
     end
-    Histories(conv, forces, res, 0, zeros(9), time())
+    Histories(conv, forces, res, 0, zeros(9), time(), zeros(12))
 end
 close_histories(h::Histories) = (close(h.conv); close(h.forces); close(h.resources))
 
@@ -63,6 +64,18 @@ function state_extrema(st::State)
     rmin, rmax, sqrt(umax)
 end
 
+"Cut the histories of a run that broke off back to the step from which it is resumed, so that no step stands in them twice."
+function cut_histories!(out::AbstractString, step::Int)
+    for name in ("convergence.csv", "forces.csv", "resource_history.csv")
+        path = joinpath(out, "csv", name); isfile(path) || continue
+        rows = readlines(path); n = length(split(first(rows), ","))
+        keep = [r for (i, r) in enumerate(rows) if i == 1 || (length(split(r, ",")) == n && something(tryparse(Int, first(split(r, ","))), typemax(Int)) <= step)]
+        length(keep) == length(rows) && continue
+        write(path * ".tmp", join(keep, "\n") * "\n"); mv(path * ".tmp", path; force=true)
+        println("[Run] $name: $(length(rows) - length(keep)) rows after step $step taken out; they are computed again")
+    end
+end
+
 "Write one row of the convergence and resource histories; `mlups` is the rate measured over the last interval."
 function write_convergence!(h::Histories, st::State, coefficients::NTuple{3,Float64}, mlups::Float64, iter_per_s::Float64)
     sc = st.scaling; L = nlevels(st.mesh)
@@ -78,18 +91,18 @@ function write_convergence!(h::Histories, st::State, coefficients::NTuple{3,Floa
 end
 
 """
-Write one row of forces.csv from the last collected momentum exchange. The pressure/viscous split is not
-available from the momentum exchange alone: the viscous columns are reported as the full force's components
-projected on the local flow direction only when a wall model gives them (phase 4); until then the `_p` columns
-carry the total and the `_v` columns are zero, and the header says so in the solver log once.
+Write one row of forces.csv from the last collected momentum exchange, which does not tell pressure from friction:
+the `_p` columns carry the total and the `_v` columns are zero. The log says so at the start and the summary in
+`force_note`.
 """
 function write_forces!(h::Histories, st::State, F::Vector{Float64}, M::Vector{Float64}, coefficients::Vector{Float64})
     sc = st.scaling; L = nlevels(st.mesh)
     t_phys = st.step * sc.dt_finest * 2.0^(L - 1)
-    # the running means start `averaging_start_ctu` chord flow times into the run (octree_q19.outputs)
+    # the running means start `averaging_start_ctu` chord flow times into the run (octree_q19.outputs); before that N_avg is 0
     if t_phys * st.cfg.flow.velocity / st.cfg.reference_chord >= st.cfg.outputs.averaging_start_ctu
         h.n_avg += 1; h.sums .+= coefficients[1:9]
     end
+    h.last .= coefficients
     means = h.n_avg > 0 ? h.sums ./ h.n_avg : zeros(9)
     f(x) = @sprintf("%.9g", x)
     println(h.forces, join(vcat([string(st.step), f(t_phys), f(st.u_inlet * sc.velocity_scale)], f.(F), f.(F), f.(zeros(3)), f.(M), f.(coefficients), [string(h.n_avg)], f.(means)), ","))
@@ -268,18 +281,20 @@ end
 
 # ---------------------------------------------------------------- checkpoint
 const CHECKPOINT_MAGIC = "OCTQ19C\0"
+const CHECKPOINT_VERSION = 2            # 2: the last loads and the running averages of the wall function
 
 "Write a checkpoint (the current buffers of every level, the step, the averages) atomically; keeps the last `keep`."
 function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep::Int=2) where T
     dir = joinpath(out, "checkpoints"); mkpath(dir)
     path = joinpath(dir, @sprintf("checkpoint_%09d.bin", st.step))
     open(path * ".tmp", "w") do io
-        write(io, codeunits(CHECKPOINT_MAGIC)); write(io, Int64(1)); write(io, Int64(sizeof(T)))
+        write(io, codeunits(CHECKPOINT_MAGIC)); write(io, Int64(CHECKPOINT_VERSION)); write(io, Int64(sizeof(T)))
         write(io, codeunits(rpad(st.mesh.config_sha, 64)[1:64])); write(io, codeunits(rpad(st.mesh.stl_sha, 64)[1:64]))
-        write(io, Int64(st.step)); write(io, Float64(st.u_inlet)); write(io, Float64(st.mass0)); write(io, Int64(h.n_avg)); write(io, h.sums)
+        write(io, Int64(st.step)); write(io, Float64(st.u_inlet)); write(io, Float64(st.mass0)); write(io, Int64(h.n_avg)); write(io, h.sums); write(io, h.last)
         write(io, Int64(nlevels(st.mesh)))
         for S in st.levels
             write(io, Int64(size(S.f, 3))); write(io, S.f); write(io, S.g); write(io, S.u); write(io, S.v); write(io, S.rho); write(io, S.rhob); write(io, Int64(length(S.tau_w))); write(io, S.tau_w)
+            write(io, Int64(length(S.wm_us))); write(io, S.wm_us)
         end
     end
     mv(path * ".tmp", path; force=true)
@@ -292,28 +307,34 @@ end
 function read_checkpoint!(st::State{T}, path::AbstractString, h::Union{Histories,Nothing}) where T
     open(path, "r") do io
         String(read(io, length(CHECKPOINT_MAGIC))) == CHECKPOINT_MAGIC || error("not a checkpoint")
-        read(io, Int64) == 1 || error("checkpoint format")
+        version = read(io, Int64); version == CHECKPOINT_VERSION || error("checkpoint format $version, expected $CHECKPOINT_VERSION: it was written by another version of the solver and cannot be continued")
         read(io, Int64) == sizeof(T) || error("checkpoint precision differs from the run's")
         csha = String(read(io, 64)); ssha = String(read(io, 64))
         (strip(csha) == st.mesh.config_sha && strip(ssha) == st.mesh.stl_sha) || error("checkpoint belongs to another case (config or STL hash differs)")
         st.step = Int(read(io, Int64)); st.u_inlet = T(read(io, Float64)); st.mass0 = read(io, Float64)
-        navg=Int(read(io,Int64));sums=Vector{Float64}(undef,9);read!(io,sums)
-        if h !== nothing; h.n_avg=navg;h.sums .= sums; end
+        navg=Int(read(io,Int64));sums=Vector{Float64}(undef,9);read!(io,sums);last=Vector{Float64}(undef,12);read!(io,last)
+        if h !== nothing; h.n_avg=navg;h.sums .= sums;h.last .= last; end
         Int(read(io, Int64)) == nlevels(st.mesh) || error("checkpoint level count differs")
         for S in st.levels
             Int(read(io, Int64)) == size(S.f, 3) || error("checkpoint oct count differs")
             read!(io, S.f); read!(io, S.g); read!(io, S.u); read!(io, S.v); read!(io, S.rho); read!(io, S.rhob)
             n = Int(read(io, Int64)); n == length(S.tau_w) || error("checkpoint wall-model size differs"); read!(io, S.tau_w)
+            n = Int(read(io, Int64)); n == length(S.wm_us) || error("checkpoint wall-model size differs"); read!(io, S.wm_us)
         end
         eof(io) || error("checkpoint has unexpected trailing data")
     end
     st.step
 end
 
+"The latest checkpoint of an output directory and its step, or nothing."
+function latest_checkpoint(out::AbstractString)
+    dir = joinpath(out, "checkpoints"); isdir(dir) || return nothing
+    files = sort(filter(f -> occursin(r"^checkpoint_\d{9}\.bin$", f), readdir(dir)))
+    isempty(files) ? nothing : (path=joinpath(dir, files[end]), step=parse(Int, files[end][12:20]))
+end
+
 "Restore the latest checkpoint into `st` (same mesh and precision); returns the step, or nothing when none exists."
 function resume_checkpoint!(st::State{T}, out::AbstractString, h::Histories) where T
-    dir = joinpath(out, "checkpoints"); isdir(dir) || return nothing
-    files = sort(filter(f -> startswith(f, "checkpoint_") && endswith(f, ".bin"), readdir(dir)))
-    isempty(files) && return nothing
-    read_checkpoint!(st,joinpath(dir,files[end]),h)
+    at = latest_checkpoint(out)
+    at === nothing ? nothing : read_checkpoint!(st, at.path, h)
 end

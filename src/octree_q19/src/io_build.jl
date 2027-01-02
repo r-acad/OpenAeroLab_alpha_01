@@ -11,11 +11,9 @@ const AMR_VIZ_FORMAT = 4
 "Bytes of a stored slot at the run's precision: two population buffers, two velocity buffers, kind, cut index, its share of the oct table."
 bytes_per_slot(::Type{T}) where T = (2 * Q + 8) * sizeof(T) + 1 + 4 + 27 * 4 / 8
 
-function plane_sample_limit(cfg)
-    n=_get(cfg.raw,"octree_q19","outputs","max_plane_samples";default=4_000_000)
-    n isa Integer && 10_000<=n<=16_000_000 || error("max_plane_samples must be an integer in 10000..16000000")
-    Int(n)
-end
+"Largest number of points of a field picture."
+plane_sample_limit(raw::AbstractDict) = _whole(raw, "octree_q19", "outputs", "max_plane_samples"; default=4_000_000, lo=10_000, hi=16_000_000)
+plane_sample_limit(cfg::CaseConfig) = plane_sample_limit(cfg.raw)
 
 "Conservative run allowance: mesh storage, state/coupling buffers, thread forces and bounded export work."
 function estimated_run_bytes(cfg,mesh)
@@ -34,31 +32,10 @@ function estimated_run_bytes(cfg,mesh)
     ceil(Int,1.25bytes+exports+512_000_000)
 end
 
-"The placed triangles of a case: STL scaled, rotated by alpha (about y) and beta (about z) about the STL bounds centre as the existing solver does, then translated by the offset."
+"The triangles of a case at their place in the box: the body as it stands in the flow (`body_triangles`), moved by the offset."
 function placed_triangles(cfg::CaseConfig)
-    tri, dropped = read_stl(cfg.stl_path)
-    s = cfg.stl_scale
-    tri = [(vmul(t[1], s), vmul(t[2], s), vmul(t[3], s)) for t in tri]
-    # a ground case whose STL is z-up is turned to the solver's y-up frame as src/geometry/geometry.jl does: (x, y, z) -> (x, z, -y)
-    if cfg.mesh.faces[3] == :ground && lowercase(String(something(_get(cfg.raw, "basic", "ground_up_axis"), "y"))) == "z"
-        tri = [((t[1][1], t[1][3], -t[1][2]), (t[2][1], t[2][3], -t[2][2]), (t[3][1], t[3][3], -t[3][2])) for t in tri]
-    end
-    if cfg.flow.alpha_deg != 0 || cfg.flow.beta_deg != 0
-        lo, hi = bounds(tri); c = vmul(vadd(lo, hi), 0.5)
-        tri = [(rotate_alpha_beta(vsub(t[1], c), cfg.flow.alpha_deg, cfg.flow.beta_deg), rotate_alpha_beta(vsub(t[2], c), cfg.flow.alpha_deg, cfg.flow.beta_deg),
-                rotate_alpha_beta(vsub(t[3], c), cfg.flow.alpha_deg, cfg.flow.beta_deg)) for t in tri]
-        tri = [(vadd(t[1], c), vadd(t[2], c), vadd(t[3], c)) for t in tri]
-    end
-    tri = [(vadd(t[1], cfg.offset), vadd(t[2], cfg.offset), vadd(t[3], cfg.offset)) for t in tri]
-    tri, dropped
-end
-
-"Rotation of a point by alpha degrees about +y (positive alpha raises the trailing edge: nose down about y) then beta about +z, as src/geometry/geometry.jl."
-@inline function rotate_alpha_beta(v::V3, alpha_deg::Float64, beta_deg::Float64)
-    a = deg2rad(alpha_deg); b = deg2rad(beta_deg)
-    ca, sa = cos(a), sin(a); cb, sb = cos(b), sin(b)
-    x1 = ca * v[1] + sa * v[3]; y1 = v[2]; z1 = -sa * v[1] + ca * v[3]
-    (cb * x1 - sb * y1, sb * x1 + cb * y1, z1)
+    tri, dropped = body_triangles(cfg.stl_path, cfg.stl_scale; z_up=ground_z_up(cfg.raw, cfg.mesh.faces[3] == :ground), alpha_deg=cfg.flow.alpha_deg, beta_deg=cfg.flow.beta_deg)
+    [(vadd(t[1], cfg.offset), vadd(t[2], cfg.offset), vadd(t[3], cfg.offset)) for t in tri], dropped
 end
 
 "Run the build-only path of a case: mesh and the app's files. Returns the mesh."

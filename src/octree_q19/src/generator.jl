@@ -147,8 +147,9 @@ function generate(tri_input::Vector{Tri}, spec::MeshSpec; offset::V3=(0.0, 0.0, 
     orient = let st = new_stack(), n = min(length(tri_orig), 2000), step = max(1, length(tri_orig) ÷ n), pos = 0, neg = 0, open = 0
         for t in 1:step:length(tri_orig)
             c = vmul(vadd(vadd(tri_orig[t][1], tri_orig[t][2]), tri_orig[t][3]), 1 / 3)
-            a = is_inside(bvh, vadd(c, vmul(normals[t], spec.dx_finest)), st)
-            b = is_inside(bvh, vsub(c, vmul(normals[t], spec.dx_finest)), st)
+            n_t = tri_normal_area(tri_orig[t])[1]      # of this list: the periodic copies in `tri` stand in another order
+            a = is_inside(bvh, vadd(c, vmul(n_t, spec.dx_finest)), st)
+            b = is_inside(bvh, vsub(c, vmul(n_t, spec.dx_finest)), st)
             if a && !b
                 neg += 1          # the normal points into the body
             elseif b && !a

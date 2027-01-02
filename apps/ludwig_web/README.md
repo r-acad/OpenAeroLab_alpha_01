@@ -87,7 +87,7 @@ samples the wall per fluid cell, so it has no such setting.
 Choose **Free air**, **Ground** or **Symmetry plane**, and the upstream,
 downstream, lateral and vertical clearances. Free air uses far-field side
 faces and slip on top and bottom. Ground puts the model's lowest point on the
-wall; a positive Z offset lifts it. With a symmetry plane only the positive-Y
+wall, which stands still; a positive Z offset lifts it. With a symmetry plane only the positive-Y
 domain is solved, sideslip is zero, and three placements are offered: leave
 the model where it is (a manual Y offset stays possible and is kept in a
 study), centre a full model on the plane, or put a prepared half model against
