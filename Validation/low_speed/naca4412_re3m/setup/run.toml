@@ -1,0 +1,12 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl low_speed/naca4412_re3m <output folder> repeats them
+section = "naca4412.dat"
+name = "NACA 4412"
+alphas = [4, 6, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+[flow]
+reynolds = 3.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "predicted"
+ncrit = 9.0
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

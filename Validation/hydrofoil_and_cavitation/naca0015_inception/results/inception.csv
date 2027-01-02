@@ -1,0 +1,6 @@
+# ours: NACA 0015 in the same tunnel (2.85 chords high), Re 1.2 million, SST, turbulent from the nose, no vapour. Inception = minus the lowest wall pressure coefficient, referred to the inlet
+# runs of 27 November and 4 December 2026, 24,576 cells
+alpha,sigma_inception,x_lowest,cl,cd,residual
+4,1.3734,0.03206,0.46061,0.012058,3.44e-10
+6,2.10457,0.01563,0.68095,0.013374,1.89e-9
+8,3.05555,0.00937,0.89042,0.015479,3.5e-10

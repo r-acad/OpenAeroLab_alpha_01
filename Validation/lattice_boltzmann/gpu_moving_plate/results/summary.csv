@@ -1,0 +1,16 @@
+# thickness, first_cell: largest error of all places and both walls, %; profile: largest distance, stream speeds; between_walls: %; along_channel: largest less smallest thickness over the mean, %
+# wall_cells: largest error of the speed in the cells at a frictionless wall after 200 steps in a uniform stream with two cell sizes, %; read on 28 October 2026 on the card, not repeated
+row,run,quantity,value
+1,2400 steps,thickness,-1.88
+2,2400 steps,first_cell,2.36
+3,2400 steps,profile,0.00642
+4,2400 steps,between_walls,0.00512
+5,2400 steps,along_channel,1.81
+6,4800 steps,thickness,-2.23
+7,4800 steps,first_cell,2.75
+8,4800 steps,profile,0.00639
+9,4800 steps,between_walls,0.00905
+10,4800 steps,along_channel,1.22
+11,box that does not repeat sideways,thickness,40.7
+12,two sizes default transfer,wall_cells,5.3
+13,two sizes linear transfer,wall_cells,0.092

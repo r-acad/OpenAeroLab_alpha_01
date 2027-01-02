@@ -1,0 +1,26 @@
+# Circulation of the computed flow on circles round the quarter chord, and its ratio to half the lift coefficient (theory: 1)
+width,far_boundary,radius,circulation,ratio
+10,uniform stream,2,0.136573,0.83873
+10,uniform stream,3,0.105443,0.64755
+10,uniform stream,4,0.065004,0.3992
+10,vortex,2,0.165273,1.01218
+10,vortex,3,0.162921,0.99777
+10,vortex,4,0.154132,0.94395
+20,uniform stream,2,0.158135,0.98325
+20,uniform stream,3,0.148474,0.92318
+20,uniform stream,4,0.136311,0.84755
+20,vortex,2,0.165512,1.02754
+20,vortex,3,0.164397,1.02062
+20,vortex,4,0.163363,1.0142
+60,uniform stream,2,0.16115,1.00766
+60,uniform stream,3,0.160002,1.00048
+60,uniform stream,4,0.158564,0.99149
+60,vortex,2,0.162016,1.01251
+60,vortex,3,0.161859,1.01153
+60,vortex,4,0.161792,1.01111
+120,uniform stream,2,0.161739,1.01274
+120,uniform stream,3,0.164594,1.03062
+120,uniform stream,4,0.163826,1.02581
+120,vortex,2,0.161976,1.01394
+120,vortex,3,0.165074,1.03333
+120,vortex,4,0.164646,1.03065

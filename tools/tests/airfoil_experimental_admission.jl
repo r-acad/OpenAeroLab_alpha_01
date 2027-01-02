@@ -140,6 +140,13 @@ end
     @test occursin("time_mode",message(()->B._ch_worker_settings(merge(plain,Dict{String,Any}("time_mode"=>"dual")))))
 end
 
+@testset "The tap with the wrong sign in NASA's file of RAE 2822 Case 6 is corrected" begin
+    cp=A.AirfoilReferenceData._rae_case6_cp();at(x)=only(p["cp"] for p in cp["upper"] if p["x"]==x)
+    @test at(.0002)==.4219                                                     # AGARD AR-138, table 6.7, page A6-17
+    @test at(.0016)==-.0521&&at(.0026)==-.2746
+    @test length(cp["upper"])+length(cp["lower"])==103
+end
+
 @testset "Validation presets run on the current topologies" begin
     items=A.AirfoilReferenceData.benchmark_catalog()
     @test [item["id"] for item in items]==["rae2822-case9","rae2822-case6",

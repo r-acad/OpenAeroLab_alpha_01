@@ -1,0 +1,56 @@
+# The runs of this case, free transition. ncrit: how far the waves in the laminar layer may grow before it turns turbulent: 9 for a quiet stream, 3 for a turbulent one. The tunnel's own level is not known to us.
+equations = ["rfoil"]
+
+[[polar]]
+name = "re1185k_n9"
+section = "naca66012.dat"
+reynolds = 1.185e6
+ncrit = 9.0
+from = -2.0
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re1425k_n9"
+section = "naca66012.dat"
+reynolds = 1.425e6
+ncrit = 9.0
+from = -2.0
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re1650k_n9"
+section = "naca66012.dat"
+reynolds = 1.65e6
+ncrit = 9.0
+from = -2.0
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re1185k_n3"
+section = "naca66012.dat"
+reynolds = 1.185e6
+ncrit = 3.0
+from = -2.0
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re1425k_n3"
+section = "naca66012.dat"
+reynolds = 1.425e6
+ncrit = 3.0
+from = -2.0
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re1650k_n3"
+section = "naca66012.dat"
+reynolds = 1.65e6
+ncrit = 3.0
+from = -2.0
+step = 0.5
+to = 9.0

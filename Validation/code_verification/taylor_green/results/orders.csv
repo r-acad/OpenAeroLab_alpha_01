@@ -1,0 +1,5 @@
+# Order at which the error of the rate falls from the mesh before to this one, and how much it falls short of 2
+cells,order,short_of_2
+32,3.144172372,0
+64,3.43491554,0
+128,3.658254109,0

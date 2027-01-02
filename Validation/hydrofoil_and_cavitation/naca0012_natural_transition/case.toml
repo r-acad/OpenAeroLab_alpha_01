@@ -1,0 +1,88 @@
+title = "NACA 0012 in water: where the flow turns turbulent"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), Spalart-Allmaras, transition by the e^N rule read from its own wall pressure"
+solver_version = "version before publication, 6 December 2026"
+section = "NACA 0012, sharp trailing edge"
+conditions = "water without vapour, Re 3 million, 0 to 4 degrees, open water, N = 9"
+reference = "JXfoil, this project's panel program with the equations of XFOIL"
+reference_kind = "another program of this project"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "transition lies within 0.02 chord of the panel program's and the drag within 2 %, but the lift is 6 to 7 % higher"
+
+[[result]]
+name = "Transition position, both sides, three angles"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "point"
+y = "x"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Drag, 0, 2 and 4 degrees"
+ours = "results/loads.csv"
+reference = "reference/jxfoil.csv"
+y = "cd"
+ours_where = {case = "free"}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Lift, 2 degrees"
+ours = "results/loads.csv"
+reference = "reference/jxfoil.csv"
+y = "cl"
+ours_where = {case = "free", alpha = 2}
+reference_where = {alpha = 2}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lift, 4 degrees"
+ours = "results/loads.csv"
+reference = "reference/jxfoil.csv"
+y = "cl"
+ours_where = {case = "free", alpha = 4}
+reference_where = {alpha = 4}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag, 0 degrees, transition fixed at 0.51 chord in both"
+ours = "results/loads.csv"
+reference = "reference/jxfoil.csv"
+y = "cd"
+ours_where = {case = "fixed at 0.51"}
+reference_where = {alpha = 0}
+measure = "percent"
+
+[[figure]]
+file = "results/transition.png"
+title = "NACA 0012, Re 3 million, N = 9: hydrofoil solver against JXfoil"
+[[figure.panel]]
+title = "transition"
+xlabel = "angle of attack, degrees"
+ylabel = "distance along the chord"
+xlim = [-0.3, 4.3]
+ylim = [0.0, 1.0]
+series = [{file = "reference/jxfoil.csv", x = "alpha", y = "transition_upper", label = "JXfoil, upper side", role = "other"}, {file = "reference/jxfoil.csv", x = "alpha", y = "transition_lower", label = "JXfoil, lower side", role = "other2"}, {file = "results/loads.csv", x = "alpha", y = "transition_upper", where = {case = "free"}, label = "ours, upper side", role = "ours"}, {file = "results/loads.csv", x = "alpha", y = "transition_lower", where = {case = "free"}, label = "ours, lower side", role = "ours2"}]
+[[figure.panel]]
+title = "drag"
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+xlim = [-0.3, 4.3]
+ylim = [0.0, 0.01]
+series = [{file = "reference/jxfoil.csv", x = "alpha", y = "cd", label = "JXfoil", role = "other"}, {file = "results/loads.csv", x = "alpha", y = "cd", where = {case = "free"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "lift"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+xlim = [-0.3, 4.3]
+ylim = [0.0, 0.5]
+series = [{file = "reference/jxfoil.csv", x = "alpha", y = "cl", label = "JXfoil", role = "other"}, {file = "results/loads.csv", x = "alpha", y = "cl", where = {case = "free"}, label = "ours", role = "ours"}]

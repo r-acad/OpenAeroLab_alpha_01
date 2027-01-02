@@ -1,0 +1,8 @@
+# Layer over the rear of the upper side on six lines, from the hot-wire velocities (exp.profiles.new.dat): displacement and momentum thickness in thousandths of the chord
+x,displacement,momentum
+0.6753,11.34,4.72
+0.7308,15.64,5.96
+0.7863,22.87,7.65
+0.8418,33.45,9.15
+0.8973,46.14,9.98
+0.9528,59.33,10.29

@@ -1,0 +1,75 @@
+title = "Our hydrofoil section C97 in two of our solvers, six conditions"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), processor, 64 bit; against the low-speed solver"
+solver_version = "31 December 2026 and 1 January 2027"
+section = "our section C97, 9.7 % thick, with a flap from 0.75 chord"
+conditions = "six conditions, lift 0.13 to 0.50, Re 8.2 to 10.4 million, no vapour"
+reference = "our low-speed solver, Fine mesh, 31 December 2026"
+reference_kind = "another solver of ours"
+limits = "before the run for the pressure; common for the drag"
+tuned = "Nothing in the solvers. The shape itself was found with the low-speed solver."
+mesh_check = "not on this section; on the thicker section before it, condition 3, a finer mesh moved the lowest pressure by 0.0004 to 0.0017"
+reviewed = true
+verdict = "PARTLY"
+shows = "both solvers leave room at all six conditions, but the least room of the second (0.0017) is smaller than the difference between them (0.007 to 0.009); drag 2.0 to 3.4 % apart"
+
+[[result]]
+name = "Lowest pressure coefficient at the required lift"
+ours = "results/conditions.csv"
+reference = "reference/conditions.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "max_abs"
+allowed = 0.010
+
+[[result]]
+name = "Drag at the required lift"
+ours = "results/conditions.csv"
+reference = "reference/conditions.csv"
+x = "condition"
+y = "drag"
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Lowest pressure coefficient, condition 1 (room 0.0157 and 0.0063)"
+ours = "results/conditions.csv"
+reference = "reference/conditions.csv"
+x = "condition"
+y = "lowest_cp"
+range = [1, 1]
+measure = "difference"
+
+[[result]]
+name = "Lowest pressure coefficient, condition 2 (room 0.0128 and 0.0050)"
+ours = "results/conditions.csv"
+reference = "reference/conditions.csv"
+x = "condition"
+y = "lowest_cp"
+range = [2, 2]
+measure = "difference"
+
+[[result]]
+name = "Angle for the required lift, degrees"
+ours = "results/conditions.csv"
+reference = "reference/conditions.csv"
+x = "condition"
+y = "angle"
+measure = "max_abs"
+
+[[figure]]
+file = "results/c97.png"
+title = "Our hydrofoil section C97 in two solvers"
+[[figure.panel]]
+title = "room before water boils, angle 0.25 degrees more"
+xlabel = "condition"
+ylabel = "room in the pressure coefficient"
+ylim = [-0.005, 0.03]
+series = [{file = "reference/conditions.csv", x = "condition", y = "margin_plus", label = "low-speed solver", role = "reference"}, {file = "results/conditions.csv", x = "condition", y = "margin_plus", label = "hydrofoil solver", role = "ours"}]
+[[figure.panel]]
+title = "pressure on the upper side, condition 3"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure_3.csv", x = "x", y = "cp", where = {side = "upper"}, label = "low-speed solver, condition 3", role = "other"}, {file = "results/pressure_3.csv", x = "x", y = "cp", where = {side = "upper"}, label = "hydrofoil solver", role = "ours"}, {file = "reference/limit_3.csv", x = "x", y = "cp", label = "here water boils", role = "other2"}]

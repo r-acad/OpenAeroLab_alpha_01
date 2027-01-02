@@ -1,0 +1,105 @@
+title = "Exact matrix of the transonic solver against differences of its equations"
+area = "code_verification"
+kind = "verification"
+solver = "Transonic solver (src/compressible, solvers/transonic), implicit method, Airfoil Lab's face flux"
+solver_version = "public version of 1 January 2027"
+section = "NACA 0012"
+conditions = "NACA 0012, Mach 0.7, 2 degrees, Re 6 million, SST, 12288 cells"
+reference = "central differences of the solver's own flow equations"
+reference_kind = "differences of the same equations"
+limits = "written before the run for all equations together; put on the single equations on 2 January 2027, after the run"
+tuned = "Nothing."
+mesh_check = "not needed: the check holds for the equations on any mesh"
+reviewed = false
+verdict = "AGREES"
+shows = "the matrix that the design programs use belongs to the flow equations: each equation by itself to 5e-8, limit 1e-6, with and without limiter"
+
+[[result]]
+name = "Matrix times a random vector against the difference of the equations, each of the six flow equations by itself, with the limiter, worst equation and vector"
+reference_value = 0.0
+ours_value = 4.58e-8
+from = "results/products.csv"
+measure = "difference"
+allowed = 1.0e-6
+
+[[result]]
+name = "The same for the equation of the outer boundary's vortex, with the limiter, worst vector"
+reference_value = 0.0
+ours_value = 7.154e-12
+from = "results/products.csv"
+measure = "difference"
+allowed = 1.0e-6
+
+[[result]]
+name = "The same for all equations together, which is the figure of the omega equation, with the limiter, worst vector"
+reference_value = 0.0
+ours_value = 3.31e-9
+from = "results/checks.csv"
+measure = "difference"
+
+[[result]]
+name = "Largest entry outside the pattern in which the matrix is stored, with the limiter"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+allowed = 0.0
+
+[[result]]
+name = "Change of the matrix when a wider pattern is used, with the limiter"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+
+[[result]]
+name = "Matrix times a random vector against the difference of the equations, each of the six flow equations by itself, without limiter, worst equation and vector"
+reference_value = 0.0
+ours_value = 4.355e-8
+from = "results/products.csv"
+measure = "difference"
+allowed = 1.0e-6
+
+[[result]]
+name = "The same for the equation of the outer boundary's vortex, without limiter, worst vector"
+reference_value = 0.0
+ours_value = 4.982e-12
+from = "results/products.csv"
+measure = "difference"
+allowed = 1.0e-6
+
+[[result]]
+name = "The same for all equations together, which is the figure of the omega equation, without limiter, worst vector"
+reference_value = 0.0
+ours_value = 3.441e-9
+from = "results/checks.csv"
+measure = "difference"
+
+[[result]]
+name = "Largest entry outside the pattern in which the matrix is stored, without limiter"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+allowed = 0.0
+
+[[result]]
+name = "Change of the matrix when a wider pattern is used, without limiter"
+reference_value = 0.0
+ours_value = 0.0
+from = "results/checks.csv"
+measure = "difference"
+
+[[figure]]
+file = "results/difference.png"
+title = "Matrix times random vector against the difference of the equations"
+[[figure.panel]]
+title = "with the limiter"
+xlabel = "size of the move, relative, as a power of ten"
+ylabel = "relative difference, as a power of ten"
+series = [{file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 1, vector = 1}, label = "vector 1", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 1, vector = 2}, label = "vector 2", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 1, vector = 3}, label = "vector 3", role = "other"}]
+[[figure.panel]]
+title = "without limiter"
+xlabel = "size of the move, relative, as a power of ten"
+ylabel = "relative difference, as a power of ten"
+series = [{file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 2, vector = 1}, label = "vector 1", role = "ours"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 2, vector = 2}, label = "vector 2", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log10_step", y = "log10_difference", where = {setting = 2, vector = 3}, label = "vector 3", role = "other"}]

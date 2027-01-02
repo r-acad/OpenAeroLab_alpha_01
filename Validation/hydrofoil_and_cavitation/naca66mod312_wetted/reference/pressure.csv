@@ -1,0 +1,13 @@
+# NACA 66(mod)-312, pressure coefficient on the upper side without vapour at ten transducers, angle set to 6 degrees
+# Leroux, Astolfi, Billard, 9es Journees de l'Hydrodynamique, Poitiers 2003, figure 2b (page 4), read from the figure (reading error about 0.03)
+x,cp
+0.05,-1.33
+0.1,-1.12
+0.2,-0.95
+0.3,-0.9
+0.4,-0.84
+0.5,-0.75
+0.6,-0.63
+0.7,-0.49
+0.8,-0.27
+0.9,-0.01

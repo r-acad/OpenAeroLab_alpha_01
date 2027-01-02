@@ -1,0 +1,169 @@
+title = "Shock tubes of Sod and Lax"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Thermal kinetic finite volumes on the lattice's cells (src/collision/pond), experimental"
+solver_version = "73f5227 (1 January 2027)"
+section = "a tube, no body, two gases side by side"
+conditions = "no friction, 100, 200 and 400 cells, equal and with a part of half the size"
+reference = "exact solution of the flow without friction"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "yes: 100, 200 and 400 cells"
+reviewed = true
+verdict = "AGREES"
+shows = "shocks, contact and expansion land in the right place with the right strength, also over a change of cell size"
+
+[[result]]
+name = "Sod: mean error of the density, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "density"
+ours_where = {tube = "Sod", cells = 200}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Sod: mean error of the speed, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "speed"
+ours_where = {tube = "Sod", cells = 200}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Sod: mean error of the pressure, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "pressure"
+ours_where = {tube = "Sod", cells = 200}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Sod: place of the shock, 200 cells, share of the tube"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "shock"
+ours_where = {tube = "Sod", cells = 200}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+allowed = 0.01
+
+[[result]]
+name = "Sod: error after halving the cells over the error before"
+ours = "results/halving.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "ratio"
+ours_where = {tube = "Sod"}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "Sod: mean error of the density, 100 cells"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "density"
+ours_where = {tube = "Sod", cells = 100}
+reference_where = {tube = "Sod"}
+measure = "max_abs"
+
+[[result]]
+name = "Lax: mean error of the density, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "density"
+ours_where = {tube = "Lax", cells = 200}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Lax: mean error of the speed, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "speed"
+ours_where = {tube = "Lax", cells = 200}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Lax: mean error of the pressure, 200 cells, one size and two sizes"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "pressure"
+ours_where = {tube = "Lax", cells = 200}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+allowed = 2
+
+[[result]]
+name = "Lax: place of the shock, 200 cells, share of the tube"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "shock"
+ours_where = {tube = "Lax", cells = 200}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+allowed = 0.01
+
+[[result]]
+name = "Lax: error after halving the cells over the error before"
+ours = "results/halving.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "ratio"
+ours_where = {tube = "Lax"}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "Lax: mean error of the density, 100 cells"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "density"
+ours_where = {tube = "Lax", cells = 100}
+reference_where = {tube = "Lax"}
+measure = "max_abs"
+
+[[figure]]
+file = "results/tubes.png"
+title = "Density in the tubes of Sod (left) and Lax (right), 200 cells"
+[[figure.panel]]
+xlabel = "place along the tube"
+ylabel = "density"
+xlim = [0, 1]
+ylim = [0, 1.1]
+series = [{file = "reference/Sod.csv", x = "x", y = "density", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "density", where = {tube = "Sod", mesh = "one size"}, label = "one cell size", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "density", where = {tube = "Sod", mesh = "two sizes"}, label = "smaller cells from 0.6 to 0.8", role = "ours2"}]
+[[figure.panel]]
+xlabel = "place along the tube"
+ylabel = "density"
+xlim = [0, 1]
+ylim = [0, 1.5]
+series = [{file = "reference/Lax.csv", x = "x", y = "density", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "density", where = {tube = "Lax", mesh = "one size"}, label = "one cell size", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "density", where = {tube = "Lax", mesh = "two sizes"}, label = "smaller cells from 0.6 to 0.8", role = "ours2"}]

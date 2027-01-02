@@ -1,0 +1,112 @@
+title = "Polars against the program XFOIL, free and fixed transition"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil with XFOIL's own boundary-layer equations (not the program's default)"
+solver_version = "scan: 0d70e76 (25 December 2026); tunnel cases: 4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 0012, 2412, 4412, 6412 and 65(2)-415"
+conditions = "Re 1 to 9 million, -12 to 20 degrees, Mach 0 and 0.15, Ncrit 9, free transition and strips at 5 % of the chord, 160 panels"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "common"
+tuned = "no"
+mesh_check = "not needed: both programs use the same 160 panels"
+reviewed = true
+verdict = "AGREES"
+shows = "the panel method, set to XFOIL's equations, gives XFOIL's lift, drag, moment and transition, and still answers near the stall where XFOIL stops"
+
+[[result]]
+name = "Scan: lift, worst point (lift above 0.1)"
+ours = "results/scan.csv"
+reference = "reference/xfoil_scan.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {"lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Scan: drag, worst point"
+ours = "results/scan.csv"
+reference = "reference/xfoil_scan.csv"
+x = "point"
+y = "cd"
+at = "reference"
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Scan: transition, upper side"
+unit = "chord"
+ours = "results/scan.csv"
+reference = "reference/xfoil_scan.csv"
+x = "point"
+y = "x_upper"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Scan: transition, lower side"
+unit = "chord"
+ours = "results/scan.csv"
+reference = "reference/xfoil_scan.csv"
+x = "point"
+y = "x_lower"
+at = "reference"
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Tunnel cases: lift, worst point (lift above 0.1)"
+ours = "results/today.csv"
+reference = "reference/xfoil_tunnel_cases.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {"lift_over_0.1" = "yes", ours_settled = "yes"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Tunnel cases: drag, worst point"
+ours = "results/today.csv"
+reference = "reference/xfoil_tunnel_cases.csv"
+x = "point"
+y = "cd"
+at = "reference"
+reference_where = {ours_settled = "yes"}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Tunnel cases: pitching moment"
+ours = "results/today.csv"
+reference = "reference/xfoil_tunnel_cases.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+reference_where = {ours_settled = "yes"}
+measure = "max_abs"
+allowed = 0.002
+
+[[figure]]
+file = "results/polars.png"
+title = "JXfoil with XFOIL's equations against XFOIL"
+[[figure.panel]]
+title = "Free transition, Re 3 million"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/xfoil_scan.csv", x = "alpha", y = "cl", where = {section = "NACA 4412", re = 3e6}, label = "XFOIL", role = "reference"}, {file = "reference/xfoil_scan.csv", x = "alpha", y = "cl", where = {section = "NACA 0012", re = 3e6}, label = "XFOIL", role = "reference"}, {file = "results/scan.csv", x = "alpha", y = "cl", where = {section = "NACA 4412", re = 3e6}, label = "ours, NACA 4412", role = "ours", marks_up_to = 0}, {file = "results/scan.csv", x = "alpha", y = "cl", where = {section = "NACA 0012", re = 3e6}, label = "ours, NACA 0012", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "The same runs"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.02]
+series = [{file = "reference/xfoil_scan.csv", x = "cl", y = "cd", where = {section = "NACA 4412", re = 3e6}, label = "XFOIL", role = "reference"}, {file = "reference/xfoil_scan.csv", x = "cl", y = "cd", where = {section = "NACA 0012", re = 3e6}, label = "XFOIL", role = "reference"}, {file = "results/scan.csv", x = "cl", y = "cd", where = {section = "NACA 4412", re = 3e6}, label = "ours, NACA 4412", role = "ours", marks_up_to = 0}, {file = "results/scan.csv", x = "cl", y = "cd", where = {section = "NACA 0012", re = 3e6}, label = "ours, NACA 0012", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "Strips at 5 % of the chord, NACA 0012, Re 6 million"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/xfoil_tunnel_cases.csv", x = "alpha", y = "cl", where = {polar = "re6m_strips"}, label = "XFOIL", role = "reference"}, {file = "results/today.csv", x = "alpha", y = "cl", where = {polar = "re6m_strips"}, label = "ours, NACA 0012", role = "ours2", marks_up_to = 0}]
+

@@ -1,0 +1,8 @@
+# The exact flow has no error and does not blow up
+extra,length,mean_square,largest,blown_up
+0,40,0,0,0
+0,80,0,0,0
+0,160,0,0,0
+0.02,40,0,0,0
+0.02,80,0,0,0
+0.02,160,0,0,0

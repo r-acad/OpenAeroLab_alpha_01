@@ -1,0 +1,10 @@
+# The reviewer's runs of 22 October 2026 with the solver of that day, on the same mesh; ratio: circulation at 2, 3 and 4 chords over half the lift
+width,far_boundary,cl,cd,cm_quarter,ratio_2,ratio_3,ratio_4
+10,uniform stream,0.3256581,0.1415252,0.0172793,0.8349,0.6386,0.3827
+10,vortex,0.3266035,0.1413937,0.0173573,1.0079,0.9879,0.9262
+10,vortex with the wrong sign,0.3246974,0.1416532,0.0171985,0.6644,0.2942,-0.153
+20,uniform stream,0.3216873,0.1402017,0.0172072,0.9825,0.9213,0.8442
+20,vortex,0.3222064,0.1401431,0.0172425,1.0267,1.0185,1.0105
+60,uniform stream,0.3198653,0.1396274,0.0171528,1.0076,1.0003,0.9913
+60,vortex,0.3200522,0.1396096,0.0171638,1.0124,1.0114,1.0109
+120,uniform stream,0.3194167,0.139548,0.0171403,1.0128,1.0306,1.0257

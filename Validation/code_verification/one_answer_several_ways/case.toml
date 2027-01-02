@@ -1,0 +1,88 @@
+area = "code_verification"
+kind = "verification"
+title = "One answer, several ways to it"
+solver = "Low-speed solver (solvers/pbcav_s1030)"
+solver_version = "73f5227 (1 January 2027) for the boxes; development versions of 23 December 2026 for the airfoil"
+section = "NACA 0012, and boxes"
+conditions = "laminar flows in boxes; NACA 0012 at Re 6 million, 14 degrees, turbulent"
+reference = "the same equations solved by another procedure of the same program"
+reference_kind = "own program, other procedure"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "each comparison is on one and the same mesh"
+reviewed = true
+shows = "the settled flow does not depend on the procedure, the time step, the relaxation or the steady mode"
+verdict = "AGREES"
+
+[[result]]
+name = "Two procedures: errors of 6 box flows, largest relative difference"
+reference_value = 0.0
+ours_value = 5.177952733e-09
+from = "results/one_after_the_other.csv against reference/together.csv, the rows that settled in both"
+measure = "difference"
+allowed = 1e-3
+
+[[result]]
+name = "Two procedures: box flows out of 6 that only one of them settles"
+reference_value = 0
+ours_value = 0
+from = "results/one_after_the_other.csv, column outcome"
+measure = "difference"
+
+[[result]]
+name = "Time steps 0.01 and 100, two relaxations: largest difference of a flow rate"
+reference_value = 0.0
+ours_value = 5.459348483e-12
+from = "results/time_steps.csv, the largest"
+measure = "difference"
+allowed = 1e-8
+
+[[result]]
+name = "Steady mode against march in time, NACA 0012, 73,728 cells: lift"
+ours = "results/steady_mode.csv"
+reference = "reference/march_in_time.csv"
+x = "cells"
+y = "cl"
+range = [73728, 73728]
+measure = "percent"
+
+[[result]]
+name = "The same: drag"
+ours = "results/steady_mode.csv"
+reference = "reference/march_in_time.csv"
+x = "cells"
+y = "cd"
+range = [73728, 73728]
+measure = "percent"
+
+[[result]]
+name = "The same on 127,232 cells: lift"
+ours = "results/steady_mode.csv"
+reference = "reference/march_in_time.csv"
+x = "cells"
+y = "cl"
+range = [127232, 127232]
+measure = "percent"
+
+[[result]]
+name = "The same on 127,232 cells: drag"
+ours = "results/steady_mode.csv"
+reference = "reference/march_in_time.csv"
+x = "cells"
+y = "cd"
+range = [127232, 127232]
+measure = "percent"
+
+[[figure]]
+file = "results/two_procedures.png"
+title = "Mean error of u by both procedures"
+[[figure.panel]]
+title = "Closed box"
+xlabel = "cells a side, as a power of two (6 is 64)"
+ylabel = "error, as a power of ten (-3 is 0.001)"
+series = [{file = "reference/for_the_figure.csv", x = "log2_cells", y = "log10_u", where = {box = "closed"}, label = "solved together", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_u", where = {box = "closed"}, label = "one after the other", role = "ours"}]
+[[figure.panel]]
+title = "Periodic box"
+xlabel = "cells a side, as a power of two (6 is 64)"
+ylabel = "error, as a power of ten (-3 is 0.001)"
+series = [{file = "reference/for_the_figure.csv", x = "log2_cells", y = "log10_u", where = {box = "periodic"}, label = "solved together", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_u", where = {box = "periodic"}, label = "one after the other", role = "ours"}]

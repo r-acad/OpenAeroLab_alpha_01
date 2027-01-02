@@ -1,0 +1,7 @@
+# ours: hydrofoil solver, SST, 27 November 2026; and an older solver of this project marched in time, September 2026 (means over the last chord time; its raw files no longer exist)
+solver,angle,cl,cd,state
+hydrofoil solver,6,0.95699,0.017789,settled
+older solver,8,1.151,0.027,lift swings by 0.089
+older solver,6,0.951,0.02,lift swings by 0.077
+older solver,4,0.7233,0.01618,drag still falling
+older solver,3,0.6038,0.01509,drag still falling

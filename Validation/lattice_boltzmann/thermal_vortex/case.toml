@@ -1,0 +1,84 @@
+title = "A vortex carried through a box"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Thermal kinetic finite volumes on the lattice's cells (src/collision/pond), experimental"
+solver_version = "73f5227 (1 January 2027)"
+section = "no body; a box that repeats in all directions"
+conditions = "vortex carried diagonally once through the box, no friction, 32 to 128 cells a side, equal and with smaller cells in the middle"
+reference = "exact solution"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "yes: 32, 64 and 128 cells a side"
+reviewed = true
+verdict = "AGREES"
+shows = "second order in smooth flow, mass kept to the last digit, also with two cell sizes; but 32 cells a side flatten the vortex"
+
+[[result]]
+name = "Order of accuracy from 64 to 128 cells: shortfall below 2"
+ours = "results/summary.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "short_of_second"
+ours_where = {cells = 128}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Error with smaller cells in the middle over that without, 32 and 64 cells"
+ours = "results/summary.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "fine_part"
+range = [32, 64]
+measure = "max_abs"
+allowed = 1
+
+[[result]]
+name = "Change of the mass, all runs, share"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "mass"
+measure = "max_abs"
+allowed = 1e-10
+
+[[result]]
+name = "Mean error of the density, 128 cells, share of the stream's"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "density"
+ours_where = {cells = 128}
+measure = "difference"
+
+[[result]]
+name = "Density in the vortex's middle, 128 cells, error"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "lowest"
+ours_where = {cells = 128}
+measure = "difference"
+
+[[result]]
+name = "The same, 32 cells, one cell size"
+ours = "results/errors.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "lowest"
+ours_where = {cells = 32, mesh = "one size"}
+measure = "difference"
+
+[[figure]]
+file = "results/vortex.png"
+title = "Vortex after one passage through the box"
+[[figure.panel]]
+xlabel = "place across the vortex, core radii"
+ylabel = "density over that of the stream"
+xlim = [0, 10]
+series = [{file = "reference/cut.csv", x = "x", y = "density", label = "exact", role = "reference"}, {file = "results/cut.csv", x = "x", y = "density", where = {mesh = "one size", cells = 32}, label = "32 cells", role = "other"}, {file = "results/cut.csv", x = "x", y = "density", where = {mesh = "one size", cells = 64}, label = "64 cells", role = "ours2"}, {file = "results/cut.csv", x = "x", y = "density", where = {mesh = "one size", cells = 128}, label = "128 cells", role = "ours"}]
+[[figure.panel]]
+xlabel = "cells a side, log10"
+ylabel = "mean error of the density, log10"
+series = [{file = "results/errors.csv", x = "log10_cells", y = "log10_density", where = {mesh = "one size"}, label = "one cell size", role = "ours"}, {file = "results/errors.csv", x = "log10_cells", y = "log10_density", where = {mesh = "two sizes"}, label = "smaller cells in the middle", role = "other"}]

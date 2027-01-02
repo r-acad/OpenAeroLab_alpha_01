@@ -1,0 +1,6 @@
+# name and settings of the five runs
+f8a d0=8 amp=0.1
+f8b d0=8 amp=0.02
+f4a d0=4 amp=0.1
+f4b d0=4 amp=0.02
+f4c d0=4 amp=0.1 um=0

@@ -1,0 +1,23 @@
+# Ours, NLF(1)-0416, Re 4 million, SST. Laminar over the first 1 % of the chord and turbulent behind; 'from the nose': turbulent everywhere. Standard mesh 73728 cells, Fine 127232. An angle that did not settle keeps its row without values
+model,alpha,cl,cd,settled,cl_when_stopped,steps
+default,4,0.891235,0.01074489,yes,,117
+default,8,1.315695,0.01338007,yes,,150
+default,10,1.511698,0.01540666,yes,,132
+default,12,1.689685,0.01820364,yes,,135
+default,13,1.768786,0.02006441,yes,,163
+default,14,1.83841,0.02243544,yes,,167
+default,15,1.894679,0.02564394,yes,,218
+default,16,1.929429,0.03045978,yes,,229
+default,17,,,no,1.694,247
+corrected,4,0.872329,0.01072293,yes,,123
+corrected,8,1.278313,0.01372531,yes,,153
+corrected,10,1.451446,0.01654425,yes,,174
+corrected,11,1.526074,0.01873775,yes,,180
+corrected,12,1.58193,0.02228597,yes,,254
+corrected,13,1.603404,0.02921331,yes,,432
+corrected,14,1.530712,0.04609986,yes,,291
+corrected on the Fine mesh,12,1.565017,0.02390621,yes,,695
+corrected on the Fine mesh,13,,,no,1.579,1658
+corrected on the Fine mesh,14,1.502046,0.04961675,yes,,1366
+default from the nose,14,1.79763,0.02521165,yes,,299
+corrected from the nose,14,1.446734,0.05474295,yes,,487

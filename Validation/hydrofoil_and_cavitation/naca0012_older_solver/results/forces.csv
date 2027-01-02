@@ -1,0 +1,6 @@
+# Drag at 0 degrees, mean over the last passage of the stream. 10 degrees was started on 1 October 2026 and stopped: its time steps were refused again and again.
+wall_cell,first_cell,wall_distance,alpha,cl,cd,cd_pressure,cd_friction
+fine,2.0e-6,0.24,0,0,0.0079798,0.00132,0.0066597
+six times coarser,1.33e-5,1.6,0,0,0.0076248,0.0012509,0.006374
+thirteen times coarser,2.74e-5,3.3,0,0,0.0078416,0.0013051,0.0065367
+fine,2.0e-6,,10,,,,

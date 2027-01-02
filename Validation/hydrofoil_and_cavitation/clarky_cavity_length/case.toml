@@ -1,0 +1,109 @@
+title = "Clark-Y 11.7 %: length of the vapour sheet"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, steady, SST, turbulent from the nose"
+solver_version = "version before publication, 4 to 6 December 2026"
+section = "Clark-Y 11.7 %, trailing edge closed"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), Re 460,000 to 650,000, 4 to 12 degrees, tunnel 2.7 chords high, cavitation number at the inlet"
+reference = "Hasani Malekshah, Wroblewski, Majkut, Eur. J. Mech. B/Fluids 109, 2025, table 4"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing in the final runs. The line from which the angle is measured was settled with the wall pressures of the same tests."
+mesh_check = "only at 8 degrees: on a mesh refined at the end of the sheet no steady flow was found"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "the steady sheets are too short (0.48 to 0.85 of the tunnel's length), and the longer ones are not found at all"
+
+[[result]]
+name = "Length of the sheet, eight conditions with a steady sheet in the tunnel (ours is steady at four)"
+ours = "results/comparison.csv"
+reference = "reference/comparison.csv"
+x = "point"
+y = "length"
+at = "reference"
+measure = "mean_abs"
+allowed = 0.10
+
+[[result]]
+name = "8 degrees, cavitation number 1.97"
+ours = "results/comparison.csv"
+reference = "reference/comparison.csv"
+x = "point"
+y = "length"
+ours_where = {point = 4}
+reference_where = {point = 4}
+measure = "difference"
+unit = "chord"
+
+[[result]]
+name = "6 degrees, cavitation number 1.48"
+ours = "results/comparison.csv"
+reference = "reference/comparison.csv"
+x = "point"
+y = "length"
+ours_where = {point = 2}
+reference_where = {point = 2}
+measure = "difference"
+unit = "chord"
+
+[[result]]
+name = "8 degrees, cavitation number 1.68"
+ours = "results/comparison.csv"
+reference = "reference/comparison.csv"
+x = "point"
+y = "length"
+ours_where = {point = 3}
+reference_where = {point = 3}
+measure = "difference"
+unit = "chord"
+
+[[result]]
+name = "10 degrees, cavitation number 2.22"
+ours = "results/comparison.csv"
+reference = "reference/comparison.csv"
+x = "point"
+y = "length"
+ours_where = {point = 6}
+reference_where = {point = 6}
+measure = "difference"
+unit = "chord"
+
+[[result]]
+name = "Points of the tunnel's steady sheets that we could reach"
+unit = "of 8"
+reference_value = 8
+ours_value = 4
+from = "results/comparison.csv and results/not_reached.csv"
+measure = "difference"
+
+[[figure]]
+file = "results/length.png"
+title = "Clark-Y 11.7 % in a water tunnel: length of the vapour sheet"
+[[figure.panel]]
+title = "6 degrees"
+xlabel = "cavitation number at the inlet"
+ylabel = "length of the sheet, chords"
+xlim = [1.2, 2.1]
+ylim = [0.0, 1.1]
+series = [{file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 6, kind = "steady"}, label = "tunnel, steady sheet", role = "reference"}, {file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 6, kind = "breathing"}, label = "tunnel, breathing cloud", role = "reference2"}, {file = "results/length.csv", x = "sigma_inlet", y = "length", where = {angle = 6}, label = "ours, steady", role = "ours"}]
+[[figure.panel]]
+title = "8 degrees"
+xlabel = "cavitation number at the inlet"
+ylabel = "length of the sheet, chords"
+xlim = [1.3, 2.3]
+ylim = [0.0, 1.1]
+series = [{file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 8, kind = "steady"}, label = "tunnel, steady sheet", role = "reference"}, {file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 8, kind = "breathing"}, label = "tunnel, breathing cloud", role = "reference2"}, {file = "results/length.csv", x = "sigma_inlet", y = "length", where = {angle = 8}, label = "ours, steady", role = "ours"}]
+[[figure.panel]]
+title = "10 degrees"
+xlabel = "cavitation number at the inlet"
+ylabel = "length of the sheet, chords"
+xlim = [1.6, 3.1]
+ylim = [0.0, 1.1]
+series = [{file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 10, kind = "steady"}, label = "tunnel, steady sheet", role = "reference"}, {file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 10, kind = "breathing"}, label = "tunnel, breathing cloud", role = "reference2"}, {file = "results/length.csv", x = "sigma_inlet", y = "length", where = {angle = 10}, label = "ours, steady", role = "ours"}]
+[[figure.panel]]
+title = "12 degrees"
+xlabel = "cavitation number at the inlet"
+ylabel = "length of the sheet, chords"
+xlim = [1.7, 4.2]
+ylim = [0.0, 1.1]
+series = [{file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 12, kind = "steady"}, label = "tunnel, steady sheet", role = "reference"}, {file = "reference/length.csv", x = "sigma", y = "length", where = {angle = 12, kind = "breathing"}, label = "tunnel, breathing cloud", role = "reference2"}, {file = "results/length.csv", x = "sigma_inlet", y = "length", where = {angle = 12}, label = "ours, steady", role = "ours"}]

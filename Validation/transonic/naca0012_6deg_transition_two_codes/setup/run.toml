@@ -1,0 +1,9 @@
+# The panel method's runs of this case; run_polars.jl beside this file repeats them
+equations = ["rfoil", "xfoil"]
+[[polar]]
+name = "naca0012_re3m"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.15
+ncrit = 9.0
+alphas = [0, 1, 2, 3, 4, 5, 6]

@@ -1,0 +1,9 @@
+# Low-speed solver (k-omega SST model, Fine mesh, turbulent from 0.01 chord), 31 December 2026.
+# Margin: lowest pressure coefficient less the limit at which water boils; at the required lift, and with the angle 0.25 degrees less and more. angle: of the nose-to-tail line, degrees.
+condition,lift,re_million,limit,angle,lowest_cp,margin_minus,margin,margin_plus,drag
+1,0.5,8.18,-0.52,0.592,-0.5043,0.02,0.0157,0.0114,0.008146
+2,0.26,9.57,-0.38,-0.346,-0.3672,0.0161,0.0128,0.0097,0.007452
+3,0.19,10.27,-0.33,-0.294,-0.3171,0.0161,0.0129,0.0098,0.00728
+4,0.37,8.89,-0.44,0.011,-0.4224,0.0209,0.0176,0.0144,0.007726
+5,0.18,10.27,-0.33,-0.403,-0.3168,0.0163,0.0132,0.01,0.007275
+6,0.13,10.43,-0.32,-0.295,-0.2804,0.0422,0.0396,0.0196,0.007226

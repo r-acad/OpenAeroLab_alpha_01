@@ -1,0 +1,10 @@
+# The lid-driven box at Re 100 on 16 x 16 distorted cells, one after the other: largest difference of a face's flow rate from the first run of its group, share of the largest flow rate
+gradient_weights,time_step,relaxation,steps,outcome,difference
+inverse_distance,0.01,0.9,4609,STEADY,0
+inverse_distance,0.01,0.7,4610,STEADY,3.06702905e-14
+inverse_distance,100,0.9,7,STEADY,5.449198603e-12
+inverse_distance,100,0.7,7,STEADY,5.459348483e-12
+unit,0.01,0.9,4605,STEADY,0
+unit,0.01,0.7,4605,STEADY,5.882242732e-16
+unit,100,0.9,7,STEADY,5.393023957e-12
+unit,100,0.7,7,STEADY,5.403979634e-12

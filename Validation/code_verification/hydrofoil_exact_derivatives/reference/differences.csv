@@ -1,0 +1,102 @@
+# The same derivatives from pairs of flows settled again with the variable changed up and down: middle value of the steps 0.0001, 0.00003 and 0.00001 of a unit.
+# spread_percent: how far the three steps lie apart.
+point,shape,reynolds,variable,quantity,derivative,spread_percent
+1,without flap,8000000,lower side at 0.006,drag,8.015722e-6,0.0004
+2,without flap,8000000,lower side at 0.006,lift,-0.0002544707,0.0001
+3,without flap,8000000,lower side at 0.006,lowest pressure,-0.07263253,0
+4,without flap,8000000,upper side at 0.003,drag,1.19357e-7,0.0397
+5,without flap,8000000,upper side at 0.003,lift,0.0001129211,0.0006
+6,without flap,8000000,upper side at 0.003,lowest pressure,0.05251181,0
+7,without flap,8000000,upper side at 0.031,drag,4.257712e-6,0.0009
+8,without flap,8000000,upper side at 0.031,lift,0.000328901,0.0001
+9,without flap,8000000,upper side at 0.031,lowest pressure,-0.01244773,0
+10,without flap,8000000,upper side at 0.609,drag,6.674472e-6,0.0008
+11,without flap,8000000,upper side at 0.609,lift,0.00152074,0
+12,without flap,8000000,upper side at 0.609,lowest pressure,0.001933191,0.0001
+13,without flap,8000000,angle,drag,-4.047349e-6,0.0007
+14,without flap,8000000,angle,lift,0.0310441,0
+15,without flap,8000000,angle,lowest pressure,0.1910004,0
+16,without flap,3500000,lower side at 0.006,drag,2.232484e-7,0.0026
+17,without flap,3500000,lower side at 0.006,lift,-0.0001074067,0.0006
+18,without flap,3500000,lower side at 0.006,lowest pressure,0.01869704,0
+19,without flap,3500000,upper side at 0.003,drag,9.272862e-6,0.0003
+20,without flap,3500000,upper side at 0.003,lift,0.0002348914,0.0001
+21,without flap,3500000,upper side at 0.003,lowest pressure,-0.09668898,0
+22,without flap,3500000,upper side at 0.031,drag,3.770664e-6,0.0001
+23,without flap,3500000,upper side at 0.031,lift,0.0004382277,0.0002
+24,without flap,3500000,upper side at 0.031,lowest pressure,0.04905764,0
+25,without flap,3500000,upper side at 0.609,drag,1.150232e-5,0.0002
+26,without flap,3500000,upper side at 0.609,lift,0.001348606,0
+27,without flap,3500000,upper side at 0.609,lowest pressure,-0.0004459074,0.0002
+28,without flap,3500000,angle,drag,9.133938e-5,0.0001
+29,without flap,3500000,angle,lift,0.03015186,0
+30,without flap,3500000,angle,lowest pressure,-0.1618418,0
+31,without flap,4000000,lower side at 0.006,drag,3.731885e-6,0.0017
+32,without flap,4000000,lower side at 0.006,lift,-0.0001853203,0.0001
+33,without flap,4000000,lower side at 0.006,lowest pressure,-4.538325e-5,0.001
+34,without flap,4000000,upper side at 0.003,drag,5.251745e-6,0.0001
+35,without flap,4000000,upper side at 0.003,lift,0.00022181,0.0002
+36,without flap,4000000,upper side at 0.003,lowest pressure,0.000193133,0.0002
+37,without flap,4000000,upper side at 0.031,drag,4.809977e-6,0.0007
+38,without flap,4000000,upper side at 0.031,lift,0.0003835726,0.0002
+39,without flap,4000000,upper side at 0.031,lowest pressure,0.0005903022,0.0001
+40,without flap,4000000,upper side at 0.609,drag,9.837071e-6,0.0002
+41,without flap,4000000,upper side at 0.609,lift,0.001413329,0
+42,without flap,4000000,upper side at 0.609,lowest pressure,-0.002985213,0
+43,without flap,4000000,angle,drag,5.467295e-5,0
+44,without flap,4000000,angle,lift,0.03054337,0
+45,without flap,4000000,angle,lowest pressure,-0.01402226,0
+46,with flap,3500000,lower side at 0.006,drag,3.144535e-6,0.0003
+47,with flap,3500000,lower side at 0.006,lift,-0.0001648084,0.0003
+48,with flap,3500000,lower side at 0.006,lowest pressure,-0.005331978,0
+49,with flap,3500000,upper side at 0.003,drag,6.877982e-6,0.001
+50,with flap,3500000,upper side at 0.003,lift,0.0002215789,0.0002
+51,with flap,3500000,upper side at 0.003,lowest pressure,-0.0159153,0
+52,with flap,3500000,upper side at 0.032,drag,4.76183e-6,0.001
+53,with flap,3500000,upper side at 0.032,lift,0.0004038167,0.0003
+54,with flap,3500000,upper side at 0.032,lowest pressure,-0.02220878,0
+55,with flap,3500000,upper side at 0.610,drag,1.212193e-5,0.0002
+56,with flap,3500000,upper side at 0.610,lift,0.001273652,0.0002
+57,with flap,3500000,upper side at 0.610,lowest pressure,0.0002474672,0.0014
+58,with flap,3500000,angle,drag,8.047179e-5,0
+59,with flap,3500000,angle,lift,0.03039197,0
+60,with flap,3500000,angle,lowest pressure,-0.07971805,0
+61,with flap,3500000,flap,drag,0.0001188399,0.0001
+62,with flap,3500000,flap,lift,0.03446978,0
+63,with flap,3500000,flap,lowest pressure,-0.04697522,0
+64,with flap,4000000,lower side at 0.006,drag,4.44974e-6,0.0003
+65,with flap,4000000,lower side at 0.006,lift,-0.0001889351,0.0004
+66,with flap,4000000,lower side at 0.006,lowest pressure,-0.0002005042,0.0001
+67,with flap,4000000,upper side at 0.003,drag,5.478037e-6,0.0001
+68,with flap,4000000,upper side at 0.003,lift,0.0002175934,0.0001
+69,with flap,4000000,upper side at 0.003,lowest pressure,0.000908429,0
+70,with flap,4000000,upper side at 0.032,drag,4.950918e-6,0.0003
+71,with flap,4000000,upper side at 0.032,lift,0.0003840933,0.0001
+72,with flap,4000000,upper side at 0.032,lowest pressure,0.004533113,0
+73,with flap,4000000,upper side at 0.610,drag,9.272045e-6,0.0005
+74,with flap,4000000,upper side at 0.610,lift,0.00135387,0
+75,with flap,4000000,upper side at 0.610,lowest pressure,0.001728237,0
+76,with flap,4000000,angle,drag,5.422621e-5,0.0003
+77,with flap,4000000,angle,lift,0.03070181,0
+78,with flap,4000000,angle,lowest pressure,-0.02587786,0
+79,with flap,4000000,flap,drag,7.634222e-5,0.0001
+80,with flap,4000000,flap,lift,0.03525376,0
+81,with flap,4000000,flap,lowest pressure,-0.01952912,0
+82,with flap,8000000,lower side at 0.006,drag,6.650791e-6,0.0001
+83,with flap,8000000,lower side at 0.006,lift,-0.0002211581,0.0002
+84,with flap,8000000,lower side at 0.006,lowest pressure,-0.0002184187,0.0001
+85,with flap,8000000,upper side at 0.003,drag,2.243858e-6,0.0007
+86,with flap,8000000,upper side at 0.003,lift,0.0001877952,0.0002
+87,with flap,8000000,upper side at 0.003,lowest pressure,0.0005037561,0
+88,with flap,8000000,upper side at 0.032,drag,4.683476e-6,0.0003
+89,with flap,8000000,upper side at 0.032,lift,0.0003504703,0.0001
+90,with flap,8000000,upper side at 0.032,lowest pressure,0.003348719,0.0001
+91,with flap,8000000,upper side at 0.610,drag,5.602824e-6,0.0005
+92,with flap,8000000,upper side at 0.610,lift,0.001473289,0
+93,with flap,8000000,upper side at 0.610,lowest pressure,0.001375923,0.0002
+94,with flap,8000000,angle,drag,1.013819e-5,0.0015
+95,with flap,8000000,angle,lift,0.0311892,0
+96,with flap,8000000,angle,lowest pressure,-0.02276394,0
+97,with flap,8000000,flap,drag,1.321951e-5,0.0001
+98,with flap,8000000,flap,lift,0.03642939,0
+99,with flap,8000000,flap,lowest pressure,-0.01831882,0

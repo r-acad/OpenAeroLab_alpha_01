@@ -1,0 +1,7 @@
+# Reynolds number 20, mean over the last tenth of the run. cells: a diameter; drag, lift: force over (density x mean speed^2 x diameter x length / 2); pressure: difference between front and rear of the cylinder over (density x mean speed^2)
+# moves_percent: largest less smallest drag in that time; drag_inflow: drag with the density at the inflow instead of that at the outlet; all_cells: in the box
+cells,setting,drag,pressure,lift,moves_percent,drag_inflow,density,all_cells
+15.61,three sizes,7.5449,4.6789,0.0291,0.14,7.4207,1.01674,170856
+11.71,one size,6.3593,4.6207,0.0198,0.33,6.2623,1.01549,686112
+7.805,one size,6.6311,4.5808,-0.185,0.12,6.5252,1.01624,205376
+7.805,one size at half the speed,6.6775,4.8805,-0.2,0.00013,6.6504,1.00408,205376

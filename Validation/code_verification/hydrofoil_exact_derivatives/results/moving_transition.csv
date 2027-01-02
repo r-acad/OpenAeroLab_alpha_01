@@ -1,0 +1,11 @@
+# NACA 0012 at 0 degrees, Re 3 million, transition calculated: derivatives by the height of a bump on the upper side.
+# derivative_transition_held: the same with the transition points kept in place.
+point,bump_x,quantity,derivative,derivative_transition_held
+1,0.3,lift,-1.624268,-1.81587
+2,0.3,drag,-0.01807798,0.0004708252
+3,0.3,transition upper side,4.099579,
+4,0.3,transition lower side,0.2960217,
+5,0.7,lift,-2.495733,-2.682485
+6,0.7,drag,-0.0206935,-0.009106497
+7,0.7,transition upper side,3.226409,
+8,0.7,transition lower side,-0.480586,

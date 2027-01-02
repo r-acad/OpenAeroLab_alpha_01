@@ -1,0 +1,11 @@
+# What was computed. The sections are made from their NACA numbers by the package (xfoil_naca4_airfoil, xfoil_naca5_airfoil), with XFOIL's own rule for the points.
+four_digits = ["0009", "1412", "2412", "2415", "2418", "4415", "4418", "4421"]
+five_digits = ["23012", "23015", "23018", "23021"]
+reynolds = "the two values of each section in reference/tr824.csv"
+mach = 0.0
+ncrit = 9.0
+strips = "none"
+panels = 160                 # the default
+angles = "0 to 24 degrees up, then -1 to -4 down, in steps of 1; each angle starts from the one before"
+equations = ["rfoil", "xfoil"]   # model = BLModelParams(equations = :rfoil), the default, or :xfoil
+script = "run_polars.jl beside this file; the runs of 28 December 2026 were made with studies/nfoil_review_20261228/heldout.jl, the same calls"

@@ -1,0 +1,6 @@
+# NLF(1)-0416, Re 1.0 million, Ncrit 5, Standard mesh of 73728 cells
+# upper, lower: place of transition, share of the chord; cause: amplification (growing waves), separation (of the laminar layer) or limit (0.9, the last place the method allows)
+alpha,cl,cd,cm,upper,upper_cause,lower,lower_cause,steps,settled
+-0.4,0.399651,0.007581,-0.098867,0.437597,separation,0.61661,separation,117,yes
+1.4,0.605861,0.008134,-0.099886,0.416692,separation,0.639564,separation,117,yes
+3.2,0.809443,0.008776,-0.100851,0.385259,separation,0.651604,separation,131,yes

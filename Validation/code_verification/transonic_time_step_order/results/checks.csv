@@ -1,0 +1,5 @@
+# 1: largest relative difference between a time step of 1e30 chord times and a steady step, all cells and quantities
+# 2: number of values that differ between 6 steps in one piece and 3 + 3 steps with a file in between, of 12168
+check,value
+1,0.000e+00
+2,0

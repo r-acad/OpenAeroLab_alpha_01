@@ -1,0 +1,134 @@
+title = "Clark-Y 11.7 % in water, without vapour: wall pressure"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), SST, turbulent from the nose"
+solver_version = "version before publication, 27 November 2026"
+section = "Clark-Y 11.7 %, trailing edge closed"
+conditions = "water, Re 460,000, 4 and 6 degrees, tunnel 2.7 chords high, cavitation number 8 at the inlet, at 4 degrees also the tunnel's 2.2 (no vapour)"
+reference = "Hasani Malekshah, Wroblewski, Majkut, Eur. J. Mech. B/Fluids 109, 2025"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "The paper does not say from which line the angle is measured. Two readings were computed, from the chord line and from the flat bottom, and the one that fits the measured pressures was kept (the rule for this choice was written before the runs)."
+mesh_check = "none; only the smoothness of the surface was varied"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "wall pressure without vapour: mean distance 0.053 at 4 degrees and 0.064 at 6 degrees, both just outside the limit of 0.05"
+
+[[result]]
+name = "Pressure coefficient at 4 degrees, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "4 degrees", side = "upper"}
+reference_where = {angle = 4}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient at 6 degrees, upper side"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees", side = "upper"}
+reference_where = {angle = 6}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Pressure coefficient at 4 degrees at the tunnel's own cavitation number (2.2)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "4 degrees at the tunnel's cavitation number", side = "upper"}
+reference_where = {angle = 4}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "4 degrees, worst tap (the first, at 0.04 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "4 degrees", side = "upper"}
+reference_where = {angle = 4}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "6 degrees, worst tap (the last, at 0.85 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees", side = "upper"}
+reference_where = {angle = 6}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Pressure coefficient at 4 degrees in less compressible water"
+ours = "results/pressure_less_compressible.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "4 degrees", side = "upper"}
+reference_where = {angle = 4}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Pressure coefficient at 6 degrees in less compressible water"
+ours = "results/pressure_less_compressible.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees", side = "upper"}
+reference_where = {angle = 6}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "4 degrees, if the angle were measured from the flat bottom"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "4 degrees from the flat bottom", side = "upper"}
+reference_where = {angle = 4}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "6 degrees, if the angle were measured from the flat bottom"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "6 degrees from the flat bottom", side = "upper"}
+reference_where = {angle = 6}
+at = "reference"
+measure = "mean_abs"
+
+[[figure]]
+file = "results/pressure.png"
+title = "Clark-Y 11.7 % in a water tunnel, no vapour, Re 460,000"
+[[figure.panel]]
+title = "4 degrees"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.6, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 4}, label = "tunnel, upper side", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "4 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "4 degrees", side = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "6 degrees"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-2.1, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 6}, label = "tunnel, upper side", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "6 degrees", side = "upper"}, label = "ours", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "6 degrees", side = "lower"}, label = "ours", role = "ours"}]

@@ -1,0 +1,6 @@
+# the lowest pressure coefficient in the same files and its place
+model,alpha,lowest_cp,x
+SST,0,-0.41324,0.11911
+SST,10,-5.6038,0.0027231
+SA,0,-0.41348,0.11911
+SA,10,-5.6638,0.0027231

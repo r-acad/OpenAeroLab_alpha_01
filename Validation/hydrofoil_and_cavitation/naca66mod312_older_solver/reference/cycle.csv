@@ -1,0 +1,3 @@
+# Leroux, Coutier-Delgosha, Astolfi 2005, table I: 18.00 Hz at 5.33 m/s and chord 0.15 m, Strouhal number 0.304 on the largest length; largest length about 0.60 chord in the text.
+sigma,frequency_hz,period,length,strouhal
+1.25,18,1.974,0.6,0.304

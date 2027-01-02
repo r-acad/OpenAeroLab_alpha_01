@@ -1,0 +1,111 @@
+title = "NASA's wall-mounted hump, flow that leaves the wall and returns"
+area = "lattice_boltzmann"
+kind = "validation"
+solver = "Turbulence box (solvers/turbulence_box), 19 directions, large eddies resolved, wall law, WALE eddy model, two patches of finer cells"
+solver_version = "31 December 2026; the public box (73f5227) is later: faster, and with a correction at patch edges that this run does not use"
+section = "hump of 0.42 m chord on the floor of a wind tunnel, no flow control (CFDVAL2004, case 3)"
+conditions = "Reynolds number 936,000, Mach number 0.1, box 0.2 chord wide, 300 cells a chord, 600 behind the crest, 1200 where the flow leaves the wall"
+reference = "Greenblatt et al., AIAA J. 44, 2006, from NASA's Turbulence Modeling Resource"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "In part. The width of the box, the cells at the edge and a damping of 2 % were settled in nine earlier runs of this same flow. The limits were not moved."
+mesh_check = "no: the length of the separated flow went from 0.16 to 0.44 chord when the cells at the edge were halved, and a step further was not run"
+reviewed = true
+verdict = "PARTLY"
+shows = "length of the separated flow within 5 %; the speed profiles behind the hump are off by twice what was allowed"
+
+[[result]]
+name = "Length of the separated flow, chords"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "length"}
+reference_where = {quantity = "length"}
+measure = "percent"
+allowed = 10
+
+[[result]]
+name = "Speed profiles at six places behind the edge, distance from the tunnel (root of the mean square), over the stream's speed"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "profiles"}
+reference_where = {quantity = "profiles"}
+measure = "difference"
+allowed = 0.040
+
+[[result]]
+name = "Length read in two halves of the time, percent apart"
+unit = "%"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "halves"}
+reference_where = {quantity = "halves"}
+measure = "difference"
+allowed = 5
+
+[[result]]
+name = "Flow leaves the wall at, chords"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "leaves"}
+reference_where = {quantity = "leaves"}
+measure = "difference"
+
+[[result]]
+name = "Flow returns at, chords"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "returns"}
+reference_where = {quantity = "returns"}
+measure = "difference"
+
+[[result]]
+name = "Pressure coefficient at the taps"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+range = [-0.6, 1.6]
+measure = "mean_abs"
+
+[[result]]
+name = "Greatest shear stress at 0.8 chord, times 1000"
+ours = "results/mixing.csv"
+reference = "reference/mixing.csv"
+x = "x"
+ours_y = "stress"
+reference_y = "tunnel"
+y = "stress"
+range = [0.79, 0.81]
+measure = "percent"
+
+[[result]]
+name = "Friction coefficient behind the hump, 1.15 to 1.6 chord, times 1000"
+ours = "results/friction.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf1000"
+range = [1.14, 1.6]
+measure = "mean_abs"
+
+[[figure]]
+file = "results/wall.png"
+title = "NASA hump: pressure and friction along the wall"
+[[figure.panel]]
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", label = "tunnel", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", label = "turbulence box", role = "ours"}, {file = "reference/nasa_rans_pressure.csv", x = "x", y = "cp", label = "NASA, steady method (RANS)", role = "other"}]
+[[figure.panel]]
+xlabel = "x / chord"
+ylabel = "friction coefficient x 1000"
+series = [{file = "reference/friction.csv", x = "x", y = "cf1000", label = "tunnel", role = "reference"}, {file = "results/friction.csv", x = "x", y = "cf1000", label = "turbulence box", role = "ours"}, {file = "reference/nasa_rans_friction.csv", x = "x", y = "cf1000", label = "NASA, steady method (RANS)", role = "other"}]

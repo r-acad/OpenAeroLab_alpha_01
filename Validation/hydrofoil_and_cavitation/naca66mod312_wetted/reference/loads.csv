@@ -1,0 +1,9 @@
+# the same model without vapour: lift and drag from the balance (error 0.012 and 0.002; the values from figure 3a also hold a reading error of about 0.015 to 0.03 in lift and 0.002 in drag)
+angle,cl,cd,from
+3.06,0.627,0.02,figure 3a of the 2003 paper
+3.47,0.665,0.022,figure 3a of the 2003 paper
+4.01,0.72,0.025,figure 3a of the 2003 paper
+4.44,0.737,0.026,figure 3a of the 2003 paper
+5,0.74,0.028,figure 3a of the 2003 paper
+6,0.791,0.032,table 2 of the 2004 paper
+8,0.95,0.038,figure 3a of the 2003 paper

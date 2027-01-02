@@ -1,0 +1,22 @@
+# Order from two time steps: how many times the error is halved when the step is halved. Printed by the test itself.
+point,scheme,quantity,order_0.01_to_0.005,order
+1,first order,lift,0.82,0.99
+2,first order,drag,0.78,1.01
+3,first order,vapour volume,1,1.01
+4,first order,density,0.97,0.97
+5,first order,composition,0.97,0.98
+6,first order with one correction,lift,0.78,0.93
+7,first order with one correction,drag,0.62,0.93
+8,first order with one correction,vapour volume,1,1
+9,first order with one correction,density,0.9,0.95
+10,first order with one correction,composition,0.91,0.96
+11,second order without correction,lift,1.35,0.93
+12,second order without correction,drag,1.25,0.79
+13,second order without correction,vapour volume,1.94,1.95
+14,second order without correction,density,1.33,1.15
+15,second order without correction,composition,1.32,1.14
+16,second order with one correction,lift,6.07,0.13
+17,second order with one correction,drag,2.27,1.81
+18,second order with one correction,vapour volume,2.01,2.07
+19,second order with one correction,density,1.99,2.04
+20,second order with one correction,composition,2.01,2.08

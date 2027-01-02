@@ -1,0 +1,9 @@
+# Error of the radius at the time 0.9 for fewer and more steps; the exact radius there is 0.2455143. log2 and log10 for the figure.
+steps,error,log2_steps,log10_error
+10,0.0166,3.322,-1.779
+20,0.00452,4.322,-2.345
+40,0.000821,5.322,-3.086
+80,9.89e-5,6.322,-4.005
+160,8.65e-6,7.322,-5.063
+320,6.5e-7,8.322,-6.187
+640,5.0e-8,9.322,-7.301

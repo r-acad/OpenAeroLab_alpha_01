@@ -1,0 +1,6 @@
+# Order at which the zigzag measure falls. October's: -0.323, -0.228 and 1.994
+measure,order
+closed box from the third cell 64 to 128,-0.323491144
+sliding lid from the third cell 129 to 257,-0.2279886104
+closed box inner square 128 to 256,1.99381546
+periodic box all cells 64 to 128,1.986200671

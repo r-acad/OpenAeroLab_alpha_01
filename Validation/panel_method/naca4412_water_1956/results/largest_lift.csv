@@ -1,0 +1,4 @@
+# ours, from polars.csv: the highest lift of the polars through the stall, 0 to 20 degrees in steps of half a degree, default equations, run on 1 January 2027. ncrit: 9 = quiet stream, 3 = turbulent one
+re,ncrit,largest_lift,its_angle,lift_at_20_degrees,not_settled
+800000,9,1.33728,13.0,1.25223,0
+800000,3,1.3473,14.5,1.262,0

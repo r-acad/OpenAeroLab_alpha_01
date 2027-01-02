@@ -1,0 +1,7 @@
+# ours: drag at 0 degrees, Re 6 million, Mach 0.15, SST, turbulent from the nose, compressible solver of October 2026; read on 6 October 2026 from runs that are deleted since
+# uncut: computed with a sharp trailing edge. cut_c: mean of the last of 24 chord times; the flow behind the edge swings
+section,cut,edge,cd
+uncut,0,0.0,0.007980
+cut_a,1,0.68,0.008524
+cut_b,2,1.4,0.009974
+cut_c,3,4.01,0.018687

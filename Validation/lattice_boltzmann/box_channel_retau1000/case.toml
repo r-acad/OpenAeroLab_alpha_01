@@ -1,0 +1,95 @@
+title = "Turbulent channel, friction Reynolds number 1000, setting of the wall unchanged"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Turbulence box (solvers/turbulence_box), 19 directions, large eddies resolved, wall law, WALE eddy model"
+solver_version = "public solver at 73f5227, 1 January 2027"
+section = "two parallel walls"
+conditions = "friction Reynolds number 1000.5, walls at 0 and 14 degrees to the grid, 20 cells in half the channel's width, Mach number below 0.2"
+reference = "Lee and Moser, J. Fluid Mech. 774, 2015"
+reference_kind = "direct simulation"
+limits = "before the run"
+tuned = "No. The wall's setting was chosen on the channel at 2000 and not touched here."
+mesh_check = "none at this Reynolds number; see the channel at 2000"
+reviewed = true
+verdict = "AGREES"
+shows = "the wall's setting, fitted at 2000, holds at half the Reynolds number"
+
+[[result]]
+name = "Mean speed over the channel, 20 cells, two angles"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "bulk"
+ours_where = {cells_half = 20, way = 'plan'}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Share of the planned time that each run lasted, 20 cells"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "lasted"
+ours_where = {cells_half = 20, way = 'plan'}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Friction of the walls over the driving force"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "friction"
+ours_where = {way = 'plan'}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Difference between the two walls, in friction speeds"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "apart"
+ours_where = {way = 'plan'}
+measure = "max_abs"
+allowed = 1.0
+
+[[result]]
+name = "Steadiness: last quarter of the reading time over the quarter before"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "steady"
+ours_where = {way = 'plan'}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Speed profile from 0.1 of the half-width on, flat walls, 20 cells, in friction speeds"
+ours = "results/profiles.csv"
+reference = "reference/profile.csv"
+x = "log10_yplus"
+y = "speed"
+ours_where = {angle = 0, cells_half = 20, way = 'plan'}
+range = [2.0, 3.0]
+measure = "mean_abs"
+
+[[result]]
+name = "The same, largest distance over all runs"
+ours = "results/profiles.csv"
+reference = "reference/profile.csv"
+x = "log10_yplus"
+y = "speed"
+ours_where = {way = 'plan'}
+range = [2.0, 3.0]
+measure = "max_abs"
+
+[[figure]]
+file = "results/profiles.png"
+title = "Turbulent channel, friction Reynolds number 1000"
+[[figure.panel]]
+xlabel = "height in wall units, log10"
+ylabel = "mean speed, friction speeds"
+xlim = [0.9, 3.05]
+ylim = [5, 24]
+series = [{file = "reference/profile.csv", x = "log10_yplus", y = "speed", label = "direct simulation", role = "reference"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 0, cells_half = 20, way = 'plan'}, label = "flat walls", role = "ours"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 14, cells_half = 20, way = 'plan'}, label = "14 degrees", role = "ours2"}]

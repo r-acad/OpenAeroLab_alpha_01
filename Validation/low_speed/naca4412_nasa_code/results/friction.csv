@@ -1,0 +1,388 @@
+# Ours, upper side; negative: the flow along the wall runs backwards
+run,x,cf
+turbulent from the nose,-0.0002876413,0.04250747
+turbulent from the nose,-0.0002818734,0.04213564
+turbulent from the nose,-0.0002726886,0.04180222
+turbulent from the nose,-0.0002596677,0.04144967
+turbulent from the nose,-0.0002423541,0.0410444
+turbulent from the nose,-0.0002202519,0.04058212
+turbulent from the nose,-0.0001928233,0.04006366
+turbulent from the nose,-0.0001594866,0.03948923
+turbulent from the nose,-0.0001196145,0.03885971
+turbulent from the nose,-7.253134e-05,0.03817757
+turbulent from the nose,-1.751314e-05,0.03744766
+turbulent from the nose,4.621509e-05,0.03667745
+turbulent from the nose,0.0001194815,0.0358779
+turbulent from the nose,0.0002031657,0.03506632
+turbulent from the nose,0.0002981991,0.03426677
+turbulent from the nose,0.0004055682,0.03350921
+turbulent from the nose,0.0005263105,0.0328374
+turbulent from the nose,0.0006615114,0.03231474
+turbulent from the nose,0.0008123098,0.03201614
+turbulent from the nose,0.0009798883,0.03199323
+turbulent from the nose,0.00116547,0.0322606
+turbulent from the nose,0.001370323,0.03270156
+turbulent from the nose,0.001595749,0.03310142
+turbulent from the nose,0.001843077,0.03329142
+turbulent from the nose,0.002113681,0.03322596
+turbulent from the nose,0.00240896,0.03295588
+turbulent from the nose,0.002730344,0.03254641
+turbulent from the nose,0.003079302,0.03204237
+turbulent from the nose,0.003457331,0.03148251
+turbulent from the nose,0.003865951,0.03089591
+turbulent from the nose,0.004306722,0.03028662
+turbulent from the nose,0.004781239,0.02964172
+turbulent from the nose,0.00529112,0.02897811
+turbulent from the nose,0.005838018,0.02830392
+turbulent from the nose,0.006423635,0.02762191
+turbulent from the nose,0.007049709,0.02693699
+turbulent from the nose,0.007718012,0.0262596
+turbulent from the nose,0.008430363,0.02559296
+turbulent from the nose,0.009188635,0.02493842
+turbulent from the nose,0.009994758,0.02430554
+turbulent from the nose,0.01085073,0.02368999
+turbulent from the nose,0.01175862,0.02308199
+turbulent from the nose,0.0127206,0.02248318
+turbulent from the nose,0.01373889,0.02189571
+turbulent from the nose,0.01481581,0.02132147
+turbulent from the nose,0.01595377,0.02075965
+turbulent from the nose,0.01715524,0.02020964
+turbulent from the nose,0.01842276,0.01967228
+turbulent from the nose,0.01975894,0.01914959
+turbulent from the nose,0.02116644,0.01864825
+turbulent from the nose,0.02264797,0.01817147
+turbulent from the nose,0.02420634,0.01771914
+turbulent from the nose,0.02584444,0.01728806
+turbulent from the nose,0.02756525,0.01687594
+turbulent from the nose,0.02937185,0.01648289
+turbulent from the nose,0.03126741,0.01610564
+turbulent from the nose,0.0332552,0.01574308
+turbulent from the nose,0.03533856,0.01539396
+turbulent from the nose,0.03752094,0.01505653
+turbulent from the nose,0.03980584,0.01473135
+turbulent from the nose,0.04219685,0.0144192
+turbulent from the nose,0.04469763,0.0141212
+turbulent from the nose,0.04731189,0.01383726
+turbulent from the nose,0.05004346,0.01356563
+turbulent from the nose,0.05289624,0.01330292
+turbulent from the nose,0.05587421,0.0130426
+turbulent from the nose,0.05898141,0.01279044
+turbulent from the nose,0.06222185,0.01255536
+turbulent from the nose,0.06559964,0.01232395
+turbulent from the nose,0.06911897,0.01209826
+turbulent from the nose,0.072784,0.01188237
+turbulent from the nose,0.07659892,0.01167051
+turbulent from the nose,0.08056797,0.01146297
+turbulent from the nose,0.08469533,0.0112647
+turbulent from the nose,0.08898519,0.0110695
+turbulent from the nose,0.09344173,0.01087668
+turbulent from the nose,0.09806906,0.01068895
+turbulent from the nose,0.1028712,0.01050626
+turbulent from the nose,0.1078522,0.01032791
+turbulent from the nose,0.1130159,0.01015273
+turbulent from the nose,0.118366,0.009979149
+turbulent from the nose,0.1239062,0.009806202
+turbulent from the nose,0.1296401,0.009635121
+turbulent from the nose,0.1355708,0.00946744
+turbulent from the nose,0.1417014,0.009303764
+turbulent from the nose,0.1480349,0.009141329
+turbulent from the nose,0.1545738,0.008977544
+turbulent from the nose,0.1613206,0.008813737
+turbulent from the nose,0.1682772,0.008651479
+turbulent from the nose,0.1754453,0.008490683
+turbulent from the nose,0.1828264,0.008330069
+turbulent from the nose,0.1904213,0.008168764
+turbulent from the nose,0.1982308,0.008006461
+turbulent from the nose,0.2062549,0.007844087
+turbulent from the nose,0.2144933,0.007682376
+turbulent from the nose,0.2229453,0.007520044
+turbulent from the nose,0.2316096,0.00735754
+turbulent from the nose,0.2404844,0.007194108
+turbulent from the nose,0.2495674,0.007030054
+turbulent from the nose,0.2588557,0.006865138
+turbulent from the nose,0.2683459,0.006698732
+turbulent from the nose,0.2780341,0.006530449
+turbulent from the nose,0.2879155,0.006359637
+turbulent from the nose,0.2979851,0.006185592
+turbulent from the nose,0.3082371,0.00600843
+turbulent from the nose,0.3186652,0.005827202
+turbulent from the nose,0.3292623,0.005639604
+turbulent from the nose,0.340021,0.00544462
+turbulent from the nose,0.3509331,0.005241913
+turbulent from the nose,0.3619901,0.005030654
+turbulent from the nose,0.3731827,0.004811225
+turbulent from the nose,0.3845013,0.004588556
+turbulent from the nose,0.3959361,0.004368993
+turbulent from the nose,0.4074769,0.004162128
+turbulent from the nose,0.4191133,0.003974821
+turbulent from the nose,0.4308346,0.003804252
+turbulent from the nose,0.4426301,0.003645943
+turbulent from the nose,0.4544884,0.003494557
+turbulent from the nose,0.4663983,0.003346846
+turbulent from the nose,0.4783478,0.003201703
+turbulent from the nose,0.4903252,0.003057943
+turbulent from the nose,0.5023184,0.002914221
+turbulent from the nose,0.5143154,0.002770386
+turbulent from the nose,0.526304,0.002626675
+turbulent from the nose,0.5382722,0.002483299
+turbulent from the nose,0.5502081,0.002340176
+turbulent from the nose,0.5620999,0.00219715
+turbulent from the nose,0.573936,0.002054361
+turbulent from the nose,0.5857049,0.001912042
+turbulent from the nose,0.5973956,0.00177041
+turbulent from the nose,0.6089973,0.001629907
+turbulent from the nose,0.6204996,0.001491116
+turbulent from the nose,0.6318924,0.001354544
+turbulent from the nose,0.6431659,0.001220838
+turbulent from the nose,0.6543111,0.001090872
+turbulent from the nose,0.6653192,0.0009654815
+turbulent from the nose,0.6761818,0.0008455067
+turbulent from the nose,0.6868913,0.0007318709
+turbulent from the nose,0.6974404,0.0006252948
+turbulent from the nose,0.7078224,0.0005263103
+turbulent from the nose,0.7180311,0.0004353953
+turbulent from the nose,0.728061,0.0003527772
+turbulent from the nose,0.7379068,0.0002783995
+turbulent from the nose,0.7475641,0.0002120573
+turbulent from the nose,0.757029,0.0001532683
+turbulent from the nose,0.7662979,0.0001014092
+turbulent from the nose,0.7753678,5.594089e-05
+turbulent from the nose,0.7842365,1.615946e-05
+turbulent from the nose,0.792902,-1.859258e-05
+turbulent from the nose,0.8013628,-4.894825e-05
+turbulent from the nose,0.809618,-7.546833e-05
+turbulent from the nose,0.8176671,-9.863987e-05
+turbulent from the nose,0.82551,-0.0001189641
+turbulent from the nose,0.8331469,-0.0001367948
+turbulent from the nose,0.8405786,-0.0001525585
+turbulent from the nose,0.8478062,-0.0001664662
+turbulent from the nose,0.854831,-0.000178857
+turbulent from the nose,0.8616547,-0.0001899194
+turbulent from the nose,0.8682795,-0.0001998488
+turbulent from the nose,0.8747075,-0.0002088426
+turbulent from the nose,0.8809413,-0.0002169601
+turbulent from the nose,0.8869837,-0.000224418
+turbulent from the nose,0.8928376,-0.0002312106
+turbulent from the nose,0.8985062,-0.0002374403
+turbulent from the nose,0.9039927,-0.0002432504
+turbulent from the nose,0.9093006,-0.0002486296
+turbulent from the nose,0.9144335,-0.0002536164
+turbulent from the nose,0.9193951,-0.0002582442
+turbulent from the nose,0.9241891,-0.000262477
+turbulent from the nose,0.9288193,-0.0002662977
+turbulent from the nose,0.9332897,-0.0002697764
+turbulent from the nose,0.9376042,-0.0002731041
+turbulent from the nose,0.9417668,-0.0002766075
+turbulent from the nose,0.9457814,-0.0002807419
+turbulent from the nose,0.949652,-0.0002860498
+turbulent from the nose,0.9533826,-0.0002930721
+turbulent from the nose,0.9569772,-0.0003022789
+turbulent from the nose,0.9604398,-0.0003139617
+turbulent from the nose,0.9637741,-0.0003282714
+turbulent from the nose,0.9669842,-0.0003450275
+turbulent from the nose,0.9700737,-0.0003640714
+turbulent from the nose,0.9730466,-0.0003844889
+turbulent from the nose,0.9759065,-0.0004062867
+turbulent from the nose,0.9786571,-0.0004268395
+turbulent from the nose,0.9813019,-0.0004483942
+turbulent from the nose,0.9838445,-0.0004622958
+turbulent from the nose,0.9862883,-0.0004813397
+turbulent from the nose,0.9886367,-0.0004737589
+turbulent from the nose,0.9908929,-0.0004941934
+turbulent from the nose,0.9930603,-0.0004247664
+turbulent from the nose,0.9951419,-0.0004726366
+turbulent from the nose,0.9971408,-0.0002139286
+turbulent from the nose,0.99906,-0.0003896417
+laminar over the first 1 %,-0.0002876413,0.04271836
+laminar over the first 1 %,-0.0002818734,0.04231423
+laminar over the first 1 %,-0.0002726886,0.04194563
+laminar over the first 1 %,-0.0002596677,0.04155365
+laminar over the first 1 %,-0.0002423541,0.04110296
+laminar over the first 1 %,-0.0002202519,0.04058771
+laminar over the first 1 %,-0.0001928233,0.0400069
+laminar over the first 1 %,-0.0001594866,0.03935829
+laminar over the first 1 %,-0.0001196145,0.03863948
+laminar over the first 1 %,-7.253134e-05,0.0378486
+laminar over the first 1 %,-1.751314e-05,0.03698486
+laminar over the first 1 %,4.621509e-05,0.0360472
+laminar over the first 1 %,0.0001194815,0.03503381
+laminar over the first 1 %,0.0002031657,0.03394472
+laminar over the first 1 %,0.0002981991,0.03278149
+laminar over the first 1 %,0.0004055682,0.03154394
+laminar over the first 1 %,0.0005263105,0.03023419
+laminar over the first 1 %,0.0006615114,0.02885743
+laminar over the first 1 %,0.0008123098,0.02741638
+laminar over the first 1 %,0.0009798883,0.02591759
+laminar over the first 1 %,0.00116547,0.02437119
+laminar over the first 1 %,0.001370323,0.02278455
+laminar over the first 1 %,0.001595749,0.02117086
+laminar over the first 1 %,0.001843077,0.01954541
+laminar over the first 1 %,0.002113681,0.01791745
+laminar over the first 1 %,0.00240896,0.01629935
+laminar over the first 1 %,0.002730344,0.01470404
+laminar over the first 1 %,0.003079302,0.0131399
+laminar over the first 1 %,0.003457331,0.01161841
+laminar over the first 1 %,0.003865951,0.01015344
+laminar over the first 1 %,0.004306722,0.00875628
+laminar over the first 1 %,0.004781239,0.007438892
+laminar over the first 1 %,0.00529112,0.006217112
+laminar over the first 1 %,0.005838018,0.005106154
+laminar over the first 1 %,0.006423635,0.004127042
+laminar over the first 1 %,0.007049709,0.003278194
+laminar over the first 1 %,0.007718012,0.002575959
+laminar over the first 1 %,0.008430363,0.002249334
+laminar over the first 1 %,0.009188635,0.001712774
+laminar over the first 1 %,0.009994758,0.0003059783
+laminar over the first 1 %,0.01085073,0.002327761
+laminar over the first 1 %,0.01175862,0.00693532
+laminar over the first 1 %,0.0127206,0.01196179
+laminar over the first 1 %,0.01373889,0.0156897
+laminar over the first 1 %,0.01481581,0.01801122
+laminar over the first 1 %,0.01595377,0.01931567
+laminar over the first 1 %,0.01715524,0.01996799
+laminar over the first 1 %,0.01842276,0.02020366
+laminar over the first 1 %,0.01975894,0.02017193
+laminar over the first 1 %,0.02116644,0.0199756
+laminar over the first 1 %,0.02264797,0.01967703
+laminar over the first 1 %,0.02420634,0.01931896
+laminar over the first 1 %,0.02584444,0.01892686
+laminar over the first 1 %,0.02756525,0.01851775
+laminar over the first 1 %,0.02937185,0.01810315
+laminar over the first 1 %,0.03126741,0.01768906
+laminar over the first 1 %,0.0332552,0.01727912
+laminar over the first 1 %,0.03533856,0.01687586
+laminar over the first 1 %,0.03752094,0.01648073
+laminar over the first 1 %,0.03980584,0.0160957
+laminar over the first 1 %,0.04219685,0.0157235
+laminar over the first 1 %,0.04469763,0.01536596
+laminar over the first 1 %,0.04731189,0.01502386
+laminar over the first 1 %,0.05004346,0.0146963
+laminar over the first 1 %,0.05289624,0.01437947
+laminar over the first 1 %,0.05587421,0.01406672
+laminar over the first 1 %,0.05898141,0.0137645
+laminar over the first 1 %,0.06222185,0.01348245
+laminar over the first 1 %,0.06559964,0.01320618
+laminar over the first 1 %,0.06911897,0.01293793
+laminar over the first 1 %,0.072784,0.01268197
+laminar over the first 1 %,0.07659892,0.01243215
+laminar over the first 1 %,0.08056797,0.01218873
+laminar over the first 1 %,0.08469533,0.01195687
+laminar over the first 1 %,0.08898519,0.01173
+laminar over the first 1 %,0.09344173,0.01150719
+laminar over the first 1 %,0.09806906,0.01129124
+laminar over the first 1 %,0.1028712,0.01108223
+laminar over the first 1 %,0.1078522,0.01087907
+laminar over the first 1 %,0.1130159,0.01068047
+laminar over the first 1 %,0.118366,0.01048498
+laminar over the first 1 %,0.1239062,0.01029123
+laminar over the first 1 %,0.1296401,0.01010044
+laminar over the first 1 %,0.1355708,0.009914475
+laminar over the first 1 %,0.1417014,0.009733633
+laminar over the first 1 %,0.1480349,0.009554927
+laminar over the first 1 %,0.1545738,0.00937588
+laminar over the first 1 %,0.1613206,0.009197655
+laminar over the first 1 %,0.1682772,0.009021749
+laminar over the first 1 %,0.1754453,0.008848277
+laminar over the first 1 %,0.1828264,0.008675774
+laminar over the first 1 %,0.1904213,0.008503116
+laminar over the first 1 %,0.1982308,0.008330162
+laminar over the first 1 %,0.2062549,0.008157901
+laminar over the first 1 %,0.2144933,0.007986786
+laminar over the first 1 %,0.2229453,0.007815612
+laminar over the first 1 %,0.2316096,0.007645049
+laminar over the first 1 %,0.2404844,0.007473965
+laminar over the first 1 %,0.2495674,0.007302643
+laminar over the first 1 %,0.2588557,0.007131155
+laminar over the first 1 %,0.2683459,0.006958671
+laminar over the first 1 %,0.2780341,0.006784531
+laminar over the first 1 %,0.2879155,0.006608358
+laminar over the first 1 %,0.2979851,0.006429535
+laminar over the first 1 %,0.3082371,0.006247822
+laminar over the first 1 %,0.3186652,0.006062273
+laminar over the first 1 %,0.3292623,0.005870818
+laminar over the first 1 %,0.340021,0.005672189
+laminar over the first 1 %,0.3509331,0.005465779
+laminar over the first 1 %,0.3619901,0.005250913
+laminar over the first 1 %,0.3731827,0.005027922
+laminar over the first 1 %,0.3845013,0.004801656
+laminar over the first 1 %,0.3959361,0.004578772
+laminar over the first 1 %,0.4074769,0.004369217
+laminar over the first 1 %,0.4191133,0.004179965
+laminar over the first 1 %,0.4308346,0.004008332
+laminar over the first 1 %,0.4426301,0.003849865
+laminar over the first 1 %,0.4544884,0.003698711
+laminar over the first 1 %,0.4663983,0.003551472
+laminar over the first 1 %,0.4783478,0.003407266
+laminar over the first 1 %,0.4903252,0.003264799
+laminar over the first 1 %,0.5023184,0.003122509
+laminar over the first 1 %,0.5143154,0.002980369
+laminar over the first 1 %,0.526304,0.002838664
+laminar over the first 1 %,0.5382722,0.002697414
+laminar over the first 1 %,0.5502081,0.002556513
+laminar over the first 1 %,0.5620999,0.002415809
+laminar over the first 1 %,0.573936,0.002275205
+laminar over the first 1 %,0.5857049,0.002134789
+laminar over the first 1 %,0.5973956,0.001994832
+laminar over the first 1 %,0.6089973,0.001855494
+laminar over the first 1 %,0.6204996,0.001716964
+laminar over the first 1 %,0.6318924,0.00157976
+laminar over the first 1 %,0.6431659,0.001444421
+laminar over the first 1 %,0.6543111,0.001311424
+laminar over the first 1 %,0.6653192,0.00118146
+laminar over the first 1 %,0.6761818,0.001055359
+laminar over the first 1 %,0.6868913,0.0009339024
+laminar over the first 1 %,0.6974404,0.0008179144
+laminar over the first 1 %,0.7078224,0.0007082508
+laminar over the first 1 %,0.7180311,0.0006055578
+laminar over the first 1 %,0.728061,0.0005103096
+laminar over the first 1 %,0.7379068,0.000422919
+laminar over the first 1 %,0.7475641,0.000343544
+laminar over the first 1 %,0.757029,0.0002720796
+laminar over the first 1 %,0.7662979,0.0002083295
+laminar over the first 1 %,0.7753678,0.000151848
+laminar over the first 1 %,0.7842365,0.0001019761
+laminar over the first 1 %,0.792902,5.819629e-05
+laminar over the first 1 %,0.8013628,1.986277e-05
+laminar over the first 1 %,0.809618,-1.371427e-05
+laminar over the first 1 %,0.8176671,-4.303411e-05
+laminar over the first 1 %,0.82551,-6.870804e-05
+laminar over the first 1 %,0.8331469,-9.117188e-05
+laminar over the first 1 %,0.8405786,-0.0001108892
+laminar over the first 1 %,0.8478062,-0.0001282488
+laminar over the first 1 %,0.854831,-0.0001435593
+laminar over the first 1 %,0.8616547,-0.0001571679
+laminar over the first 1 %,0.8682795,-0.0001692355
+laminar over the first 1 %,0.8747075,-0.0001800798
+laminar over the first 1 %,0.8809413,-0.00018979
+laminar over the first 1 %,0.8869837,-0.0001985376
+laminar over the first 1 %,0.8928376,-0.0002065083
+laminar over the first 1 %,0.8985062,-0.0002137283
+laminar over the first 1 %,0.9039927,-0.0002203549
+laminar over the first 1 %,0.9093006,-0.0002264557
+laminar over the first 1 %,0.9144335,-0.000232077
+laminar over the first 1 %,0.9193951,-0.0002373139
+laminar over the first 1 %,0.9241891,-0.0002421992
+laminar over the first 1 %,0.9288193,-0.0002467101
+laminar over the first 1 %,0.9332897,-0.0002508468
+laminar over the first 1 %,0.9376042,-0.0002546377
+laminar over the first 1 %,0.9417668,-0.0002581757
+laminar over the first 1 %,0.9457814,-0.0002616709
+laminar over the first 1 %,0.949652,-0.0002655005
+laminar over the first 1 %,0.9533826,-0.0002701758
+laminar over the first 1 %,0.9569772,-0.0002762808
+laminar over the first 1 %,0.9604398,-0.0002843488
+laminar over the first 1 %,0.9637741,-0.0002948508
+laminar over the first 1 %,0.9669842,-0.000307953
+laminar over the first 1 %,0.9700737,-0.0003238295
+laminar over the first 1 %,0.9730466,-0.0003418665
+laminar over the first 1 %,0.9759065,-0.0003622731
+laminar over the first 1 %,0.9786571,-0.0003826465
+laminar over the first 1 %,0.9813019,-0.0004051872
+laminar over the first 1 %,0.9838445,-0.0004216058
+laminar over the first 1 %,0.9862883,-0.0004440802
+laminar over the first 1 %,0.9886367,-0.0004419854
+laminar over the first 1 %,0.9908929,-0.0004677075
+laminar over the first 1 %,0.9930603,-0.000406979
+laminar over the first 1 %,0.9951419,-0.0004611713
+laminar over the first 1 %,0.9971408,-0.0002167077
+laminar over the first 1 %,0.99906,-0.00040216

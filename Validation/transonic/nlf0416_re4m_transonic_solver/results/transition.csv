@@ -1,0 +1,6 @@
+# for the figure: the two transition positions of loads.csv against lift
+side,cl,x
+upper,0.485,0.389
+upper,0.9447,0.251
+lower,0.485,0.517
+lower,0.9447,0.628

@@ -1,0 +1,10 @@
+# From two flows settled again with bumps of plus and minus 0.0001 chord, each with its own transition points.
+point,bump_x,quantity,derivative
+1,0.3,lift,-1.635006
+2,0.3,drag,-0.0181017
+3,0.3,transition upper side,4.118663
+4,0.3,transition lower side,0.2846699
+5,0.7,lift,-2.51289
+6,0.7,drag,-0.02068953
+7,0.7,transition upper side,3.243324
+8,0.7,transition lower side,-0.497743

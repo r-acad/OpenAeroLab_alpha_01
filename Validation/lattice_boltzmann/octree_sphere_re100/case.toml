@@ -1,0 +1,73 @@
+title = "Sphere at Reynolds number 100"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive collision with the default stabiliser 0.98, no eddy model"
+solver_version = "public solver at 73f5227, 1 January 2027; older runs of 4 to 8 November 2026"
+section = "sphere"
+conditions = "Reynolds number 100, steady; 16 and 32 cells a diameter; box 9 and 20 diameters wide"
+reference = "drag coefficient 1.087, Kim, Kim and Choi, J. Comput. Phys. 171, 2001, as quoted by Liska and Colonius 2016"
+reference_kind = "other calculation"
+limits = "before the run"
+tuned = "No."
+mesh_check = "16 and 32 cells a diameter, and two widths of the box"
+reviewed = true
+verdict = "AGREES"
+shows = "drag of a smooth body in a slow, thick flow, on cells of up to five sizes"
+
+[[result]]
+name = "Drag coefficient, 32 cells a diameter, box 20 diameters wide"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cells"
+y = "drag"
+ours_where = {day = "January 2027", cells = 32, box = "wide"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "The same, movement over the last quarter of the run"
+unit = "%"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cells"
+y = "moves_percent"
+ours_where = {day = "January 2027", cells = 32, box = "wide"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Drag coefficient, 32 cells, box 9 diameters wide"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cells"
+y = "drag"
+ours_where = {day = "January 2027", cells = 32, box = "narrow"}
+measure = "percent"
+
+[[result]]
+name = "Drag coefficient, 16 cells, box 9 diameters wide"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cells"
+y = "drag"
+ours_where = {day = "January 2027", cells = 16, box = "narrow"}
+measure = "percent"
+
+[[result]]
+name = "The same, one cell size everywhere (November 2026)"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cells"
+y = "drag"
+ours_where = {day = "November 2026", cells = 16, sizes = 1}
+measure = "percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "Sphere at Reynolds number 100"
+[[figure.panel]]
+xlabel = "time, diameters over the stream's speed"
+ylabel = "drag coefficient"
+xlim = [0, 40]
+ylim = [1.0, 1.3]
+series = [{file = "reference/line.csv", x = "time", y = "drag", label = "published, 1.087", role = "reference"}, {file = "results/history.csv", x = "time", y = "drag", where = {cells = 32, box = "wide"}, label = "32 cells, wide box", role = "ours"}, {file = "results/history.csv", x = "time", y = "drag", where = {cells = 32, box = "narrow"}, label = "32 cells, narrow box", role = "ours2"}, {file = "results/history.csv", x = "time", y = "drag", where = {cells = 16, box = "narrow"}, label = "16 cells, narrow box", role = "other"}]

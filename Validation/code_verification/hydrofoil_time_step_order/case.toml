@@ -1,0 +1,169 @@
+title = "Hydrofoil solver: order of the time scheme"
+area = "code_verification"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), flow with vapour"
+solver_version = "version before publication, 25 November 2026"
+section = "NACA 66(mod)-312"
+conditions = "moving flow with a vapour sheet, stand-in liquid, cavitation number 0.842 at the outlet, 384 x 64 cells, over 0.04 chord times"
+reference = "the order each scheme is designed for"
+reference_kind = "theory"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: all runs use one mesh, so the cells' error drops out"
+reviewed = false
+verdict = "PARTLY"
+shows = "the default scheme is first order and the optional one second order, also in a flow with vapour; the optional one needs its correction step, and its error in lift stops falling at 3e-7"
+
+[[result]]
+name = "First-order scheme (the default): lift"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 1}
+reference_where = {point = 1}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "First-order scheme (the default): drag"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 2}
+reference_where = {point = 2}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "First-order scheme (the default): vapour volume"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 3}
+reference_where = {point = 3}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "First-order scheme (the default): density"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 4}
+reference_where = {point = 4}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "First-order scheme (the default): composition"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 5}
+reference_where = {point = 5}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme: drag"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 17}
+reference_where = {point = 17}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme: vapour volume"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 18}
+reference_where = {point = 18}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme: density"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 19}
+reference_where = {point = 19}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme: composition"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 20}
+reference_where = {point = 20}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme: lift (see the remark)"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 16}
+reference_where = {point = 16}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second-order scheme without its correction: lift"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 11}
+reference_where = {point = 11}
+measure = "difference"
+
+[[result]]
+name = "Second-order scheme without its correction: drag"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 12}
+reference_where = {point = 12}
+measure = "difference"
+
+[[result]]
+name = "Second-order scheme without its correction: vapour volume"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "point"
+y = "order"
+ours_where = {point = 13}
+reference_where = {point = 13}
+measure = "difference"
+
+[[figure]]
+file = "results/order.png"
+title = "Order of the time scheme with vapour"
+[[figure.panel]]
+title = "drag"
+xlabel = "time step: 0.01 halved this many times (negative)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log2_step", y = "log10_drag", label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_drag", where = {scheme = "first order"}, label = "first-order scheme", role = "ours"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_drag", where = {scheme = "second order with one correction"}, label = "second-order scheme", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_drag", where = {scheme = "second order without correction"}, label = "the same without correction", role = "other"}]
+[[figure.panel]]
+title = "vapour volume"
+xlabel = "time step: 0.01 halved this many times (negative)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log2_step", y = "log10_vapour", label = "falls as second order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_vapour", where = {scheme = "first order"}, label = "first-order scheme", role = "ours"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_vapour", where = {scheme = "second order with one correction"}, label = "second-order scheme", role = "ours2"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_vapour", where = {scheme = "second order without correction"}, label = "the same without correction", role = "other"}]

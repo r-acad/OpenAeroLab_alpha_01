@@ -1,0 +1,63 @@
+# The runs of this case with the present solver; ../../gaw1_aileron20/setup/run_control.jl repeats them
+[flow]
+reynolds = 6.0e6
+lowspeed_transition = "turbulent"     # the tunnel model had a rough nose
+lowspeed_resolution = "standard"
+lowspeed_gpu = true
+lowspeed_wall_cap_s = 1800.0
+[layout.uncut]
+section = "naca0012_uncut.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.uncut.flow]
+lowspeed_resolution = "standard"
+[layout.cut_a]
+section = "naca0012_cut_a.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_a.flow]
+lowspeed_resolution = "standard"
+[layout.cut_b]
+section = "naca0012_cut_b.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_b.flow]
+lowspeed_resolution = "standard"
+[layout.cut_c]
+section = "naca0012_cut_c.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_c.flow]
+lowspeed_resolution = "standard"
+[layout.uncut_fine]
+section = "naca0012_uncut.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.uncut_fine.flow]
+lowspeed_resolution = "fine"
+[layout.cut_a_fine]
+section = "naca0012_cut_a.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_a_fine.flow]
+lowspeed_resolution = "fine"
+[layout.cut_b_fine]
+section = "naca0012_cut_b.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_b_fine.flow]
+lowspeed_resolution = "fine"
+[layout.cut_c_fine]
+section = "naca0012_cut_c.dat"
+first = 0.0
+last = 0.0
+step = 0.0
+[layout.cut_c_fine.flow]
+lowspeed_resolution = "fine"

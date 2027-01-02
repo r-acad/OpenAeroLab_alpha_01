@@ -1,0 +1,13 @@
+# cells: in the tube's length, counted in the larger size; mesh: one size, or cells of half the size from 0.6 to 0.8 of the tube, where the shock enters
+# density, speed, pressure: mean error over the tube, percent of the largest exact value; shock: its place, share of the tube's length
+tube,mesh,cells,density,speed,pressure,shock
+Sod,one size,100,0.5128,1.0310,0.3522,0.851349
+Sod,one size,200,0.2641,0.5237,0.1747,0.850941
+Sod,one size,400,0.1439,0.2704,0.0879,0.850683
+Sod,two sizes,100,0.4891,1.0337,0.3555,0.851270
+Sod,two sizes,200,0.2671,0.5299,0.1776,0.850908
+Lax,one size,100,1.4739,1.1464,0.5365,0.824396
+Lax,one size,200,0.8647,0.6561,0.3030,0.823547
+Lax,one size,400,0.4692,0.2367,0.1163,0.822796
+Lax,two sizes,100,1.4518,1.1456,0.5520,0.823829
+Lax,two sizes,200,0.8831,0.6796,0.3221,0.823458

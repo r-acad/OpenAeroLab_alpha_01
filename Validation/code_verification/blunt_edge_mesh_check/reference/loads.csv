@@ -1,0 +1,5 @@
+# Our own solver on a mesh made in one piece by the generator: every wall point on the section's curve, nothing halved. NACA 2412, blunt trailing edge, Re 3 million, turbulent from 1 % of the chord on
+mesh,level,alpha,cells,cl,cd,cd_pressure,cd_friction,lowest_cp,steps,seconds
+one piece,Standard,2,175104,0.44418,0.009133,0.001884,0.00725,-0.7803,127,105.6
+one piece,Fine,2,700416,0.443131,0.009314,0.001921,0.007393,-0.7793,284,884.2
+one piece,Fine,8,700416,1.074896,0.012319,0.005225,0.007093,-3.3967,491,1528.9

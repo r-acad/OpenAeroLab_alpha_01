@@ -1,0 +1,3 @@
+# The closed box with the cure switched off
+cells,outcome,steps,time_reached
+128,NOT_REACHED,0,0

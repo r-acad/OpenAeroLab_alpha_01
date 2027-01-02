@@ -1,0 +1,103 @@
+title = "Walls at any angle to the grid: uniform stream and linear shear"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Turbulence box (solvers/turbulence_box), the cut wall that keeps mass and momentum"
+solver_version = "version 25 of 28 December 2026; the public solver at 73f5227 has a changed collision, ten of the 24 cases were repeated with it, with nearly the same errors"
+section = "two parallel walls"
+conditions = "walls at 0, 14, 27 and 45 degrees to the grid, each at three places inside a cell; no turbulence; double precision"
+reference = "exact solutions of the flow equations"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "not needed for the uniform stream (exact on any cells); not made for the linear shear"
+reviewed = false
+verdict = "AGREES"
+shows = "a wall cut through the cells at any angle leaves a uniform stream alone and loses neither mass nor momentum"
+
+[[result]]
+name = "Uniform stream along the wall: largest change, share of the stream"
+ours = "results/uniform_stream.csv"
+reference = "reference/exact.csv"
+x = "angle"
+y = "change"
+measure = "max_abs"
+allowed = 1.0e-6
+
+[[result]]
+name = "Volume of the cut cells over the exact one"
+ours = "results/uniform_stream.csv"
+reference = "reference/exact.csv"
+x = "angle"
+y = "volume"
+measure = "max_abs"
+
+[[result]]
+name = "Mass gained or lost in a disturbed flow, share of the total"
+ours = "results/uniform_stream.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "mass"
+reference_y = "change"
+y = "change"
+measure = "max_abs"
+
+[[result]]
+name = "Momentum not explained by force and friction, share of the friction"
+ours = "results/uniform_stream.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "momentum_along"
+reference_y = "change"
+y = "change"
+measure = "max_abs"
+
+[[result]]
+name = "Linear shear: largest error at the wall, in the speed's rise over one cell"
+ours = "results/linear_shear.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "largest"
+reference_y = "error"
+y = "error"
+ours_where = {wall = "used"}
+measure = "max_abs"
+
+[[result]]
+name = "The same beyond three cells from the wall"
+ours = "results/linear_shear.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "inside"
+reference_y = "error"
+y = "error"
+ours_where = {wall = "used"}
+measure = "max_abs"
+
+[[result]]
+name = "Linear shear with the earlier wall, largest error"
+ours = "results/linear_shear.csv"
+reference = "reference/exact.csv"
+x = "angle"
+ours_y = "largest"
+reference_y = "error"
+y = "error"
+ours_where = {wall = "earlier"}
+measure = "max_abs"
+
+[[figure]]
+file = "results/errors.png"
+title = "Flow between walls at an angle to the grid, walls at three places inside a cell"
+[[figure.panel]]
+title = "uniform stream after 1000 steps"
+xlabel = "angle of the walls to the grid, degrees"
+ylabel = "largest change over the stream, log10"
+xlim = [-2, 48]
+ylim = [-16, -5]
+series = [{file = "results/uniform_stream.csv", x = "angle", y = "log10_change", where = {shift = 0.0}, label = "shift 0", role = "ours"}, {file = "results/uniform_stream.csv", x = "angle", y = "log10_change", where = {shift = 0.23}, label = "shift 0.23 cells", role = "other"}, {file = "results/uniform_stream.csv", x = "angle", y = "log10_change", where = {shift = 0.5}, label = "shift 0.5 cells", role = "other2"}]
+[[figure.panel]]
+title = "linear shear"
+xlabel = "angle of the walls to the grid, degrees"
+ylabel = "error over the speed's rise in a cell, log10"
+xlim = [-2, 48]
+ylim = [-5, 0]
+series = [{file = "results/linear_shear.csv", x = "angle", y = "log10_largest", where = {wall = "used", shift = 0.0}, label = "shift 0", role = "ours"}, {file = "results/linear_shear.csv", x = "angle", y = "log10_largest", where = {wall = "used", shift = 0.23}, label = "shift 0.23 cells", role = "other"}, {file = "results/linear_shear.csv", x = "angle", y = "log10_largest", where = {wall = "used", shift = 0.5}, label = "shift 0.5 cells", role = "other2"}, {file = "results/linear_shear.csv", x = "angle", y = "log10_largest", where = {wall = "earlier", shift = 0.23}, label = "earlier wall, shift 0.23 cells", role = "ours2"}]

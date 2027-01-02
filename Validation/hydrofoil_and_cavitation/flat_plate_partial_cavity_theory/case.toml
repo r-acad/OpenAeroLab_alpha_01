@@ -1,0 +1,116 @@
+title = "A vapour sheet on a thin plate against Acosta's theory"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, Spalart-Allmaras, turbulent from the nose"
+solver_version = "version before publication, 15 to 18 December 2026"
+section = "NACA 0004, closed trailing edge (the theory: a flat plate without thickness)"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), 3 degrees, Re 6 million, open water, cavitation number 0.67 to 1.33"
+reference = "Acosta, A note on partial cavitation of flat plate hydrofoils, California Institute of Technology, report E-19.9, 1955, equations 9 and 12"
+reference_kind = "theory (linear, without friction or thickness)"
+limits = "before the run for the length (by way of the cavitation number), common for the lift"
+tuned = "The rate at which vapour forms and vanishes was raised tenfold to keep the nose pressure near the vapour pressure. The length did not change by it. The usual rate settled only with a lowered bound on the density."
+mesh_check = "only the step between two wall cells (0.005 to 0.022 chord); no second mesh"
+reviewed = true
+verdict = "PARTLY"
+shows = "the computed sheet is 15 to 46 % shorter than the theory's (21 to 55 % by the pressure) and raises the lift far less; runs with ten times the usual vapour rate"
+
+[[result]]
+name = "Cavitation number for the same length of sheet, sheets above 0.10 chord, worst one"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "sigma_ratio"
+range = [0.6, 1.1]
+measure = "max_abs_percent"
+allowed = 20.0
+
+[[result]]
+name = "The same, length read from the pressure instead of the vapour"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+ours_y = "sigma_ratio_pressure"
+reference_y = "sigma_ratio"
+y = "sigma_ratio"
+range = [0.6, 1.1]
+measure = "max_abs_percent"
+
+[[result]]
+name = "The same, length read from the vapour, one wall cell shorter"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+ours_y = "sigma_ratio_one_cell_shorter"
+reference_y = "sigma_ratio"
+y = "sigma_ratio"
+range = [0.6, 1.1]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Length of the sheet, eight cavitation numbers (ours is steady at six)"
+unit = "chord"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "length"
+measure = "mean_abs"
+
+[[result]]
+name = "Length of the sheet, as a share of the theory's length"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "length"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "The same, length read from the pressure"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "length"
+ours_y = "length_pressure"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Lift with the sheet over lift without, longest sheet"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "lift_ratio"
+ours_where = {sigma = 0.67}
+reference_where = {sigma = 0.67}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "The same, mean"
+ours = "results/cavity.csv"
+reference = "reference/theory_at_our_points.csv"
+x = "sigma"
+y = "lift_ratio"
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[figure]]
+file = "results/cavity.png"
+title = "Vapour sheet on a thin plate at 3 degrees: theory against NACA 0004"
+[[figure.panel]]
+xlabel = "cavitation number"
+ylabel = "length of the sheet, chords"
+xlim = [0.5, 1.9]
+ylim = [0.0, 0.6]
+series = [{file = "reference/theory.csv", x = "sigma", y = "length", label = "theory", role = "other"}, {file = "results/cavity.csv", x = "sigma", y = "length", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "length of the sheet, chords"
+ylabel = "lift with the sheet over lift without"
+xlim = [0.0, 0.5]
+ylim = [0.9, 1.25]
+series = [{file = "reference/theory.csv", x = "length", y = "lift_ratio", label = "theory", role = "other"}, {file = "results/cavity.csv", x = "length", y = "lift_ratio", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "upper side, cavitation number 0.77"
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.0, 0.4]
+series = [{file = "results/pressure.csv", x = "x", y = "cp", where = {run = "0.77", side = "upper"}, label = "ours", role = "ours"}]

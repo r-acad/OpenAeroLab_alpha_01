@@ -1,0 +1,12 @@
+# name and settings of the eight runs, as given to solvers/turbulence_box/channel.jl (one line a run)
+# geo, slope: walls flat, or rising `slope` cells in one; off: shift of the walls in cells; H: cells in half the width (20 if not given); lx, ly: length and width of the box in half-widths
+# sample: height in cells at which the wall law reads the speed; mix: strength of the extra mixing at the wall; units, skip: units of time (half-width over friction speed) run, and left out of the mean
+flat20     geo=flat sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+flat40     geo=flat H=40 sample=3.5 mix=2 lx=3.2 ly=2 units=30 skip=14
+tilt14     geo=tilted slope=0.25 off=0 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+tilt14b    geo=tilted slope=0.25 off=0.5 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+tilt27     geo=tilted slope=0.5 off=0 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+tilt27b    geo=tilted slope=0.5 off=0.5 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+tilt45     geo=tilted slope=1 off=0 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+tilt45b    geo=tilted slope=1 off=0.5 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+# left at the program's defaults: friction Reynolds number 1990.6, eddy model WALE with constant 0.5, friction speed 0.004 cells a step, collision without extra damping (sigma=1)

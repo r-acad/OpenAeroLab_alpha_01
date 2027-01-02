@@ -1,0 +1,102 @@
+title = "NACA 0012 with natural transition in the NPL tunnel, Re 2.9 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition"
+solver_version = "26 December 2026; public since 27 December 2026 (165f034)"
+section = "NACA 0012, closed trailing edge"
+conditions = "Re 2.88 million, Mach 0.16 in the tunnel (ours is incompressible), 0 to 16.1 degrees, smooth surface"
+reference = "Gregory and O'Reilly, ARC R&M 3726, 1970"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "The level of stream disturbance, Ncrit 6, was chosen so that the panel method's transition on the upper side fits this tunnel's. Lift, drag and the lower side were not used."
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "the same section in a second tunnel: lift right, drag lower than this tunnel measured"
+
+[[result]]
+name = "Lift at the same angle, 2 to 12 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+range = [2.0, 12.5]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Lift at 16.1 degrees, the tunnel's highest point"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+range = [16.05, 16.2]
+measure = "percent"
+
+[[result]]
+name = "Drag at the same lift, up to 12 degrees"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+range = [-0.1, 1.3]
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Drag at the same lift, worst point"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+range = [-0.1, 1.3]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Transition, upper side, at the same angle, 0 to 8 degrees (Ncrit was fitted to it)"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "x"
+ours_where = {side = "upper"}
+reference_where = {side = "upper"}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Transition, lower side, at the same angle, 3 to 7 degrees"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "alpha"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+at = "reference"
+measure = "max_abs"
+allowed = 0.05
+
+[[figure]]
+file = "results/polar.png"
+title = "NACA 0012, smooth, Re 2.9 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "drag coefficient"
+ylabel = "lift coefficient"
+xlim = [0.0, 0.026]
+series = [{file = "reference/drag.csv", x = "cd", y = "cl", label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/loads.csv", x = "cd", y = "cl", label = "ours", role = "ours"}]
+[[figure.panel]]
+xlabel = "transition, share of the chord"
+ylabel = "angle of attack, degrees"
+xlim = [0.0, 1.0]
+ylim = [-0.5, 10.5]
+series = [{file = "reference/transition.csv", x = "x", y = "alpha", where = {side = "upper"}, label = "NPL tunnel, R&M 3726, upper side", role = "reference"},
+  {file = "reference/transition.csv", x = "x", y = "alpha", where = {side = "lower"}, label = "NPL tunnel, R&M 3726, lower side", role = "reference2"},
+  {file = "results/transition.csv", x = "x", y = "alpha", where = {side = "upper"}, label = "ours, upper side", role = "ours"},
+  {file = "results/transition.csv", x = "x", y = "alpha", where = {side = "lower"}, label = "ours, lower side", role = "ours2"}]

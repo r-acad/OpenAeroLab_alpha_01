@@ -1,0 +1,6 @@
+# condition 1 at the required lift, low-speed solver: four meshes
+mesh,angle,lowest_cp
+Fine,1.2053,-0.5789
+Standard,1.1732,-0.5717
+Fine with slower growing rows,1.2031,-0.5791
+Fine with 1.5 times the cells along the wall,1.2023,-0.5765

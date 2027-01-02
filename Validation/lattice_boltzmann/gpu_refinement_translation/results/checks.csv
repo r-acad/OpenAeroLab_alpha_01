@@ -1,0 +1,16 @@
+# moved: the sphere on the edge against the one in the middle, all cells of all three sizes, 198656 cells, drag 0.767655 and 0.767655; density in units of the mean density, speed in cells a step
+# the rest from the record of 27 October 2026. uniform: uniform stream through three cell sizes cut by the edge, largest departure (speed over the stream's); two_programs: the same run on the processor and on the card; along_cylinder: largest change along a cylinder that spans the box; sizes: drag of a cylinder at Reynolds number 40 with three cell sizes against the finest cells everywhere, %; uniform_39: uniform stream with the 39-direction lattice and two cell sizes, at Reynolds number 10 (thick) and at the default viscosity
+row,run,quantity,value
+1,moved,without_partner,0
+2,moved,density,0.0
+3,moved,speed,0.0
+4,moved,drag,0.0
+5,uniform,density,1.0e-6
+6,uniform,speed,1.5e-5
+7,two_programs,density,7.7e-7
+8,two_programs,drag,1.3e-5
+9,along_cylinder,density,3.1e-7
+10,sizes,drag_same_time,-0.78
+11,sizes,drag_settled,0.17
+12,uniform_39,speed_thick,0.012
+13,uniform_39,speed,1.0

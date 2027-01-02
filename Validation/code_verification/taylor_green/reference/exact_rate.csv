@@ -1,0 +1,6 @@
+# 16 pi^2 times the viscosity 0.01; an order of 2 or more is not short of 2
+cells,rate,short_of_2
+16,1.579136704,0
+32,1.579136704,0
+64,1.579136704,0
+128,1.579136704,0

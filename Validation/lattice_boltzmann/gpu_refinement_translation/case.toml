@@ -1,0 +1,123 @@
+title = "A refined mesh moved across the edge of a repeating box (3D card solver)"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Three-dimensional card solver (src), 27 directions, cumulant collision, three cell sizes, periodic sides with refinement (periodic_y_amr)"
+solver_version = "moved sphere: public solver at 73f5227, 1 January 2027; the other rows: development version of 27 October 2026"
+section = "sphere, circular cylinder, no body"
+conditions = "sphere with 8 to 32 cells a diameter and 200 steps; uniform streams; cylinder at Reynolds number 40"
+reference = "the same flow at another place of the box; a uniform stream; the finest cells everywhere"
+reference_kind = "self-consistency"
+limits = "before the run"
+tuned = "No."
+mesh_check = "not needed for equal flows; the cylinder's drag compares two meshes"
+reviewed = true
+verdict = "PARTLY"
+shows = "where the finer cells lie does not matter, not even on the edge of a repeating box; the 39-direction lattice cannot carry a uniform stream through two cell sizes"
+
+[[result]]
+name = "Moved sphere: density, largest difference of all cells"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "moved", quantity = "density"}
+reference_where = {quantity = "density"}
+measure = "difference"
+allowed = 1e-6
+
+[[result]]
+name = "Moved sphere: speed, cells a step, the stream being 0.08"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "moved", quantity = "speed"}
+reference_where = {quantity = "speed"}
+measure = "difference"
+allowed = 1e-6
+
+[[result]]
+name = "Moved sphere: drag, share"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "moved", quantity = "drag"}
+reference_where = {quantity = "drag"}
+measure = "difference"
+allowed = 1e-4
+
+[[result]]
+name = "Uniform stream through three cell sizes cut by the edge, share of the speed"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "uniform", quantity = "speed"}
+reference_where = {quantity = "speed"}
+measure = "difference"
+allowed = 1e-4
+
+[[result]]
+name = "The same run on the processor and on the card, density"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "two_programs", quantity = "density"}
+reference_where = {quantity = "density"}
+measure = "difference"
+allowed = 1e-5
+
+[[result]]
+name = "Density along a cylinder that spans the box, largest change"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "along_cylinder", quantity = "density"}
+reference_where = {quantity = "density"}
+measure = "difference"
+allowed = 1e-5
+
+[[result]]
+name = "Drag of a cylinder, Reynolds number 40, three cell sizes against the finest everywhere, at the same time"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "sizes", quantity = "drag_same_time"}
+reference_where = {quantity = "drag_same_time"}
+measure = "difference"
+allowed = 3
+
+[[result]]
+name = "**39-direction lattice**: uniform stream through two cell sizes at Reynolds number 10, share of the speed"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "uniform_39", quantity = "speed_thick"}
+reference_where = {quantity = "speed_thick"}
+measure = "difference"
+allowed = 1e-4
+
+[[result]]
+name = "**39-direction lattice**: the same at the default viscosity"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {run = "uniform_39", quantity = "speed"}
+reference_where = {quantity = "speed"}
+measure = "difference"
+allowed = 1e-4
+
+[[figure]]
+file = "results/line.png"
+title = "Speed on a line beside the sphere"
+[[figure.panel]]
+xlabel = "along the stream, m"
+ylabel = "speed over stream speed"
+series = [{file = "reference/line.csv", x = "x", y = "speed", label = "sphere in the middle", role = "reference"}, {file = "results/line.csv", x = "x", y = "speed", label = "sphere on the edge", role = "ours"}]

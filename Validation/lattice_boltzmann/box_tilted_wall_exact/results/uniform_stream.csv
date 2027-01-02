@@ -1,0 +1,16 @@
+# angle: of the walls to the grid, degrees (tangents 0, 1/4, 1/2, 1); shift: place of the wall inside a cell; volume: fluid volume of all cells over the exact one; smallest: smallest cut cell, in cells
+# change: largest change of a uniform stream after 1000 steps along walls without friction, over the stream
+# mass, momentum_along, momentum_across: what is gained or lost in 300 steps of a disturbed flow with friction; mass over the total, momentum over the friction taken by the wall
+angle,shift,volume,smallest,change,mass,momentum_along,momentum_across,log10_change
+0.0,0.00,1.000000000,1.0e+00,5.2e-16,0.0e+00,-1.9e-12,2.1e-14,-15.28
+0.0,0.23,1.000000000,2.3e-01,5.2e-16,0.0e+00,-1.8e-12,-5.6e-15,-15.28
+0.0,0.50,1.000000000,5.0e-01,5.2e-16,0.0e+00,-1.9e-12,1.4e-14,-15.28
+14.0,0.00,1.000000000,1.2e-01,4.1e-14,0.0e+00,-2.1e-12,1.3e-14,-13.39
+14.0,0.23,1.000000000,8.0e-04,4.6e-14,0.0e+00,-2.1e-12,1.0e-14,-13.34
+14.0,0.50,1.000000000,1.2e-01,4.2e-14,-2.2e-16,-1.9e-12,4.9e-15,-13.38
+26.6,0.00,1.000000000,2.5e-01,5.0e-14,0.0e+00,-1.8e-12,6.4e-15,-13.3
+26.6,0.23,1.000000000,5.3e-02,1.1e-13,-1.1e-16,-1.3e-12,1.2e-14,-12.96
+26.6,0.50,1.000000000,2.5e-01,5.8e-14,0.0e+00,-1.4e-12,1.2e-14,-13.24
+45.0,0.00,1.000000000,5.0e-01,3.1e-14,0.0e+00,-1.9e-12,-8.9e-15,-13.51
+45.0,0.23,1.000000000,2.6e-02,9.4e-14,0.0e+00,-1.8e-12,3.6e-14,-13.03
+45.0,0.50,1.000000000,1.2e-01,3.7e-14,0.0e+00,-2.0e-12,3.5e-14,-13.43

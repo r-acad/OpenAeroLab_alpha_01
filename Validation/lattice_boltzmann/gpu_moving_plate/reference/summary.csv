@@ -1,0 +1,15 @@
+# the exact solution: no error at any place
+row,run,quantity,value
+1,2400 steps,thickness,0
+2,2400 steps,first_cell,0
+3,2400 steps,profile,0
+4,2400 steps,between_walls,0
+5,2400 steps,along_channel,0
+6,4800 steps,thickness,0
+7,4800 steps,first_cell,0
+8,4800 steps,profile,0
+9,4800 steps,between_walls,0
+10,4800 steps,along_channel,0
+11,box that does not repeat sideways,thickness,0
+12,two sizes default transfer,wall_cells,0
+13,two sizes linear transfer,wall_cells,0

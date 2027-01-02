@@ -1,0 +1,13 @@
+# setting 1 = with the limiter, 2 = without
+# checks 1 to 3: smallest difference of each random vector in products.csv; 4: largest entry found outside the pattern in which the matrix is stored; 5: change of the matrix when a wider pattern is used, relative
+setting,check,value
+1,1,6.356e-10
+1,2,4.972e-10
+1,3,3.31e-9
+1,4,0.0
+1,5,0.0
+2,1,2.847e-9
+2,2,3.441e-9
+2,3,2.024e-9
+2,4,0.0
+2,5,0.0

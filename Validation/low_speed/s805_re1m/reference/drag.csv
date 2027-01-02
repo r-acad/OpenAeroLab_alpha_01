@@ -1,0 +1,18 @@
+# Measured drag of the S805, Re 1.0 million. NREL/SR-440-6917, figure 15(c), above a lift of 1.0 figure 17(c), smooth surface, read from the page image
+# alpha is empty where the mark of this Reynolds number is hidden on the lift curve
+alpha,cl,cd,surface,before_stall
+2.07,0.484,0.00775,smooth,yes
+3.09,0.595,0.00779,smooth,yes
+4.11,0.71,0.00774,smooth,yes
+4.64,0.769,0.00783,smooth,yes
+4.88,0.796,0.00775,smooth,yes
+5.13,0.822,0.00786,smooth,yes
+5.38,0.841,0.00791,smooth,yes
+5.66,0.864,0.00839,smooth,yes
+5.91,0.88,0.00898,smooth,yes
+6.15,0.901,0.00976,smooth,yes
+6.65,0.933,0.01128,smooth,yes
+7.17,0.974,0.01273,smooth,yes
+8.18,1.048,0.01519,smooth,yes
+9.2,1.105,0.01772,smooth,yes
+10.21,1.138,0.02156,smooth,yes

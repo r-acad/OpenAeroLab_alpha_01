@@ -1,0 +1,5 @@
+# ours, the three meshes of each run: each starts from the one before; h = 1000/sqrt(cells)
+alpha,cells,h,cl,cd
+10,12288,9.0211,0.999760,0.0176616
+10,49152,4.5105,1.072956,0.0133229
+10,196608,2.2553,1.087166,0.0124821

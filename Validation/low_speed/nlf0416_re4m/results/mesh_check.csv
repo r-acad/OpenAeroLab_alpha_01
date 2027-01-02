@@ -1,0 +1,4 @@
+# 0 degrees, Ncrit 5, the same solver through Airfoil Lab: Standard and Fine mesh
+mesh,cells,alpha,cl,cd
+standard,73728,0,0.475183,0.005639
+fine,127232,0,0.4753,0.00575

@@ -1,0 +1,191 @@
+title = "NACA 63(3)-618, Re 1.5 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, predicted transition; the program's default, and its option against late separation (stall correction)"
+solver_version = "development version of 28 December 2026 (the stall correction is public since 29 December 2026)"
+section = "NACA 63(3)-618"
+conditions = "Re 1.5 million, smooth surface, 4 to 17 degrees, disturbance level Ncrit 9; ours incompressible"
+reference = "Alber and others, Wind Energy Science 7, 2022"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "Nothing in the default. The constant of the stall correction (0.275) is its authors' published one; see the report for what was known before the runs."
+mesh_check = "stall correction only: largest lift on a mesh 1.7 times larger; the default not yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "a section whose lift stays flat for eight degrees past the stall: the default is 12 % too high, the stall correction 7 % too low, and both have a quarter too little drag or far too much"
+
+[[result]]
+name = "Default: lift at the same angle, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+range = [4, 8]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Default: lift at the same angle, worst up to the measured stall at 10.5 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "default"}
+range = [4.0, 10.5441]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Default: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "default"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Default: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "default"}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Default: drag at the same lift, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "default", settled = "yes", attached = "yes"}
+reference_where = {before_stall = "yes"}
+measure = "mean_abs_percent"
+allowed = 10.0
+
+[[result]]
+name = "Default: drag at the same lift, worst point of the polar"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "default", up_to_largest = "yes"}
+reference_where = {before_stall = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "With the stall correction: lift at the same angle, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+range = [4, 8]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "With the stall correction: lift at the same angle, worst up to the measured stall at 10.5 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "corrected"}
+range = [4.0, 10.5441]
+measure = "max_abs_percent"
+
+[[result]]
+name = "With the stall correction: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected"}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "alpha"
+ours_where = {model = "corrected"}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction: drag at the same lift, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "corrected", settled = "yes", attached = "yes"}
+reference_where = {before_stall = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "With the stall correction: drag at the same lift, worst point of the polar"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "corrected", up_to_largest = "yes"}
+reference_where = {before_stall = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Default with Ncrit 5: drag at the same lift, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "default with Ncrit 5", settled = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Stall correction with Ncrit 5: drag at the same lift, 4 to 8 degrees, attached flow"
+ours = "results/loads.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {model = "corrected with Ncrit 5 (4 to 8 degrees)", settled = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Stall correction with Ncrit 5: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected with Ncrit 5"}
+measure = "percent"
+
+[[result]]
+name = "Stall correction: largest settled lift on 127,232 cells against 73,728"
+ours = "results/largest.csv"
+reference = "results/largest.csv"
+x = "case"
+y = "cl"
+ours_where = {model = "corrected on the Fine mesh"}
+reference_where = {model = "corrected"}
+measure = "percent"
+
+[[figure]]
+file = "results/polar.png"
+title = "NACA 63(3)-618, Re 1.5 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "Alber et al. 2022", role = "reference"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "default", settled = "yes"}, label = "ours, default", role = "ours"},
+  {file = "results/loads.csv", x = "alpha", y = "cl", where = {model = "corrected", settled = "yes"}, label = "ours, stall correction", role = "ours2"}]
+[[figure.panel]]
+xlabel = "drag coefficient"
+ylabel = "lift coefficient"
+xlim = [0.0, 0.06]
+series = [{file = "reference/drag.csv", x = "cd", y = "cl", label = "Alber et al. 2022", role = "reference"},
+  {file = "results/loads.csv", x = "cd", y = "cl", where = {model = "default", settled = "yes"}, label = "ours, default", role = "ours"},
+  {file = "results/loads.csv", x = "cd", y = "cl", where = {model = "corrected", settled = "yes"}, label = "ours, stall correction", role = "ours2"}]

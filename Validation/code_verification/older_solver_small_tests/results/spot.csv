@@ -1,0 +1,13 @@
+# A smooth spot of vapour carried along at constant pressure and speed (September 2026): largest error that arises in pressure and in speed, in millionths (units of the solver; its stream speed is 0.193). met 1: both below the limit of 2.
+scheme,cells,time_step,steps,pressure_error,speed_error,met
+second order,80,long,884,1.627,2.712,0
+second order,160,long,1626,2.938,3.457,0
+second order,320,long,3111,5.084,8.419,0
+second order,80,short,1766,3.474,6.154,0
+second order,160,short,3251,5.501,7.719,0
+second order,320,short,6220,10.69,19.89,0
+first order,80,long,884,1.805,1.594,1
+first order,160,long,1626,2.759,3.442,0
+first order,320,long,3111,5.084,8.494,0
+no spot at all,160,long,1626,0.01723,0.0478,1
+second order in a wider box,160,long,1626,2.938,3.457,0

@@ -1,0 +1,7 @@
+# where the flow leaves the flap's upper side near 5.3 degrees, share of the flap's chord: the report's pressures (Figure 8) and velocity pictures (Figures 12 to 14) show it on to the end at gaps of 2 and 3 % and separated from about the middle at 5 %
+# source text: the report's words; its "about mid-flap chord" is taken as 0.55, the middle of the band 0.4 to 0.7 that was written down before the runs. source pressures: where the pressure on the flap turns flat in Figure 8(b), 5.2 degrees
+gap,source,x
+2,text,1.0
+3,text,1.0
+5,text,0.55
+5,pressures,0.5

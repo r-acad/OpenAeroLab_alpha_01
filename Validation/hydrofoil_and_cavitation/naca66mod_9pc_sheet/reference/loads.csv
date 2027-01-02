@@ -1,0 +1,9 @@
+# same model, 4 degrees, rough nose: loads against the cavitation number, GALCIT report HSWT 1142, summary sheet, PDF page 55 , runs 128 to 132 and 134
+# cavity = length asked for when the tunnel was set, share of the chord
+cavity,sigma,cl,cd
+first vapour,1.707,0.633,0.0147
+10 %,1.12,0.646,0.0153
+25 %,0.994,0.664,0.0164
+40 %,0.906,0.689,0.0172
+60 %,0.842,0.713,0.0198
+80 %,0.765,0.712,0.0314

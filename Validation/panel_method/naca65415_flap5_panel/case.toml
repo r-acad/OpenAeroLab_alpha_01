@@ -1,0 +1,322 @@
+title = "NACA 65(2)-415 with a plain flap of 5 degrees, panel method"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as further rows"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 65(2)-415, plain flap of a quarter chord, 0 and 5 degrees"
+conditions = "Re 2.2 million, Mach 0.15; rough (ours: strips at 5 % of the chord) and smooth (free transition, Ncrit 9); 160 panels"
+reference = "Horton, Racisz and Paradiso, NACA TN 2149, 1950"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "no"
+mesh_check = "120 to 320 panels: the gain by the flap is not settled, see below"
+reviewed = true
+verdict = "PARTLY"
+shows = "smooth surface: lift, zero-lift angle and the gain by the flap within the limits, drag 15 % off and only just inside this case's own limit of 15 %, wider than the common 10 %; rough surface: drag 14 to 17 % too low, and the gain not settled in the number of panels"
+
+[[result]]
+name = "Smooth: lift from -6 to 8 degrees, root mean square"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1011}
+reference_where = {row = 1011}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "Smooth: lift from -6 to 8 degrees, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1012}
+reference_where = {row = 1012}
+measure = "difference"
+allowed = 0.07
+
+[[result]]
+name = "Smooth: angle of zero lift"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1013}
+reference_where = {row = 1013}
+measure = "difference"
+allowed = 0.5
+
+[[result]]
+name = "Smooth: slope of the lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1014}
+reference_where = {row = 1014}
+measure = "percent"
+allowed = 7
+
+[[result]]
+name = "Smooth: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1015}
+reference_where = {row = 1015}
+measure = "difference"
+allowed = 15
+
+[[result]]
+name = "Smooth: drag, worst"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1016}
+reference_where = {row = 1016}
+measure = "difference"
+allowed = 25
+
+[[result]]
+name = "Smooth: lift gained by 5 degrees of flap at 0 degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1017}
+reference_where = {row = 1017}
+measure = "difference"
+allowed = 0.045
+
+[[result]]
+name = "Rough: lift from -6 to 8 degrees, root mean square"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1001}
+reference_where = {row = 1001}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "Rough: lift from -6 to 8 degrees, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1002}
+reference_where = {row = 1002}
+measure = "difference"
+allowed = 0.07
+
+[[result]]
+name = "Rough: angle of zero lift"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1003}
+reference_where = {row = 1003}
+measure = "difference"
+allowed = 0.5
+
+[[result]]
+name = "Rough: slope of the lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1004}
+reference_where = {row = 1004}
+measure = "percent"
+allowed = 7
+
+[[result]]
+name = "Rough: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1005}
+reference_where = {row = 1005}
+measure = "difference"
+allowed = 10
+
+[[result]]
+name = "Rough: drag, worst"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1006}
+reference_where = {row = 1006}
+measure = "difference"
+allowed = 20
+
+[[result]]
+name = "Rough: lift gained by 5 degrees of flap at 0 degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1007}
+reference_where = {row = 1007}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "Rough: the same gain with 320 panels"
+ours = "results/panels.csv"
+reference = "results/panels.csv"
+x = "panels"
+y = "gain"
+reference_y = "measured"
+ours_where = {panels = 320, surface = "rough", equations = "rfoil"}
+reference_where = {panels = 320, surface = "rough", equations = "rfoil"}
+measure = "difference"
+
+[[result]]
+name = "Smooth, flap 0: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 38}
+reference_where = {row = 38}
+measure = "percent"
+
+[[result]]
+name = "Smooth, flap 5: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 48}
+reference_where = {row = 48}
+measure = "percent"
+
+[[result]]
+name = "Rough, flap 0: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 18}
+reference_where = {row = 18}
+measure = "percent"
+
+[[result]]
+name = "XFOIL's equations, smooth: lift, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1112}
+reference_where = {row = 1112}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, smooth: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1115}
+reference_where = {row = 1115}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, rough: lift, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1102}
+reference_where = {row = 1102}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, rough: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1105}
+reference_where = {row = 1105}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, rough: lift gained by the flap"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 1107}
+reference_where = {row = 1107}
+measure = "difference"
+
+[[figure]]
+file = "results/smooth.png"
+title = "NACA 65(2)-415, Re 2.2 million, smooth surface, default equations"
+[[figure.panel]]
+title = "Lift"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/tn2149_lift.csv", x = "alpha", y = "cl", where = {curve = "smooth_flap0"}, label = "tunnel, flap 0", role = "reference"}, {file = "reference/tn2149_lift.csv", x = "alpha", y = "cl", where = {curve = "smooth_flap5"}, label = "tunnel, flap 5", role = "reference2"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {curve = "smooth_flap0", equations = "rfoil", settled = "yes"}, label = "ours, flap 0", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {curve = "smooth_flap5", equations = "rfoil", settled = "yes"}, label = "ours, flap 5", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "Drag"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.7, 1.2]
+ylim = [0.0, 0.025]
+series = [{file = "reference/tn2149_drag.csv", x = "cl", y = "cd", where = {curve = "smooth_flap0"}, label = "tunnel, flap 0", role = "reference"}, {file = "reference/tn2149_drag.csv", x = "cl", y = "cd", where = {curve = "smooth_flap5"}, label = "tunnel, flap 5", role = "reference2"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {curve = "smooth_flap0", equations = "rfoil", settled = "yes"}, label = "ours, flap 0", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {curve = "smooth_flap5", equations = "rfoil", settled = "yes"}, label = "ours, flap 5", role = "ours2", marks_up_to = 0}]
+
+[[figure]]
+file = "results/rough.png"
+title = "NACA 65(2)-415, Re 2.2 million, rough surface, default equations"
+[[figure.panel]]
+title = "Lift"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/tn2149_lift.csv", x = "alpha", y = "cl", where = {curve = "rough_flap0"}, label = "tunnel, flap 0", role = "reference"}, {file = "reference/tn2149_lift.csv", x = "alpha", y = "cl", where = {curve = "rough_flap5"}, label = "tunnel, flap 5", role = "reference2"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {curve = "rough_flap0", equations = "rfoil", settled = "yes"}, label = "ours, flap 0", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {curve = "rough_flap5", equations = "rfoil", settled = "yes"}, label = "ours, flap 5", role = "ours2", marks_up_to = 0}]
+[[figure.panel]]
+title = "Drag"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.7, 1.2]
+ylim = [0.0, 0.025]
+series = [{file = "reference/tn2149_drag.csv", x = "cl", y = "cd", where = {curve = "rough_flap0"}, label = "tunnel, flap 0", role = "reference"}, {file = "reference/tn2149_drag.csv", x = "cl", y = "cd", where = {curve = "rough_flap5"}, label = "tunnel, flap 5", role = "reference2"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {curve = "rough_flap0", equations = "rfoil", settled = "yes"}, label = "ours, flap 0", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {curve = "rough_flap5", equations = "rfoil", settled = "yes"}, label = "ours, flap 5", role = "ours2", marks_up_to = 0}]

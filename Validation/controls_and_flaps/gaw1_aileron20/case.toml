@@ -1,0 +1,406 @@
+title = "GA(W)-1 with a 20 % aileron, Re 2.2 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent from the nose"
+solver_version = "759ef4d (30 December 2026)"
+section = "GA(W)-1 with a 20 % aileron at -20, -10, 0, 10 and 20 degrees, gap sealed"
+conditions = "Re 2.2 million, Mach 0.13 in the tunnel (ours is incompressible), 0 to 20 degrees, grit at 5 % of the chord in the tunnel"
+reference = "Wentz, Seetharam and Fiscko, NASA CR-2833, 1977"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "The stall correction is a published one with its published constants; whether it is used was decided on other sections, not on this one."
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "how much an aileron changes the largest lift, with and without the stall correction"
+
+[[result]]
+name = "Largest lift, aileron 0 (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Its angle, aileron 0 (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+
+[[result]]
+name = "Largest lift, aileron 20"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 20}
+reference_where = {control = 20}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Its angle, aileron 20"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "default", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "Change of the largest lift, aileron 20 (one top not reached)"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+
+[[result]]
+name = "Lift at 0 degrees, aileron 0"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "Lift at 0 degrees, aileron 20"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "default", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "With the stall correction, largest lift, aileron -20 (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = -20}
+reference_where = {control = -20}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, aileron -20 (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = -20}
+reference_where = {control = -20}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction, largest lift, aileron -10"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = -10}
+reference_where = {control = -10}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, aileron -10"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = -10}
+reference_where = {control = -10}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, largest lift, aileron 0 (too close to the limit of 7 % to decide)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction, its angle, aileron 0"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, largest lift, aileron 10"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, aileron 10"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, largest lift, aileron 20"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 20}
+reference_where = {control = 20}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, its angle, aileron 20"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "control"
+y = "alpha"
+ours_where = {model = "corrected", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+allowed = 2.5
+
+[[result]]
+name = "With the stall correction, change of the largest lift, aileron -20 (one top not reached)"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = -20}
+reference_where = {control = -20}
+measure = "difference"
+
+[[result]]
+name = "With the stall correction, change of the largest lift, aileron -10"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = -10}
+reference_where = {control = -10}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "With the stall correction, change of the largest lift, aileron 10"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "With the stall correction, change of the largest lift, aileron 20"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+allowed = 0.0552
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, aileron -20"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = -20}
+reference_where = {control = -20}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, aileron -10"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = -10}
+reference_where = {control = -10}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, aileron 0"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, aileron 10"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 10}
+reference_where = {control = 10}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees, aileron 20"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [-0.01, 0.01]
+ours_where = {model = "corrected", control = 20}
+reference_where = {control = 20}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "With the stall correction, lift at 0 degrees gained from aileron -10 to +10"
+ours = "results/effect_at_0.csv"
+reference = "reference/effect_at_0.csv"
+x = "case"
+y = "cl"
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "With the stall correction, lift at -11.86 degrees, aileron 0"
+ours = "results/negative_angles.csv"
+reference = "reference/lift.csv"
+y = "cl"
+at = "reference"
+range = [-11.91, -11.809999999999999]
+ours_where = {control = 0}
+reference_where = {control = 0}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "With the stall correction, lift at -11.73 degrees, aileron -20"
+ours = "results/negative_angles.csv"
+reference = "reference/lift.csv"
+y = "cl"
+at = "reference"
+range = [-11.780000000000001, -11.68]
+ours_where = {control = -20}
+reference_where = {control = -20}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Largest lift, aileron 0, against NASA's own tunnel (at least)"
+ours = "results/largest.csv"
+reference = "reference/largest_second_tunnel.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+
+[[result]]
+name = "The same, with the wall correction of NASA's report"
+ours = "results/largest.csv"
+reference = "reference/largest_second_tunnel_corrected.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "default", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+
+[[result]]
+name = "With the stall correction, largest lift, aileron 0, against NASA's own tunnel"
+ours = "results/largest.csv"
+reference = "reference/largest_second_tunnel.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+
+[[result]]
+name = "The same, with the wall correction of NASA's report"
+ours = "results/largest.csv"
+reference = "reference/largest_second_tunnel_corrected.csv"
+x = "control"
+y = "cl"
+ours_where = {model = "corrected", control = 0}
+reference_where = {control = 0}
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "GA(W)-1 with a 20 % aileron, Re 2.2 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Aileron -20 degrees"
+xlim = [-13, 21]
+ylim = [-1.6, 2.2]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2833", role = "reference", where = {control = -20}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = -20}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Aileron 0 degrees"
+xlim = [-13, 21]
+ylim = [-1.6, 2.2]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2833", role = "reference", where = {control = 0}}, {file = "reference/lift_second_tunnel_corrected.csv", x = "alpha", y = "cl", label = "NASA TN D-7428, walls corrected", role = "reference2"}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours", where = {model = "default", control = 0}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = 0}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Aileron 20 degrees"
+xlim = [-13, 21]
+ylim = [-1.6, 2.2]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2833", role = "reference", where = {control = 20}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours", role = "ours", where = {model = "default", control = 20}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected", control = 20}}]
+[[figure.panel]]
+xlabel = "aileron angle, degrees"
+ylabel = "largest lift coefficient"
+title = "Largest lift"
+series = [{file = "reference/largest.csv", x = "control", y = "cl", label = "NASA CR-2833", role = "reference"}, {file = "results/largest.csv", x = "control", y = "cl", label = "ours, with the stall correction", role = "ours2", where = {model = "corrected"}}, {file = "results/largest.csv", x = "control", y = "cl", label = "ours", role = "ours", where = {model = "default"}}]

@@ -1,0 +1,5 @@
+# JXfoil (this project's Julia program with the equations of XFOIL), NACA 0012, Re 3 million, no Mach number, N = 9; 6 December 2026
+alpha,cl,cd,transition_upper,transition_lower
+0,0,0.005032,0.50988,0.50982
+2,0.205056,0.0052602,0.32405,0.69595
+4,0.403512,0.0059786,0.15578,0.87027

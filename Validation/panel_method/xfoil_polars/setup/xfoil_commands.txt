@@ -1,0 +1,14 @@
+XFOIL 6.97, the commands of every polar (one session, the angles in this order; points that do not converge within 400 steps are left out):
+LOAD <section file>
+(empty line)
+PANE
+OPER
+VISC <Reynolds number>
+MACH <Mach number>
+ITER 400
+VPAR
+XTR <strip on the upper side> <strip on the lower side>
+(empty line)
+ALFA <angle>      for each angle
+QUIT
+Everything else is XFOIL's default: 160 panels, Ncrit 9.

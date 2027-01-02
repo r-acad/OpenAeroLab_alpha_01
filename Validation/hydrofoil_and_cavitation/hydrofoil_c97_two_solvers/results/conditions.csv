@@ -1,0 +1,9 @@
+# Hydrofoil solver (SA model, 448 x 128 cells, turbulent from the nose), 31 December 2026 and 1 January 2027. An empty row: not finished.
+# Margin: lowest pressure coefficient less the limit at which water boils; at the required lift, and with the angle 0.25 degrees less and more. angle: of the nose-to-tail line, degrees.
+condition,lift,re_million,limit,angle,lowest_cp,margin_minus,margin,margin_plus,drag
+1,0.5,8.18,-0.52,0.362,-0.5137,0.0108,0.0063,0.0017,0.008311
+2,0.26,9.57,-0.38,-0.499,-0.375,0.0083,0.005,0.0017,0.007643
+3,0.19,10.27,-0.33,-0.424,-0.3237,0.0094,0.0063,0.0032,0.0075
+4,0.37,8.89,-0.44,-0.175,-0.4312,0.0123,0.0088,0.0054,0.007899
+5,0.18,10.27,-0.33,-0.532,-0.3235,0.0097,0.0065,0.0034,0.007494
+6,0.13,10.43,-0.32,-0.41,-0.287,0.0356,0.033,0.024,0.007473

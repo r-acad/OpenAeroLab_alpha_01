@@ -1,0 +1,17 @@
+# The runs of this case; run_elements.jl beside this file repeats them
+reynolds = 5.0e6
+turbulence = "sst"            # turbulent from the noses of all three parts
+seconds_an_angle = 900
+[layout.30p30n]
+outlines = "outlines.csv"
+elements = 3
+rows = 56                     # cell rows round each part
+first_row = 2e-6              # height of the first row, in chords
+angles = [0, 6, 10, 15, 18, 21, 23, 25]
+[layout.30p30n_fine]
+outlines = "outlines.csv"
+elements = 3
+rows = 78
+first_row = 2e-6
+fine = 1.4                    # every spacing but the first row's height divided by this
+angles = [6, 21]

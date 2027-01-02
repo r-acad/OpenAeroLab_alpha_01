@@ -1,0 +1,10 @@
+# ours: where the flow leaves the flap's upper side, share of the flap's chord; 1 = it stays on to the end
+alpha,x
+0.0,0.807
+6.0,0.725
+10.0,0.725
+15.0,1.000
+18.0,1.000
+21.0,1.000
+23.0,1.000
+25.0,1.000

@@ -1,0 +1,111 @@
+title = "Small disturbances of a steady flow near the stall"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST with the stall correction, and the programs of solvers/low_speed_stability"
+solver_version = "fe1ed7c (31 December 2026)"
+section = "GA(W)-1"
+conditions = "Re 2.2 million, 16 degrees, one degree past the largest lift, turbulent from the nose"
+reference = "the slowest decaying mode of the settled flow's exact matrix"
+reference_kind = "theory (linear stability of the same equations)"
+limits = "before the run"
+tuned = "Nothing. The size of the disturbance was made smaller after the first run missed; both are shown."
+mesh_check = "one mesh, 51,792 cells"
+reviewed = false
+verdict = "PARTLY"
+shows = "the program that tells whether a settled flow would last predicts how a small disturbance dies away"
+
+[[result]]
+name = "Decay rate, disturbance 0.002 %"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "decay_rate"
+range = [0.002, 0.002]
+measure = "percent"
+allowed = 15.0
+
+[[result]]
+name = "Strouhal number, disturbance 0.002 %"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "strouhal"
+range = [0.002, 0.002]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Decay rate, disturbance 0.02 %"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "decay_rate"
+range = [0.02, 0.02]
+measure = "percent"
+allowed = 15.0
+
+[[result]]
+name = "Strouhal number, disturbance 0.02 %"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "strouhal"
+range = [0.02, 0.02]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Decay rate, disturbance 1 % (the first run)"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "decay_rate"
+range = [1.0, 1.0]
+measure = "percent"
+allowed = 15.0
+
+[[result]]
+name = "Strouhal number, disturbance 1 % (the first run)"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "strouhal"
+range = [1.0, 1.0]
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "The solver's own march, disturbance 1 %, 2 to 30 chord passages: lift against the predicted curve"
+ours = "results/solvers_own_march.csv"
+reference = "reference/predicted_own_march.csv"
+x = "t"
+y = "share"
+range = [2, 30]
+ours_scale = 100.0
+reference_scale = 100.0
+unit = "% of the start"
+measure = "max_abs"
+allowed = 10.0
+
+[[result]]
+name = "Decay rate, disturbance of the other sign, -1 %, over 39.5 chord passages only"
+ours = "results/decay.csv"
+reference = "reference/prediction.csv"
+x = "id"
+y = "decay_rate"
+range = [1.5, 1.5]
+measure = "percent"
+
+[[figure]]
+file = "results/decay.png"
+title = "A small disturbance of the steady flow dies away: GA(W)-1, 16 degrees"
+[[figure.panel]]
+title = "Disturbance 0.002 %"
+xlabel = "time, chord passages"
+ylabel = "lift change, share of its start"
+series = [{file = "reference/predicted_curve.csv", x = "t", y = "share", where = {disturbance = "+0.002 %"}, label = "predicted from the matrix", role = "reference"}, {file = "results/lift_in_time.csv", x = "t", y = "share", where = {disturbance = "+0.002 %"}, label = "marched in time", role = "ours"}]
+[[figure.panel]]
+title = "Disturbance 1 %"
+xlabel = "time, chord passages"
+ylabel = "lift change, share of its start"
+series = [{file = "reference/predicted_curve.csv", x = "t", y = "share", where = {disturbance = "+1 %"}, label = "predicted from the matrix", role = "reference"}, {file = "results/lift_in_time.csv", x = "t", y = "share", where = {disturbance = "+1 %"}, label = "marched in time", role = "ours"}, {file = "results/lift_in_time.csv", x = "t", y = "share", y_scale = -1.0, where = {disturbance = "-1 %"}, label = "marched in time, other sign, turned over", role = "ours2"}]

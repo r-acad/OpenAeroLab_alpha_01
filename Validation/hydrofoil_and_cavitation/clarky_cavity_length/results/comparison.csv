@@ -1,0 +1,10 @@
+# the eight points of table 4 that the paper counts as steady sheets; ours at the same inlet cavitation number; empty = no steady flow of ours there
+point,angle,sigma,length_tunnel,length,ratio,how
+1,4,1.109331,0.65,,,no steady flow found; longest sheet 0.384 at 1.185
+2,6,1.47969,0.5,0.3472508,0.6945015,between two runs
+3,8,1.679705,0.59,0.335,0.5677966,our last run at 1.695
+4,8,1.968731,0.32,0.2718903,0.8496572,between two runs
+5,10,1.979203,0.64,,,no steady flow found; longest sheet 0.246 at 2.101
+6,10,2.218313,0.49,0.2335,0.4765306,between two runs
+7,12,2.008525,0.73,,,no steady flow found; longest sheet 0.17 at 2.482
+8,12,2.24938,0.67,,,no steady flow found; longest sheet 0.17 at 2.482

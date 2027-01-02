@@ -1,0 +1,29 @@
+# whole outline from a wanted speed (XFOIL's MDES): largest distance between our points and XFOIL's of the same number, in chords, from the saved coordinates; and the largest gap of the mapping coefficients
+# 8 December 2026; equal: 0, what equal outlines would give; the case without coordinates was compared by its coefficients only
+case,name,points,largest_distance,largest_coefficient_gap,equal,compared
+1,rt_4412,257,1.79e-06,6.0e-06,0,yes
+2,rt_n66,257,7.96e-07,3.7e-06,0,yes
+3,rt_c9,257,9.01e-07,3.0e-06,0,yes
+4,rt_n12,257,2.86e-06,5.4e-06,0,yes
+5,rt_4412_a3,257,1.76e-06,6.0e-06,0,yes
+6,rt2_4412,257,1.80e-06,6.0e-06,0,yes
+7,gap_4412,257,1.83e-06,5.9e-06,0,yes
+8,gap_n66,257,7.13e-07,3.5e-06,0,yes
+9,gap0_4412,257,1.83e-06,6.0e-06,0,yes
+10,ang_4412,257,2.72e-06,5.3e-06,0,yes
+11,ang_n66,257,1.22e-06,2.4e-06,0,yes
+12,filt_4412,257,1.78e-06,6.1e-06,0,yes
+13,filt3_n66,257,9.05e-07,3.7e-06,0,yes
+14,symm_4412,257,9.29e-07,5.5e-06,0,yes
+15,symm_n66,257,4.10e-07,3.7e-06,0,yes
+16,pert_4412,257,1.95e-06,5.9e-06,0,yes
+17,pert_n66,257,8.58e-07,3.6e-06,0,yes
+18,pert_c9,257,9.60e-07,3.1e-06,0,yes
+19,read_4412_bump,257,2.54e-06,8.6e-06,0,yes
+20,read_n66_bump,257,1.62e-06,5.8e-06,0,yes
+21,read_c9_aft,257,2.29e-06,4.7e-06,0,yes
+22,read_n12_bump,257,6.65e-07,5.9e-06,0,yes
+23,aq_4412,257,1.78e-06,6.1e-06,0,yes
+24,cq_4412,,,6.7e-06,0,no
+25,cq_n66,257,7.45e-07,3.7e-06,0,yes
+26,mix_4412,257,2.43e-06,8.6e-06,0,yes

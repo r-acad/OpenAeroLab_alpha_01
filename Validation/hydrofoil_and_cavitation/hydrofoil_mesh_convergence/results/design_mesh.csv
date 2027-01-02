@@ -1,0 +1,3 @@
+# the mesh that is used for designs
+mesh,h,lift,drag,pressure_drag,friction_drag,lowest_cp
+448 x 128,1,0.5054228,0.0092875,0.0018827,0.0074049,-0.8270109

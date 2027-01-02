@@ -1,0 +1,250 @@
+title = "One section on two kinds of mesh: curved rows, and triangles outside the wall rows"
+area = "low_speed"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST"
+solver_version = "29 December 2026, one run of 1 January 2027"
+section = "NACA 0012"
+conditions = "4 degrees, Re 3 million, turbulent from the nose, incompressible"
+reference = "the same solver on its normal mesh"
+reference_kind = "same program, other mesh"
+limits = "lift and drag: before the runs; the rest: common"
+tuned = "nothing"
+mesh_check = "three levels with the mesh maker of 29 December; one with today's"
+reviewed = true
+verdict = "PARTLY"
+shows = "with the mesh maker of 29 December the mesh for slats and flaps gave the loads of the normal mesh within 0.5 % on the finest level; today's, with a trailing edge 0.25 % thick, gives 1.7 % more lift and 1.1 % less drag, and the cause is open"
+
+[[result]]
+name = "Today's mesh maker, 55,404 cells, edge 0.25 % thick: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "today", side = "upper"}
+reference_where = {level = "standard", side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Today's mesh maker, 55,404 cells, edge 0.25 % thick: pressure coefficient, lower side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "today", side = "lower"}
+reference_where = {level = "standard", side = "lower"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Today's mesh maker, 55,404 cells, edge 0.25 % thick: wall friction, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cf"
+ours_where = {level = "today", side = "upper"}
+reference_where = {level = "standard", side = "upper"}
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Today's mesh maker, 55,404 cells, edge 0.25 % thick: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "mesh maker of today", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+allowed = 0.5
+
+[[result]]
+name = "Today's mesh maker, 55,404 cells, edge 0.25 % thick: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "mesh maker of today", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "29 December, standard level, 60,100 cells against 81,920: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "with triangles", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+
+[[result]]
+name = "29 December, standard level, 60,100 cells against 81,920: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "with triangles", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+
+[[result]]
+name = "29 December, standard level: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "standard", side = "upper"}
+reference_where = {level = "standard", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "29 December, standard level: pressure coefficient, lower side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "standard", side = "lower"}
+reference_where = {level = "standard", side = "lower"}
+measure = "mean_abs"
+
+[[result]]
+name = "29 December, standard level: wall friction, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cf"
+ours_where = {level = "standard", side = "upper"}
+reference_where = {level = "standard", side = "upper"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "29 December, fine level, 115,426 against 122,880: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "with triangles", level = "fine"}
+reference_where = {level = "fine"}
+measure = "percent"
+
+[[result]]
+name = "29 December, fine level, 115,426 against 122,880: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "with triangles", level = "fine"}
+reference_where = {level = "fine"}
+measure = "percent"
+
+[[result]]
+name = "29 December, fine level: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "fine", side = "upper"}
+reference_where = {level = "fine", side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "29 December, fine level: pressure coefficient, lower side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "fine", side = "lower"}
+reference_where = {level = "fine", side = "lower"}
+measure = "mean_abs"
+
+[[result]]
+name = "29 December, fine level: wall friction, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cf"
+ours_where = {level = "fine", side = "upper"}
+reference_where = {level = "fine", side = "upper"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "29 December, coarse level, 33,352 cells against 54,784: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "with triangles", level = "coarse"}
+reference_where = {level = "coarse"}
+measure = "percent"
+
+[[result]]
+name = "29 December, coarse level: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "with triangles", level = "coarse"}
+reference_where = {level = "coarse"}
+measure = "percent"
+
+[[result]]
+name = "29 December, standard level, far boundary at 80 chords in place of 40: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "far boundary at 80 chords", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+
+[[result]]
+name = "The same, triangles growing half as fast, 97,264 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "triangles grow half as fast", level = "standard"}
+reference_where = {level = "standard"}
+measure = "percent"
+
+[[result]]
+name = "Normal mesh, standard against fine level: drag"
+ours = "reference/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {level = "standard"}
+reference_where = {level = "fine"}
+measure = "percent"
+
+[[figure]]
+file = "results/loads.png"
+title = "NACA 0012, 4 degrees, Re 3 million: lift and drag on three levels of both meshes"
+[[figure.panel]]
+xlabel = "thousand cells"
+ylabel = "lift coefficient"
+series = [{file = "reference/loads.csv", x = "thousand_cells", y = "cl", label = "normal mesh", role = "other"},
+  {file = "results/loads.csv", x = "thousand_cells", y = "cl", where = {mesh = "with triangles"}, label = "mesh with triangles", role = "ours"}]
+[[figure.panel]]
+xlabel = "thousand cells"
+ylabel = "drag coefficient times 10000"
+series = [{file = "reference/loads.csv", x = "thousand_cells", y = "cd_counts", label = "normal mesh", role = "other"},
+  {file = "results/loads.csv", x = "thousand_cells", y = "cd_counts", where = {mesh = "with triangles"}, label = "mesh with triangles", role = "ours"}]
+
+[[figure]]
+file = "results/pressure.png"
+title = "Pressure and friction on the upper side, standard level"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "reference/wall.csv", x = "x", y = "cp", where = {level = "standard", side = "upper", mark = "yes"}, label = "normal mesh", role = "reference"},
+  {file = "results/wall.csv", x = "x", y = "cp", where = {level = "standard", side = "upper"}, label = "mesh with triangles", role = "ours"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "friction coefficient"
+y_reversed = false
+series = [{file = "reference/wall.csv", x = "x", y = "cf", where = {level = "standard", side = "upper", mark = "yes"}, label = "normal mesh", role = "reference"},
+  {file = "results/wall.csv", x = "x", y = "cf", where = {level = "standard", side = "upper"}, label = "mesh with triangles", role = "ours"}]

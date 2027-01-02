@@ -1,0 +1,67 @@
+area = "code_verification"
+kind = "verification"
+title = "Order of the time scheme"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (a unit square)"
+conditions = "unsteady laminar flow, viscosity 0.01, distorted cells, no boundaries"
+reference = "the order that an implicit scheme with one step back must have"
+reference_kind = "theory"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: all runs use one mesh, so the cells' error drops out"
+reviewed = true
+shows = "halving the time step halves the error in time, as designed: first order, so unsteady flows need short steps"
+verdict = "AGREES"
+
+[[result]]
+name = "Order of u, time steps 0.005, 0.0025 and 0.00125"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "time_step"
+y = "order"
+range = [0.0024, 0.0026]
+ours_where = {quantity = "u"}
+reference_where = {quantity = "u"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Order of v, time steps 0.005, 0.0025 and 0.00125"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "time_step"
+y = "order"
+range = [0.0024, 0.0026]
+ours_where = {quantity = "v"}
+reference_where = {quantity = "v"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "Order of the pressure, time steps 0.005, 0.0025 and 0.00125"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "time_step"
+y = "order"
+range = [0.0024, 0.0026]
+ours_where = {quantity = "p"}
+reference_where = {quantity = "p"}
+measure = "difference"
+allowed = 0.1
+
+[[result]]
+name = "What the iterations leave, share of the smallest difference"
+reference_value = 0.0
+ours_value = 2.85654621e-08
+from = "results/iteration_error.csv, the largest"
+measure = "difference"
+allowed = 0.01
+
+[[figure]]
+file = "results/order.png"
+title = "Order of the time scheme"
+[[figure.panel]]
+xlabel = "time step: 0.02 halved this many times (negative)"
+ylabel = "difference to half the step, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log2_step", y = "log10_difference", label = "falls as first order", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_v", label = "u and v (the same line)", role = "ours"}, {file = "results/for_the_figure.csv", x = "log2_step", y = "log10_p", label = "pressure", role = "other"}]

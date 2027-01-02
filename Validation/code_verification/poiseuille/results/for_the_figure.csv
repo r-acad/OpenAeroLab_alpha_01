@@ -1,0 +1,6 @@
+# errors.csv with logarithms, for the figure
+log2_cells,log10_error,log10_h_squared
+3,-1.806179974,-1.806179974
+4,-2.408239965,-2.408239965
+5,-3.010299957,-3.010299957
+6,-3.612359948,-3.612359948

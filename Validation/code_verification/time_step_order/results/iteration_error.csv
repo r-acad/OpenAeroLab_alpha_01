@@ -1,0 +1,5 @@
+# What the iterations leave, as a share of the smallest difference: the run with the shortest time step again with goals ten times tighter
+quantity,share
+u,1.757112354e-10
+v,2.23488959e-10
+p,2.85654621e-08

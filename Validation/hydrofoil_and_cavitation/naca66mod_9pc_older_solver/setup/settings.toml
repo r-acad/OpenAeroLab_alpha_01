@@ -1,0 +1,53 @@
+# The older cavitation solver (tools/cmesh_cav_movie.jl), run of 15 November 2026 at cavitation number 0.842.
+# Record of the main settings, not a tried recipe. Names are those of the solver's application.
+cav_reboud_n = 10.0
+cav_channel_height = 5.0
+cav_mesh_growth = 1.2
+cav_mesh_smooth = 80
+mach = 0.2
+cav_stage_clock_margin = 0.99
+cav_fluid = "water"
+cfd_n_wake = 220
+cav_epspv = 0.1
+reynolds = 2.05e6
+cav_a2l = 1.4
+cav_init = "uniform"
+cav_warm_steps = 0
+cav_trip_width = 0.005
+sigma = 0.842
+cav_mesh_le_ds = 0.0003
+cfd_steps = 500000
+cav_cprod = 300.0
+cav_domain = "tunnel"
+cav_duration_ctu = 22
+cav_density_ratio = 100.0
+cfd_te_thickness = 0.0
+cav_mesh_te_ds = 0.000562
+cav_sst_omega_init = "freestream"
+cav_mesh_quality = "v1"
+cfd_resolution = "standard"
+cfd_n_normal = 108
+cfd_n_foil = 256
+cav_eos_precision = "double"
+cfd_cfl = 0.9
+cfd_gpu = true
+cav_mesh_surface_distribution = "legacy"
+cav_trip_x = 0.0
+cav_mesh_surface_evaluator = "legacy_catmull_rom"
+cav_recon_retreat = "continuous"
+cav_mesh_wake_near_ds = 0.00074925
+cav_channel_xi_ref = 0.5
+alpha_deg = 4.0
+cav_species_reconstruction = true
+cav_mesh_wake_near_len = 0.05994
+cav_nut_density = "none"
+cav_channel_xi_in = -5.0
+cav_channel_xi_out = 12.66
+cav_cdest = 5.0
+cav_sst_correction_limit = 0.5
+cav_mesh_dn1 = 5.0e-5
+
+# The run with reduced eddy viscosity: outlet at 6.83 instead of 12.66 chords (164 cells in the wake instead of 220), and
+[reduced_eddy_viscosity]
+TOPO_SPECIES_NUT_DENSITY = "reboud_v3"
+TOPO_REBOUD_N = 5

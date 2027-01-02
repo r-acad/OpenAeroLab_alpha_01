@@ -1,0 +1,6 @@
+# ours: largest lift less that with the control at 0, same model; where one of the two still rises at the last angle the change is not settled
+model,control,cl,settled
+default,10,0.2218,yes
+default,20,0.3955,yes
+corrected,10,0.2271,yes
+corrected,20,0.4268,yes

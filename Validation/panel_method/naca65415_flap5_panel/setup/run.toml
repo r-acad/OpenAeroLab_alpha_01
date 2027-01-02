@@ -1,0 +1,208 @@
+# The runs of this case. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free. flap: hinge (share of the chord), deflection in degrees.
+equations = ["rfoil", "xfoil"]
+
+[[polar]]
+name = "rough_flap0"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-10.00, -9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00, 15.00, 16.00]
+
+[[polar]]
+name = "rough_flap5"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [-10.00, -9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00, 15.00, 16.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+
+[[polar]]
+name = "smooth_flap0"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-12.00, -11.00, -10.00, -9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00, 15.00, 16.00, 17.00, 18.00, 19.00, 20.00]
+
+[[polar]]
+name = "smooth_flap5"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-12.00, -11.00, -10.00, -9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00, 15.00, 16.00, 17.00, 18.00, 19.00, 20.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+
+[[polar]]
+name = "rough_flap0_panels120"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+panels = 120
+
+[[polar]]
+name = "rough_flap5_panels120"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 120
+
+[[polar]]
+name = "smooth_flap0_panels120"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+panels = 120
+
+[[polar]]
+name = "smooth_flap5_panels120"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 120
+
+[[polar]]
+name = "rough_flap0_panels160"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+panels = 160
+
+[[polar]]
+name = "rough_flap5_panels160"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 160
+
+[[polar]]
+name = "smooth_flap0_panels160"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+panels = 160
+
+[[polar]]
+name = "smooth_flap5_panels160"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 160
+
+[[polar]]
+name = "rough_flap0_panels240"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+panels = 240
+
+[[polar]]
+name = "rough_flap5_panels240"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 240
+
+[[polar]]
+name = "smooth_flap0_panels240"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+panels = 240
+
+[[polar]]
+name = "smooth_flap5_panels240"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 240
+
+[[polar]]
+name = "rough_flap0_panels320"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+panels = 320
+
+[[polar]]
+name = "rough_flap5_panels320"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 320
+
+[[polar]]
+name = "smooth_flap0_panels320"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+panels = 320
+
+[[polar]]
+name = "smooth_flap5_panels320"
+section = "naca652415.dat"
+reynolds = 2.2e6
+mach = 0.15
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00]
+flap = {hinge = 0.75, angle = 5.0, height = 0.5}
+panels = 320

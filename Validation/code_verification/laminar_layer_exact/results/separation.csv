@@ -1,0 +1,8 @@
+# Separation by the solver's own laminar layer (laminar_end in transition.jl); stations: along the wall
+id,flow,quantity,stations,value
+1,speed falls in a line,place of separation,4000 even,0.1253362
+1,speed falls in a line,place of separation,faces of 0.012 first place,0.1253305
+1,speed falls in a line,place of separation,faces of 0.012 last place,0.1253355
+2,speed sin s,place of separation,100 even,1.83529
+2,speed sin s,place of separation,4000 even,1.835218
+3,speed s^m,steepest m without separation,4200 growing,-0.09380885

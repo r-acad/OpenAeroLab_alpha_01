@@ -1,0 +1,6 @@
+# both programs on the same flapped outline at 0 degrees, Re 2.2 million, 11 December 2026 (ours with the cut of that day, which differs from today's on the closing side only)
+row,transition,outline,cl_ours,cd_ours,cl_xfoil,cd_xfoil
+1,free,XFOIL's,0.70733,0.005153,0.7073,0.00515
+2,free,ours,0.7061,0.00517,0.7061,0.00517
+3,strips at 5 %,XFOIL's,0.60466,0.010845,0.6047,0.01084
+4,strips at 5 %,ours,0.60606,0.010827,0.6061,0.01083

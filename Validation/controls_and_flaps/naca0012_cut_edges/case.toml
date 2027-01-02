@@ -1,0 +1,89 @@
+title = "NACA 0012 with its trailing edge cut off, Re 6 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Compressible solver of October 2026 (not the low-speed solver), SST, turbulent from the nose"
+solver_version = "3707b27 (October 2026); the solver has changed since"
+section = "NACA 0012 cut off square at 98.5, 96.0 and 87.5 % of the chord"
+conditions = "Re 6.0 million, Mach 0.15 (the tunnel: not above 0.15), 0 degrees, rough nose in the tunnel"
+reference = "Smith and Schaefer, NACA TN 2074, 1950"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "none"
+reviewed = true
+verdict = "PARTLY"
+shows = "the drag added by a thick trailing edge: 15 % too much for a thin one, within the limit, a third too little for a thick one; numbers from notes of old runs, the repeat is queued"
+
+[[result]]
+name = "Drag added from the first to the second cut (edge 0.68 to 1.40 %)"
+ours = "results/increase.csv"
+reference = "reference/increase.csv"
+x = "cut"
+y = "cd"
+range = [2, 2]
+measure = "difference"
+allowed = 0.0005
+
+[[result]]
+name = "Drag added from the first to the third cut (edge 0.68 to 4.01 %)"
+ours = "results/increase.csv"
+reference = "reference/increase.csv"
+x = "cut"
+y = "cd"
+range = [3, 3]
+measure = "percent"
+allowed = 25.0
+
+[[result]]
+name = "Drag, uncut (ours with a sharp edge)"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cut"
+ours_y = "cd"
+reference_y = "rough"
+y = "cd"
+range = [0, 0]
+measure = "percent"
+
+[[result]]
+name = "Drag, edge 0.68 % thick"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cut"
+ours_y = "cd"
+reference_y = "rough"
+y = "cd"
+range = [1, 1]
+measure = "percent"
+
+[[result]]
+name = "Drag, edge 1.4 % thick"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cut"
+ours_y = "cd"
+reference_y = "rough"
+y = "cd"
+range = [2, 2]
+measure = "percent"
+
+[[result]]
+name = "Drag, edge 4.01 % thick"
+ours = "results/drag.csv"
+reference = "reference/drag.csv"
+x = "cut"
+ours_y = "cd"
+reference_y = "rough"
+y = "cd"
+range = [3, 3]
+measure = "percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "NACA 0012, trailing edge cut, Re 6 million"
+[[figure.panel]]
+xlabel = "thickness of the trailing edge, per cent of the chord"
+ylabel = "drag coefficient"
+xlim = [-0.1, 4.3]
+ylim = [0.0, 0.028]
+series = [{file = "reference/drag.csv", x = "edge", y = "rough", label = "tunnel, rough nose", role = "reference"}, {file = "results/drag.csv", x = "edge", y = "cd", label = "ours", role = "ours"}]

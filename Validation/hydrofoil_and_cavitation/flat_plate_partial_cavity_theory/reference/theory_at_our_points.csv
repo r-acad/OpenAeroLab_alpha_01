@@ -1,0 +1,11 @@
+# the same equations at the cavitation numbers of our runs
+# sigma_ratio: one by definition, the partner of the column of that name in results/cavity.csv
+sigma,length,lift_ratio,sigma_ratio
+1.33,0.0993,1.0268,1
+1.08,0.1509,1.0426,1
+0.94,0.1998,1.0589,1
+0.84,0.2512,1.0778,1
+0.77,0.3006,1.0979,1
+0.67,0.4039,1.1476,1
+0.61,0.5007,1.2076,1
+0.57,0.5989,1.2895,1

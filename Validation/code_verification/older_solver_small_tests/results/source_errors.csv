@@ -1,0 +1,51 @@
+# The same: error of the share of vapour, as base-10 logarithm, against the number of time steps, as base-2 logarithm (3 is 8 steps, 9 is 512).
+case,steps_log2,error_log10
+plain law: plain step,3,-2.5331
+plain law: plain step,4,-2.8376
+plain law: plain step,5,-3.1403
+plain law: plain step,6,-3.4421
+plain law: plain step,7,-3.7432
+plain law: plain step,8,-4.0442
+plain law: plain step,9,-4.3503
+plain law: damped step,3,-1.9511
+plain law: damped step,4,-2.2524
+plain law: damped step,5,-2.5538
+plain law: damped step,6,-2.8551
+plain law: damped step,7,-3.156
+plain law: damped step,8,-3.4569
+plain law: damped step,9,-3.7584
+plain law: full matrix,3,-1.9511
+plain law: full matrix,4,-2.2524
+plain law: full matrix,5,-2.5538
+plain law: full matrix,6,-2.8551
+plain law: full matrix,7,-3.156
+plain law: full matrix,8,-3.4569
+plain law: full matrix,9,-3.7584
+vapour forming,3,-2.7871
+vapour forming,4,-3.0691
+vapour forming,5,-3.3609
+vapour forming,6,-3.6572
+vapour forming,7,-3.9557
+vapour forming,8,-4.2551
+vapour forming,9,-4.5578
+vapour condensing,3,-2.7792
+vapour condensing,4,-3.0782
+vapour condensing,5,-3.3784
+vapour condensing,6,-3.6786
+vapour condensing,7,-3.9796
+vapour condensing,8,-4.2815
+vapour condensing,9,-4.5768
+near the vapour pressure,3,-3.982
+near the vapour pressure,4,-4.2634
+near the vapour pressure,5,-4.5603
+near the vapour pressure,6,-4.8672
+near the vapour pressure,7,-5.1687
+near the vapour pressure,8,-5.4271
+near the vapour pressure,9,-6.0862
+vapour forming; slowed five times,3,-2.9381
+vapour forming; slowed five times,4,-3.2307
+vapour forming; slowed five times,5,-3.5274
+vapour forming; slowed five times,6,-3.8262
+vapour forming; slowed five times,7,-4.1262
+vapour forming; slowed five times,8,-4.4277
+vapour forming; slowed five times,9,-4.7291

@@ -1,0 +1,239 @@
+title = "NACA 63(3)-618 with a Gurney flap, Re 1.5 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent from the nose, march in time"
+solver_version = "state of 28 October 2026; the solver has changed since"
+section = "NACA 63(3)-618, trailing edge 0.17 % thick, Gurney flap of 0.25, 0.5 and 1 % of the chord on the lower side"
+conditions = "Re 1.5 million, 0, 4 and 8 degrees, tripped in the tunnel"
+reference = "Alber and others, Wind Energy Science 7, 943-965, 2022"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "two meshes, settled for three of ten judged items"
+reviewed = true
+verdict = "PARTLY"
+shows = "how much lift and drag a small flap at the trailing edge adds; numbers from notes of old runs, the repeat is queued"
+
+[[result]]
+name = "Lift gained by a flap of 0.25 %, 0 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0.25}
+reference_where = {height = 0.25}
+measure = "difference"
+allowed = 0.008385
+
+[[result]]
+name = "Lift gained by a flap of 0.5 %, 0 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0.5}
+reference_where = {height = 0.5}
+measure = "difference"
+allowed = 0.011607
+
+[[result]]
+name = "Lift gained by a flap of 1.0 %, 0 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 1.0}
+reference_where = {height = 1.0}
+measure = "difference"
+allowed = 0.015776
+
+[[result]]
+name = "Lift gained by a flap of 0.25 %, 4 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.25}
+reference_where = {height = 0.25}
+measure = "difference"
+allowed = 0.010665
+
+[[result]]
+name = "Lift gained by a flap of 0.5 %, 4 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.5}
+reference_where = {height = 0.5}
+measure = "difference"
+allowed = 0.014384
+
+[[result]]
+name = "Lift gained by a flap of 1.0 %, 4 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 1.0}
+reference_where = {height = 1.0}
+measure = "difference"
+allowed = 0.018669
+
+[[result]]
+name = "Drag added by a flap of 0.25 %, 0 degrees (about as large as its limit)"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0.25}
+reference_where = {height = 0.25}
+measure = "difference"
+
+[[result]]
+name = "Drag added by a flap of 0.5 %, 0 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0.5}
+reference_where = {height = 0.5}
+measure = "difference"
+allowed = 0.0003993
+
+[[result]]
+name = "Drag added by a flap of 1.0 %, 0 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 1.0}
+reference_where = {height = 1.0}
+measure = "difference"
+allowed = 0.0004903
+
+[[result]]
+name = "Drag added by a flap of 0.25 %, 4 degrees (about as large as its limit)"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.25}
+reference_where = {height = 0.25}
+measure = "difference"
+
+[[result]]
+name = "Drag added by a flap of 0.5 %, 4 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.5}
+reference_where = {height = 0.5}
+measure = "difference"
+allowed = 0.0007211
+
+[[result]]
+name = "Drag added by a flap of 1.0 %, 4 degrees"
+ours = "results/gain.csv"
+reference = "reference/gain.csv"
+y = "cd"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 1.0}
+reference_where = {height = 1.0}
+measure = "difference"
+allowed = 0.0007597
+
+[[result]]
+name = "Lift without the flap, 0 degrees"
+ours = "results/loads.csv"
+reference = "reference/without_flap.csv"
+y = "cl"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0}
+measure = "percent"
+
+[[result]]
+name = "Drag without the flap, 0 degrees"
+ours = "results/loads.csv"
+reference = "reference/without_flap.csv"
+y = "cd"
+range = [-0.1, 0.1]
+ours_where = {mesh = "medium", height = 0}
+measure = "percent"
+
+[[result]]
+name = "Lift without the flap, 4 degrees"
+ours = "results/loads.csv"
+reference = "reference/without_flap.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0}
+measure = "percent"
+
+[[result]]
+name = "Drag without the flap, 4 degrees"
+ours = "results/loads.csv"
+reference = "reference/without_flap.csv"
+y = "cd"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0}
+measure = "percent"
+
+[[result]]
+name = "Two meshes, flap of 0.25 %, 4 degrees: gain in lift, medium against coarse"
+ours = "results/gain.csv"
+reference = "results/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.25}
+reference_where = {mesh = "coarse", height = 0.25}
+measure = "percent"
+
+[[result]]
+name = "Two meshes, flap of 0.5 %, 4 degrees: gain in lift, medium against coarse"
+ours = "results/gain.csv"
+reference = "results/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 0.5}
+reference_where = {mesh = "coarse", height = 0.5}
+measure = "percent"
+
+[[result]]
+name = "Two meshes, flap of 1.0 %, 4 degrees: gain in lift, medium against coarse"
+ours = "results/gain.csv"
+reference = "results/gain.csv"
+y = "cl"
+range = [3.9, 4.1]
+ours_where = {mesh = "medium", height = 1.0}
+reference_where = {mesh = "coarse", height = 1.0}
+measure = "percent"
+
+[[figure]]
+file = "results/gain.png"
+title = "Gurney flap on NACA 63(3)-618, tripped, Re 1.5 million"
+[[figure.panel]]
+xlabel = "height of the flap, per cent of the chord"
+ylabel = "lift gained"
+title = "0 degrees"
+xlim = [0.0, 1.1]
+series = [{file = "reference/gain.csv", x = "height", y = "cl", label = "Alber and others 2022", role = "reference", where = {alpha = 0}}, {file = "results/gain.csv", x = "height", y = "cl", label = "ours", role = "ours", where = {alpha = 0, mesh = "medium"}}]
+[[figure.panel]]
+xlabel = "height of the flap, per cent of the chord"
+ylabel = "lift gained"
+title = "4 degrees"
+xlim = [0.0, 1.1]
+series = [{file = "reference/gain.csv", x = "height", y = "cl", label = "Alber and others 2022", role = "reference", where = {alpha = 4}}, {file = "results/gain.csv", x = "height", y = "cl", label = "ours", role = "ours", where = {alpha = 4, mesh = "medium"}}]
+[[figure.panel]]
+xlabel = "height of the flap, per cent of the chord"
+ylabel = "drag added"
+title = "0 degrees"
+xlim = [0.0, 1.1]
+series = [{file = "reference/gain.csv", x = "height", y = "cd", label = "Alber and others 2022", role = "reference", where = {alpha = 0}}, {file = "results/gain.csv", x = "height", y = "cd", label = "ours", role = "ours", where = {alpha = 0, mesh = "medium"}}]
+[[figure.panel]]
+xlabel = "height of the flap, per cent of the chord"
+ylabel = "drag added"
+title = "4 degrees"
+xlim = [0.0, 1.1]
+series = [{file = "reference/gain.csv", x = "height", y = "cd", label = "Alber and others 2022", role = "reference", where = {alpha = 4}}, {file = "results/gain.csv", x = "height", y = "cd", label = "ours", role = "ours", where = {alpha = 4, mesh = "medium"}}]

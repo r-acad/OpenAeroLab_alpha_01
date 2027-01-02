@@ -1,0 +1,8 @@
+# Zigzag measure of the pressure in the closed box with the made-up flow: from the third cell off the walls on; on the inner square, 0.125 away from every wall; 1 January 2027
+# The measure: the second derivatives of the pressure summed up twice, from cell to cell (sees a zigzag) and over two cells (blind to it); root of the mean square of the difference over that of the first. A pure zigzag gives 1.
+cells,from_third_cell,inner_square
+16,0.232075908,0.2345820479
+32,0.06841329906,0.03779899313
+64,0.0537516122,0.005462585401
+128,0.06726234937,0.001309209217
+256,0.09357108999,0.0003287083942

@@ -1,0 +1,8 @@
+# Flat plate by the solver's own march on three sets of stations
+growth,stations,million
+5,60,1.817143
+5,300,1.816207
+5,3000,1.815497
+9,60,4.021131
+9,300,4.019444
+9,3000,4.017854

@@ -1,0 +1,124 @@
+title = "NACA 0012 at low speed against NASA's programs, Spalart-Allmaras, 10 degrees"
+area = "transonic"
+kind = "verification"
+solver = "Transonic solver (solvers/transonic, src/compressible), Spalart-Allmaras, Airfoil Lab's face flux"
+solver_version = "public version of 1 January 2027"
+section = "NACA 0012, closed trailing edge"
+conditions = "Mach 0.15, Re 6 million, turbulent from the nose, 10 degrees"
+reference = "CFL3D, NASA Turbulence Modeling Resource; six other programs of the same page for information"
+reference_kind = "other program, same equations"
+limits = "common, written down for this case before the run"
+tuned = "The constant 0.15 of the face flux was chosen in November 2026 on this section and at this Mach and Reynolds number, by comparing with the computed values of this same page at 0, 10 and 15 degrees. The agreement in drag is therefore not independent evidence."
+mesh_check = "three meshes, each twice as fine as the one before"
+reviewed = true
+verdict = "AGREES"
+shows = "lift, drag, wall pressure and friction at 10 degrees lie within the limits; part of the good drag comes from a constant chosen on this very flow"
+
+[[result]]
+name = "10 degrees: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+reference_where = {code = "CFL3D"}
+range = [10, 10]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "10 degrees: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+reference_where = {code = "CFL3D"}
+range = [10, 10]
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "10 degrees: pressure coefficient, around the section"
+ours = "results/wall.csv"
+reference = "reference/pressures.csv"
+x = "s"
+y = "cp"
+ours_where = {alpha = 10}
+reference_where = {alpha = 10}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "10 degrees: friction coefficient, upper side, 0.02 to 0.98 chord"
+ours = "results/wall.csv"
+reference = "reference/friction.csv"
+x = "x"
+y = "cf"
+ours_where = {alpha = 10, surface = "upper"}
+reference_where = {alpha = 10}
+range = [0.02, 0.98]
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "10 degrees: lift against the mean of the seven programs"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "10 degrees: drag against the mean of the seven programs"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "10 degrees: lift against CFL3D's finest mesh, 14.7 million cells"
+ours = "results/loads.csv"
+reference = "reference/finest_mesh.csv"
+x = "alpha"
+y = "cl"
+measure = "percent"
+
+[[result]]
+name = "10 degrees: drag against CFL3D's finest mesh, 14.7 million cells"
+ours = "results/loads.csv"
+reference = "reference/finest_mesh.csv"
+x = "alpha"
+y = "cd"
+measure = "percent"
+
+[[result]]
+name = "10 degrees, mesh check: drag on 196,608 cells against 49,152"
+reference_value = 0.0133229
+ours_value = 0.0124821
+from = "results/meshes.csv"
+measure = "percent"
+
+[[figure]]
+file = "results/wall.png"
+title = "NACA 0012, Mach 0.15, Re 6 million: beside NASA's CFL3D"
+[[figure.panel]]
+title = "10 degrees, near the nose"
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+xlim = [0, 0.1]
+ylim = [-6, 1.3]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", where = {alpha = 10}, label = "CFL3D", role = "reference"}, {file = "results/wall.csv", x = "x", y = "cp", where = {alpha = 10, surface = "upper"}, label = "ours", role = "ours"}, {file = "results/wall.csv", x = "x", y = "cp", where = {alpha = 10, surface = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "10 degrees, upper side"
+xlabel = "x / chord"
+ylabel = "friction coefficient"
+xlim = [0, 1]
+ylim = [0, 0.02]
+series = [{file = "reference/friction.csv", x = "x", y = "cf", where = {alpha = 10}, label = "CFL3D", role = "reference"}, {file = "results/wall.csv", x = "x", y = "cf", where = {alpha = 10, surface = "upper"}, label = "ours", role = "ours"}]

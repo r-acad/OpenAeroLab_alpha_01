@@ -1,0 +1,4 @@
+# source terms of the Spalart-Allmaras model in 1440 cells: largest difference from the formulas over the size of the terms; correction = constant of the compressibility term, share = its largest part of the terms
+case,mach,alpha,correction,difference,share
+1,0.3,4,0,3.908e-15,0.000e+00
+2,0.75,3,3.5,2.542e-15,2.096e-01

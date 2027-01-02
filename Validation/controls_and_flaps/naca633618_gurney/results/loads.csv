@@ -1,0 +1,30 @@
+# ours: NACA 63(3)-618 with a Gurney flap, Re 1.5 million, SST, turbulent from the nose; read on 30 October 2026 from runs that are deleted since
+# height: of the flap in per cent of the chord. cl: lift with the usual correction to the tunnel's Mach number (about +1 %), cl_incompressible: as computed
+# settled = no: the run did not settle, the loads are left empty; cl_last_step: the lift of its last step, no result
+mesh,height,alpha,cl,cl_incompressible,cd,cm_quarter,settled,cl_last_step
+coarse,0.0,4,0.882862,0.874385,0.014228,-0.10838,yes,
+coarse,1.0,4,1.19075,1.179184,0.017298,-0.17369,yes,
+coarse,0.5,4,1.089946,1.079416,0.015787,-0.15254,yes,
+coarse,0.25,4,1.017599,1.007798,0.015067,-0.13719,yes,
+coarse,0.0,0,0.442579,0.438523,0.012226,-0.10575,yes,
+coarse,1.0,0,0.714474,0.708021,0.014592,-0.16349,yes,
+coarse,0.5,0,0.622197,0.616565,0.01332,-0.1442,yes,
+coarse,0.25,0,0.558243,0.553176,0.01276,-0.13061,yes,
+coarse,0.0,8,1.264454,1.25115,0.019091,-0.10405,yes,
+coarse,1.0,8,1.601441,1.583981,0.023077,-0.17363,yes,
+coarse,0.5,8,1.490646,1.474603,0.021296,-0.15091,yes,
+coarse,0.25,8,1.411059,1.396002,0.020362,-0.13451,yes,
+medium,0.0,4,0.883809,0.875319,0.013998,-0.1084,yes,
+medium,1.0,4,1.192206,1.180619,0.016925,-0.17373,yes,
+medium,0.5,4,1.090261,1.079724,0.015467,-0.15237,yes,
+medium,0.25,4,1.018024,1.008215,0.014782,-0.13707,yes,
+medium,0.0,0,0.442814,0.438755,0.012088,-0.10569,yes,
+medium,1.0,0,0.715418,0.708954,0.014365,-0.1635,yes,
+medium,0.5,0,0.622157,0.616524,0.013132,-0.14403,yes,
+medium,0.25,0,0.558202,0.553134,0.012593,-0.13046,yes,
+medium,0.0,8,,,,,no,1.257811
+medium,1.0,8,1.603113,1.585619,0.022482,-0.17362,yes,
+medium,0.5,8,1.491695,1.475628,0.02077,-0.1508,yes,
+medium,0.25,8,1.412658,1.397572,0.019884,-0.1345,yes,
+fine,0.0,4,,,,,no,0.815876
+fine,1.0,4,1.192088,1.1805,0.016755,-0.17358,yes,

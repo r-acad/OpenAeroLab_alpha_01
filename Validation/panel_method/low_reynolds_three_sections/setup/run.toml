@@ -1,0 +1,21 @@
+# The runs of this case. Free transition, Mach 0, 160 panels (the default). ncrit: how far the waves in the laminar layer may grow before it turns turbulent (9: the usual value for a quiet stream).
+# The coordinates are those of the designs, not those of the wind-tunnel models.
+ncrit = 9.0
+highest = 24.0
+lowest = -4.0
+equations = ["rfoil", "xfoil"]      # the default, and XFOIL's own
+
+[[section]]
+name = "E387"
+file = "e387.dat"
+reynolds = [1.018e5, 1.527e5, 2.038e5, 3.052e5]
+
+[[section]]
+name = "FX 63-137"
+file = "fx63137.dat"
+reynolds = [2.04e5, 3.063e5]
+
+[[section]]
+name = "SD7037"
+file = "sd7037.dat"
+reynolds = [1.018e5, 2.036e5, 3.043e5]

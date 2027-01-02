@@ -1,0 +1,105 @@
+title = "Cylinder from wall to wall in a square channel"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive collision with the default stabiliser 0.98, eddy model off"
+solver_version = "public solver at 73f5227, 1 January 2027; the inflow is set by the program of the case in two dimensions"
+section = "circular cylinder"
+conditions = "Reynolds number 20 with diameter and mean speed, square channel 4.1 diameters wide; three cell sizes with 16 cells a diameter at the cylinder, one size with 8 and 12"
+reference = "John, Int. J. Numer. Meth. Fluids 40, 2002; benchmark of Schaefer and Turek 1996"
+reference_kind = "other calculation"
+limits = "before the run"
+tuned = "No."
+mesh_check = "two meshes with one cell size, one with three"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "what happens where a body meets a side wall of the octree solver's box: the cells there stay coarse"
+
+[[result]]
+name = "**Three cell sizes**, 16 cells a diameter at the cylinder: drag coefficient"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {setting = "three sizes"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "The same: pressure difference front to rear, over density x speed squared"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "pressure"
+ours_where = {setting = "three sizes"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "**One cell size**, 12 cells a diameter: drag coefficient"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {setting = "one size", cells = 11.71}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "The same: pressure difference"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "pressure"
+ours_where = {setting = "one size", cells = 11.71}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "One cell size, 8 cells a diameter: drag coefficient"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {setting = "one size", cells = 7.805}
+measure = "percent"
+
+[[result]]
+name = "The same: pressure difference"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "pressure"
+ours_where = {setting = "one size", cells = 7.805}
+measure = "percent"
+
+[[result]]
+name = "8 cells, half the speed in cells a step: drag coefficient"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {setting = "one size at half the speed"}
+measure = "percent"
+
+[[result]]
+name = "The same: pressure difference"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "pressure"
+ours_where = {setting = "one size at half the speed"}
+measure = "percent"
+
+[[figure]]
+file = "results/cylinder.png"
+title = "Cylinder in a square channel"
+[[figure.panel]]
+xlabel = "time, diameters over the mean speed"
+ylabel = "drag coefficient"
+ylim = [5, 8]
+series = [{file = "reference/line.csv", x = "time", y = "drag", label = "published", role = "reference"}, {file = "results/history.csv", x = "time", y = "drag", where = {mesh = "one size", cells = 11.71}, label = "one cell size, 12 a diameter", role = "ours"}, {file = "results/history.csv", x = "time", y = "drag", where = {mesh = "one size", cells = 7.805}, label = "one cell size, 8 a diameter", role = "ours2"}, {file = "results/history.csv", x = "time", y = "drag", where = {mesh = "three sizes"}, label = "three cell sizes, 16 a diameter", role = "other"}]
+[[figure.panel]]
+xlabel = "place along the cylinder, diameters"
+ylabel = "drag of a slice, 8 cells a diameter, time 12"
+ylim = [2, 9]
+series = [{file = "results/slices.csv", x = "z", y = "drag", where = {mesh = "one size"}, label = "one cell size", role = "ours"}, {file = "results/slices.csv", x = "z", y = "drag", where = {mesh = "two sizes"}, label = "two cell sizes", role = "other"}]

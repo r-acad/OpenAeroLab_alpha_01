@@ -1,0 +1,87 @@
+title = "NLF(1)-0416 with natural transition in the transonic solver: no steady answer"
+area = "transonic"
+kind = "validation"
+solver = "Transonic solver (solvers/transonic) with computed transition, Spalart-Allmaras, Airfoil Lab's face flux"
+solver_version = "development version of 30 December 2026, in the public repository since 31 December"
+section = "NLF(1)-0416"
+conditions = "Mach 0.10, 0 and 4 degrees, Re 4 million, natural transition (critical amplification 5)"
+reference = "Somers, NASA TP-1861, 1981"
+reference_kind = "wind tunnel"
+limits = "drag 8 % and transition 0.03 of the chord, written before the runs; lift common"
+tuned = "The critical amplification 5 was taken over from the low-speed case of this section. There it was chosen so that the panel method's upper transition positions fit this tunnel's measured ones at Re 1 to 4 million. Lift, drag and the lower side's transition were not used. The constant 0.15 of the face flux was chosen on the NACA 0012 at low speed."
+mesh_check = "none, 49,152 cells"
+reviewed = true
+verdict = "NOT SETTLED"
+shows = "a limit of the transonic solver: at Mach 0.1 with long laminar flow it does not come to rest; the low-speed solver does"
+
+[[result]]
+name = "Lift at the same angle, mean over 500 steps"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "alpha"
+y = "cl"
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag at the same lift, mean over 500 steps"
+ours = "results/loads.csv"
+reference = "reference/polar.csv"
+x = "cl"
+y = "cd"
+measure = "max_abs_percent"
+allowed = 8.0
+
+[[result]]
+name = "Transition, upper side, 0 degrees (the amplification was fitted to it)"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "upper"}
+reference_where = {side = "upper"}
+range = [0.4, 0.6]
+measure = "difference"
+
+[[result]]
+name = "Transition, lower side, 0 degrees"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+range = [0.45, 0.6]
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Transition, lower side, 4 degrees"
+unit = "chord"
+ours = "results/transition.csv"
+reference = "reference/transition.csv"
+x = "cl"
+y = "x"
+ours_where = {side = "lower"}
+reference_where = {side = "lower"}
+range = [0.6, 1.4]
+measure = "difference"
+allowed = 0.03
+
+[[figure]]
+file = "results/polar.png"
+title = "NLF(1)-0416, Re 4 million: the transonic solver does not settle"
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0, 1.4]
+ylim = [0, 0.012]
+series = [{file = "reference/polar.csv", x = "cl", y = "cd", label = "NASA TP-1861", role = "reference"}, {file = "results/spread.csv", x = "cl", y = "cd", where = {alpha = 0}, label = "ours, smallest to largest value", role = "ours"}, {file = "results/spread.csv", x = "cl", y = "cd", where = {alpha = 4}, label = "ours, smallest to largest value", role = "ours"}]
+[[figure.panel]]
+xlabel = "lift coefficient"
+ylabel = "transition, x / chord"
+xlim = [0, 1.4]
+ylim = [0, 1]
+series = [{file = "reference/transition.csv", x = "cl", y = "x", where = {side = "upper"}, label = "NASA TP-1861, upper side", role = "reference"}, {file = "reference/transition.csv", x = "cl", y = "x", where = {side = "lower"}, label = "NASA TP-1861, lower side", role = "reference2"}, {file = "results/transition.csv", x = "cl", y = "x", where = {side = "upper"}, label = "ours, upper side", role = "ours"}, {file = "results/transition.csv", x = "cl", y = "x", where = {side = "lower"}, label = "ours, lower side", role = "ours2"}]

@@ -1,0 +1,144 @@
+title = "NACA 66-209 at Re 3 to 9 million, smooth and rough, panel method against the Langley tunnel"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as further rows"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 66-209"
+conditions = "Re 3, 6 and 9 million smooth, free transition (Ncrit 9); Re 6 million with the tunnel's standard roughness at the nose, computed as a smooth surface turbulent from 1 % of the chord; 160 panels"
+reference = "Abbott, von Doenhoff, Stivers, NACA ACR L5C05, 1945"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "none for this section; on the NACA 0012 120 to 320 panels move lift and drag by less than 1 %"
+reviewed = true
+verdict = "PARTLY"
+shows = "smooth: drag within about 3 % at Re 6 and 9 million, 10.5 % off at 3 million; with a rough nose 19 % too low, because the program knows no roughness"
+
+[[result]]
+name = "Drag at the same lift, smooth, Re 3 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re3m_smooth", equations = "rfoil"}
+reference_where = {surface = "smooth", re = 3.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the same lift, smooth, Re 6 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re6m_smooth", equations = "rfoil"}
+reference_where = {surface = "smooth", re = 6.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the same lift, smooth, Re 9 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re9m_smooth", equations = "rfoil"}
+reference_where = {surface = "smooth", re = 9.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Drag at the same lift, rough nose, Re 6 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re6m_rough", equations = "rfoil"}
+reference_where = {surface = "rough", re = 6.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Smooth, Re 3 million, above the low-drag range (lift from 0.44 up)"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re3m_smooth", equations = "rfoil"}
+reference_where = {surface = "smooth", re = 3.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+range = [0.44, 1.2]
+
+[[result]]
+name = "XFOIL's equations, smooth, Re 3 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re3m_smooth", equations = "xfoil"}
+reference_where = {surface = "smooth", re = 3.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "XFOIL's equations, smooth, Re 6 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re6m_smooth", equations = "xfoil"}
+reference_where = {surface = "smooth", re = 6.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "XFOIL's equations, smooth, Re 9 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re9m_smooth", equations = "xfoil"}
+reference_where = {surface = "smooth", re = 9.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[result]]
+name = "XFOIL's equations, rough nose, Re 6 million"
+ours = "results/polars.csv"
+reference = "reference/drag.csv"
+x = "cl"
+y = "cd"
+ours_where = {polar = "re6m_rough", equations = "xfoil"}
+reference_where = {surface = "rough", re = 6.0e6}
+at = "reference"
+measure = "mean_abs_percent"
+
+[[figure]]
+file = "results/drag.png"
+title = "NACA 66-209 in the Langley low-turbulence pressure tunnel: drag against lift"
+[[figure.panel]]
+title = "Smooth, Re 3 million"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.5, 1.15]
+ylim = [0.002, 0.016]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {surface = "smooth", re = 3.0e6}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re3m_smooth", equations = "rfoil"}, label = "ours, default", role = "ours", marks_up_to = 0}]
+[[figure.panel]]
+title = "Smooth, Re 6 million"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.5, 1.15]
+ylim = [0.002, 0.016]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {surface = "smooth", re = 6.0e6}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re6m_smooth", equations = "rfoil"}, label = "ours, default", role = "ours", marks_up_to = 0}]
+[[figure.panel]]
+title = "Rough nose, Re 6 million"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.5, 1.15]
+ylim = [0.002, 0.016]
+series = [{file = "reference/drag.csv", x = "cl", y = "cd", where = {surface = "rough", re = 6.0e6}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re6m_rough", equations = "rfoil"}, label = "ours, smooth surface, turbulent from 1 %", role = "ours", marks_up_to = 0}]

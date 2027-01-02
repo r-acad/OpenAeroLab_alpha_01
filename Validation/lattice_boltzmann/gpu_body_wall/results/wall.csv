@@ -1,0 +1,19 @@
+# wall: form of the wall (linear: the solver's default, bouzidi_linear; grad: the web app's); gap: of the first cell's middle from the wall, cells; program: the solver, or the copy the web app runs; sum: way the friction is added up
+# inside: cells by which the wall acts inside the fluid, mean of eight places (four along the plate, both sides), with the lowest and highest; first: speed in the first cell over the exact one; friction: viscous force of both sides over the exact one for the speed of the stream beside the plate; stream: that speed over the one given at the inflow; given: viscous force over the exact one for the speed given at the inflow (on this page until 2 January 2027)
+wall,gap,program,sum,step,inside,inside_low,inside_high,first,friction,stream,given
+grad,0.25,solver,default,1200,0.697,0.652,0.746,0.0,0.709,1.073,0.763
+grad,0.25,solver,default,2400,0.678,0.645,0.731,0.0,0.61,1.106,0.681
+grad,0.75,solver,default,1200,1.19,1.14,1.24,0.0,0.429,1.084,0.467
+grad,0.75,solver,default,2400,1.17,1.13,1.23,0.0,0.365,1.12,0.413
+grad,0.875,solver,default,1200,1.26,1.23,1.31,0.00079,0.214,1.084,0.233
+grad,0.875,solver,default,2400,1.29,1.26,1.34,0.000432,0.186,1.121,0.21
+linear,0.875,solver,default,1200,1.22,1.18,1.26,0.0369,0.249,1.083,0.27
+linear,0.875,solver,default,2400,1.24,1.21,1.29,0.0335,0.215,1.12,0.243
+grad,0.875,app copy,default,1200,1.26,1.23,1.31,0.00079,0.214,1.084,0.233
+grad,0.875,app copy,default,2400,1.29,1.26,1.34,0.000432,0.186,1.121,0.21
+grad,0.25,solver,stress tensor,1200,0.697,0.652,0.746,0.0,1.15,1.073,1.23
+grad,0.25,solver,stress tensor,2400,0.678,0.645,0.731,0.0,1.13,1.106,1.27
+grad,0.75,solver,stress tensor,1200,1.19,1.14,1.24,0.0,1.09,1.084,1.18
+grad,0.75,solver,stress tensor,2400,1.17,1.13,1.23,0.0,1.05,1.12,1.19
+grad,0.875,solver,stress tensor,1200,1.26,1.23,1.31,0.00079,0.863,1.084,0.939
+grad,0.875,solver,stress tensor,2400,1.29,1.26,1.34,0.000432,0.854,1.121,0.967

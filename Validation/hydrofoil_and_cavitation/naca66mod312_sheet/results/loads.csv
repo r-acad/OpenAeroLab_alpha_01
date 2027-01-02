@@ -1,0 +1,5 @@
+# ours: lift and drag against the length of the sheet: without vapour, the steady sheet at cavitation number 1.70, and the mean in time at 1.42
+length,cl,cd
+0,0.95699,0.017789
+0.1957,0.87815,0.023845
+0.403,0.877928,0.0313508

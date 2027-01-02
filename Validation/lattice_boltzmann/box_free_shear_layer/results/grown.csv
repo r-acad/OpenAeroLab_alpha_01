@@ -1,0 +1,4 @@
+# Means over all samples in which the layer is 5.6 to 9 times as thick as at the start, first thickness 8 cells
+start,row,growth,stress,samples
+weak,1,0.0146,0.0113,14
+strong,1,0.0118,0.00866,22

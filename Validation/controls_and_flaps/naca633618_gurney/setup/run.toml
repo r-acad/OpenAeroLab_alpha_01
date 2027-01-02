@@ -1,0 +1,68 @@
+# The runs of this case with the present solver; ../../gaw1_aileron20/setup/run_control.jl repeats them
+section = "naca633618.dat"
+[flow]
+reynolds = 1.5e6
+lowspeed_transition = "turbulent"     # the tunnel model was tripped
+lowspeed_resolution = "standard"
+lowspeed_gpu = true
+lowspeed_wall_cap_s = 1800.0
+[layout.none]
+first = 0.0
+last = 8.0
+step = 4.0
+[layout.none.flow]
+lowspeed_resolution = "standard"
+[layout.h025]
+first = 0.0
+last = 8.0
+step = 4.0
+[layout.h025.flow]
+lowspeed_resolution = "standard"
+gurney_height = 0.0025               # chords
+gurney_mode = "lower"
+[layout.h050]
+first = 0.0
+last = 8.0
+step = 4.0
+[layout.h050.flow]
+lowspeed_resolution = "standard"
+gurney_height = 0.005               # chords
+gurney_mode = "lower"
+[layout.h100]
+first = 0.0
+last = 8.0
+step = 4.0
+[layout.h100.flow]
+lowspeed_resolution = "standard"
+gurney_height = 0.01               # chords
+gurney_mode = "lower"
+[layout.none_fine]
+first = 4.0
+last = 4.0
+step = 0.0
+[layout.none_fine.flow]
+lowspeed_resolution = "fine"
+[layout.h025_fine]
+first = 4.0
+last = 4.0
+step = 0.0
+[layout.h025_fine.flow]
+lowspeed_resolution = "fine"
+gurney_height = 0.0025               # chords
+gurney_mode = "lower"
+[layout.h050_fine]
+first = 4.0
+last = 4.0
+step = 0.0
+[layout.h050_fine.flow]
+lowspeed_resolution = "fine"
+gurney_height = 0.005               # chords
+gurney_mode = "lower"
+[layout.h100_fine]
+first = 4.0
+last = 4.0
+step = 0.0
+[layout.h100_fine.flow]
+lowspeed_resolution = "fine"
+gurney_height = 0.01               # chords
+gurney_mode = "lower"

@@ -1,0 +1,5 @@
+# AGARD AR-138, table 6.2, page A6-10: normal force cn, moment cm about the quarter chord, drag cd from the wake.
+# shock, suction: computed from the pressure taps in pressures.csv: place where the upper pressure rises through the sonic value at Mach 0.729 (taps joined by straight lines), and the lowest upper pressure coefficient
+# cn_corrected, cm_corrected: the same with the report's own correction for the tunnel walls, page A6-6, item 6.2.1 (see SOURCES.md); the table itself is without it (item 6.3.4)
+case,cn,cm,cd,shock,suction,cn_corrected,cm_corrected
+6,0.743,-0.095,0.0127,0.5779,-1.2201,0.7276,-0.0912

@@ -1,0 +1,6 @@
+# ours: the same flow on a finer mesh
+mesh,alpha,cl,cd,cd_pressure,cm_quarter,cells,steps,seconds,settled,cl_last_step
+standard,6.00,2.83349,0.035076,0.025877,-0.59859,151811,324,374,yes,
+standard,21.00,4.09277,0.074185,0.064416,-0.36574,151811,299,243,yes,
+fine,6.00,2.84110,0.034868,0.025519,-0.60038,273440,549,1249,yes,
+fine,21.00,4.10593,0.073200,0.063213,-0.36806,273440,691,1628,yes,

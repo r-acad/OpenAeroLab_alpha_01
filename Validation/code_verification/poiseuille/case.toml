@@ -1,0 +1,72 @@
+area = "code_verification"
+kind = "verification"
+title = "Flow through a channel, driven by a constant force"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (two parallel walls)"
+conditions = "steady laminar flow, viscosity 0.01, square cells, two walls"
+reference = "Poiseuille's exact solution, a parabola"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "the case is a mesh family: four meshes, 8 to 64 cells a side"
+reviewed = true
+shows = "wall friction balances a known force, and the error is exactly the one that theory gives for this scheme"
+verdict = "AGREES"
+
+[[result]]
+name = "Order of u, 32 to 64 cells a side, worst cell"
+ours = "results/orders.csv"
+reference = "reference/designed_order.csv"
+x = "cells"
+y = "order"
+range = [64, 64]
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Largest distance of u from the scheme's own exact answer, all meshes"
+reference_value = 0.0
+ours_value = 9.766298881e-12
+from = "results/errors.csv, column u_from_own_answer"
+measure = "difference"
+allowed = 1e-9
+
+[[result]]
+name = "Largest speed across the channel (exact: none)"
+reference_value = 0.0
+ours_value = 2.331304298e-15
+from = "results/errors.csv, column v_largest"
+measure = "difference"
+allowed = 1e-9
+
+[[result]]
+name = "Largest difference of pressure (exact: none)"
+reference_value = 0.0
+ours_value = 1.229443493e-14
+from = "results/errors.csv, column pressure_spread"
+measure = "difference"
+allowed = 1e-9
+
+[[result]]
+name = "Largest error of u on 64 cells a side, today against October's solver"
+ours = "results/errors.csv"
+reference = "results/october.csv"
+x = "cells"
+y = "u_largest"
+range = [64, 64]
+measure = "percent"
+
+[[figure]]
+file = "results/channel.png"
+title = "Flow through a channel"
+[[figure.panel]]
+title = "Speed across the channel"
+xlabel = "speed, share of the largest"
+ylabel = "height, share of the channel"
+series = [{file = "reference/parabola.csv", x = "u", y = "y", label = "exact", role = "reference"}, {file = "results/profile.csv", x = "u", y = "y", where = {cells = 8}, label = "8 cells", role = "ours2"}, {file = "results/profile.csv", x = "u", y = "y", where = {cells = 64}, label = "64 cells", role = "ours", marks_up_to = 10}]
+[[figure.panel]]
+title = "Largest error"
+xlabel = "cells a side, as a power of two (6 is 64)"
+ylabel = "error, as a power of ten (-3 is 0.001)"
+series = [{file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_h_squared", label = "theory for this scheme", role = "reference2"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_error", label = "computed error", role = "ours"}]

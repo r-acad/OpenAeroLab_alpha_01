@@ -1,0 +1,6 @@
+# ours: the four cases; a case whose transition loop did not close has empty values here, its last passes are in not_settled.csv
+point,n,alpha,cl,cd,state
+1,5,0,0.26252,0.003714,settled
+2,9,4,0.63171,0.006554,settled
+3,9,0,,,transition does not settle
+4,9,2,,,transition does not settle

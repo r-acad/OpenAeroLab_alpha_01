@@ -1,0 +1,5 @@
+# name and settings of the runs, as given to solvers/turbulence_box/channel.jl (one line a run). Only retau differs from the channel at 2000.
+# geo, slope: walls flat, or rising `slope` cells in one; lx, ly: length and width of the box in half-widths
+# sample: height in cells at which the wall law reads the speed; mix: strength of the extra mixing at the wall; units, skip: units of time (half-width over friction speed) run, and left out of the mean
+r1000_flat     geo=flat retau=1000.5 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16
+r1000_14       geo=tilted slope=0.25 retau=1000.5 sample=3.5 mix=2 lx=6.4 ly=3.2 units=40 skip=16

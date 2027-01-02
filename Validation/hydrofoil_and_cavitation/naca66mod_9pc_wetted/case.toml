@@ -1,0 +1,204 @@
+title = "NACA 66(MOD) 9 % in a water tunnel, without vapour"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), SST, turbulent from the nose; SA beside it"
+solver_version = "version before publication, 27 November to 8 December 2026"
+section = "NACA 66(MOD), 9 % thick, 2 % camber, sharp trailing edge"
+conditions = "water, Re 2.05 million, 4 degrees, tunnel 5 chords high, no vapour"
+reference = "Dimotakis, Gaebler, Hamaguchi, Lang, Shen, GALCIT report HSWT 1142, 1987; beside it the earlier test of the same model, Baloga, GALCIT report HSWT 1139, 1982"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing."
+mesh_check = "height of the first cell at the wall, five levels, with two turbulence models: lift within 1 %, drag within 4 % (SST). Not refined along the wall."
+reviewed = true
+verdict = "PARTLY"
+shows = "wall pressure agrees (0.04 mean distance), lift 5.5 % too high, drag 28 % too low; the roughness our solvers leave out is enough for between half and all of the gap up to 4 degrees"
+
+[[result]]
+name = "Pressure coefficient, upper side, rough nose"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 128, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "Lift, rough nose"
+reference_value = 0.633
+ours_value = 0.66764
+from = "reference/loads.csv, run 128; results/loads.csv, first row"
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Drag, rough nose"
+reference_value = 0.0147
+ours_value = 0.010539
+from = "reference/loads.csv, run 128; results/loads.csv, first row"
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Cavitation number at first vapour"
+reference_value = 1.707
+ours_value = 2.12124
+from = "reference/loads.csv, run 128; results/loads.csv, first row: minus the lowest pressure coefficient"
+measure = "percent"
+
+[[result]]
+name = "Pressure coefficient, upper side, worst tap (the first, at 0.03 of the chord)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 128, side = "upper"}
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Pressure coefficient, upper side, smooth nose"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 198, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Pressure coefficient, upper side, rough nose, second run (135, called free of vapour)"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 135, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Lift, smooth nose"
+reference_value = 0.597
+ours_value = 0.66764
+from = "reference/loads.csv, run 198; results/loads.csv, first row"
+measure = "percent"
+
+[[result]]
+name = "Drag, smooth nose"
+reference_value = 0.0132
+ours_value = 0.010539
+from = "reference/loads.csv, run 198; results/loads.csv, first row"
+measure = "percent"
+
+[[result]]
+name = "Lift with the SA model, finest wall cells, rough nose"
+reference_value = 0.633
+ours_value = 0.68614
+from = "reference/loads.csv, run 128; results/loads.csv"
+measure = "percent"
+
+[[result]]
+name = "Drag with the SA model, finest wall cells, rough nose"
+reference_value = 0.0147
+ours_value = 0.010758
+from = "reference/loads.csv, run 128; results/loads.csv"
+measure = "percent"
+
+[[result]]
+name = "Pressure coefficient in less compressible water, upper side, rough nose"
+ours = "results/pressure_less_compressible.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 128, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "The same against the second run (135)"
+ours = "results/pressure_less_compressible.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {run = "SST", side = "upper"}
+reference_where = {run = 135, side = "upper"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "Lift in less compressible water, 4 degrees, rough nose"
+reference_value = 0.633
+ours_value = 0.64899
+from = "reference/loads_other_angles.csv, run 128; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Drag in less compressible water, 4 degrees, rough nose"
+reference_value = 0.0147
+ours_value = 0.010433
+from = "reference/loads_other_angles.csv, run 128; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Lift in less compressible water, 2 degrees, rough nose"
+reference_value = 0.419
+ours_value = 0.44174
+from = "reference/loads_other_angles.csv, run 155; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Drag in less compressible water, 2 degrees, rough nose"
+reference_value = 0.0132
+ours_value = 0.009685
+from = "reference/loads_other_angles.csv, run 155; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "The same against the second run at 2 degrees (149, first vapour)"
+reference_value = 0.0114
+ours_value = 0.009685
+from = "reference/loads_other_angles.csv, run 149; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Lift in less compressible water, 6 degrees, rough nose"
+reference_value = 0.786
+ours_value = 0.842
+from = "reference/loads_other_angles.csv, run 120; results/less_compressible.csv"
+measure = "percent"
+
+[[result]]
+name = "Drag in less compressible water, 6 degrees, rough nose"
+reference_value = 0.0217
+ours_value = 0.012172
+from = "reference/loads_other_angles.csv, run 120; results/less_compressible.csv"
+measure = "percent"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 66(MOD) 9 % in a water tunnel, 4 degrees, Re 2.05 million, no vapour"
+[[figure.panel]]
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-2.2, 1.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {run = 128}, label = "tunnel, rough nose", role = "reference"}, {file = "reference/pressure.csv", x = "x", y = "cp", where = {run = 198}, label = "tunnel, smooth nose", role = "reference2"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST", side = "upper"}, label = "ours, SST", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "SST", side = "lower"}, label = "ours, SST", role = "ours"}]
+[[figure.panel]]
+xlabel = "height of the first cell, 0.00001 chord"
+ylabel = "lift coefficient"
+xlim = [-0.4, 9.0]
+ylim = [0.55, 0.75]
+series = [{file = "results/loads.csv", x = "first_cell", x_scale = 1e5, y = "cl", where = {model = "SST", solver = "before publication"}, label = "ours, SST", role = "ours"}, {file = "results/loads.csv", x = "first_cell", x_scale = 1e5, y = "cl", where = {model = "SA", solver = "before publication"}, label = "ours, SA", role = "ours2"}, {file = "reference/loads.csv", x = "first_cell_shown", x_scale = 1e5, y = "cl", where = {run = 128}, label = "tunnel, rough nose", role = "reference"}, {file = "reference/loads.csv", x = "first_cell_shown", x_scale = 1e5, y = "cl", where = {run = 198}, label = "tunnel, smooth nose", role = "reference2"}]
+[[figure.panel]]
+xlabel = "height of the first cell, 0.00001 chord"
+ylabel = "drag coefficient"
+xlim = [-0.4, 9.0]
+ylim = [0.0, 0.018]
+series = [{file = "results/loads.csv", x = "first_cell", x_scale = 1e5, y = "cd", where = {model = "SST", solver = "before publication"}, label = "ours, SST", role = "ours"}, {file = "results/loads.csv", x = "first_cell", x_scale = 1e5, y = "cd", where = {model = "SA", solver = "before publication"}, label = "ours, SA", role = "ours2"}, {file = "reference/loads.csv", x = "first_cell_shown", x_scale = 1e5, y = "cd", where = {run = 128}, label = "tunnel, rough nose", role = "reference"}, {file = "reference/loads.csv", x = "first_cell_shown", x_scale = 1e5, y = "cd", where = {run = 198}, label = "tunnel, smooth nose", role = "reference2"}]

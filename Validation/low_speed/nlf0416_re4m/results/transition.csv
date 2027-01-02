@@ -1,0 +1,22 @@
+# ours: where the boundary layer turns turbulent, and why (growing waves, or separation of the laminar layer)
+side,alpha,cl,x,cause
+upper,-4.00,-0.002328,0.449856,amplification
+lower,-4.00,-0.002328,0.066583,amplification
+upper,-2.00,0.236535,0.419551,separation
+lower,-2.00,0.236535,0.294644,amplification
+upper,0.00,0.475183,0.387856,amplification
+lower,0.00,0.475183,0.515837,amplification
+upper,2.00,0.707554,0.338526,amplification
+lower,2.00,0.707554,0.612954,separation
+upper,4.00,0.930853,0.254534,amplification
+lower,4.00,0.930853,0.631719,separation
+upper,6.00,1.145971,0.173018,amplification
+lower,6.00,1.145971,0.639533,separation
+upper,8.00,1.352404,0.105797,amplification
+lower,8.00,1.352404,0.645924,separation
+upper,10.00,1.540331,0.046776,amplification
+lower,10.00,1.540331,0.650362,separation
+upper,12.00,1.710787,0.020449,amplification
+lower,12.00,1.710787,0.657616,separation
+upper,13.00,1.781932,0.011619,amplification
+lower,13.00,1.781932,0.660268,separation

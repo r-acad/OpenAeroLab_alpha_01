@@ -1,0 +1,5 @@
+# the coarser meshes of the same run (SST): each starts from the one before
+cells,cl,cd,shock
+12288,0.750585,0.0170512,0.5615
+49152,0.784164,0.0169621,0.5772
+196608,0.789781,0.0171910,0.5806

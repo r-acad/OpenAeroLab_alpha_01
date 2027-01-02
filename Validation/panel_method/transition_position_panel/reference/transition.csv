@@ -1,0 +1,70 @@
+# measured place of transition, smooth surface. NLF(1)-0416: NASA TP-1861, figures 9 and 10, the report's curves, read at round values of the lift (0.02 chord). NACA 0012: ARC R&M 3726, figure 3, china clay, against the angle (about a tenth of the value)
+# given_at: lift or angle, value: its value
+point,section,given_at,value,re,side,x_transition
+1,NLF(1)-0416,lift,0.0,1.0e6,upper,0.55
+2,NLF(1)-0416,lift,0.0,2.0e6,upper,0.48
+3,NLF(1)-0416,lift,0.0,3.0e6,upper,0.46
+4,NLF(1)-0416,lift,0.0,4.0e6,upper,0.46
+5,NLF(1)-0416,lift,0.2,1.0e6,upper,0.51
+6,NLF(1)-0416,lift,0.2,2.0e6,upper,0.45
+7,NLF(1)-0416,lift,0.2,3.0e6,upper,0.44
+8,NLF(1)-0416,lift,0.2,4.0e6,upper,0.43
+9,NLF(1)-0416,lift,0.4,1.0e6,upper,0.47
+10,NLF(1)-0416,lift,0.4,2.0e6,upper,0.43
+11,NLF(1)-0416,lift,0.4,3.0e6,upper,0.42
+12,NLF(1)-0416,lift,0.4,4.0e6,upper,0.4
+13,NLF(1)-0416,lift,0.6,1.0e6,upper,0.44
+14,NLF(1)-0416,lift,0.6,2.0e6,upper,0.39
+15,NLF(1)-0416,lift,0.6,3.0e6,upper,0.38
+16,NLF(1)-0416,lift,0.6,4.0e6,upper,0.37
+17,NLF(1)-0416,lift,0.8,1.0e6,upper,0.4
+18,NLF(1)-0416,lift,0.8,2.0e6,upper,0.35
+19,NLF(1)-0416,lift,0.8,3.0e6,upper,0.32
+20,NLF(1)-0416,lift,1.0,1.0e6,upper,0.35
+21,NLF(1)-0416,lift,1.0,2.0e6,upper,0.27
+22,NLF(1)-0416,lift,1.0,3.0e6,upper,0.23
+23,NLF(1)-0416,lift,1.2,1.0e6,upper,0.24
+24,NLF(1)-0416,lift,1.2,2.0e6,upper,0.18
+25,NLF(1)-0416,lift,1.4,1.0e6,upper,0.15
+26,NLF(1)-0416,lift,1.4,2.0e6,upper,0.1
+27,NLF(1)-0416,lift,0.0,1.0e6,lower,0.31
+28,NLF(1)-0416,lift,0.0,2.0e6,lower,0.08
+29,NLF(1)-0416,lift,0.2,1.0e6,lower,0.56
+30,NLF(1)-0416,lift,0.2,2.0e6,lower,0.36
+31,NLF(1)-0416,lift,0.4,1.0e6,lower,0.64
+32,NLF(1)-0416,lift,0.4,2.0e6,lower,0.6
+33,NLF(1)-0416,lift,0.4,3.0e6,lower,0.5
+34,NLF(1)-0416,lift,0.6,1.0e6,lower,0.66
+35,NLF(1)-0416,lift,0.6,2.0e6,lower,0.62
+36,NLF(1)-0416,lift,0.6,3.0e6,lower,0.62
+37,NLF(1)-0416,lift,0.6,4.0e6,lower,0.59
+38,NLF(1)-0416,lift,0.8,1.0e6,lower,0.67
+39,NLF(1)-0416,lift,0.8,2.0e6,lower,0.63
+40,NLF(1)-0416,lift,0.8,3.0e6,lower,0.63
+41,NLF(1)-0416,lift,0.8,4.0e6,lower,0.62
+42,NLF(1)-0416,lift,1.0,1.0e6,lower,0.68
+43,NLF(1)-0416,lift,1.0,2.0e6,lower,0.64
+44,NLF(1)-0416,lift,1.0,3.0e6,lower,0.63
+45,NLF(1)-0416,lift,1.0,4.0e6,lower,0.63
+46,NLF(1)-0416,lift,1.2,1.0e6,lower,0.68
+47,NLF(1)-0416,lift,1.2,2.0e6,lower,0.66
+48,NLF(1)-0416,lift,1.2,3.0e6,lower,0.65
+49,NLF(1)-0416,lift,1.2,4.0e6,lower,0.63
+50,NLF(1)-0416,lift,1.4,1.0e6,lower,0.69
+51,NLF(1)-0416,lift,1.4,2.0e6,lower,0.67
+52,NLF(1)-0416,lift,1.4,3.0e6,lower,0.66
+53,NLF(1)-0416,lift,1.4,4.0e6,lower,0.64
+54,NACA 0012,angle,0.0,2.88e6,upper,0.41
+55,NACA 0012,angle,2.0,2.88e6,upper,0.27
+56,NACA 0012,angle,3.0,2.88e6,upper,0.18
+57,NACA 0012,angle,4.0,2.88e6,upper,0.115
+58,NACA 0012,angle,5.0,2.88e6,upper,0.07
+59,NACA 0012,angle,7.0,2.88e6,upper,0.034
+60,NACA 0012,angle,8.0,2.88e6,upper,0.022
+61,NACA 0012,angle,3.0,2.88e6,lower,0.65
+62,NACA 0012,angle,5.0,2.88e6,lower,0.72
+63,NACA 0012,angle,7.0,2.88e6,lower,0.96
+64,NACA 0012,angle,0.0,1.44e6,upper,0.54
+65,NACA 0012,angle,3.0,1.44e6,upper,0.27
+66,NACA 0012,angle,6.0,1.44e6,upper,0.073
+67,NACA 0012,angle,9.0,1.44e6,upper,0.027

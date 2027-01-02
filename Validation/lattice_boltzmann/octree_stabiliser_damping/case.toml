@@ -1,0 +1,106 @@
+title = "What the collision's stabiliser costs"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive regularised collision with its stabiliser"
+solver_version = "73f5227 (1 January 2027)"
+section = "no body, a wave of the speed in a box that repeats in all directions"
+conditions = "viscosity 0.01, 0.00167 and 0.0003 cells squared a step; 16 to 64 cells a wave; stabiliser off, at the default 0.98 and at 0.8"
+reference = "exact solution"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "16, 32 and 64 cells a wave"
+reviewed = false
+verdict = "PARTLY"
+shows = "the default stabiliser costs 2 % of viscosity in thick fluid, but 23 % in thin fluid at 16 cells a wave, and its strong setting triples the viscosity"
+
+[[result]]
+name = "**Default 0.98**, viscosity 0.01, 16 to 64 cells a wave"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.98, viscosity = 0.01}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Default, viscosity 0.00167, 32 cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.98, viscosity = 0.00167, cells = 32}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Default, viscosity 0.00167, 16 cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.98, viscosity = 0.00167, cells = 16}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Default, viscosity 0.0003, 16 cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.98, viscosity = 0.0003}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Stabiliser off, all runs"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = "off"}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Strong setting 0.8, viscosity 0.01, 16 cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.8, viscosity = 0.01, cells = 16}
+measure = "max_abs"
+allowed = 3
+
+[[result]]
+name = "Strong setting 0.8, viscosity 0.0003, 16 cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {stabiliser = 0.8, viscosity = 0.0003}
+measure = "max_abs"
+allowed = 3
+
+[[figure]]
+file = "results/stabiliser.png"
+title = "Decay of a shear wave, 16 cells long"
+[[figure.panel]]
+xlabel = "time in the wave's own unit, viscosity 0.00167"
+ylabel = "height of the wave"
+xlim = [0, 1.55]
+ylim = [0, 1.05]
+series = [{file = "reference/decay.csv", x = "time", y = "height", label = "exact", role = "reference"}, {file = "results/decay.csv", x = "time", y = "height", where = {viscosity = 0.00167, stabiliser = "off"}, label = "off", role = "other"}, {file = "results/decay.csv", x = "time", y = "height", where = {viscosity = 0.00167, stabiliser = 0.98}, label = "default 0.98", role = "ours"}, {file = "results/decay.csv", x = "time", y = "height", where = {viscosity = 0.00167, stabiliser = 0.8}, label = "strong 0.8", role = "ours2"}]
+[[figure.panel]]
+xlabel = "viscosity asked for, log10"
+ylabel = "error of the viscosity in percent, log10"
+series = [{file = "results/viscosity.csv", x = "log10_viscosity", y = "log10_error", where = {cells = 16, stabiliser = "off"}, label = "off", role = "other"}, {file = "results/viscosity.csv", x = "log10_viscosity", y = "log10_error", where = {cells = 16, stabiliser = 0.98}, label = "default 0.98", role = "ours"}, {file = "results/viscosity.csv", x = "log10_viscosity", y = "log10_error", where = {cells = 16, stabiliser = 0.8}, label = "strong 0.8", role = "ours2"}]

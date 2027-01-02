@@ -1,0 +1,14 @@
+# ours, free transition, run on 1 January 2027
+point,polar,equations,alpha,cl,cd
+1,re4m_free,rfoil,-0.04,-0.00459,0.005468
+2,re4m_free,rfoil,10.02,1.13689,0.011896
+3,re6m_free,rfoil,0.05,0.00566,0.005444
+4,re6m_free,rfoil,10.18,1.16149,0.011157
+5,re9m_free,rfoil,-0.1,-0.01145,0.005411
+6,re9m_free,rfoil,10.3,1.16937,0.010391
+1,re4m_free,xfoil,-0.04,-0.00459,0.005104
+2,re4m_free,xfoil,10.02,1.14433,0.010967
+3,re6m_free,xfoil,0.05,0.00567,0.005094
+4,re6m_free,xfoil,10.18,1.16496,0.01023
+5,re9m_free,xfoil,-0.1,-0.01146,0.005073
+6,re9m_free,xfoil,10.3,1.17264,0.009516

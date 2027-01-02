@@ -1,0 +1,4 @@
+# The two ends of the known range, for the figure
+grown,growth_low,growth_high,stress_low,stress_high
+1,0.012,0.022,0.01,0.0135
+9,0.012,0.022,0.01,0.0135

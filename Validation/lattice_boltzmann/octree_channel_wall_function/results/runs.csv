@@ -1,0 +1,5 @@
+# wall: wall function off (speed zero at the wall, interpolated bounce-back) or on; cells_half: cells in half the channel's width
+# bulk: mean speed, friction speeds, mean of the last 20,000 of 120,000 steps; friction: taken by the walls over the driving force, same steps; law: friction speed given by the wall function over the true one; drift: change of bulk against the 20,000 steps before, percent
+row,wall,cells_half,bulk,friction,law,drift
+1,off,20,19.072,1.036,,-0.667
+1,on,20,16.67,1.02,0.552,-0.694

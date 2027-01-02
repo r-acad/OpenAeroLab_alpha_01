@@ -1,0 +1,10 @@
+# the eight points of table 4 that the paper counts as steady sheets, numbered as in results/comparison.csv
+point,angle,sigma,length
+1,4,1.109331,0.65
+2,6,1.47969,0.5
+3,8,1.679705,0.59
+4,8,1.968731,0.32
+5,10,1.979203,0.64
+6,10,2.218313,0.49
+7,12,2.008525,0.73
+8,12,2.24938,0.67

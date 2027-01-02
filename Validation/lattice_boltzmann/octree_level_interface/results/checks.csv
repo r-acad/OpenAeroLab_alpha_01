@@ -1,0 +1,18 @@
+# One line for each check; units and meaning in case.toml and README.md. Logs of 1 January 2027; mass_density_waves and mass_taylor_green from the runs of 3 November 2026: largest gain of mass in one passage of the box, share of the mass
+row,quantity,value
+1,uniform_speed,5.204e-16
+1,uniform_density,1.110e-16
+1,viscosity_across,0.54
+1,viscosity_along,0.15
+1,vortex_peak,-0.203
+1,vortex_place,0.049
+1,vortex_noise,0.274
+1,vortex_peak_coarse_only,+0.706
+1,vortex_place_coarse_only,0.203
+1,mass_small_flow,1.04e-5
+1,mass_density_waves,6.51e-5
+1,mass_taylor_green,0.000354
+1,channel_profile,0.0898
+1,channel_wall,+0.0030
+1,channel_friction,1.034
+1,channel_friction_one_size,0.000355

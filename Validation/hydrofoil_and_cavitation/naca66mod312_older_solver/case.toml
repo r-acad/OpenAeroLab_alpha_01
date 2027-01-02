@@ -1,0 +1,75 @@
+title = "NACA 66(mod)-312 at 8 degrees: clouds of vapour with the older solver"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Older cavitation solver (src/cavitation), march in time, graphics card, stand-in liquid"
+solver_version = "27 September 2026"
+section = "NACA 66(mod)-312, 12 % thick"
+conditions = "8 degrees, Re 0.8 million, cavitation number 1.25"
+reference = "cavitation tunnel of the French Naval Academy, Leroux, Coutier-Delgosha and Astolfi 2005"
+reference_kind = "water tunnel"
+limits = "before the run"
+tuned = "none"
+mesh_check = "none"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "clouds leave the sheet, but the sheet grows to the whole chord instead of 0.60 and the pressure swings too slowly (2.7 passages instead of 2.0)"
+
+[[result]]
+name = "Time of one swing of the pressure at 0.20 chord, passages of the stream"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "sigma"
+y = "period"
+ours_where = {run = "27 September"}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Largest length of the sheet, chords"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "sigma"
+y = "length"
+ours_where = {run = "27 September"}
+measure = "difference"
+allowed = 0.06
+
+[[result]]
+name = "Strouhal number: largest length over time of one swing"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "sigma"
+y = "strouhal"
+ours_where = {run = "27 September"}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Largest length, the run two weeks earlier"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "sigma"
+y = "length"
+ours_where = {run = "13 September"}
+measure = "difference"
+
+[[figure]]
+file = "results/history.png"
+title = "NACA 66(mod)-312 at 8 degrees, cavitation number 1.25: clouds of vapour, older solver"
+[[figure.panel]]
+title = "length of the attached sheet"
+xlabel = "passages of the stream"
+ylabel = "length, chords"
+ylim = [0.0, 1.2]
+series = [{file = "reference/length_line.csv", x = "time", y = "length", label = "water tunnel, largest length", role = "other2"}, {file = "results/history.csv", x = "time", y = "length", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "pressure at 0.20 chord, upper side"
+xlabel = "passages of the stream"
+ylabel = "pressure coefficient"
+y_reversed = true
+series = [{file = "results/history.csv", x = "time", y = "cp_020", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "lift (not measured at this angle)"
+xlabel = "passages of the stream"
+ylabel = "lift coefficient"
+series = [{file = "results/history.csv", x = "time", y = "cl", label = "ours", role = "ours"}]

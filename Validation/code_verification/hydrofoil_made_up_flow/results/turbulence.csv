@@ -1,0 +1,4 @@
+# ours: lowest order of the turbulence quantities themselves, over three meshes
+point,quantity,order,order_with_switches
+1,eddy viscosity variable,0.05,1.95
+2,k and omega,0.13,1.91

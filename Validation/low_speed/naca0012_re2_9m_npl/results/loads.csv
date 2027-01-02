@@ -1,0 +1,13 @@
+# NACA 0012 with a closed trailing edge, Re 2.88 million, Ncrit 6, Standard mesh of 73728 cells
+# upper, lower: place of transition, share of the chord; cause: amplification (growing waves), separation (of the laminar layer) or limit (0.9, the last place the method allows)
+alpha,cl,cd,cm,upper,upper_cause,lower,lower_cause,steps,settled
+0,0,0.005787,0,0.418426,amplification,0.418425,amplification,131,yes
+2.1,0.224593,0.006055,0.002038,0.238952,amplification,0.597014,amplification,116,yes
+4.2,0.446697,0.006782,0.004451,0.099662,amplification,0.782946,amplification,98,yes
+6.2,0.65884,0.007809,0.006528,0.043075,amplification,0.9,limit,108,yes
+8.2,0.871639,0.009438,0.007685,0.021787,separation,0.9,limit,133,yes
+10.2,1.076795,0.011471,0.009481,0.013576,separation,0.9,limit,123,yes
+12.2,1.269405,0.014189,0.012257,0.010246,separation,0.9,limit,131,yes
+14.13,1.437285,0.017766,0.016065,0.008357,separation,0.9,limit,121,yes
+15.13,1.513138,0.020261,0.018545,0.00773,separation,0.9,limit,128,yes
+16.1,1.575822,0.023384,0.021174,0.007192,separation,0.9,limit,170,yes

@@ -1,0 +1,11 @@
+# Marchi, Suero and Araki 2009, table 6 (1024 x 1024 cells, extrapolated); and two older solutions as they quote them
+source,quantity,value,place
+Marchi 2009,lowest u,-0.3885721,0.17139
+Marchi 2009,highest v,0.3769471,0.15771
+Marchi 2009,lowest v,-0.527056,0.90967
+Botella and Peyret 1998,lowest u,-0.3885698,NaN
+Botella and Peyret 1998,highest v,0.3769447,NaN
+Botella and Peyret 1998,lowest v,-0.5270771,NaN
+Ghia 1982,lowest u,-0.38289,NaN
+Ghia 1982,highest v,0.37095,NaN
+Ghia 1982,lowest v,-0.5155,NaN

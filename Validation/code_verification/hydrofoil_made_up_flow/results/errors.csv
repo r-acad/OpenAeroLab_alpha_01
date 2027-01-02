@@ -1,0 +1,734 @@
+# ours: mean square error on every mesh; h = 1 over the number of cells a side
+part,mesh,quantity,solver,level,h,error
+no friction,square,density,as delivered,32,0.03125,4.437977e-6
+no friction,square,density,as delivered,64,0.015625,1.135464e-6
+no friction,square,density,as delivered,128,0.0078125,2.865172e-7
+no friction,square,density,as delivered,256,0.00390625,7.19243e-8
+no friction,square,speed along x,as delivered,32,0.03125,6.212506e-6
+no friction,square,speed along x,as delivered,64,0.015625,1.548982e-6
+no friction,square,speed along x,as delivered,128,0.0078125,3.86493e-7
+no friction,square,speed along x,as delivered,256,0.00390625,9.652654e-8
+no friction,square,speed along y,as delivered,32,0.03125,1.726224e-5
+no friction,square,speed along y,as delivered,64,0.015625,4.410845e-6
+no friction,square,speed along y,as delivered,128,0.0078125,1.112447e-6
+no friction,square,speed along y,as delivered,256,0.00390625,2.792049e-7
+no friction,stretched,density,as delivered,32,0.03125,7.4212e-6
+no friction,stretched,density,as delivered,64,0.015625,2.089525e-6
+no friction,stretched,density,as delivered,128,0.0078125,5.485589e-7
+no friction,stretched,density,as delivered,256,0.00390625,1.401333e-7
+no friction,stretched,speed along x,as delivered,32,0.03125,1.61182e-5
+no friction,stretched,speed along x,as delivered,64,0.015625,4.251012e-6
+no friction,stretched,speed along x,as delivered,128,0.0078125,1.081159e-6
+no friction,stretched,speed along x,as delivered,256,0.00390625,2.719938e-7
+no friction,stretched,speed along y,as delivered,32,0.03125,1.894686e-5
+no friction,stretched,speed along y,as delivered,64,0.015625,5.443991e-6
+no friction,stretched,speed along y,as delivered,128,0.0078125,1.447782e-6
+no friction,stretched,speed along y,as delivered,256,0.00390625,3.726011e-7
+no friction,curved,density,as delivered,32,0.03125,8.195371e-6
+no friction,curved,density,as delivered,64,0.015625,2.316969e-6
+no friction,curved,density,as delivered,128,0.0078125,6.074676e-7
+no friction,curved,density,as delivered,256,0.00390625,1.549258e-7
+no friction,curved,speed along x,as delivered,32,0.03125,1.925878e-5
+no friction,curved,speed along x,as delivered,64,0.015625,4.989988e-6
+no friction,curved,speed along x,as delivered,128,0.0078125,1.258736e-6
+no friction,curved,speed along x,as delivered,256,0.00390625,3.156109e-7
+no friction,curved,speed along y,as delivered,32,0.03125,2.416575e-5
+no friction,curved,speed along y,as delivered,64,0.015625,6.976697e-6
+no friction,curved,speed along y,as delivered,128,0.0078125,1.855588e-6
+no friction,curved,speed along y,as delivered,256,0.00390625,4.772527e-7
+vapour forming,square,density,as delivered,32,0.03125,3.00344e-5
+vapour forming,square,density,as delivered,64,0.015625,7.27353e-6
+vapour forming,square,density,as delivered,128,0.0078125,1.818827e-6
+vapour forming,square,density,as delivered,256,0.00390625,4.573877e-7
+vapour forming,square,speed along x,as delivered,32,0.03125,2.536531e-6
+vapour forming,square,speed along x,as delivered,64,0.015625,6.801221e-7
+vapour forming,square,speed along x,as delivered,128,0.0078125,1.75398e-7
+vapour forming,square,speed along x,as delivered,256,0.00390625,4.44964e-8
+vapour forming,square,speed along y,as delivered,32,0.03125,3.935715e-6
+vapour forming,square,speed along y,as delivered,64,0.015625,9.728028e-7
+vapour forming,square,speed along y,as delivered,128,0.0078125,2.409261e-7
+vapour forming,square,speed along y,as delivered,256,0.00390625,5.987282e-8
+vapour forming,square,share of vapour,as delivered,32,0.03125,1.896199e-5
+vapour forming,square,share of vapour,as delivered,64,0.015625,4.547404e-6
+vapour forming,square,share of vapour,as delivered,128,0.0078125,1.131609e-6
+vapour forming,square,share of vapour,as delivered,256,0.00390625,2.839006e-7
+vapour forming,stretched,density,as delivered,32,0.03125,6.455548e-5
+vapour forming,stretched,density,as delivered,64,0.015625,1.654553e-5
+vapour forming,stretched,density,as delivered,128,0.0078125,4.339766e-6
+vapour forming,stretched,density,as delivered,256,0.00390625,1.127422e-6
+vapour forming,stretched,speed along x,as delivered,32,0.03125,5.042411e-6
+vapour forming,stretched,speed along x,as delivered,64,0.015625,1.423654e-6
+vapour forming,stretched,speed along x,as delivered,128,0.0078125,3.757621e-7
+vapour forming,stretched,speed along x,as delivered,256,0.00390625,9.63005e-8
+vapour forming,stretched,speed along y,as delivered,32,0.03125,4.550576e-6
+vapour forming,stretched,speed along y,as delivered,64,0.015625,1.499287e-6
+vapour forming,stretched,speed along y,as delivered,128,0.0078125,4.179731e-7
+vapour forming,stretched,speed along y,as delivered,256,0.00390625,1.096412e-7
+vapour forming,stretched,share of vapour,as delivered,32,0.03125,4.193178e-5
+vapour forming,stretched,share of vapour,as delivered,64,0.015625,1.036145e-5
+vapour forming,stretched,share of vapour,as delivered,128,0.0078125,2.69515e-6
+vapour forming,stretched,share of vapour,as delivered,256,0.00390625,6.988336e-7
+vapour forming,curved,density,as delivered,32,0.03125,8.287451e-5
+vapour forming,curved,density,as delivered,64,0.015625,2.035167e-5
+vapour forming,curved,density,as delivered,128,0.0078125,5.164348e-6
+vapour forming,curved,density,as delivered,256,0.00390625,1.321331e-6
+vapour forming,curved,speed along x,as delivered,32,0.03125,5.442274e-6
+vapour forming,curved,speed along x,as delivered,64,0.015625,1.504225e-6
+vapour forming,curved,speed along x,as delivered,128,0.0078125,3.943347e-7
+vapour forming,curved,speed along x,as delivered,256,0.00390625,1.008211e-7
+vapour forming,curved,speed along y,as delivered,32,0.03125,5.331152e-6
+vapour forming,curved,speed along y,as delivered,64,0.015625,1.720646e-6
+vapour forming,curved,speed along y,as delivered,128,0.0078125,4.774109e-7
+vapour forming,curved,speed along y,as delivered,256,0.00390625,1.251483e-7
+vapour forming,curved,share of vapour,as delivered,32,0.03125,5.488117e-5
+vapour forming,curved,share of vapour,as delivered,64,0.015625,1.302967e-5
+vapour forming,curved,share of vapour,as delivered,128,0.0078125,3.27399e-6
+vapour forming,curved,share of vapour,as delivered,256,0.00390625,8.349797e-7
+laminar friction,square,density,as delivered,32,0.03125,7.73994e-6
+laminar friction,square,density,as delivered,64,0.015625,2.866526e-6
+laminar friction,square,density,as delivered,128,0.0078125,1.091555e-6
+laminar friction,square,density,as delivered,256,0.00390625,4.221911e-7
+laminar friction,square,speed along x,as delivered,32,0.03125,4.122174e-6
+laminar friction,square,speed along x,as delivered,64,0.015625,1.222277e-6
+laminar friction,square,speed along x,as delivered,128,0.0078125,3.618909e-7
+laminar friction,square,speed along x,as delivered,256,0.00390625,1.064568e-7
+laminar friction,square,speed along y,as delivered,32,0.03125,8.338806e-6
+laminar friction,square,speed along y,as delivered,64,0.015625,1.841677e-6
+laminar friction,square,speed along y,as delivered,128,0.0078125,4.066795e-7
+laminar friction,square,speed along y,as delivered,256,0.00390625,9.220533e-8
+laminar friction,stretched,density,as delivered,32,0.03125,1.452965e-5
+laminar friction,stretched,density,as delivered,64,0.015625,5.729709e-6
+laminar friction,stretched,density,as delivered,128,0.0078125,2.23882e-6
+laminar friction,stretched,density,as delivered,256,0.00390625,8.75941e-7
+laminar friction,stretched,speed along x,as delivered,32,0.03125,5.431174e-6
+laminar friction,stretched,speed along x,as delivered,64,0.015625,1.694269e-6
+laminar friction,stretched,speed along x,as delivered,128,0.0078125,6.050502e-7
+laminar friction,stretched,speed along x,as delivered,256,0.00390625,2.011599e-7
+laminar friction,stretched,speed along y,as delivered,32,0.03125,1.2426e-5
+laminar friction,stretched,speed along y,as delivered,64,0.015625,3.229855e-6
+laminar friction,stretched,speed along y,as delivered,128,0.0078125,8.038648e-7
+laminar friction,stretched,speed along y,as delivered,256,0.00390625,2.04436e-7
+laminar friction,curved,density,as delivered,32,0.03125,1.477464e-5
+laminar friction,curved,density,as delivered,64,0.015625,5.784942e-6
+laminar friction,curved,density,as delivered,128,0.0078125,2.265189e-6
+laminar friction,curved,density,as delivered,256,0.00390625,8.901922e-7
+laminar friction,curved,speed along x,as delivered,32,0.03125,6.24613e-6
+laminar friction,curved,speed along x,as delivered,64,0.015625,2.056088e-6
+laminar friction,curved,speed along x,as delivered,128,0.0078125,7.408623e-7
+laminar friction,curved,speed along x,as delivered,256,0.00390625,2.426295e-7
+laminar friction,curved,speed along y,as delivered,32,0.03125,1.467451e-5
+laminar friction,curved,speed along y,as delivered,64,0.015625,3.649823e-6
+laminar friction,curved,speed along y,as delivered,128,0.0078125,8.633567e-7
+laminar friction,curved,speed along y,as delivered,256,0.00390625,2.100205e-7
+vapour condensing,square,density,as delivered,32,0.03125,6.800746e-6
+vapour condensing,square,density,as delivered,64,0.015625,2.20251e-6
+vapour condensing,square,density,as delivered,128,0.0078125,7.423985e-7
+vapour condensing,square,density,as delivered,256,0.00390625,2.600801e-7
+vapour condensing,square,speed along x,as delivered,32,0.03125,2.3748e-6
+vapour condensing,square,speed along x,as delivered,64,0.015625,6.70153e-7
+vapour condensing,square,speed along x,as delivered,128,0.0078125,1.874768e-7
+vapour condensing,square,speed along x,as delivered,256,0.00390625,5.239834e-8
+vapour condensing,square,speed along y,as delivered,32,0.03125,3.382978e-6
+vapour condensing,square,speed along y,as delivered,64,0.015625,8.437343e-7
+vapour condensing,square,speed along y,as delivered,128,0.0078125,2.064134e-7
+vapour condensing,square,speed along y,as delivered,256,0.00390625,5.01208e-8
+vapour condensing,square,share of vapour,as delivered,32,0.03125,6.335217e-6
+vapour condensing,square,share of vapour,as delivered,64,0.015625,2.052685e-6
+vapour condensing,square,share of vapour,as delivered,128,0.0078125,6.912744e-7
+vapour condensing,square,share of vapour,as delivered,256,0.00390625,2.418302e-7
+vapour condensing,stretched,density,as delivered,32,0.03125,1.527074e-5
+vapour condensing,stretched,density,as delivered,64,0.015625,5.030501e-6
+vapour condensing,stretched,density,as delivered,128,0.0078125,1.688771e-6
+vapour condensing,stretched,density,as delivered,256,0.00390625,5.851868e-7
+vapour condensing,stretched,speed along x,as delivered,32,0.03125,4.90918e-6
+vapour condensing,stretched,speed along x,as delivered,64,0.015625,1.363797e-6
+vapour condensing,stretched,speed along x,as delivered,128,0.0078125,3.886728e-7
+vapour condensing,stretched,speed along x,as delivered,256,0.00390625,1.118639e-7
+vapour condensing,stretched,speed along y,as delivered,32,0.03125,6.516503e-6
+vapour condensing,stretched,speed along y,as delivered,64,0.015625,1.717621e-6
+vapour condensing,stretched,speed along y,as delivered,128,0.0078125,4.406309e-7
+vapour condensing,stretched,speed along y,as delivered,256,0.00390625,1.125415e-7
+vapour condensing,stretched,share of vapour,as delivered,32,0.03125,1.402296e-5
+vapour condensing,stretched,share of vapour,as delivered,64,0.015625,4.615857e-6
+vapour condensing,stretched,share of vapour,as delivered,128,0.0078125,1.55223e-6
+vapour condensing,stretched,share of vapour,as delivered,256,0.00390625,5.388535e-7
+vapour condensing,curved,density,as delivered,32,0.03125,1.579371e-5
+vapour condensing,curved,density,as delivered,64,0.015625,5.149442e-6
+vapour condensing,curved,density,as delivered,128,0.0078125,1.722645e-6
+vapour condensing,curved,density,as delivered,256,0.00390625,5.964776e-7
+vapour condensing,curved,speed along x,as delivered,32,0.03125,5.512411e-6
+vapour condensing,curved,speed along x,as delivered,64,0.015625,1.598534e-6
+vapour condensing,curved,speed along x,as delivered,128,0.0078125,4.654872e-7
+vapour condensing,curved,speed along x,as delivered,256,0.00390625,1.340055e-7
+vapour condensing,curved,speed along y,as delivered,32,0.03125,6.865725e-6
+vapour condensing,curved,speed along y,as delivered,64,0.015625,1.758871e-6
+vapour condensing,curved,speed along y,as delivered,128,0.0078125,4.438542e-7
+vapour condensing,curved,speed along y,as delivered,256,0.00390625,1.11966e-7
+vapour condensing,curved,share of vapour,as delivered,32,0.03125,1.441533e-5
+vapour condensing,curved,share of vapour,as delivered,64,0.015625,4.701345e-6
+vapour condensing,curved,share of vapour,as delivered,128,0.0078125,1.577504e-6
+vapour condensing,curved,share of vapour,as delivered,256,0.00390625,5.478369e-7
+Spalart-Allmaras,square,density,as delivered,32,0.03125,5.20156e-6
+Spalart-Allmaras,square,density,as delivered,64,0.015625,1.727059e-6
+Spalart-Allmaras,square,density,as delivered,128,0.0078125,6.366346e-7
+Spalart-Allmaras,square,density,as delivered,256,0.00390625,2.559241e-7
+Spalart-Allmaras,square,speed along x,as delivered,32,0.03125,3.855247e-6
+Spalart-Allmaras,square,speed along x,as delivered,64,0.015625,1.098399e-6
+Spalart-Allmaras,square,speed along x,as delivered,128,0.0078125,3.919391e-7
+Spalart-Allmaras,square,speed along x,as delivered,256,0.00390625,1.649869e-7
+Spalart-Allmaras,square,speed along y,as delivered,32,0.03125,1.126549e-5
+Spalart-Allmaras,square,speed along y,as delivered,64,0.015625,2.497654e-6
+Spalart-Allmaras,square,speed along y,as delivered,128,0.0078125,5.532098e-7
+Spalart-Allmaras,square,speed along y,as delivered,256,0.00390625,1.411807e-7
+Spalart-Allmaras,square,eddy viscosity variable,as delivered,32,0.03125,1.620694e-5
+Spalart-Allmaras,square,eddy viscosity variable,as delivered,64,0.015625,8.576963e-6
+Spalart-Allmaras,square,eddy viscosity variable,as delivered,128,0.0078125,4.403772e-6
+Spalart-Allmaras,square,eddy viscosity variable,as delivered,256,0.00390625,2.230522e-6
+Spalart-Allmaras,square,density,with the switches,32,0.03125,5.167577e-6
+Spalart-Allmaras,square,density,with the switches,64,0.015625,1.665433e-6
+Spalart-Allmaras,square,density,with the switches,128,0.0078125,5.806892e-7
+Spalart-Allmaras,square,density,with the switches,256,0.00390625,2.165991e-7
+Spalart-Allmaras,square,speed along x,with the switches,32,0.03125,3.864332e-6
+Spalart-Allmaras,square,speed along x,with the switches,64,0.015625,9.488319e-7
+Spalart-Allmaras,square,speed along x,with the switches,128,0.0078125,2.435645e-7
+Spalart-Allmaras,square,speed along x,with the switches,256,0.00390625,6.580284e-8
+Spalart-Allmaras,square,speed along y,with the switches,32,0.03125,1.154302e-5
+Spalart-Allmaras,square,speed along y,with the switches,64,0.015625,2.588878e-6
+Spalart-Allmaras,square,speed along y,with the switches,128,0.0078125,5.617047e-7
+Spalart-Allmaras,square,speed along y,with the switches,256,0.00390625,1.214083e-7
+Spalart-Allmaras,square,eddy viscosity variable,with the switches,32,0.03125,2.94889e-7
+Spalart-Allmaras,square,eddy viscosity variable,with the switches,64,0.015625,7.925841e-8
+Spalart-Allmaras,square,eddy viscosity variable,with the switches,128,0.0078125,2.081629e-8
+Spalart-Allmaras,square,eddy viscosity variable,with the switches,256,0.00390625,5.384243e-9
+Spalart-Allmaras,stretched,density,as delivered,32,0.03125,8.47953e-6
+Spalart-Allmaras,stretched,density,as delivered,64,0.015625,3.015389e-6
+Spalart-Allmaras,stretched,density,as delivered,128,0.0078125,1.125909e-6
+Spalart-Allmaras,stretched,density,as delivered,256,0.00390625,4.502807e-7
+Spalart-Allmaras,stretched,speed along x,as delivered,32,0.03125,7.557538e-6
+Spalart-Allmaras,stretched,speed along x,as delivered,64,0.015625,1.676114e-6
+Spalart-Allmaras,stretched,speed along x,as delivered,128,0.0078125,5.527774e-7
+Spalart-Allmaras,stretched,speed along x,as delivered,256,0.00390625,2.466402e-7
+Spalart-Allmaras,stretched,speed along y,as delivered,32,0.03125,1.349919e-5
+Spalart-Allmaras,stretched,speed along y,as delivered,64,0.015625,3.466442e-6
+Spalart-Allmaras,stretched,speed along y,as delivered,128,0.0078125,8.485072e-7
+Spalart-Allmaras,stretched,speed along y,as delivered,256,0.00390625,2.36254e-7
+Spalart-Allmaras,stretched,eddy viscosity variable,as delivered,32,0.03125,2.067379e-5
+Spalart-Allmaras,stretched,eddy viscosity variable,as delivered,64,0.015625,1.125682e-5
+Spalart-Allmaras,stretched,eddy viscosity variable,as delivered,128,0.0078125,5.860492e-6
+Spalart-Allmaras,stretched,eddy viscosity variable,as delivered,256,0.00390625,2.988517e-6
+Spalart-Allmaras,stretched,density,with the switches,32,0.03125,8.459729e-6
+Spalart-Allmaras,stretched,density,with the switches,64,0.015625,2.971678e-6
+Spalart-Allmaras,stretched,density,with the switches,128,0.0078125,1.077732e-6
+Spalart-Allmaras,stretched,density,with the switches,256,0.00390625,4.124032e-7
+Spalart-Allmaras,stretched,speed along x,with the switches,32,0.03125,7.744908e-6
+Spalart-Allmaras,stretched,speed along x,with the switches,64,0.015625,1.562195e-6
+Spalart-Allmaras,stretched,speed along x,with the switches,128,0.0078125,3.447009e-7
+Spalart-Allmaras,stretched,speed along x,with the switches,256,0.00390625,1.018072e-7
+Spalart-Allmaras,stretched,speed along y,with the switches,32,0.03125,1.38673e-5
+Spalart-Allmaras,stretched,speed along y,with the switches,64,0.015625,3.592775e-6
+Spalart-Allmaras,stretched,speed along y,with the switches,128,0.0078125,8.496946e-7
+Spalart-Allmaras,stretched,speed along y,with the switches,256,0.00390625,1.96384e-7
+Spalart-Allmaras,stretched,eddy viscosity variable,with the switches,32,0.03125,1.139319e-6
+Spalart-Allmaras,stretched,eddy viscosity variable,with the switches,64,0.015625,3.211237e-7
+Spalart-Allmaras,stretched,eddy viscosity variable,with the switches,128,0.0078125,8.491083e-8
+Spalart-Allmaras,stretched,eddy viscosity variable,with the switches,256,0.00390625,2.186164e-8
+Spalart-Allmaras,curved,density,as delivered,32,0.03125,8.654939e-6
+Spalart-Allmaras,curved,density,as delivered,64,0.015625,3.042427e-6
+Spalart-Allmaras,curved,density,as delivered,128,0.0078125,1.281204e-6
+Spalart-Allmaras,curved,density,as delivered,256,0.00390625,8.349836e-7
+Spalart-Allmaras,curved,speed along x,as delivered,32,0.03125,8.426262e-6
+Spalart-Allmaras,curved,speed along x,as delivered,64,0.015625,2.069083e-6
+Spalart-Allmaras,curved,speed along x,as delivered,128,0.0078125,1.699614e-6
+Spalart-Allmaras,curved,speed along x,as delivered,256,0.00390625,1.780084e-6
+Spalart-Allmaras,curved,speed along y,as delivered,32,0.03125,1.607743e-5
+Spalart-Allmaras,curved,speed along y,as delivered,64,0.015625,4.098992e-6
+Spalart-Allmaras,curved,speed along y,as delivered,128,0.0078125,1.985868e-6
+Spalart-Allmaras,curved,speed along y,as delivered,256,0.00390625,1.947366e-6
+Spalart-Allmaras,curved,eddy viscosity variable,as delivered,32,0.03125,2.433372e-5
+Spalart-Allmaras,curved,eddy viscosity variable,as delivered,64,0.015625,1.662834e-5
+Spalart-Allmaras,curved,eddy viscosity variable,as delivered,128,0.0078125,1.40282e-5
+Spalart-Allmaras,curved,eddy viscosity variable,as delivered,256,0.00390625,1.354101e-5
+Spalart-Allmaras,curved,density,with the switches,32,0.03125,8.787385e-6
+Spalart-Allmaras,curved,density,with the switches,64,0.015625,3.035608e-6
+Spalart-Allmaras,curved,density,with the switches,128,0.0078125,1.08518e-6
+Spalart-Allmaras,curved,density,with the switches,256,0.00390625,4.132791e-7
+Spalart-Allmaras,curved,speed along x,with the switches,32,0.03125,9.370655e-6
+Spalart-Allmaras,curved,speed along x,with the switches,64,0.015625,1.963306e-6
+Spalart-Allmaras,curved,speed along x,with the switches,128,0.0078125,4.576982e-7
+Spalart-Allmaras,curved,speed along x,with the switches,256,0.00390625,1.331393e-7
+Spalart-Allmaras,curved,speed along y,with the switches,32,0.03125,1.711486e-5
+Spalart-Allmaras,curved,speed along y,with the switches,64,0.015625,4.419198e-6
+Spalart-Allmaras,curved,speed along y,with the switches,128,0.0078125,1.029322e-6
+Spalart-Allmaras,curved,speed along y,with the switches,256,0.00390625,2.313596e-7
+Spalart-Allmaras,curved,eddy viscosity variable,with the switches,32,0.03125,1.198936e-6
+Spalart-Allmaras,curved,eddy viscosity variable,with the switches,64,0.015625,3.109349e-7
+Spalart-Allmaras,curved,eddy viscosity variable,with the switches,128,0.0078125,7.905112e-8
+Spalart-Allmaras,curved,eddy viscosity variable,with the switches,256,0.00390625,1.999228e-8
+SST,square,density,as delivered,32,0.03125,5.532256e-6
+SST,square,density,as delivered,64,0.015625,1.820721e-6
+SST,square,density,as delivered,128,0.0078125,6.406219e-7
+SST,square,density,as delivered,256,0.00390625,2.405506e-7
+SST,square,speed along x,as delivered,32,0.03125,3.786404e-6
+SST,square,speed along x,as delivered,64,0.015625,1.042647e-6
+SST,square,speed along x,as delivered,128,0.0078125,3.343591e-7
+SST,square,speed along x,as delivered,256,0.00390625,1.243781e-7
+SST,square,speed along y,as delivered,32,0.03125,1.063594e-5
+SST,square,speed along y,as delivered,64,0.015625,2.276561e-6
+SST,square,speed along y,as delivered,128,0.0078125,4.854915e-7
+SST,square,speed along y,as delivered,256,0.00390625,1.167921e-7
+SST,square,k,as delivered,32,0.03125,7.211893e-6
+SST,square,k,as delivered,64,0.015625,3.787993e-6
+SST,square,k,as delivered,128,0.0078125,1.937414e-6
+SST,square,k,as delivered,256,0.00390625,9.793286e-7
+SST,square,omega,as delivered,32,0.03125,0.0004987789
+SST,square,omega,as delivered,64,0.015625,0.0002687442
+SST,square,omega,as delivered,128,0.0078125,0.0001397357
+SST,square,omega,as delivered,256,0.00390625,7.129073e-5
+SST,square,density,with the switches,32,0.03125,5.515375e-6
+SST,square,density,with the switches,64,0.015625,1.798663e-6
+SST,square,density,with the switches,128,0.0078125,6.212908e-7
+SST,square,density,with the switches,256,0.00390625,2.265986e-7
+SST,square,speed along x,with the switches,32,0.03125,3.74838e-6
+SST,square,speed along x,with the switches,64,0.015625,9.367791e-7
+SST,square,speed along x,with the switches,128,0.0078125,2.441356e-7
+SST,square,speed along x,with the switches,256,0.00390625,6.628809e-8
+SST,square,speed along y,with the switches,32,0.03125,1.073109e-5
+SST,square,speed along y,with the switches,64,0.015625,2.295569e-6
+SST,square,speed along y,with the switches,128,0.0078125,4.743291e-7
+SST,square,speed along y,with the switches,256,0.00390625,9.88377e-8
+SST,square,k,with the switches,32,0.03125,5.115956e-8
+SST,square,k,with the switches,64,0.015625,1.35405e-8
+SST,square,k,with the switches,128,0.0078125,3.512354e-9
+SST,square,k,with the switches,256,0.00390625,9.190019e-10
+SST,square,omega,with the switches,32,0.03125,1.918875e-5
+SST,square,omega,with the switches,64,0.015625,4.315105e-6
+SST,square,omega,with the switches,128,0.0078125,9.402949e-7
+SST,square,omega,with the switches,256,0.00390625,1.999312e-7
+SST,stretched,density,as delivered,32,0.03125,8.750071e-6
+SST,stretched,density,as delivered,64,0.015625,3.154878e-6
+SST,stretched,density,as delivered,128,0.0078125,1.156729e-6
+SST,stretched,density,as delivered,256,0.00390625,4.404983e-7
+SST,stretched,speed along x,as delivered,32,0.03125,7.080492e-6
+SST,stretched,speed along x,as delivered,64,0.015625,1.348956e-6
+SST,stretched,speed along x,as delivered,128,0.0078125,3.232442e-7
+SST,stretched,speed along x,as delivered,256,0.00390625,1.114904e-7
+SST,stretched,speed along y,as delivered,32,0.03125,1.291704e-5
+SST,stretched,speed along y,as delivered,64,0.015625,3.267567e-6
+SST,stretched,speed along y,as delivered,128,0.0078125,7.740811e-7
+SST,stretched,speed along y,as delivered,256,0.00390625,1.87983e-7
+SST,stretched,k,as delivered,32,0.03125,2.703693e-6
+SST,stretched,k,as delivered,64,0.015625,1.33655e-6
+SST,stretched,k,as delivered,128,0.0078125,6.606301e-7
+SST,stretched,k,as delivered,256,0.00390625,3.279647e-7
+SST,stretched,omega,as delivered,32,0.03125,0.001228991
+SST,stretched,omega,as delivered,64,0.015625,0.0006350995
+SST,stretched,omega,as delivered,128,0.0078125,0.0003223298
+SST,stretched,omega,as delivered,256,0.00390625,0.0001623015
+SST,stretched,density,with the switches,32,0.03125,8.73626e-6
+SST,stretched,density,with the switches,64,0.015625,3.154611e-6
+SST,stretched,density,with the switches,128,0.0078125,1.159971e-6
+SST,stretched,density,with the switches,256,0.00390625,4.432796e-7
+SST,stretched,speed along x,with the switches,32,0.03125,7.238123e-6
+SST,stretched,speed along x,with the switches,64,0.015625,1.46035e-6
+SST,stretched,speed along x,with the switches,128,0.0078125,3.673958e-7
+SST,stretched,speed along x,with the switches,256,0.00390625,1.178295e-7
+SST,stretched,speed along y,with the switches,32,0.03125,1.280482e-5
+SST,stretched,speed along y,with the switches,64,0.015625,3.226538e-6
+SST,stretched,speed along y,with the switches,128,0.0078125,7.616193e-7
+SST,stretched,speed along y,with the switches,256,0.00390625,1.829024e-7
+SST,stretched,k,with the switches,32,0.03125,8.226581e-8
+SST,stretched,k,with the switches,64,0.015625,2.756495e-8
+SST,stretched,k,with the switches,128,0.0078125,7.859238e-9
+SST,stretched,k,with the switches,256,0.00390625,2.064254e-9
+SST,stretched,omega,with the switches,32,0.03125,2.830133e-5
+SST,stretched,omega,with the switches,64,0.015625,7.380392e-6
+SST,stretched,omega,with the switches,128,0.0078125,1.755722e-6
+SST,stretched,omega,with the switches,256,0.00390625,4.011186e-7
+SST,curved,density,as delivered,32,0.03125,9.361041e-6
+SST,curved,density,as delivered,64,0.015625,3.444677e-6
+SST,curved,density,as delivered,128,0.0078125,1.425105e-6
+SST,curved,density,as delivered,256,0.00390625,8.302787e-7
+SST,curved,speed along x,as delivered,32,0.03125,9.078533e-6
+SST,curved,speed along x,as delivered,64,0.015625,3.168433e-6
+SST,curved,speed along x,as delivered,128,0.0078125,2.557245e-6
+SST,curved,speed along x,as delivered,256,0.00390625,2.373132e-6
+SST,curved,speed along y,as delivered,32,0.03125,1.723323e-5
+SST,curved,speed along y,as delivered,64,0.015625,5.593537e-6
+SST,curved,speed along y,as delivered,128,0.0078125,3.082081e-6
+SST,curved,speed along y,as delivered,256,0.00390625,2.548658e-6
+SST,curved,k,as delivered,32,0.03125,1.028e-5
+SST,curved,k,as delivered,64,0.015625,8.445906e-6
+SST,curved,k,as delivered,128,0.0078125,7.253456e-6
+SST,curved,k,as delivered,256,0.00390625,6.601834e-6
+SST,curved,omega,as delivered,32,0.03125,0.00303199
+SST,curved,omega,as delivered,64,0.015625,0.002359079
+SST,curved,omega,as delivered,128,0.0078125,0.002006169
+SST,curved,omega,as delivered,256,0.00390625,0.001827902
+SST,curved,density,with the switches,32,0.03125,9.091939e-6
+SST,curved,density,with the switches,64,0.015625,3.235921e-6
+SST,curved,density,with the switches,128,0.0078125,1.176361e-6
+SST,curved,density,with the switches,256,0.00390625,4.475943e-7
+SST,curved,speed along x,with the switches,32,0.03125,8.85855e-6
+SST,curved,speed along x,with the switches,64,0.015625,1.79925e-6
+SST,curved,speed along x,with the switches,128,0.0078125,4.483507e-7
+SST,curved,speed along x,with the switches,256,0.00390625,1.397205e-7
+SST,curved,speed along y,with the switches,32,0.03125,1.588977e-5
+SST,curved,speed along y,with the switches,64,0.015625,3.939335e-6
+SST,curved,speed along y,with the switches,128,0.0078125,8.941692e-7
+SST,curved,speed along y,with the switches,256,0.00390625,2.028022e-7
+SST,curved,k,with the switches,32,0.03125,6.300963e-8
+SST,curved,k,with the switches,64,0.015625,2.137699e-8
+SST,curved,k,with the switches,128,0.0078125,6.245656e-9
+SST,curved,k,with the switches,256,0.00390625,1.658246e-9
+SST,curved,omega,with the switches,32,0.03125,3.070411e-5
+SST,curved,omega,with the switches,64,0.015625,7.809272e-6
+SST,curved,omega,with the switches,128,0.0078125,1.804314e-6
+SST,curved,omega,with the switches,256,0.00390625,4.036868e-7
+wall,square,density,as delivered,32,0.03125,1.164142e-5
+wall,square,density,as delivered,64,0.015625,3.865724e-6
+wall,square,density,as delivered,128,0.0078125,1.292855e-6
+wall,square,density,as delivered,256,0.00390625,4.350654e-7
+wall,square,speed along x,as delivered,32,0.03125,8.055427e-6
+wall,square,speed along x,as delivered,64,0.015625,2.059399e-6
+wall,square,speed along x,as delivered,128,0.0078125,5.279469e-7
+wall,square,speed along x,as delivered,256,0.00390625,1.350909e-7
+wall,square,speed along y,as delivered,32,0.03125,2.539222e-5
+wall,square,speed along y,as delivered,64,0.015625,6.418128e-6
+wall,square,speed along y,as delivered,128,0.0078125,1.638272e-6
+wall,square,speed along y,as delivered,256,0.00390625,4.169334e-7
+wall,stretched,density,as delivered,32,0.03125,1.681956e-5
+wall,stretched,density,as delivered,64,0.015625,5.022282e-6
+wall,stretched,density,as delivered,128,0.0078125,1.55938e-6
+wall,stretched,density,as delivered,256,0.00390625,5.07842e-7
+wall,stretched,speed along x,as delivered,32,0.03125,7.758777e-6
+wall,stretched,speed along x,as delivered,64,0.015625,1.699746e-6
+wall,stretched,speed along x,as delivered,128,0.0078125,3.80806e-7
+wall,stretched,speed along x,as delivered,256,0.00390625,8.910813e-8
+wall,stretched,speed along y,as delivered,32,0.03125,1.674697e-5
+wall,stretched,speed along y,as delivered,64,0.015625,4.440155e-6
+wall,stretched,speed along y,as delivered,128,0.0078125,1.162018e-6
+wall,stretched,speed along y,as delivered,256,0.00390625,2.98994e-7
+wall,stretched,density,with the switches,32,0.03125,1.657055e-5
+wall,stretched,density,with the switches,64,0.015625,4.930673e-6
+wall,stretched,density,with the switches,128,0.0078125,1.526959e-6
+wall,stretched,density,with the switches,256,0.00390625,4.968186e-7
+wall,stretched,speed along x,with the switches,32,0.03125,7.702185e-6
+wall,stretched,speed along x,with the switches,64,0.015625,1.676194e-6
+wall,stretched,speed along x,with the switches,128,0.0078125,3.712946e-7
+wall,stretched,speed along x,with the switches,256,0.00390625,8.586763e-8
+wall,stretched,speed along y,with the switches,32,0.03125,1.692802e-5
+wall,stretched,speed along y,with the switches,64,0.015625,4.485951e-6
+wall,stretched,speed along y,with the switches,128,0.0078125,1.172989e-6
+wall,stretched,speed along y,with the switches,256,0.00390625,3.015572e-7
+wall,curved,density,as delivered,32,0.03125,1.688758e-5
+wall,curved,density,as delivered,64,0.015625,5.007591e-6
+wall,curved,density,as delivered,128,0.0078125,1.527697e-6
+wall,curved,density,as delivered,256,0.00390625,4.877491e-7
+wall,curved,speed along x,as delivered,32,0.03125,9.938179e-6
+wall,curved,speed along x,as delivered,64,0.015625,2.182611e-6
+wall,curved,speed along x,as delivered,128,0.0078125,4.996669e-7
+wall,curved,speed along x,as delivered,256,0.00390625,1.212439e-7
+wall,curved,speed along y,as delivered,32,0.03125,1.700585e-5
+wall,curved,speed along y,as delivered,64,0.015625,4.509322e-6
+wall,curved,speed along y,as delivered,128,0.0078125,1.188111e-6
+wall,curved,speed along y,as delivered,256,0.00390625,3.08463e-7
+wall,curved,density,with the switches,32,0.03125,1.687715e-5
+wall,curved,density,with the switches,64,0.015625,4.966845e-6
+wall,curved,density,with the switches,128,0.0078125,1.50629e-6
+wall,curved,density,with the switches,256,0.00390625,4.790271e-7
+wall,curved,speed along x,with the switches,32,0.03125,9.756958e-6
+wall,curved,speed along x,with the switches,64,0.015625,2.130879e-6
+wall,curved,speed along x,with the switches,128,0.0078125,4.817368e-7
+wall,curved,speed along x,with the switches,256,0.00390625,1.154735e-7
+wall,curved,speed along y,with the switches,32,0.03125,1.769972e-5
+wall,curved,speed along y,with the switches,64,0.015625,4.663809e-6
+wall,curved,speed along y,with the switches,128,0.0078125,1.221182e-6
+wall,curved,speed along y,with the switches,256,0.00390625,3.153394e-7
+wall,square,density,as delivered,32,0.03125,9.189567e-6
+wall,square,density,as delivered,64,0.015625,2.739693e-6
+wall,square,density,as delivered,128,0.0078125,8.533167e-7
+wall,square,density,as delivered,256,0.00390625,2.767908e-7
+wall,square,speed along x,as delivered,32,0.03125,8.136613e-6
+wall,square,speed along x,as delivered,64,0.015625,2.069964e-6
+wall,square,speed along x,as delivered,128,0.0078125,5.286512e-7
+wall,square,speed along x,as delivered,256,0.00390625,1.349478e-7
+wall,square,speed along y,as delivered,32,0.03125,2.455071e-5
+wall,square,speed along y,as delivered,64,0.015625,6.307933e-6
+wall,square,speed along y,as delivered,128,0.0078125,1.622219e-6
+wall,square,speed along y,as delivered,256,0.00390625,4.143378e-7
+wall,stretched,density,as delivered,32,0.03125,1.68971e-5
+wall,stretched,density,as delivered,64,0.015625,4.980816e-6
+wall,stretched,density,as delivered,128,0.0078125,1.533064e-6
+wall,stretched,density,as delivered,256,0.00390625,4.971123e-7
+wall,stretched,speed along x,as delivered,32,0.03125,7.696e-6
+wall,stretched,speed along x,as delivered,64,0.015625,1.659393e-6
+wall,stretched,speed along x,as delivered,128,0.0078125,3.697624e-7
+wall,stretched,speed along x,as delivered,256,0.00390625,8.678552e-8
+wall,stretched,speed along y,as delivered,32,0.03125,1.648096e-5
+wall,stretched,speed along y,as delivered,64,0.015625,4.398893e-6
+wall,stretched,speed along y,as delivered,128,0.0078125,1.155008e-6
+wall,stretched,speed along y,as delivered,256,0.00390625,2.97736e-7
+wall,stretched,density,with the switches,32,0.03125,1.694309e-5
+wall,stretched,density,with the switches,64,0.015625,4.987223e-6
+wall,stretched,density,with the switches,128,0.0078125,1.532923e-6
+wall,stretched,density,with the switches,256,0.00390625,4.964838e-7
+wall,stretched,speed along x,with the switches,32,0.03125,7.640056e-6
+wall,stretched,speed along x,with the switches,64,0.015625,1.636696e-6
+wall,stretched,speed along x,with the switches,128,0.0078125,3.605742e-7
+wall,stretched,speed along x,with the switches,256,0.00390625,8.365803e-8
+wall,stretched,speed along y,with the switches,32,0.03125,1.663246e-5
+wall,stretched,speed along y,with the switches,64,0.015625,4.440588e-6
+wall,stretched,speed along y,with the switches,128,0.0078125,1.165564e-6
+wall,stretched,speed along y,with the switches,256,0.00390625,3.003014e-7
+wall,curved,density,as delivered,32,0.03125,1.67925e-5
+wall,curved,density,as delivered,64,0.015625,4.923157e-6
+wall,curved,density,as delivered,128,0.0078125,1.49077e-6
+wall,curved,density,as delivered,256,0.00390625,4.743267e-7
+wall,curved,speed along x,as delivered,32,0.03125,9.510883e-6
+wall,curved,speed along x,as delivered,64,0.015625,2.084556e-6
+wall,curved,speed along x,as delivered,128,0.0078125,4.847386e-7
+wall,curved,speed along x,as delivered,256,0.00390625,1.198257e-7
+wall,curved,speed along y,as delivered,32,0.03125,1.703083e-5
+wall,curved,speed along y,as delivered,64,0.015625,4.521687e-6
+wall,curved,speed along y,as delivered,128,0.0078125,1.190128e-6
+wall,curved,speed along y,as delivered,256,0.00390625,3.085764e-7
+wall,curved,density,with the switches,32,0.03125,1.706379e-5
+wall,curved,density,with the switches,64,0.015625,4.983153e-6
+wall,curved,density,with the switches,128,0.0078125,1.504044e-6
+wall,curved,density,with the switches,256,0.00390625,4.771468e-7
+wall,curved,speed along x,with the switches,32,0.03125,9.340614e-6
+wall,curved,speed along x,with the switches,64,0.015625,2.035174e-6
+wall,curved,speed along x,with the switches,128,0.0078125,4.683109e-7
+wall,curved,speed along x,with the switches,256,0.00390625,1.147581e-7
+wall,curved,speed along y,with the switches,32,0.03125,1.767741e-5
+wall,curved,speed along y,with the switches,64,0.015625,4.666309e-6
+wall,curved,speed along y,with the switches,128,0.0078125,1.221202e-6
+wall,curved,speed along y,with the switches,256,0.00390625,3.150499e-7
+outlet,square,density,as delivered,32,0.03125,3.204094e-5
+outlet,square,density,as delivered,64,0.015625,1.093453e-5
+outlet,square,density,as delivered,128,0.0078125,3.789702e-6
+outlet,square,density,as delivered,256,0.00390625,1.32579e-6
+outlet,square,speed along x,as delivered,32,0.03125,6.053314e-5
+outlet,square,speed along x,as delivered,64,0.015625,2.07674e-5
+outlet,square,speed along x,as delivered,128,0.0078125,7.202891e-6
+outlet,square,speed along x,as delivered,256,0.00390625,2.51954e-6
+outlet,square,speed along y,as delivered,32,0.03125,5.363823e-5
+outlet,square,speed along y,as delivered,64,0.015625,1.801425e-5
+outlet,square,speed along y,as delivered,128,0.0078125,6.159993e-6
+outlet,square,speed along y,as delivered,256,0.00390625,2.138257e-6
+outlet,stretched,density,as delivered,32,0.03125,1.53144e-5
+outlet,stretched,density,as delivered,64,0.015625,4.877282e-6
+outlet,stretched,density,as delivered,128,0.0078125,1.578023e-6
+outlet,stretched,density,as delivered,256,0.00390625,5.256013e-7
+outlet,stretched,speed along x,as delivered,32,0.03125,6.021036e-5
+outlet,stretched,speed along x,as delivered,64,0.015625,1.702845e-5
+outlet,stretched,speed along x,as delivered,128,0.0078125,4.770354e-6
+outlet,stretched,speed along x,as delivered,256,0.00390625,1.374679e-6
+outlet,stretched,speed along y,as delivered,32,0.03125,3.132713e-5
+outlet,stretched,speed along y,as delivered,64,0.015625,9.724346e-6
+outlet,stretched,speed along y,as delivered,128,0.0078125,2.977945e-6
+outlet,stretched,speed along y,as delivered,256,0.00390625,9.361641e-7
+outlet,stretched,density,with the switches,32,0.03125,8.929416e-6
+outlet,stretched,density,with the switches,64,0.015625,2.567768e-6
+outlet,stretched,density,with the switches,128,0.0078125,6.832671e-7
+outlet,stretched,density,with the switches,256,0.00390625,1.758872e-7
+outlet,stretched,speed along x,with the switches,32,0.03125,5.852498e-5
+outlet,stretched,speed along x,with the switches,64,0.015625,1.575222e-5
+outlet,stretched,speed along x,with the switches,128,0.0078125,4.078305e-6
+outlet,stretched,speed along x,with the switches,256,0.00390625,1.036783e-6
+outlet,stretched,speed along y,with the switches,32,0.03125,2.523206e-5
+outlet,stretched,speed along y,with the switches,64,0.015625,7.355769e-6
+outlet,stretched,speed along y,with the switches,128,0.0078125,1.977559e-6
+outlet,stretched,speed along y,with the switches,256,0.00390625,5.120024e-7
+outlet,curved,density,as delivered,32,0.03125,1.806029e-5
+outlet,curved,density,as delivered,64,0.015625,5.668492e-6
+outlet,curved,density,as delivered,128,0.0078125,1.825447e-6
+outlet,curved,density,as delivered,256,0.00390625,6.080984e-7
+outlet,curved,speed along x,as delivered,32,0.03125,6.627599e-5
+outlet,curved,speed along x,as delivered,64,0.015625,1.874074e-5
+outlet,curved,speed along x,as delivered,128,0.0078125,5.2679e-6
+outlet,curved,speed along x,as delivered,256,0.00390625,1.532251e-6
+outlet,curved,speed along y,as delivered,32,0.03125,4.388763e-5
+outlet,curved,speed along y,as delivered,64,0.015625,1.3564e-5
+outlet,curved,speed along y,as delivered,128,0.0078125,4.116096e-6
+outlet,curved,speed along y,as delivered,256,0.00390625,1.284235e-6
+outlet,curved,density,with the switches,32,0.03125,1.041845e-5
+outlet,curved,density,with the switches,64,0.015625,2.903785e-6
+outlet,curved,density,with the switches,128,0.0078125,7.576698e-7
+outlet,curved,density,with the switches,256,0.00390625,1.929697e-7
+outlet,curved,speed along x,with the switches,32,0.03125,6.358741e-5
+outlet,curved,speed along x,with the switches,64,0.015625,1.696289e-5
+outlet,curved,speed along x,with the switches,128,0.0078125,4.358517e-6
+outlet,curved,speed along x,with the switches,256,0.00390625,1.102551e-6
+outlet,curved,speed along y,with the switches,32,0.03125,3.543182e-5
+outlet,curved,speed along y,with the switches,64,0.015625,1.028935e-5
+outlet,curved,speed along y,with the switches,128,0.0078125,2.746299e-6
+outlet,curved,speed along y,with the switches,256,0.00390625,7.068391e-7
+far field,square,density,as delivered,32,0.03125,2.152321e-5
+far field,square,density,as delivered,64,0.015625,8.198041e-6
+far field,square,density,as delivered,128,0.0078125,3.024665e-6
+far field,square,density,as delivered,256,0.00390625,1.093158e-6
+far field,square,speed along x,as delivered,32,0.03125,1.973174e-5
+far field,square,speed along x,as delivered,64,0.015625,7.054577e-6
+far field,square,speed along x,as delivered,128,0.0078125,2.380509e-6
+far field,square,speed along x,as delivered,256,0.00390625,8.131277e-7
+far field,square,speed along y,as delivered,32,0.03125,4.800025e-5
+far field,square,speed along y,as delivered,64,0.015625,1.730901e-5
+far field,square,speed along y,as delivered,128,0.0078125,6.163302e-6
+far field,square,speed along y,as delivered,256,0.00390625,2.186195e-6
+far field,stretched,density,as delivered,32,0.03125,4.978788e-5
+far field,stretched,density,as delivered,64,0.015625,2.012408e-5
+far field,stretched,density,as delivered,128,0.0078125,7.733761e-6
+far field,stretched,density,as delivered,256,0.00390625,2.861446e-6
+far field,stretched,speed along x,as delivered,32,0.03125,4.426624e-5
+far field,stretched,speed along x,as delivered,64,0.015625,1.837071e-5
+far field,stretched,speed along x,as delivered,128,0.0078125,6.467945e-6
+far field,stretched,speed along x,as delivered,256,0.00390625,2.205054e-6
+far field,stretched,speed along y,as delivered,32,0.03125,0.0001102017
+far field,stretched,speed along y,as delivered,64,0.015625,4.322323e-5
+far field,stretched,speed along y,as delivered,128,0.0078125,1.597171e-5
+far field,stretched,speed along y,as delivered,256,0.00390625,5.76558e-6
+far field,stretched,density,with the switches,32,0.03125,1.962241e-5
+far field,stretched,density,with the switches,64,0.015625,3.996438e-6
+far field,stretched,density,with the switches,128,0.0078125,8.295915e-7
+far field,stretched,density,with the switches,256,0.00390625,1.79997e-7
+far field,stretched,speed along x,with the switches,32,0.03125,2.283781e-5
+far field,stretched,speed along x,with the switches,64,0.015625,5.060148e-6
+far field,stretched,speed along x,with the switches,128,0.0078125,1.169499e-6
+far field,stretched,speed along x,with the switches,256,0.00390625,2.790432e-7
+far field,stretched,speed along y,with the switches,32,0.03125,3.821867e-5
+far field,stretched,speed along y,with the switches,64,0.015625,8.89758e-6
+far field,stretched,speed along y,with the switches,128,0.0078125,2.134781e-6
+far field,stretched,speed along y,with the switches,256,0.00390625,5.22046e-7
+far field,curved,density,as delivered,32,0.03125,4.600834e-5
+far field,curved,density,as delivered,64,0.015625,1.907553e-5
+far field,curved,density,as delivered,128,0.0078125,7.496426e-6
+far field,curved,density,as delivered,256,0.00390625,2.805859e-6
+far field,curved,speed along x,as delivered,32,0.03125,6.712673e-5
+far field,curved,speed along x,as delivered,64,0.015625,2.533736e-5
+far field,curved,speed along x,as delivered,128,0.0078125,8.136761e-6
+far field,curved,speed along x,as delivered,256,0.00390625,2.567013e-6
+far field,curved,speed along y,as delivered,32,0.03125,0.0001126918
+far field,curved,speed along y,as delivered,64,0.015625,4.364444e-5
+far field,curved,speed along y,as delivered,128,0.0078125,1.597338e-5
+far field,curved,speed along y,as delivered,256,0.00390625,5.738739e-6
+far field,curved,density,with the switches,32,0.03125,2.116603e-5
+far field,curved,density,with the switches,64,0.015625,4.32648e-6
+far field,curved,density,with the switches,128,0.0078125,9.015109e-7
+far field,curved,density,with the switches,256,0.00390625,1.961384e-7
+far field,curved,speed along x,with the switches,32,0.03125,2.568612e-5
+far field,curved,speed along x,with the switches,64,0.015625,5.692855e-6
+far field,curved,speed along x,with the switches,128,0.0078125,1.339196e-6
+far field,curved,speed along x,with the switches,256,0.00390625,3.245018e-7
+far field,curved,speed along y,with the switches,32,0.03125,4.635786e-5
+far field,curved,speed along y,with the switches,64,0.015625,1.070819e-5
+far field,curved,speed along y,with the switches,128,0.0078125,2.557928e-6
+far field,curved,speed along y,with the switches,256,0.00390625,6.240284e-7
+frictionless outer wall,stretched,density,as delivered,32,0.03125,5.5674e-5
+frictionless outer wall,stretched,density,as delivered,64,0.015625,1.939271e-5
+frictionless outer wall,stretched,density,as delivered,128,0.0078125,6.820817e-6
+frictionless outer wall,stretched,density,as delivered,256,0.00390625,2.409946e-6
+frictionless outer wall,stretched,speed along x,as delivered,32,0.03125,0.000193626
+frictionless outer wall,stretched,speed along x,as delivered,64,0.015625,7.995881e-5
+frictionless outer wall,stretched,speed along x,as delivered,128,0.0078125,3.05415e-5
+frictionless outer wall,stretched,speed along x,as delivered,256,0.00390625,1.123919e-5
+frictionless outer wall,stretched,speed along y,as delivered,32,0.03125,0.0001146743
+frictionless outer wall,stretched,speed along y,as delivered,64,0.015625,4.187256e-5
+frictionless outer wall,stretched,speed along y,as delivered,128,0.0078125,1.48476e-5
+frictionless outer wall,stretched,speed along y,as delivered,256,0.00390625,5.202308e-6
+frictionless outer wall,curved,density,as delivered,32,0.03125,6.297476e-5
+frictionless outer wall,curved,density,as delivered,64,0.015625,2.205714e-5
+frictionless outer wall,curved,density,as delivered,128,0.0078125,7.770757e-6
+frictionless outer wall,curved,density,as delivered,256,0.00390625,2.746803e-6
+frictionless outer wall,curved,speed along x,as delivered,32,0.03125,0.0002770051
+frictionless outer wall,curved,speed along x,as delivered,64,0.015625,0.0001069878
+frictionless outer wall,curved,speed along x,as delivered,128,0.0078125,3.902082e-5
+frictionless outer wall,curved,speed along x,as delivered,256,0.00390625,1.397894e-5
+frictionless outer wall,curved,speed along y,as delivered,32,0.03125,0.0001462691
+frictionless outer wall,curved,speed along y,as delivered,64,0.015625,5.051322e-5
+frictionless outer wall,curved,speed along y,as delivered,128,0.0078125,1.742224e-5
+frictionless outer wall,curved,speed along y,as delivered,256,0.00390625,6.014336e-6
+frictionless outer wall,curved,density,with the switches,32,0.03125,1.503653e-5
+frictionless outer wall,curved,density,with the switches,64,0.015625,3.495626e-6
+frictionless outer wall,curved,density,with the switches,128,0.0078125,8.01867e-7
+frictionless outer wall,curved,density,with the switches,256,0.00390625,1.881587e-7
+frictionless outer wall,curved,speed along x,with the switches,32,0.03125,4.039707e-5
+frictionless outer wall,curved,speed along x,with the switches,64,0.015625,9.752876e-6
+frictionless outer wall,curved,speed along x,with the switches,128,0.0078125,2.403524e-6
+frictionless outer wall,curved,speed along x,with the switches,256,0.00390625,5.91321e-7
+frictionless outer wall,curved,speed along y,with the switches,32,0.03125,8.874207e-5
+frictionless outer wall,curved,speed along y,with the switches,64,0.015625,1.698996e-5
+frictionless outer wall,curved,speed along y,with the switches,128,0.0078125,3.311319e-6
+frictionless outer wall,curved,speed along y,with the switches,256,0.00390625,6.718745e-7
+wake line without friction,two blocks,density,as delivered,1,1,5.669681e-5
+wake line without friction,two blocks,density,as delivered,2,0.5,2.062101e-5
+wake line without friction,two blocks,density,as delivered,4,0.25,6.986439e-6
+wake line without friction,two blocks,density,as delivered,8,0.125,2.37806e-6
+wake line without friction,two blocks,speed along x,as delivered,1,1,0.0001434969
+wake line without friction,two blocks,speed along x,as delivered,2,0.5,4.960256e-5
+wake line without friction,two blocks,speed along x,as delivered,4,0.25,1.476719e-5
+wake line without friction,two blocks,speed along x,as delivered,8,0.125,4.092003e-6
+wake line without friction,two blocks,speed along y,as delivered,1,1,0.0001717861
+wake line without friction,two blocks,speed along y,as delivered,2,0.5,5.573503e-5
+wake line without friction,two blocks,speed along y,as delivered,4,0.25,1.721049e-5
+wake line without friction,two blocks,speed along y,as delivered,8,0.125,5.341034e-6
+wake line without friction,two blocks,density,with the switches,1,1,6.482886e-5
+wake line without friction,two blocks,density,with the switches,2,0.5,1.896693e-5
+wake line without friction,two blocks,density,with the switches,4,0.25,5.043385e-6
+wake line without friction,two blocks,density,with the switches,8,0.125,1.290859e-6
+wake line without friction,two blocks,speed along x,with the switches,1,1,0.0001475118
+wake line without friction,two blocks,speed along x,with the switches,2,0.5,4.753093e-5
+wake line without friction,two blocks,speed along x,with the switches,4,0.25,1.348382e-5
+wake line without friction,two blocks,speed along x,with the switches,8,0.125,3.56735e-6
+wake line without friction,two blocks,speed along y,with the switches,1,1,0.0001621686
+wake line without friction,two blocks,speed along y,with the switches,2,0.5,4.443556e-5
+wake line without friction,two blocks,speed along y,with the switches,4,0.25,1.169332e-5
+wake line without friction,two blocks,speed along y,with the switches,8,0.125,3.023541e-6
+wake line with friction,two blocks,density,as delivered,1,1,6.074819e-5
+wake line with friction,two blocks,density,as delivered,2,0.5,2.158292e-5
+wake line with friction,two blocks,density,as delivered,4,0.25,7.439478e-6
+wake line with friction,two blocks,density,as delivered,8,0.125,2.846446e-6
+wake line with friction,two blocks,speed along x,as delivered,1,1,0.000109416
+wake line with friction,two blocks,speed along x,as delivered,2,0.5,4.420959e-5
+wake line with friction,two blocks,speed along x,as delivered,4,0.25,2.060711e-5
+wake line with friction,two blocks,speed along x,as delivered,8,0.125,1.019789e-5
+wake line with friction,two blocks,speed along y,as delivered,1,1,0.0001329781
+wake line with friction,two blocks,speed along y,as delivered,2,0.5,3.514074e-5
+wake line with friction,two blocks,speed along y,as delivered,4,0.25,9.398088e-6
+wake line with friction,two blocks,speed along y,as delivered,8,0.125,3.184582e-6
+wake line with friction,two blocks,density,with the switches,1,1,7.067319e-5
+wake line with friction,two blocks,density,with the switches,2,0.5,2.034796e-5
+wake line with friction,two blocks,density,with the switches,4,0.25,5.385235e-6
+wake line with friction,two blocks,density,with the switches,8,0.125,1.388636e-6
+wake line with friction,two blocks,speed along x,with the switches,1,1,8.215517e-5
+wake line with friction,two blocks,speed along x,with the switches,2,0.5,2.035745e-5
+wake line with friction,two blocks,speed along x,with the switches,4,0.25,5.171516e-6
+wake line with friction,two blocks,speed along x,with the switches,8,0.125,1.330687e-6
+wake line with friction,two blocks,speed along y,with the switches,1,1,0.0001245154
+wake line with friction,two blocks,speed along y,with the switches,2,0.5,2.879867e-5
+wake line with friction,two blocks,speed along y,with the switches,4,0.25,6.806413e-6
+wake line with friction,two blocks,speed along y,with the switches,8,0.125,1.702855e-6
+seam of the strip without friction,two blocks,density,as delivered,1,1,5.534561e-5
+seam of the strip without friction,two blocks,density,as delivered,2,0.5,1.775926e-5
+seam of the strip without friction,two blocks,density,as delivered,4,0.25,4.935095e-6
+seam of the strip without friction,two blocks,density,as delivered,8,0.125,1.292102e-6
+seam of the strip without friction,two blocks,speed along x,as delivered,1,1,0.0001317681
+seam of the strip without friction,two blocks,speed along x,as delivered,2,0.5,4.543029e-5
+seam of the strip without friction,two blocks,speed along x,as delivered,4,0.25,1.317655e-5
+seam of the strip without friction,two blocks,speed along x,as delivered,8,0.125,3.522553e-6
+seam of the strip without friction,two blocks,speed along y,as delivered,1,1,0.0001708516
+seam of the strip without friction,two blocks,speed along y,as delivered,2,0.5,5.239161e-5
+seam of the strip without friction,two blocks,speed along y,as delivered,4,0.25,1.430141e-5
+seam of the strip without friction,two blocks,speed along y,as delivered,8,0.125,3.729852e-6
+seam of the strip with friction,two blocks,density,as delivered,1,1,5.910073e-5
+seam of the strip with friction,two blocks,density,as delivered,2,0.5,1.966847e-5
+seam of the strip with friction,two blocks,density,as delivered,4,0.25,5.961676e-6
+seam of the strip with friction,two blocks,density,as delivered,8,0.125,1.767191e-6
+seam of the strip with friction,two blocks,speed along x,as delivered,1,1,7.38687e-5
+seam of the strip with friction,two blocks,speed along x,as delivered,2,0.5,1.989054e-5
+seam of the strip with friction,two blocks,speed along x,as delivered,4,0.25,5.721171e-6
+seam of the strip with friction,two blocks,speed along x,as delivered,8,0.125,1.651143e-6
+seam of the strip with friction,two blocks,speed along y,as delivered,1,1,0.0001371549
+seam of the strip with friction,two blocks,speed along y,as delivered,2,0.5,3.576863e-5
+seam of the strip with friction,two blocks,speed along y,as delivered,4,0.25,8.848606e-6
+seam of the strip with friction,two blocks,speed along y,as delivered,8,0.125,2.249592e-6

@@ -1,0 +1,16 @@
+# the order for which the scheme is designed
+point,part,order
+1,no friction,2
+2,vapour forming,2
+3,laminar friction,2
+4,vapour condensing,2
+5,Spalart-Allmaras,2
+6,SST,2
+7,wall,2
+8,outlet,2
+9,far field,2
+10,frictionless outer wall,2
+11,wake line without friction,2
+12,wake line with friction,2
+13,seam of the strip without friction,2
+14,seam of the strip with friction,2

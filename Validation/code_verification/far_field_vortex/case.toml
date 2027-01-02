@@ -1,0 +1,322 @@
+title = "How far away the far boundary must be, and the vortex placed on it"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), far boundary with a point vortex"
+solver_version = "1 January 2027; the turbulent pair 28 October 2026"
+section = "NACA 0012"
+conditions = "laminar: 8 degrees, Re 1000; turbulent: 10 degrees, Re 6 million, SST; incompressible"
+reference = "a region twice as wide; the circulation that the lift demands; formulas"
+reference_kind = "exact solution and same program, larger region"
+limits = "common; for the exact checks 1e-12; for the circulation in small regions 5 %, set after the runs"
+tuned = "nothing"
+mesh_check = "not done; all regions have the same number of cells"
+reviewed = false
+verdict = "PARTLY"
+shows = "lift and drag in the normal region of 60 chords are within 0.2 % of a region twice as large; the vortex on its boundary has the right sign and strength; the two misses are runs without it"
+
+[[result]]
+name = "Turbulent, 10 degrees, normal region of 60 chords with the vortex, against 120: lift"
+ours = "results/turbulent_60.csv"
+reference = "reference/turbulent_120.csv"
+x = "alpha"
+y = "cl"
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "The same: drag"
+ours = "results/turbulent_60.csv"
+reference = "reference/turbulent_120.csv"
+x = "alpha"
+y = "cd"
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Laminar, region of 60 chords, vortex at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 60, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Laminar, region of 60 chords, vortex at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 60, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Laminar, region of 60 chords, vortex at its boundary: moment"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cm_quarter"
+ours_where = {width = 60, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "difference"
+allowed = 0.002
+
+[[result]]
+name = "Laminar, region of 60 chords, uniform stream at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 60, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 60 chords, uniform stream at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 60, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 60 chords, uniform stream at its boundary: moment"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cm_quarter"
+ours_where = {width = 60, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "difference"
+
+[[result]]
+name = "Laminar, region of 20 chords, vortex at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 20, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 20 chords, vortex at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 20, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 20 chords, uniform stream at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 20, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 20 chords, uniform stream at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 20, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 10 chords, vortex at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 10, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 10 chords, vortex at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 10, far_boundary = "vortex"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 10 chords, uniform stream at its boundary: lift"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cl"
+ours_where = {width = 10, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 10 chords, uniform stream at its boundary: drag"
+ours = "results/loads.csv"
+reference = "reference/largest_region.csv"
+x = "alpha"
+y = "cd"
+ours_where = {width = 10, far_boundary = "uniform stream"}
+reference_where = {far_boundary = "vortex"}
+measure = "percent"
+
+[[result]]
+name = "Laminar, region of 60 chords, vortex: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 60, far_boundary = "vortex"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Laminar, region of 60 chords, uniform stream: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 60, far_boundary = "uniform stream"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Laminar, region of 20 chords, vortex: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 20, far_boundary = "vortex"}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Laminar, region of 20 chords, uniform stream: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 20, far_boundary = "uniform stream"}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Laminar, region of 10 chords, vortex: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 10, far_boundary = "vortex"}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Laminar, region of 10 chords, uniform stream: circulation of the flow over half the lift"
+ours = "results/circulation.csv"
+reference = "reference/circulation.csv"
+x = "radius"
+y = "ratio"
+ours_where = {width = 10, far_boundary = "uniform stream"}
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Velocity of the vortex against its formula, largest error"
+ours = "results/exact.csv"
+reference = "reference/exact.csv"
+x = "check"
+y = "value"
+ours_y = "value"
+reference_y = "value"
+range = [1, 1]
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Circulation of the vortex on a circle"
+ours = "results/exact.csv"
+reference = "reference/exact.csv"
+x = "check"
+y = "value"
+ours_y = "value"
+reference_y = "value"
+range = [2, 2]
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Force of a pressure rising along x on the section"
+ours = "results/exact.csv"
+reference = "reference/exact.csv"
+x = "check"
+y = "value"
+ours_y = "value"
+reference_y = "value"
+range = [3, 3]
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Force of a pressure falling along y"
+ours = "results/exact.csv"
+reference = "reference/exact.csv"
+x = "check"
+y = "value"
+ours_y = "value"
+reference_y = "value"
+range = [4, 4]
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Largest change of a uniform stream in five steps"
+ours = "results/exact.csv"
+reference = "reference/exact.csv"
+x = "check"
+y = "value"
+ours_y = "value"
+reference_y = "value"
+range = [5, 5]
+measure = "difference"
+allowed = 1.0e-12
+
+[[figure]]
+file = "results/circulation.png"
+title = "Circulation of the computed flow on circles round the section, over half the lift coefficient"
+[[figure.panel]]
+xlabel = "radius of the circle, chords"
+ylabel = "ratio, theory 1"
+title = "region of 10 chords"
+ylim = [0.3, 1.1]
+series = [{file = "reference/circulation.csv", x = "radius", y = "ratio", label = "theory", role = "reference"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 10, far_boundary = "uniform stream"}, label = "uniform stream", role = "ours2"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 10, far_boundary = "vortex"}, label = "vortex", role = "ours"}]
+[[figure.panel]]
+xlabel = "radius of the circle, chords"
+ylabel = "ratio, theory 1"
+title = "region of 20 chords"
+ylim = [0.3, 1.1]
+series = [{file = "reference/circulation.csv", x = "radius", y = "ratio", label = "theory", role = "reference"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 20, far_boundary = "uniform stream"}, label = "uniform stream", role = "ours2"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 20, far_boundary = "vortex"}, label = "vortex", role = "ours"}]
+[[figure.panel]]
+xlabel = "radius of the circle, chords"
+ylabel = "ratio, theory 1"
+title = "region of 60 chords"
+ylim = [0.3, 1.1]
+series = [{file = "reference/circulation.csv", x = "radius", y = "ratio", label = "theory", role = "reference"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 60, far_boundary = "uniform stream"}, label = "uniform stream", role = "ours2"},
+  {file = "results/circulation.csv", x = "radius", y = "ratio", where = {width = 60, far_boundary = "vortex"}, label = "vortex", role = "ours"}]

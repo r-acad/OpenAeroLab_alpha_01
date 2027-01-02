@@ -1,0 +1,85 @@
+area = "code_verification"
+kind = "verification"
+title = "Box with a sliding lid, Reynolds number 100"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (a unit square)"
+conditions = "steady laminar flow, Reynolds number 100, four walls, the upper one sliding"
+reference = "Marchi, Suero and Araki, 2009: 1024 x 1024 cells, extrapolated"
+reference_kind = "published solution by another program"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "the case is a mesh family: 3 meshes, 65, 129, 257 cells a side"
+reviewed = true
+shows = "a complete laminar flow with walls and eddies, within 0.03 % of a much finer published solution"
+verdict = "AGREES"
+
+[[result]]
+name = "Lowest u on the centre line"
+unit = "of the lid's speed"
+reference_value = -0.2140417
+ours_value = -0.2139976794
+from = "reference/extrema.csv (Marchi 2009) and results/extrema.csv, 257 cells a side"
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Highest v on the centre line"
+unit = "of the lid's speed"
+reference_value = 0.179572814
+ours_value = 0.1795318891
+from = "reference/extrema.csv (Marchi 2009) and results/extrema.csv, 257 cells a side"
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lowest v on the centre line"
+unit = "of the lid's speed"
+reference_value = -0.253804
+ours_value = -0.2537766933
+from = "reference/extrema.csv (Marchi 2009) and results/extrema.csv, 257 cells a side"
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Change from 129 to 257 cells a side, over the change before it: the largest of the three (must be below 1)"
+reference_value = 0.0
+ours_value = 0.2442974507
+from = "results/change.csv"
+measure = "difference"
+allowed = 0.999
+
+[[result]]
+name = "u on the vertical centre line, mean distance"
+ours = "results/u_centre.csv"
+reference = "reference/u_centre.csv"
+ours_x = "y"
+reference_x = "y"
+y = "u"
+ours_where = {cells = 257}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "v on the horizontal centre line, mean distance"
+ours = "results/v_centre.csv"
+reference = "reference/v_centre.csv"
+x = "x"
+y = "v"
+ours_where = {cells = 257}
+at = "reference"
+measure = "mean_abs"
+
+[[figure]]
+file = "results/centre_lines.png"
+title = "Box with a sliding lid, Reynolds number 100"
+[[figure.panel]]
+title = "Vertical centre line"
+xlabel = "u, share of the lid's speed"
+ylabel = "height"
+series = [{file = "reference/u_centre.csv", x = "u", y = "y", label = "Marchi et al. 2009", role = "reference"}, {file = "results/u_centre.csv", x = "u", y = "y", where = {cells = 65}, label = "ours, 65 cells a side", role = "other"}, {file = "results/u_centre.csv", x = "u", y = "y", where = {cells = 257}, label = "ours, 257 cells a side", role = "ours"}]
+[[figure.panel]]
+title = "Horizontal centre line"
+xlabel = "distance from the left wall"
+ylabel = "v, share of the lid's speed"
+series = [{file = "reference/v_centre.csv", x = "x", y = "v", label = "Marchi et al. 2009", role = "reference"}, {file = "results/v_centre.csv", x = "x", y = "v", where = {cells = 65}, label = "ours, 65 cells a side", role = "other"}, {file = "results/v_centre.csv", x = "x", y = "v", where = {cells = 257}, label = "ours, 257 cells a side", role = "ours"}]

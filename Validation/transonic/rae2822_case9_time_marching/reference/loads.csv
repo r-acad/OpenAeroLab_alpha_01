@@ -1,0 +1,4 @@
+# AGARD AR-138, table 6.2, page A6-10; shock computed from pressures.csv (upper pressure rising through the sonic value at Mach 0.734)
+# cn_corrected, cm_corrected: the same with the report's own correction for the tunnel walls, page A6-6, item 6.2.1 (see SOURCES.md); the table itself is without it (item 6.3.4)
+case,cn,cm,cd,shock,cn_corrected,cm_corrected
+9,0.803,-0.099,0.0168,0.5972,0.7861,-0.0948

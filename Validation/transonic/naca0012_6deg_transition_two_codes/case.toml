@@ -1,0 +1,101 @@
+title = "NACA 0012 at 6 degrees with computed transition: transonic solver against the panel method"
+area = "transonic"
+kind = "verification"
+solver = "Transonic solver (solvers/transonic) with computed transition, Spalart-Allmaras, Airfoil Lab's face flux"
+solver_version = "development version of 30 December 2026, in the public repository since 31 December"
+section = "NACA 0012, closed trailing edge"
+conditions = "Mach 0.15, 6 degrees, Re 3 million, natural transition (critical amplification 9)"
+reference = "this repository's panel method JXfoil"
+reference_kind = "other program of this repository, other equations"
+limits = "common, set after the run"
+tuned = "The rule that follows the laminar layer beyond its separation was accepted partly because, in this very flow, it puts transition on the lower side nearer to JXfoil's 0.970 than the older rule's 0.931 (studies/cross_20261230/R3.md, rule B4, written before the run). The constant 0.15 of the face flux was chosen in November 2026 on this section at Mach 0.15 and Re 6 million, with computed values of NASA's turbulence site."
+mesh_check = "none, 49,152 cells"
+reviewed = true
+verdict = "PARTLY"
+shows = "the transonic solver finds transition on the upper side where the panel method does; on the lower side, where the laminar layer separates near the tail, 3 % of the chord earlier"
+
+[[result]]
+name = "Transition, upper side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "x_upper"
+reference_where = {equations = "rfoil"}
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "Transition, lower side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "x_lower"
+reference_where = {equations = "rfoil"}
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "Lift"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "cl"
+reference_where = {equations = "rfoil"}
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "cd"
+reference_where = {equations = "rfoil"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "XFOIL's equations: transition, lower side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "x_lower"
+reference_where = {equations = "xfoil"}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations: lift"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "cl"
+reference_where = {equations = "xfoil"}
+measure = "percent"
+
+[[result]]
+name = "XFOIL's equations: drag"
+ours = "results/loads.csv"
+reference = "reference/panel_method.csv"
+x = "alpha"
+y = "cd"
+reference_where = {equations = "xfoil"}
+measure = "percent"
+
+[[figure]]
+file = "results/transition.png"
+title = "NACA 0012, Re 3 million: transition from two programs"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "transition, x / chord"
+xlim = [0, 6.5]
+ylim = [0, 1]
+series = [{file = "reference/panel_method.csv", x = "alpha", y = "x_upper", where = {equations = "rfoil"}, label = "panel method, upper side", role = "reference"}, {file = "reference/panel_method.csv", x = "alpha", y = "x_lower", where = {equations = "rfoil"}, label = "panel method, lower side", role = "reference2"}, {file = "results/loads.csv", x = "alpha", y = "x_upper", label = "transonic solver, upper side", role = "ours"}, {file = "results/loads.csv", x = "alpha", y = "x_lower", label = "transonic solver, lower side", role = "ours2"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "drag coefficient"
+xlim = [0, 6.5]
+ylim = [0, 0.01]
+series = [{file = "reference/panel_method.csv", x = "alpha", y = "cd", where = {equations = "rfoil"}, label = "panel method", role = "reference"}, {file = "reference/panel_method.csv", x = "alpha", y = "cd", where = {equations = "xfoil"}, label = "panel method, XFOIL's equations", role = "reference2"}, {file = "results/loads.csv", x = "alpha", y = "cd", label = "transonic solver", role = "ours"}]

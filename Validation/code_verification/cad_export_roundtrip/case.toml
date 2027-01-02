@@ -1,0 +1,97 @@
+title = "Sections written as CAD files and read back"
+area = "code_verification"
+kind = "verification"
+solver = "Airfoil Lab, export of a section as STEP and IGES"
+solver_version = "5a48efd (10 December 2026)"
+section = "NACA 4412 (15 control points, degree 4, closed edge) and NACA 65(2)-415 (19 control points, degree 5, open edge)"
+conditions = "chord 1000 mm; the curve alone and a body of 500 mm span; eight files"
+reference = "the section's own curve; files read with OpenCascade"
+reference_kind = "exact curve"
+limits = "before the run"
+tuned = "no"
+mesh_check = "not needed: shapes, no flow"
+reviewed = true
+verdict = "AGREES"
+shows = "a section exported as STEP or IGES is the same curve to a millionth of a millionth of a millimetre"
+
+[[result]]
+name = "Distance of the curve in the file from the section's curve, worst of 8 files"
+unit = "mm"
+ours = "results/files.csv"
+reference = "results/files.csv"
+x = "file"
+y = "distance_file_to_section_mm"
+reference_y = "zero"
+measure = "max_abs"
+allowed = 0.000001
+
+[[result]]
+name = "The other way round"
+unit = "mm"
+ours = "results/files.csv"
+reference = "results/files.csv"
+x = "file"
+y = "distance_section_to_file_mm"
+reference_y = "zero"
+measure = "max_abs"
+allowed = 0.000001
+
+[[result]]
+name = "One file read without a CAD library"
+unit = "mm"
+ours = "results/own_reader.csv"
+reference = "results/own_reader.csv"
+x = "file"
+y = "distance_mm"
+reference_y = "zero"
+measure = "max_abs"
+allowed = 0.000001
+
+[[result]]
+name = "Length of the curve, from its points"
+ours = "results/files.csv"
+reference = "results/files.csv"
+x = "file"
+y = "length_read_mm"
+reference_y = "length_wanted_mm"
+measure = "max_abs_percent"
+allowed = 0.0001
+
+[[result]]
+name = "Areas of the body's faces, worst"
+unit = "per cent"
+ours = "results/files.csv"
+reference = "results/files.csv"
+x = "file"
+y = "area_difference_percent"
+reference_y = "zero"
+measure = "max_abs"
+allowed = 0.2
+
+[[result]]
+name = "Volume of the body, worst"
+unit = "per cent"
+ours = "results/files.csv"
+reference = "results/files.csv"
+x = "file"
+y = "volume_difference_percent"
+reference_y = "zero"
+measure = "max_abs"
+allowed = 0.2
+
+[[figure]]
+file = "results/curve.png"
+title = "NACA 4412, chord 1000 mm: the section's own curve and the curve in the STEP file"
+[[figure.panel]]
+title = "The whole section"
+ylim = [-170, 230]
+xlabel = "along the chord, mm"
+ylabel = "across the chord, mm"
+series = [{file = "reference/section_curve.csv", x = "x", y = "y", label = "the section's own curve", role = "reference"}, {file = "results/curve_in_step_file.csv", x = "x", y = "y", label = "the curve in the file", role = "ours", marks_up_to = 0}]
+[[figure.panel]]
+title = "The nose"
+xlim = [-5, 120]
+ylim = [-50, 75]
+xlabel = "along the chord, mm"
+ylabel = "across the chord, mm"
+series = [{file = "reference/section_curve.csv", x = "x", y = "y", label = "the section's own curve", role = "reference"}, {file = "results/curve_in_step_file.csv", x = "x", y = "y", label = "the curve in the file", role = "ours", marks_up_to = 0}]

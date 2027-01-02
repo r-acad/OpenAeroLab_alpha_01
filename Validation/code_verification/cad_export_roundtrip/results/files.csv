@@ -1,0 +1,12 @@
+# eight files written by the program and read back with OpenCascade on 11 December 2026; chord 1000 mm. distances: 20,001 points of the curve in the file against the section's own curve, and the other way round
+# length_wanted: of the section's own curve; length_read: of the curve in the file, from its points. area and volume: largest difference in per cent from outline times span (span 500 mm only)
+# found_by_length: whether the library's own length function gave the right length (see the report); zero: what an exact file gives
+file,section,format,span_mm,degree,control_points,distance_file_to_section_mm,distance_section_to_file_mm,length_wanted_mm,length_read_mm,area_difference_percent,volume_difference_percent,found_by_length,zero
+1,NACA 4412,STEP,0,4,15,5.551e-13,3.411e-13,2047.22548,2047.225491,,,yes,0
+2,NACA 4412,IGES,0,4,15,5.551e-13,3.412e-13,2047.22548,2047.225491,,,yes,0
+3,NACA 4412,STEP,500,4,15,5.551e-13,3.411e-13,2047.22548,2047.225491,0.029,-0.019,yes,0
+4,NACA 4412,IGES,500,4,15,5.551e-13,3.412e-13,2047.22548,2047.225491,0.028,,yes,0
+5,NACA 65(2)-415,STEP,0,5,19,5.556e-13,2.278e-13,2046.483482,2046.483495,,,no,0
+6,NACA 65(2)-415,IGES,0,5,19,5.556e-13,3.419e-13,2046.483482,2046.483495,,,no,0
+7,NACA 65(2)-415,STEP,500,5,19,5.556e-13,2.278e-13,2046.483482,2046.483495,0.084,-0.015,no,0
+8,NACA 65(2)-415,IGES,500,5,19,5.556e-13,3.419e-13,2046.483482,2046.483495,-0.001,,no,0

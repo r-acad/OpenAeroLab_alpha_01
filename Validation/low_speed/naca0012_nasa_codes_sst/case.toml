@@ -1,0 +1,364 @@
+title = "NACA 0012 against three other programs, SST model, Re 6 million"
+area = "low_speed"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, turbulent everywhere"
+solver_version = "development versions of 23 to 28 October 2026 (loads, three meshes) and 10 December 2026 (wall pressure and friction)"
+section = "NACA 0012, sharp trailing edge"
+conditions = "Re 6 million, 0, 10 and 15 degrees; the other programs at Mach 0.15, ours incompressible"
+reference = "NASA Turbulence Modeling Resource, 2D NACA 0012 validation case, SST: CFL3D, FUN3D, NTS"
+reference_kind = "other programs, nearly the same model"
+limits = "before the run for lift and drag; common for wall pressure and friction"
+tuned = "nothing"
+mesh_check = "three meshes, 63,200 to 254,466 cells"
+reviewed = true
+verdict = "PARTLY"
+shows = "with nearly the same turbulence model the solver gives the drag, wall pressure and friction of NASA's own programs; the lift at 15 degrees hangs on the Mach number conversion"
+
+[[result]]
+name = "Drag, 0 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [0, 0]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Drag, 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Drag, 15 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+allowed = 3.0
+
+[[result]]
+name = "Lift, 10 degrees, converted to Mach 0.15 (Karman and Tsien)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_mach"
+ours_y = "cl_mach"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lift, 15 degrees, converted to Mach 0.15 (Karman and Tsien)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_mach"
+ours_y = "cl_mach"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lift, 10 degrees, converted with the other rule (Prandtl and Glauert)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_pg"
+ours_y = "cl_pg"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "Lift, 15 degrees, converted with the other rule (Prandtl and Glauert)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_pg"
+ours_y = "cl_pg"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "Lift, 10 degrees, as computed (incompressible)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl"
+ours_y = "cl"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "Lift, 15 degrees, as computed (incompressible)"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl"
+ours_y = "cl"
+reference_y = "cl"
+ours_where = {mesh = "finest"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "Wall pressure, 0 degrees, upper side, mean distance"
+ours = "results/wall_stations.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp_mach"
+ours_y = "cp_mach"
+reference_y = "cp"
+ours_where = {alpha = 0, side = "upper"}
+reference_where = {alpha = 0, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, upper side, mean distance"
+ours = "results/wall_stations.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp_mach"
+ours_y = "cp_mach"
+reference_y = "cp"
+ours_where = {alpha = 10, side = "upper"}
+reference_where = {alpha = 10, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, lower side, mean distance"
+ours = "results/wall_stations.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp_mach"
+ours_y = "cp_mach"
+reference_y = "cp"
+ours_where = {alpha = 10, side = "lower"}
+reference_where = {alpha = 10, side = "lower"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "Wall pressure, 10 degrees, upper side, as computed (incompressible)"
+ours = "results/wall_stations.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp"
+ours_where = {alpha = 10, side = "upper"}
+reference_where = {alpha = 10, side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "Wall friction, 0 degrees, upper side, 0.05 to 0.95 chord"
+ours = "results/wall_stations.csv"
+reference = "reference/cf_cfl3d.csv"
+x = "x"
+y = "cf"
+ours_where = {alpha = 0, side = "upper"}
+reference_where = {alpha = 0, side = "upper"}
+range = [0.05, 0.95]
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Wall friction, 10 degrees, upper side, 0.05 to 0.95 chord"
+ours = "results/wall_stations.csv"
+reference = "reference/cf_cfl3d.csv"
+x = "x"
+y = "cf"
+ours_where = {alpha = 10, side = "upper"}
+reference_where = {alpha = 10, side = "upper"}
+range = [0.05, 0.95]
+measure = "mean_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Mesh of 127,232 cells: drag, 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "middle"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "Mesh of 127,232 cells: drag, 15 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "middle"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "Mesh of 63,200 cells: drag, 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "coarse"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "Mesh of 63,200 cells: drag, 15 degrees"
+ours = "results/loads.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_y = "cd"
+reference_y = "cd"
+ours_where = {mesh = "coarse"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): drag, 0 degrees"
+ours = "results/app.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "Standard"}
+reference_where = {code = "mean"}
+range = [0, 0]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): drag, 10 degrees"
+ours = "results/app.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "Standard"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): drag, 15 degrees"
+ours = "results/app.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "Standard"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): lift, 10 degrees, converted (Karman and Tsien)"
+ours = "results/app.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_mach"
+ours_y = "cl_mach"
+reference_y = "cl"
+ours_where = {mesh = "Standard"}
+reference_where = {code = "mean"}
+range = [10, 10]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): lift, 15 degrees, converted (Karman and Tsien)"
+ours = "results/app.csv"
+reference = "reference/forces.csv"
+x = "alpha"
+y = "cl_mach"
+ours_y = "cl_mach"
+reference_y = "cl"
+ours_where = {mesh = "Standard"}
+reference_where = {code = "mean"}
+range = [15, 15]
+measure = "percent"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): wall pressure, 15 degrees, upper side, mean distance"
+ours = "results/app_wall.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp_mach"
+ours_y = "cp_mach"
+reference_y = "cp"
+ours_where = {mesh = "Standard", alpha = 15, side = "upper"}
+reference_where = {alpha = 15, side = "upper"}
+measure = "mean_abs"
+
+[[result]]
+name = "The app as it comes, Standard mesh (73,728 cells): wall pressure, 15 degrees, lower side, mean distance"
+ours = "results/app_wall.csv"
+reference = "reference/cp_cfl3d.csv"
+x = "x"
+y = "cp_mach"
+ours_y = "cp_mach"
+reference_y = "cp"
+ours_where = {mesh = "Standard", alpha = 15, side = "lower"}
+reference_where = {alpha = 15, side = "lower"}
+measure = "mean_abs"
+
+[[figure]]
+file = "results/wall.png"
+title = "NACA 0012, Re 6 million, SST, beside NASA's CFL3D"
+[[figure.panel]]
+xlabel = "x/c"
+ylabel = "pressure coefficient"
+title = "10 degrees"
+y_reversed = true
+series = [{file = "reference/cp_cfl3d.csv", x = "x", y = "cp", where = {alpha = 10, side = "upper", mark = "yes"}, label = "CFL3D, upper side", role = "reference"},
+  {file = "reference/cp_cfl3d.csv", x = "x", y = "cp", where = {alpha = 10, side = "lower", mark = "yes"}, label = "CFL3D, lower side", role = "reference2"},
+  {file = "results/wall.csv", x = "x", y = "cp_mach", where = {alpha = 10, side = "upper"}, label = "ours, upper side", role = "ours"},
+  {file = "results/wall.csv", x = "x", y = "cp_mach", where = {alpha = 10, side = "lower"}, label = "ours, lower side", role = "ours2"}]
+[[figure.panel]]
+xlabel = "x/c"
+ylabel = "wall friction, upper side"
+title = "10 degrees"
+series = [{file = "reference/cf_cfl3d.csv", x = "x", y = "cf", where = {alpha = 10, mark = "yes"}, label = "CFL3D, upper side", role = "reference"},
+  {file = "results/wall.csv", x = "x", y = "cf", where = {alpha = 10, side = "upper"}, label = "ours, upper side", role = "ours"}]

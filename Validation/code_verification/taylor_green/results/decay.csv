@@ -1,0 +1,6 @@
+# Rate at which the kinetic energy falls, read between t = 0.1 and 0.5; 1 January 2027
+cells,time_step,rate,error_percent,steps,outcome
+16,0.01,1.94846445,23.3879527,50,REACHED
+32,0.0025,1.620912212,2.645464947,200,REACHED
+64,0.000625,1.582999566,0.2446185577,800,REACHED
+128,0.00015625,1.579442664,0.01937515487,3200,REACHED

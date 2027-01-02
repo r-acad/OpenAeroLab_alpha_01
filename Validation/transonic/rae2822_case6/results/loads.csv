@@ -1,0 +1,7 @@
+# ours: Mach 0.729, 2.31 degrees, Re 6.5 million, transition fixed at 3 %, 196,608 cells, runs of 22 December 2026; the last one at 2.54 degrees, 1 January 2027
+# cn normal force, cl lift, cm moment about the quarter chord (from the wall pressures and friction), shock as in reference/loads.csv, suction = lowest upper pressure at the places of the taps, residual = largest remaining imbalance of the flow equations over its starting value
+case,model,cells,cn,cl,cd,cm,shock,suction,residual,seconds
+6,SST,196608,0.699767,0.699863,0.0117313,-0.085254,0.5369,-1.1528,5.3e-08,530
+6,SA,196608,0.710089,0.710172,0.0122705,-0.087438,0.5416,-1.1579,2.9e-08,519
+6,SST older flux,196608,0.692528,0.692611,0.0119103,-0.084039,0.5328,-1.1413,1.7e-08,433
+6,SST at 2.54 degrees,196608,0.743899,0.744051,0.0130624,-0.085050,0.5452,-1.1953,3.1e-08,1082

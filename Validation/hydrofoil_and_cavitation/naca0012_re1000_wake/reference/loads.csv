@@ -1,0 +1,6 @@
+# Mean lift and drag read from figures 10 and 11 of Di Ilio et al. (reading error about 0.02 in lift and 0.01 in drag).
+# Frequency at 10 degrees: printed by Cui et al.; at 20 degrees: read from figure 15 of Kurtulus 2016, +-0.02.
+# Swing at 10 degrees: read from figure 19 of Cui et al., +-0.005; the other computations give 0.02 to 0.05; at 20 degrees about 0.5, read from figures 4 and 5 of Kurtulus 2015.
+alpha,cl,cd,frequency,lift_swing
+10,0.42,0.165,0.8633,0.045
+20,0.9,0.44,0.53,0.5

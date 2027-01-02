@@ -1,0 +1,6 @@
+# largest lift and its angle for each grit, from polar.csv, and their mean
+n,grit,cl,alpha
+1,80,1.6116,17.13
+1,120,1.6347,17.24
+1,180,1.6219,17.13
+1,mean,1.6227,17.17

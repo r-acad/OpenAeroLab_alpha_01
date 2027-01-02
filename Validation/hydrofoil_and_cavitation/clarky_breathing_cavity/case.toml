@@ -1,0 +1,160 @@
+title = "Clark-Y 11.7 %: a vapour cavity that breathes"
+area = "hydrofoil_and_cavitation"
+kind = "validation"
+solver = "Hydrofoil solver (solvers/hydrofoil), water and vapour as one mixture, marched in time, SST, turbulent from the nose"
+solver_version = "version before publication, 6 to 11 December 2026"
+section = "Clark-Y 11.7 %, trailing edge closed"
+conditions = "stand-in liquid (100 times denser than its vapour, Mach 0.2), 4 to 12 degrees, Re 470,000 to 650,000, tunnel 2.7 chords high, cavitation number at the inlet 1.11 to 2.26"
+reference = "Hasani Malekshah, Wroblewski, Majkut, Eur. J. Mech. B/Fluids 109, 2025, tables 4 and 5"
+reference_kind = "water tunnel"
+limits = "common"
+tuned = "Nothing. But two switches that keep the march from stopping were chosen on the 12-degree case."
+mesh_check = "only at 8 degrees: twice the cells along the section change a steady flow into a breathing one"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "the largest length of the breathing cavity is only 0.44 to 0.76 of the measured one; how often it breathes agrees within 9 % after a conversion of ours, and is 29 to 58 % too high against the numbers as printed"
+
+[[result]]
+name = "Largest length, 4 degrees"
+unit = "chord"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "largest_length"
+ours_where = {run = "4 degrees"}
+reference_where = {angle = 4}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Largest length, 8 degrees, finer mesh, still growing"
+unit = "chord"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "largest_length"
+ours_where = {run = "8 degrees fine mesh"}
+reference_where = {angle = 8}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Largest length, 10 degrees"
+unit = "chord"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "largest_length"
+ours_where = {run = "10 degrees"}
+reference_where = {angle = 10}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Largest length, 12 degrees"
+unit = "chord"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "largest_length"
+ours_where = {run = "12 degrees"}
+reference_where = {angle = 12}
+measure = "difference"
+allowed = 0.10
+
+[[result]]
+name = "Frequency times chord over inlet speed, 8 degrees, finer mesh"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_inlet"
+ours_where = {run = "8 degrees fine mesh"}
+reference_where = {angle = 8}
+measure = "percent"
+
+[[result]]
+name = "Frequency times chord over inlet speed, 10 degrees"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_inlet"
+ours_where = {run = "10 degrees"}
+reference_where = {angle = 10}
+measure = "percent"
+
+[[result]]
+name = "Frequency times chord over inlet speed, 12 degrees"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_inlet"
+ours_where = {run = "12 degrees"}
+reference_where = {angle = 12}
+measure = "percent"
+
+[[result]]
+name = "8 degrees, against the frequency number as printed (formed with 10.5 m/s)"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_printed"
+ours_where = {run = "8 degrees fine mesh"}
+reference_where = {angle = 8}
+measure = "percent"
+
+[[result]]
+name = "10 degrees, against the frequency number as printed"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_printed"
+ours_where = {run = "10 degrees"}
+reference_where = {angle = 10}
+measure = "percent"
+
+[[result]]
+name = "12 degrees, against the frequency number as printed"
+ours = "results/cycle.csv"
+reference = "reference/cycle.csv"
+x = "angle"
+y = "strouhal"
+ours_y = "strouhal"
+reference_y = "strouhal_printed"
+ours_where = {run = "12 degrees"}
+reference_where = {angle = 12}
+measure = "percent"
+
+[[figure]]
+file = "results/length.png"
+title = "Clark-Y 11.7 %: length of the vapour cavity against time"
+[[figure.panel]]
+title = "8 degrees, finer mesh"
+xlabel = "time, chord over inlet speed"
+ylabel = "length of the cavity, chords"
+xlim = [0.0, 40.0]
+ylim = [0.0, 0.8]
+series = [{file = "results/length_history.csv", x = "time", y = "length", where = {run = "8 degrees fine mesh"}, label = "ours", role = "ours"}, {file = "reference/length_lines.csv", x = "time", y = "length", where = {angle = 8}, label = "tunnel, largest length", role = "other"}]
+[[figure.panel]]
+title = "10 degrees"
+xlabel = "time, chord over inlet speed"
+ylabel = "length of the cavity, chords"
+xlim = [5.0, 25.0]
+ylim = [0.0, 0.8]
+series = [{file = "results/length_history.csv", x = "time", y = "length", where = {run = "10 degrees"}, label = "ours", role = "ours"}, {file = "reference/length_lines.csv", x = "time", y = "length", where = {angle = 10}, label = "tunnel, largest length", role = "other"}]
+[[figure.panel]]
+title = "12 degrees"
+xlabel = "time, chord over inlet speed"
+ylabel = "length of the cavity, chords"
+xlim = [5.0, 28.0]
+ylim = [0.0, 0.8]
+series = [{file = "results/length_history.csv", x = "time", y = "length", where = {run = "12 degrees"}, label = "ours", role = "ours"}, {file = "reference/length_lines.csv", x = "time", y = "length", where = {angle = 12}, label = "tunnel, largest length", role = "other"}]

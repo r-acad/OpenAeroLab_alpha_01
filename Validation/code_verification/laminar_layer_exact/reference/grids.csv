@@ -1,0 +1,14 @@
+# The boundary-layer equations on three grids across the layer
+id,flow,quantity,stations,value
+1,speed falls in a line,place of separation,101 points across the layer,0.121484
+1,speed falls in a line,place of separation,201 points across the layer,0.1213292
+1,speed falls in a line,place of separation,401 points across the layer,0.1212913
+2,speed sin s,place of separation,101 points across the layer,1.824447
+2,speed sin s,place of separation,201 points across the layer,1.823284
+2,speed sin s,place of separation,401 points across the layer,1.82299
+4,speed falls in a line from a sharp edge on,place of separation,101 points across the layer,0.1199174
+4,speed falls in a line from a sharp edge on,place of separation,201 points across the layer,0.1197619
+4,speed falls in a line from a sharp edge on,place of separation,401 points across the layer,0.1197238
+3,speed s^m,steepest m without separation,201 points across the layer,-0.09044662
+3,speed s^m,steepest m without separation,401 points across the layer,-0.09043304
+3,speed s^m,steepest m without separation,801 points across the layer,-0.09042969

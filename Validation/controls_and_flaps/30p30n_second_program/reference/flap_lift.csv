@@ -1,0 +1,17 @@
+# 30P-30N, Re 5 million, Mach 0.2: lift of the flap alone, for the chord of the section with slat and flap folded in; source cfl3d: CFL3D with the SST model; tunnel: the measured circles to 18 degrees; read by eye from Figure 9(c) of arXiv 2402.17332, about 0.005
+source,alpha,cl
+cfl3d,0,0.533
+cfl3d,6,0.505
+cfl3d,10,0.471
+cfl3d,15,0.404
+cfl3d,18,0.351
+cfl3d,21,0.295
+cfl3d,23,0.263
+cfl3d,25,0.227
+tunnel,0,0.525
+tunnel,4,0.506
+tunnel,8,0.478
+tunnel,10,0.468
+tunnel,12,0.449
+tunnel,15,0.414
+tunnel,18,0.375

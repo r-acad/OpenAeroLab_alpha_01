@@ -1,0 +1,3 @@
+# NACA 0012, 10 degrees, Re 6 million, SST, region of 120 chords; 28 October 2026
+width,alpha,cl,cd,cd_pressure,cd_friction
+120,10,1.066487,0.01246521,0.006238104,0.006227104

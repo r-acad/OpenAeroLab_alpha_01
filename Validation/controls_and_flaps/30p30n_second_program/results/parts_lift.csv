@@ -1,0 +1,10 @@
+# ours: lift of each part, pressure and friction summed over its wall, for the chord of the section with slat and flap folded in; the sum meets the lift of the run within 0.002
+alpha,slat,main,flap
+0.0,-0.0529,1.7264,0.4911
+6.0,0.1595,2.2203,0.4539
+10.0,0.3157,2.5373,0.4279
+15.0,0.5351,2.9174,0.3979
+18.0,0.6543,3.0170,0.3504
+21.0,0.7657,3.0331,0.2943
+23.0,0.8323,2.9893,0.2556
+25.0,0.8843,2.8759,0.2195

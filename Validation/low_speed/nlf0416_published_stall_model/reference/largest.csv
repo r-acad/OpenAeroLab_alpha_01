@@ -1,0 +1,4 @@
+# The highest point of each of their two curves, one point a degree
+model,case,alpha,cl
+default,1,15,1.8841
+corrected,1,12,1.6152

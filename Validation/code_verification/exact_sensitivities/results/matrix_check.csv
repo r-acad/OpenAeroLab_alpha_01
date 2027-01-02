@@ -1,0 +1,18 @@
+# The solver's matrix times a random change of the flow, against differences of its balances: largest difference over the largest entry, for each kind of balance, at the best of three steps (1e-6, 1e-7, 1e-8). 30 December 2026.
+flow,cells,balance,difference
+NACA 65(2)-415 at 8 deg,73728,momentum along x,1.5e-05
+NACA 65(2)-415 at 8 deg,73728,momentum along y,1.1e-06
+NACA 65(2)-415 at 8 deg,73728,mass,2.6e-11
+NACA 65(2)-415 at 8 deg,73728,k,6.4e-05
+NACA 65(2)-415 at 8 deg,73728,omega,0.021
+NACA 65(2)-415 at 8 deg,73728,face flow rate,2.7e-08
+NACA 65(2)-415 at 8 deg,73728,flow rate at the boundary,3.4e-11
+NACA 65(2)-415 at 8 deg,73728,circulation,1.8e-10
+NACA 65(2)-415 at 0 deg,18432,momentum along x,8.8e-09
+NACA 65(2)-415 at 0 deg,18432,momentum along y,1.1e-11
+NACA 65(2)-415 at 0 deg,18432,mass,3.5e-11
+NACA 65(2)-415 at 0 deg,18432,k,1.2e-08
+NACA 65(2)-415 at 0 deg,18432,omega,9.5e-09
+NACA 65(2)-415 at 0 deg,18432,face flow rate,8.2e-11
+NACA 65(2)-415 at 0 deg,18432,flow rate at the boundary,7.2e-11
+NACA 65(2)-415 at 0 deg,18432,circulation,3.2e-12

@@ -1,0 +1,9 @@
+# The periodic box (all cells) with its exact pressure, and the box with a sliding lid at Reynolds number 100 (from the third cell on)
+flow,cells,zigzag,zigzag_of_the_exact_pressure
+periodic box,16,0.1260717916,0.1190268993
+periodic box,32,0.0363556436,0.03562655652
+periodic box,64,0.009421211153,0.009374731884
+periodic box,128,0.002377939265,0.002374908083
+sliding lid Re 100,65,1.023376219,NaN
+sliding lid Re 100,129,2.066690735,NaN
+sliding lid Re 100,257,2.418367965,NaN

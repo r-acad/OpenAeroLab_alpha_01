@@ -1,0 +1,5 @@
+# Largest settled lift of each sweep
+model,case,cl,alpha,remark
+default,1,1.846149,17,the lift falls after it
+corrected,1,1.505735,14,the lift falls after it
+corrected on the Fine mesh,1,1.48865,13,last angle that settled

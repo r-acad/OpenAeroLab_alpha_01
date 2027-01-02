@@ -1,0 +1,75 @@
+title = "Decay of the Taylor-Green vortex in two dimensions"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive regularised collision"
+solver_version = "73f5227 (1 January 2027)"
+section = "no body, a box that repeats in all directions"
+conditions = "16, 32 and 64 cells a side, relaxation time 0.53, Mach number 0.003, stabiliser off, 64-bit numbers"
+reference = "exact solution"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "three meshes"
+reviewed = true
+verdict = "AGREES"
+shows = "second order in the cell size for a flow with vortices"
+
+[[result]]
+name = "Order of accuracy from 32 to 64 cells: shortfall below 2"
+ours = "results/orders.csv"
+reference = "reference/exact.csv"
+x = "cells"
+ours_y = "shortfall"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 64}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Order of accuracy from 16 to 32 cells: shortfall below 2"
+ours = "results/orders.csv"
+reference = "reference/exact.csv"
+x = "cells"
+ours_y = "shortfall"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 32}
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Kinetic energy left, 64 cells, error over the exact value"
+ours = "results/energy.csv"
+reference = "reference/exact.csv"
+x = "cells"
+ours_y = "error"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 64}
+measure = "difference"
+
+[[result]]
+name = "The same, 16 cells"
+ours = "results/energy.csv"
+reference = "reference/exact.csv"
+x = "cells"
+ours_y = "error"
+reference_y = "zero"
+y = "zero"
+ours_where = {cells = 16}
+measure = "difference"
+
+[[figure]]
+file = "results/taylor_green.png"
+title = "Taylor-Green vortex in two dimensions"
+[[figure.panel]]
+xlabel = "time over (side squared / viscosity / 16 pi²)"
+ylabel = "kinetic energy over its first value"
+xlim = [0, 0.95]
+ylim = [0.3, 1.05]
+series = [{file = "reference/decay.csv", x = "time", y = "energy", label = "exact", role = "reference"}, {file = "results/decay.csv", x = "time", y = "energy", where = {cells = 16}, label = "16 cells", role = "ours2"}, {file = "results/decay.csv", x = "time", y = "energy", where = {cells = 64}, label = "64 cells", role = "ours"}]
+[[figure.panel]]
+xlabel = "cells a side, log10"
+ylabel = "error of the kinetic energy, log10"
+series = [{file = "results/energy.csv", x = "log10_cells", y = "log10_error", label = "error", role = "ours"}]

@@ -1,0 +1,4 @@
+# ours with the Spalart-Allmaras model, as largest.csv
+flap,cl,alpha,still_rising
+30,3.4820,12.00,yes
+40,3.4162,9.34,no

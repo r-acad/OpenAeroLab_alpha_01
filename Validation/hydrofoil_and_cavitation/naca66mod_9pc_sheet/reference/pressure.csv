@@ -1,0 +1,29 @@
+# NACA 66 (MOD), 9 % thick, 4 degrees, 39 ft/s, rough nose; pressure coefficient at the taps
+# GALCIT report HSWT 1142, run 130 (cavitation number 0.994, vapour over about a quarter of the chord), PDF pages 103-104; run 128 (1.707, first vapour), appendix B.1, PDF pages 93-97
+run,side,x,cp
+130,upper,0.03,-0.992
+130,upper,0.06,-1.017
+130,upper,0.11,-0.999
+130,upper,0.16,-0.997
+130,upper,0.26,-0.472
+130,upper,0.33,-0.495
+130,upper,0.45,-0.533
+130,upper,0.56,-0.507
+130,upper,0.68,-0.433
+130,upper,0.81,-0.305
+130,upper,0.9,-0.117
+130,upper,0.95,-0.008
+130,lower,0.09,0.297
+128,lower,0.09,0.301
+128,upper,0.03,-0.998
+128,upper,0.06,-0.844
+128,upper,0.11,-0.753
+128,upper,0.16,-0.703
+128,upper,0.26,-0.639
+128,upper,0.33,-0.609
+128,upper,0.45,-0.565
+128,upper,0.56,-0.521
+128,upper,0.68,-0.443
+128,upper,0.81,-0.302
+128,upper,0.9,-0.109
+128,upper,0.95,-0.004

@@ -1,0 +1,19 @@
+# errors in per cent of the measured value over the 24 cases; zero: what a perfect answer would give
+row,quantity,equations,value,zero
+1,largest lift: mean error,rfoil,9.35139033116334,0
+2,largest lift: mean size of the error,rfoil,10.006247869020518,0
+3,largest lift: lowest,rfoil,-5.091666666666672,0
+4,largest lift: highest,rfoil,24.672307692307704,0
+5,largest lift: cases within 10 per cent,rfoil,13,0
+6,angle of the largest lift: mean error in degrees,rfoil,1.7375,0
+7,smallest drag: mean error,rfoil,-2.225253503931516,0
+8,smallest drag: mean size of the error,rfoil,3.893782452606524,0
+11,largest lift: mean error,xfoil,20.868067377364724,0
+12,largest lift: mean size of the error,xfoil,20.868067377364724,0
+13,largest lift: lowest,xfoil,1.7855555555555513,0
+14,largest lift: highest,xfoil,40.981395348837204,0
+15,largest lift: cases within 10 per cent,xfoil,4,0
+16,angle of the largest lift: mean error in degrees,xfoil,3.8208333333333333,0
+17,smallest drag: mean error,xfoil,-13.207360624050494,0
+18,smallest drag: mean size of the error,xfoil,13.207360624050494,0
+9,lift 5 degrees or more below the stall: mean change against XFOIL's equations,rfoil,-0.8342483403262321,0

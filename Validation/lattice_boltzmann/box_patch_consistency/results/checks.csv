@@ -1,0 +1,13 @@
+# One line for each check; meaning and units in case.toml and README.md
+row,quantity,value
+1,uniform,1.2e-15
+1,ten_moments,6.9e-18
+1,patch_in_patch,0.22
+1,shear_height,-0.169
+1,shear_height_alone,-0.123
+1,shear_profile,0.3
+1,vortex,1.09
+1,vortex_coarse,1.59
+1,vortex_ratio,0.686
+1,mass,-3.6e-06
+1,laminar,0.153

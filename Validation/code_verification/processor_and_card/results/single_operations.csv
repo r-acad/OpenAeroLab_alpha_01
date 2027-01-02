@@ -1,0 +1,304 @@
+# Every result of every single operation of the solver, from identical inputs: largest difference, as a share of the largest value (values) or of the step's tolerance (residuals), and how it stood to the limit written before. 22 October 2026.
+flow,operation,result,limit,difference
+made-up flow in a box,face operator psys*x,y,within,2.423722819e-16
+made-up flow in a box,velocity gradients (least squares),ubf,within,0
+made-up flow in a box,velocity gradients (least squares),vbf,within,0
+made-up flow in a box,velocity gradients (least squares),gux,within,6.379811107e-16
+made-up flow in a box,velocity gradients (least squares),guy,within,6.435907711e-16
+made-up flow in a box,velocity gradients (least squares),gvx,within,7.133884703e-16
+made-up flow in a box,velocity gradients (least squares),gvy,within,5.65055647e-16
+made-up flow in a box,velocity gradients (least squares),cux,within,7.795616517e-16
+made-up flow in a box,velocity gradients (least squares),cuy,within,6.435261344e-16
+made-up flow in a box,velocity gradients (least squares),cvx,within,7.129723443e-16
+made-up flow in a box,velocity gradients (least squares),cvy,within,4.239697365e-16
+made-up flow in a box,pressure gradients (least squares; Green-Gauss),gpx,within,6.934125431e-16
+made-up flow in a box,pressure gradients (least squares; Green-Gauss),gpy,within,8.22051248e-16
+made-up flow in a box,pressure gradients (least squares; Green-Gauss),ggx,near,4.12756908e-15
+made-up flow in a box,pressure gradients (least squares; Green-Gauss),ggy,near,1.122366646e-14
+made-up flow in a box,pressure gradients (least squares; Green-Gauss),pbf,within,1.09383145e-16
+made-up flow in a box,momentum assembly,a,within,0
+made-up flow in a box,momentum assembly,at,within,0
+made-up flow in a box,momentum assembly,as_,within,0
+made-up flow in a box,momentum assembly,bsx,within,1.565602103e-16
+made-up flow in a box,momentum assembly,bsy,within,9.605317504e-17
+made-up flow in a box,momentum assembly,fcx,within,4.543083736e-16
+made-up flow in a box,momentum assembly,fcy,within,5.091415981e-16
+made-up flow in a box,momentum assembly,bdg,within,0
+made-up flow in a box,momentum assembly,bfx,within,7.626642698e-17
+made-up flow in a box,momentum assembly,bfy,within,2.412401749e-17
+made-up flow in a box,momentum assembly,msx.upper,within,0
+made-up flow in a box,momentum assembly,msx.lower,within,0
+made-up flow in a box,momentum assembly,msx.rhs,within,1.859761371e-16
+made-up flow in a box,momentum assembly,msy.rhs,within,3.382236431e-16
+made-up flow in a box,momentum assembly,res (per cell),outside,0.002517430708
+made-up flow in a box,momentum assembly,momentum residual,outside,0.0001443289932
+made-up flow in a box,H and the momentum interpolation (lambda 1),Hx,within,1.848881384e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),Hy,within,1.804802315e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),hbx,within,2.747523191e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),hby,within,3.169116076e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),hxx,within,1.668972126e-15
+made-up flow in a box,H and the momentum interpolation (lambda 1),hxy,within,1.431194972e-15
+made-up flow in a box,H and the momentum interpolation (lambda 1),hyx,within,2.953043088e-15
+made-up flow in a box,H and the momentum interpolation (lambda 1),hyy,within,2.220824911e-15
+made-up flow in a box,H and the momentum interpolation (lambda 1),Fs,within,3.979488903e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),Df,within,4.163336342e-16
+made-up flow in a box,H and the momentum interpolation (lambda 1),Fbs,within,0
+made-up flow in a box,H and the momentum interpolation (lambda 1),Db,within,0
+made-up flow in a box,pressure equation,psys.diag,within,0
+made-up flow in a box,pressure equation,psys.upper,within,0
+made-up flow in a box,pressure equation,psys.lower,within,0
+made-up flow in a box,pressure equation,psys.rhs (continuity residual),within,0
+made-up flow in a box,mass transport,rho,within,1.110223025e-16
+made-up flow in a box,mass transport,Theta,outside,1.110223025e-05
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.ta,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.td,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.tc,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.den,within,1.059814475e-16
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.cp,within,1.543717072e-16
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.ta,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.td,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.tc,within,0
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.den,within,1.03701233e-16
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.cp,within,1.878408871e-16
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),thomas z,within,2.480104379e-16
+made-up flow in a box,line tridiagonals; Thomas; a coloured line sweep (j then i),line sweep x,within,2.894202859e-16
+made-up flow in a box,one V(1;1) cycle,z,near,2.026555081e-14
+made-up flow in a box,the hierarchy's numeric refresh,level 1 val,within,0
+made-up flow in a box,the hierarchy's numeric refresh,level 1 la,within,0
+made-up flow in a box,the hierarchy's numeric refresh,level 1 lden,within,0
+made-up flow in a box,the hierarchy's numeric refresh,level 1 lcp,within,0
+made-up flow in a box,the hierarchy's numeric refresh,level 1 Pval,within,2.220446049e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 1 Rval,within,2.220446049e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 2 val,within,2.34624984e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 2 la,within,1.215946163e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 2 lden,within,3.778677013e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 2 lcp,within,3.706331965e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 2 Pval,within,1.110223025e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 2 Rval,within,1.110223025e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 3 val,within,1.074594548e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 3 la,within,1.201062055e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 3 lden,within,1.208431278e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 3 lcp,within,7.954163675e-16
+made-up flow in a box,the hierarchy's numeric refresh,level 3 Pval,near,3.663735981e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 3 Rval,near,3.663735981e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 val,near,5.310196369e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 la,near,5.320829106e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 lden,near,4.530924168e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 lcp,within,1.118862961e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 Pval,near,6.883382753e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 4 Rval,near,6.883382753e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 val,near,9.543847111e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 la,near,9.539172824e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 lden,near,8.914334462e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 lcp,within,1.22867711e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 Pval,near,5.329070518e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 5 Rval,near,5.329070518e-15
+made-up flow in a box,the hierarchy's numeric refresh,level 6 val,near,1.195947948e-14
+made-up flow in a box,the hierarchy's numeric refresh,level 6 la,near,1.221659701e-14
+made-up flow in a box,the hierarchy's numeric refresh,level 6 lden,near,1.141601266e-14
+made-up flow in a box,the hierarchy's numeric refresh,level 6 lcp,within,2.227365918e-15
+made-up flow in a box,the hierarchy's numeric refresh,min line pivot,within,8.067930645e-16
+made-up flow in a box,the hierarchy's numeric refresh,min interpolation pivot,within,2.23089073e-15
+made-up flow in a box,reductions (two-pass sum; max /./; dot),pb_sum,within,0
+made-up flow in a box,reductions (two-pass sum; max /./; dot),pb_maxabs,within,0
+made-up flow in a box,reductions (two-pass sum; max /./; dot),pb_dot(x; y),within,1.271450886e-16
+made-up flow in a box,reductions (two-pass sum; max /./; dot),pb_dot(x; x),within,0
+made-up flow in a box,the coupled freeze (first outer iteration),R (momentum and continuity residual),outside,0.003132291845
+made-up flow in a box,the coupled freeze (first outer iteration),Wt,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),Dc,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),pdiag,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),Fconv,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),Fbconv,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),eox,within,1.604087938e-15
+made-up flow in a box,the coupled freeze (first outer iteration),eoy,within,1.523488243e-15
+made-up flow in a box,the coupled freeze (first outer iteration),enx,within,1.512056895e-15
+made-up flow in a box,the coupled freeze (first outer iteration),eny,within,1.436201629e-15
+made-up flow in a box,the coupled freeze (first outer iteration),dF0,near,5.703510127e-13
+made-up flow in a box,the coupled freeze (first outer iteration),Fs,within,3.979488903e-16
+made-up flow in a box,the coupled freeze (first outer iteration),Fbs,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),Df,within,3.496211848e-16
+made-up flow in a box,the coupled freeze (first outer iteration),Db,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),psys.diag,within,4.023693885e-16
+made-up flow in a box,the coupled freeze (first outer iteration),psys.upper,within,3.978939245e-16
+made-up flow in a box,the coupled freeze (first outer iteration),fj.den,within,1.682202537e-16
+made-up flow in a box,the coupled freeze (first outer iteration),fi.den,within,1.659219728e-16
+made-up flow in a box,the coupled freeze (first outer iteration),kref,within,0
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 1 val,within,4.023693885e-16
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 2 val,within,3.510389464e-16
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 3 val,within,1.287675746e-15
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 4 val,within,3.278456415e-15
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 5 val,near,5.895635134e-15
+made-up flow in a box,the coupled freeze (first outer iteration),refreshed level 6 val,near,6.119722073e-14
+made-up flow in a box,J x (matrix-free),J x,within,3.668042367e-16
+made-up flow in a box,J x (matrix-free),F_lin,within,2.071662495e-16
+made-up flow in a box,J x (matrix-free),Fb_lin,within,0
+made-up flow in a box,the SIMPLEC block preconditioner M r,M r,near,6.290693357e-15
+NACA 0012 at 10 deg,face operator psys*x,y,within,2.258514099e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),ubf,within,0
+NACA 0012 at 10 deg,velocity gradients (least squares),vbf,within,1.909499235e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),gux,within,4.039693266e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),guy,within,1.38617185e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),gvx,within,3.513405854e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),gvy,within,4.045744991e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),cux,within,6.08761112e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),cuy,within,2.133422698e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),cvx,within,2.402109163e-16
+NACA 0012 at 10 deg,velocity gradients (least squares),cvy,within,3.691288869e-16
+NACA 0012 at 10 deg,pressure gradients (least squares; Green-Gauss),gpx,within,1.861781429e-16
+NACA 0012 at 10 deg,pressure gradients (least squares; Green-Gauss),gpy,within,1.421864165e-16
+NACA 0012 at 10 deg,pressure gradients (least squares; Green-Gauss),ggx,within,6.530861109e-16
+NACA 0012 at 10 deg,pressure gradients (least squares; Green-Gauss),ggy,near,4.617302468e-15
+NACA 0012 at 10 deg,pressure gradients (least squares; Green-Gauss),pbf,within,2.616745476e-17
+NACA 0012 at 10 deg,momentum assembly,a,within,0
+NACA 0012 at 10 deg,momentum assembly,at,within,0
+NACA 0012 at 10 deg,momentum assembly,as_,within,0
+NACA 0012 at 10 deg,momentum assembly,bsx,within,1.70844176e-17
+NACA 0012 at 10 deg,momentum assembly,bsy,within,1.805800001e-16
+NACA 0012 at 10 deg,momentum assembly,fcx,within,2.394181396e-15
+NACA 0012 at 10 deg,momentum assembly,fcy,within,2.808247505e-15
+NACA 0012 at 10 deg,momentum assembly,bdg,within,0
+NACA 0012 at 10 deg,momentum assembly,bfx,within,3.202260652e-23
+NACA 0012 at 10 deg,momentum assembly,bfy,within,1.403997861e-21
+NACA 0012 at 10 deg,momentum assembly,msx.upper,within,0
+NACA 0012 at 10 deg,momentum assembly,msx.lower,within,0
+NACA 0012 at 10 deg,momentum assembly,msx.rhs,within,1.411279291e-16
+NACA 0012 at 10 deg,momentum assembly,msy.rhs,within,2.51829829e-16
+NACA 0012 at 10 deg,momentum assembly,res (per cell),outside,1.934097327e-05
+NACA 0012 at 10 deg,momentum assembly,momentum residual,outside,2.728484105e-06
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Hx,within,1.879424141e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Hy,within,1.691000961e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hbx,within,2.297517852e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hby,within,2.193584841e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hxx,within,6.931169018e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hxy,within,6.898745477e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hyx,within,1.193727331e-15
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),hyy,within,1.073062905e-15
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Fs,within,3.326033283e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Df,within,5.563815459e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Fbs,within,1.485910274e-16
+NACA 0012 at 10 deg,H and the momentum interpolation (lambda 1),Db,within,0
+NACA 0012 at 10 deg,pressure equation,psys.diag,within,1.935888722e-19
+NACA 0012 at 10 deg,pressure equation,psys.upper,within,0
+NACA 0012 at 10 deg,pressure equation,psys.lower,within,0
+NACA 0012 at 10 deg,pressure equation,psys.rhs (continuity residual),within,0
+NACA 0012 at 10 deg,mass transport,rho,within,0
+NACA 0012 at 10 deg,mass transport,Theta,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.ta,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.td,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.tc,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.den,within,2.145128451e-21
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fj.cp,within,8.645177019e-18
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.ta,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.td,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.tc,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.den,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),fi.cp,within,0
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),thomas z,within,1.412676649e-16
+NACA 0012 at 10 deg,line tridiagonals; Thomas; a coloured line sweep (j then i),line sweep x,within,1.747244049e-16
+NACA 0012 at 10 deg,one V(1;1) cycle,z,near,8.77942885e-13
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 val,within,0
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 la,within,0
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 lden,within,0
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 lcp,within,0
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 Pval,within,3.441691376e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 1 Rval,within,3.441691376e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 val,within,6.194544262e-17
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 la,within,9.881594535e-17
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 lden,within,2.911741752e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 lcp,near,4.329936388e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 Pval,near,1.304512054e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 2 Rval,near,1.304512054e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 val,within,1.982251127e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 la,within,1.976315829e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 lden,within,2.669092477e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 lcp,near,7.105702681e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 Pval,near,1.415534356e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 3 Rval,near,1.415534356e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 val,within,2.168086509e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 la,within,2.285114497e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 lden,within,5.823472715e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 lcp,near,4.774698586e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 Pval,near,1.898481372e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 4 Rval,near,1.898481372e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 val,within,2.632676343e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 la,within,2.655673472e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 lden,within,3.882314935e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 lcp,near,6.551695565e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 Pval,near,1.404432126e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 5 Rval,near,1.404432126e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 val,within,2.926916627e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 la,within,2.995352624e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 lden,within,3.882314914e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 lcp,near,9.328007375e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 Pval,near,7.473188735e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 6 Rval,near,7.473188735e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 val,within,2.942402959e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 la,within,3.026232548e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 lden,within,4.852893641e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 lcp,near,6.774605924e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 Pval,within,2.18575158e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 7 Rval,within,2.18575158e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 val,within,2.942402959e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 la,within,3.026232548e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 lden,within,3.882314912e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 lcp,near,6.552770594e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 Pval,near,5.8730798e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 8 Rval,near,5.8730798e-14
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 val,within,8.517482248e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 la,within,8.754458443e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 lden,within,8.583555627e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 lcp,within,2.1104737e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 Pval,within,2.307182223e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 9 Rval,within,2.307182223e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 val,within,8.517482248e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 la,within,8.739018481e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 lden,within,8.583555627e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 lcp,within,1.777308123e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 Pval,within,5.898059818e-17
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 10 Rval,within,5.898059818e-17
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 11 val,within,9.911252071e-17
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 11 la,within,1.976315134e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 11 lden,within,3.882314912e-16
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 11 lcp,within,1.682931751e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,level 11 Minv,near,9.711158279e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,min line pivot,within,1.257014144e-15
+NACA 0012 at 10 deg,the hierarchy's numeric refresh,min interpolation pivot,within,1.257014144e-15
+NACA 0012 at 10 deg,reductions (two-pass sum; max /./; dot),pb_sum,within,0
+NACA 0012 at 10 deg,reductions (two-pass sum; max /./; dot),pb_maxabs,within,0
+NACA 0012 at 10 deg,reductions (two-pass sum; max /./; dot),pb_dot(x; y),within,0
+NACA 0012 at 10 deg,reductions (two-pass sum; max /./; dot),pb_dot(x; x),within,2.1009707e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),R (momentum and continuity residual),outside,7.132551752e-06
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Wt,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Dc,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),pdiag,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Fconv,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Fbconv,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),eox,within,5.102773701e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),eoy,within,2.166646545e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),enx,within,3.922325663e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),eny,within,3.179452539e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),dF0,near,9.00736962e-15
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Fs,within,3.326033283e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Fbs,within,1.485910274e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Df,within,5.796196191e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),Db,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),psys.diag,within,1.982350052e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),psys.upper,within,2.964520561e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),fj.den,within,3.432205522e-21
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),fi.den,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),kref,within,0
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 1 val,within,1.982350052e-16
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 2 val,near,6.321069816e-13
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 3 val,outside,2.355057349e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 4 val,outside,8.119047281e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 5 val,outside,3.937267156e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 6 val,outside,3.990865666e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 7 val,outside,4.244959393e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 8 val,outside,6.720805866e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 9 val,outside,4.727665947e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 10 val,outside,2.668165942e-12
+NACA 0012 at 10 deg,the coupled freeze (first outer iteration),refreshed level 11 val,outside,2.688026839e-11
+NACA 0012 at 10 deg,J x (matrix-free),J x,within,1.839724524e-16
+NACA 0012 at 10 deg,J x (matrix-free),F_lin,within,3.298397725e-16
+NACA 0012 at 10 deg,J x (matrix-free),Fb_lin,within,2.094467648e-16
+NACA 0012 at 10 deg,the SIMPLEC block preconditioner M r,M r,outside,2.264504923e-12

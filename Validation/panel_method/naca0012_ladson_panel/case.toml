@@ -1,0 +1,458 @@
+title = "NACA 0012 at Re 2 to 9 million, panel method against Ladson's tunnel data"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as further rows"
+solver_version = "4f13c53 (29 December 2026), the version in the repository on 1 January 2027"
+section = "NACA 0012"
+conditions = "Re 2, 4, 6 and 9 million, Mach 0.15, strips at 5 % of the chord and free transition (Ncrit 9), 160 panels"
+reference = "Ladson, NASA TM 4074, 1988"
+reference_kind = "wind tunnel"
+limits = "before the run, except the largest lift at Re 2 and 4 million (common) and the drag near 10 degrees without strips (the limit written for 0 degrees)"
+tuned = "partly: the largest lift at Re 6 million was one of seven values that chose the default equations; it is not judged"
+mesh_check = "120 to 320 panels: lift and drag move by less than 1 %"
+reviewed = true
+verdict = "PARTLY"
+shows = "drag with strips within 5 % (root mean square), without strips within 6 % at Re 2 million but 6 to 27 % off at 4 to 9 million; largest lift at Re 2 and 4 million within 3 %; the lift rises 6 to 9 % too steeply with the angle, up to 0.09 too high"
+
+[[result]]
+name = "Re 6 million, strips: lift to 10 degrees, root mean square"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 11}
+reference_where = {row = 11}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Re 6 million, strips: lift to 10 degrees, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 12}
+reference_where = {row = 12}
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Re 6 million, strips: slope of the lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 13}
+reference_where = {row = 13}
+measure = "percent"
+allowed = 5
+
+[[result]]
+name = "Re 6 million, strips: drag to 8 degrees, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 14}
+reference_where = {row = 14}
+measure = "difference"
+allowed = 8
+
+[[result]]
+name = "Re 6 million, strips: drag to 8 degrees, worst"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 15}
+reference_where = {row = 15}
+measure = "difference"
+allowed = 15
+
+[[result]]
+name = "Re 2 and 4 million, strips: lift, root mean square"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 51}
+reference_where = {row = 51}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Re 2 and 4 million, strips: lift, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 52}
+reference_where = {row = 52}
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Re 2 and 4 million, strips: slope, worse one"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 53}
+reference_where = {row = 53}
+measure = "percent"
+allowed = 5
+
+[[result]]
+name = "Re 2 and 4 million, strips: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 54}
+reference_where = {row = 54}
+measure = "difference"
+allowed = 8
+
+[[result]]
+name = "Re 2 and 4 million, strips: drag, worst"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 55}
+reference_where = {row = 55}
+measure = "difference"
+allowed = 15
+
+[[result]]
+name = "Re 2 million, free: lift, root mean square"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 41}
+reference_where = {row = 41}
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Re 2 million, free: lift, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 42}
+reference_where = {row = 42}
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Re 2 million, free: slope"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 43}
+reference_where = {row = 43}
+measure = "percent"
+allowed = 5
+
+[[result]]
+name = "Re 2 million, free: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 44}
+reference_where = {row = 44}
+measure = "difference"
+allowed = 12
+
+[[result]]
+name = "Re 2 million, free: drag, worst"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 45}
+reference_where = {row = 45}
+measure = "difference"
+allowed = 20
+
+[[result]]
+name = "Re 4, 6, 9 million, free: lift near 10 degrees, worst"
+ours = "results/free_rows.csv"
+reference = "reference/ladson_free_rows.csv"
+x = "point"
+y = "cl"
+ours_where = {equations = "rfoil"}
+at = "reference"
+reference_where = {near = "ten"}
+measure = "max_abs"
+allowed = 0.05
+
+[[result]]
+name = "Re 4, 6, 9 million, free: drag near 0 degrees, worst"
+ours = "results/free_rows.csv"
+reference = "reference/ladson_free_rows.csv"
+x = "point"
+y = "cd"
+ours_where = {equations = "rfoil"}
+at = "reference"
+reference_where = {near = "zero"}
+measure = "max_abs_percent"
+allowed = 20
+
+[[result]]
+name = "Re 4, 6, 9 million, free: drag near 10 degrees, worst"
+ours = "results/free_rows.csv"
+reference = "reference/ladson_free_rows.csv"
+x = "point"
+y = "cd"
+ours_where = {equations = "rfoil"}
+at = "reference"
+reference_where = {near = "ten"}
+measure = "max_abs_percent"
+allowed = 20
+
+[[result]]
+name = "Moment about the quarter chord near 10 degrees, worst of 9"
+ours = "results/moment.csv"
+reference = "reference/ladson_moment.csv"
+x = "point"
+y = "cm_quarter"
+ours_where = {equations = "rfoil"}
+at = "reference"
+measure = "max_abs"
+allowed = 0.006
+
+[[result]]
+name = "Re 2 million, strips: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 27}
+reference_where = {row = 27}
+measure = "percent"
+allowed = 5
+
+[[result]]
+name = "Re 2 million, strips: its angle"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 28}
+reference_where = {row = 28}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Re 4 million, strips: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 37}
+reference_where = {row = 37}
+measure = "percent"
+allowed = 5
+
+[[result]]
+name = "Re 4 million, strips: its angle"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 38}
+reference_where = {row = 38}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Re 6 million, strips: largest lift (used to choose the equations)"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 17}
+reference_where = {row = 17}
+measure = "percent"
+
+[[result]]
+name = "Re 6 million, strips: its angle"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 18}
+reference_where = {row = 18}
+measure = "difference"
+
+[[result]]
+name = "Re 4 million, strips of finer grit (No. 120): largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 67}
+reference_where = {row = 67}
+measure = "percent"
+
+[[result]]
+name = "The same: its angle"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 68}
+reference_where = {row = 68}
+measure = "difference"
+
+[[result]]
+name = "Re 2 million, free: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 47}
+reference_where = {row = 47}
+measure = "percent"
+
+[[result]]
+name = "Re 4, 6, 9 million, free: drag, root mean square of all six points"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 71}
+reference_where = {row = 71}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, Re 6 million, strips: lift, worst"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 112}
+reference_where = {row = 112}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, Re 6 million, strips: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 114}
+reference_where = {row = 114}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, Re 6 million, strips: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 117}
+reference_where = {row = 117}
+measure = "percent"
+
+[[result]]
+name = "XFOIL's equations, Re 2 million, strips: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 127}
+reference_where = {row = 127}
+measure = "percent"
+
+[[result]]
+name = "XFOIL's equations, Re 4 million, strips: largest lift"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 137}
+reference_where = {row = 137}
+measure = "percent"
+
+[[result]]
+name = "XFOIL's equations, Re 2 million, free: drag, root mean square"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "ours"
+reference_y = "measured"
+ours_where = {row = 144}
+reference_where = {row = 144}
+measure = "difference"
+
+[[figure]]
+file = "results/polar_re6m.png"
+title = "NACA 0012: strips at Re 6 million, and a smooth surface"
+[[figure.panel]]
+title = "Lift (three grits in the tunnel)"
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+series = [{file = "reference/ladson.csv", x = "alpha", y = "cl", where = {polar = "re6m_strips"}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {polar = "re6m_strips", equations = "rfoil"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "alpha", y = "cl", where = {polar = "re6m_strips", equations = "xfoil"}, label = "ours, XFOIL's equations", role = "other"}]
+[[figure.panel]]
+title = "Drag of the same runs"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.5, 1.7]
+ylim = [0.006, 0.026]
+series = [{file = "reference/ladson.csv", x = "cl", y = "cd", where = {polar = "re6m_strips"}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re6m_strips", equations = "rfoil"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re6m_strips", equations = "xfoil"}, label = "ours, XFOIL's equations", role = "other"}]
+[[figure.panel]]
+title = "Drag at Re 2 million, free transition"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [-0.5, 1.3]
+ylim = [0.004, 0.02]
+series = [{file = "reference/ladson.csv", x = "cl", y = "cd", where = {polar = "re2m_free"}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re2m_free", equations = "rfoil"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {polar = "re2m_free", equations = "xfoil"}, label = "ours, XFOIL's equations", role = "other"}]

@@ -1,0 +1,75 @@
+# The runs of this case, free transition. ncrit: how far the waves in the laminar layer may grow before it turns turbulent: 9 for a quiet stream, 3 for a turbulent one. The tunnel's own level is not known to us.
+equations = ["rfoil"]
+
+[[polar]]
+name = "re800k_n9"
+section = "naca4412.dat"
+reynolds = 8.0e5
+ncrit = 9.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+[[polar]]
+name = "re1090k_n9"
+section = "naca4412.dat"
+reynolds = 1.09e6
+ncrit = 9.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+[[polar]]
+name = "re1310k_n9"
+section = "naca4412.dat"
+reynolds = 1.31e6
+ncrit = 9.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+[[polar]]
+name = "re800k_n3"
+section = "naca4412.dat"
+reynolds = 8.0e5
+ncrit = 3.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+[[polar]]
+name = "re1090k_n3"
+section = "naca4412.dat"
+reynolds = 1.09e6
+ncrit = 3.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+[[polar]]
+name = "re1310k_n3"
+section = "naca4412.dat"
+reynolds = 1.31e6
+ncrit = 3.0
+from = -4.0
+step = 0.5
+to = 8.0
+
+# through the stall, for the largest lift at 0.80 million
+[[polar]]
+name = "re800k_n9_stall"
+section = "naca4412.dat"
+reynolds = 8.0e5
+ncrit = 9.0
+from = 0.0
+step = 0.5
+to = 20.0
+
+[[polar]]
+name = "re800k_n3_stall"
+section = "naca4412.dat"
+reynolds = 8.0e5
+ncrit = 3.0
+from = 0.0
+step = 0.5
+to = 20.0

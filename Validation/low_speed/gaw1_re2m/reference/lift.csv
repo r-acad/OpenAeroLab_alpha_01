@@ -1,0 +1,24 @@
+# GA(W)-1, grit on both sides. nasa: NASA TN D-7428, figure 14(a), Re 2.0 million, no wall correction. wichita: NASA CR-2833, figure 2(a), aileron at 0, Re 2.2 million. Both read from the page images
+tunnel,alpha,cl
+nasa,0,0.418
+nasa,1,0.534
+nasa,2,0.65
+nasa,4,0.876
+nasa,6,1.067
+nasa,8,1.236
+nasa,10,1.375
+nasa,12,1.482
+nasa,14,1.571
+nasa,16,1.593
+nasa,18,1.35
+wichita,-11.86,-0.748
+wichita,-7.87,-0.457
+wichita,-3.9,-0.06
+wichita,0.13,0.388
+wichita,4.17,0.8
+wichita,8.2,1.14
+wichita,10.2,1.294
+wichita,12.17,1.426
+wichita,14.11,1.497
+wichita,16.2,1.538
+wichita,18.28,1.436

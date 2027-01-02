@@ -1,0 +1,24 @@
+# Our panel method JXfoil (version of 1 January 2027) on this section: smooth wall, turbulent from 1 % of the chord on both sides, Ncrit 9, no tunnel walls. Run by the independent reviewer on 1 January 2027.
+# edge: sharp = ../setup/naca66mod_9pc.dat, thick = the same section with its edge 0.6 % of the chord thick (../../naca66mod_9pc_older_solver/setup/naca66mod_9pc_cut_edge.dat); residual: what is left of the coupling
+edge,re,angle,cl,cd,residual
+sharp,2.6e+06,-2.0,0.0054,0.00916,6.2e-05
+sharp,2.6e+06,0.0,0.2076,0.00919,3.4e-06
+sharp,2.6e+06,1.0,0.3077,0.00931,4.9e-06
+sharp,2.6e+06,2.0,0.4065,0.00951,7.7e-06
+sharp,2.6e+06,3.0,0.5037,0.00979,1.5e-05
+sharp,2.6e+06,4.0,0.5986,0.01016,9.1e-07
+sharp,2.6e+06,6.0,0.7695,0.01138,6.8e-05
+sharp,2.05e+06,2.0,0.4025,0.00990,6.7e-06
+sharp,2.05e+06,4.0,0.5928,0.01058,7.8e-05
+sharp,2.05e+06,6.0,0.7586,0.01200,1.5e-05
+sharp,1.53e+06,0.0,0.2015,0.01006,2.1e-06
+sharp,1.53e+06,2.0,0.3973,0.01042,5.8e-06
+sharp,1.53e+06,3.0,0.4927,0.01073,8.1e-06
+sharp,3.1e+06,0.0,0.2095,0.00892,4.0e-06
+sharp,3.1e+06,1.0,0.3101,0.00905,5.7e-06
+sharp,3.1e+06,2.0,0.4094,0.00924,8.3e-06
+sharp,3.1e+06,3.0,0.5072,0.00951,1.8e-05
+thick,2.6e+06,0.0,0.2500,0.00939,1.6e-06
+thick,2.6e+06,2.0,0.4701,0.00979,1.8e-06
+thick,2.6e+06,4.0,0.6862,0.01054,3.8e-05
+thick,2.6e+06,6.0,0.8918,0.01218,2.4e-05

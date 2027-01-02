@@ -1,0 +1,164 @@
+title = "Cylinder in a channel, steady and shedding vortices"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, recursive collision with the default stabiliser 0.98, eddy model off"
+solver_version = "public solver at 73f5227, 1 January 2027; the parabolic inflow is set by the program of this case"
+section = "circular cylinder"
+conditions = "Reynolds numbers 20 (steady) and 100 (shedding) with diameter and mean speed, channel 4.1 diameters high, 16, 31 and 47 cells a diameter"
+reference = "FeatFlow benchmark pages, finest results; benchmark of Schaefer and Turek 1996"
+reference_kind = "other calculation"
+limits = "before the run"
+tuned = "No. A fault in this case's own inflow program was found and cured after its first run."
+mesh_check = "three meshes at both Reynolds numbers; also half the speed, twice the width and without the stabiliser at 20"
+reviewed = true
+verdict = "PARTLY"
+shows = "drag and pressure of a round body in a steady flow, and our first check of a shedding frequency"
+
+[[result]]
+name = "Reynolds number 20: drag coefficient, 47 cells a diameter"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 46.83, setting = "default"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Reynolds number 20: pressure difference front to rear, over density x speed squared"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "pressure"
+ours_where = {cells = 46.83, setting = "default"}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Reynolds number 100: shedding frequency (Strouhal number), 47 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "strouhal"
+ours_where = {cells = 46.83}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Reynolds number 100: mean drag coefficient, 47 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 46.83}
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Reynolds number 100: largest lift coefficient, 47 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "lift_high"
+ours_where = {cells = 46.83}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Reynolds number 100: mean drag of five periods against the five before"
+unit = "%"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "halves_percent"
+ours_where = {cells = 46.83}
+measure = "difference"
+allowed = 0.5
+
+[[result]]
+name = "Shedding frequency on 16 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "strouhal"
+ours_where = {cells = 15.61}
+measure = "percent"
+
+[[result]]
+name = "Shedding frequency on 31 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "strouhal"
+ours_where = {cells = 31.22}
+measure = "percent"
+
+[[result]]
+name = "Largest downward lift coefficient at Reynolds number 100, 47 cells"
+ours = "results/shedding.csv"
+reference = "reference/shedding.csv"
+x = "cells"
+y = "lift_low"
+ours_where = {cells = 46.83}
+measure = "percent"
+
+[[result]]
+name = "Lift coefficient at Reynolds number 20, 1/500 of the drag, 47 cells"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "lift"
+ours_where = {cells = 46.83, setting = "default"}
+measure = "difference"
+
+[[result]]
+name = "Drag at Reynolds number 20 on 16 cells, default"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 15.61, setting = "default"}
+measure = "percent"
+
+[[result]]
+name = "The same without the stabiliser"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 15.61, setting = "stabiliser off"}
+measure = "percent"
+
+[[result]]
+name = "The same with the eddy model (WALE)"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 15.61, setting = "eddy model on"}
+measure = "percent"
+
+[[result]]
+name = "The same at half the speed in cells a step"
+ours = "results/steady.csv"
+reference = "reference/steady.csv"
+x = "cells"
+y = "drag"
+ours_where = {cells = 15.61, setting = "half the speed"}
+measure = "percent"
+
+[[figure]]
+file = "results/cylinder.png"
+title = "Cylinder in a channel"
+[[figure.panel]]
+xlabel = "one period at Reynolds number 100, time in diameters over the mean speed"
+ylabel = "lift coefficient"
+xlim = [0, 3.5]
+ylim = [-1.3, 1.5]
+series = [{file = "reference/period.csv", x = "time", y = "lift", label = "published", role = "reference"}, {file = "results/period.csv", x = "time", y = "lift", where = {cells = 46.83}, label = "47 cells a diameter", role = "ours"}, {file = "results/period.csv", x = "time", y = "lift", where = {cells = 15.61}, label = "16 cells", role = "ours2"}]
+[[figure.panel]]
+xlabel = "cells a diameter"
+ylabel = "drag over the published one"
+xlim = [10, 50]
+ylim = [0.98, 1.1]
+series = [{file = "reference/one.csv", x = "cells", y = "ratio", label = "published", role = "reference"}, {file = "results/convergence.csv", x = "cells", y = "ratio", where = {re = 20}, label = "Reynolds number 20", role = "ours"}, {file = "results/convergence.csv", x = "cells", y = "ratio", where = {re = 100}, label = "Reynolds number 100", role = "ours2"}]

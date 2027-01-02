@@ -1,0 +1,127 @@
+title = "Sections designed from a wanted speed, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Inverse design tools of the panel method JXfoil (no boundary layer)"
+solver_version = "development version of 8 December 2026, in the repository since 5a48efd (10 December 2026)"
+section = "NACA 0012, NACA 4412, NACA 66(mod)-312, and a 9 % thick NACA 66(mod) hydrofoil section"
+conditions = "49 designs: 26 of the whole outline, 23 of a part of it; 0 to 4 degrees, Mach 0 to 0.6, no friction"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "after the run"
+tuned = "no"
+mesh_check = "not needed: both programs use the same points"
+reviewed = false
+verdict = "PARTLY"
+shows = "designing a section from a wanted speed gives XFOIL's section; with conditions on the ends, or next to a sharp edge, the two differ by up to 0.00009 chord"
+
+[[result]]
+name = "Whole outline (25 designs): largest distance from XFOIL's points"
+unit = "chord"
+ours = "results/full_inverse.csv"
+reference = "results/full_inverse.csv"
+x = "case"
+ours_y = "largest_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {compared = "yes"}
+reference_where = {compared = "yes"}
+at = "reference"
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Whole outline: lift of the speed, worst point (lift above 0.1)"
+ours = "results/full_inverse_lift.csv"
+reference = "reference/xfoil_full_inverse_lift.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {"lift_over_0.1" = "yes"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Part of the outline, ordinary designs (18): largest distance"
+unit = "chord"
+ours = "results/mixed_inverse.csv"
+reference = "results/mixed_inverse.csv"
+x = "case"
+ours_y = "largest_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {kind = "ordinary", compared = "yes"}
+at = "reference"
+reference_where = {kind = "ordinary", compared = "yes"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Part of the outline, with conditions on both ends (3): largest distance"
+unit = "chord"
+ours = "results/mixed_inverse.csv"
+reference = "results/mixed_inverse.csv"
+x = "case"
+ours_y = "largest_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {kind = "end conditions", compared = "yes"}
+at = "reference"
+reference_where = {kind = "end conditions", compared = "yes"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Part of the outline that ends beside a sharp trailing edge (1): largest distance"
+unit = "chord"
+ours = "results/mixed_inverse.csv"
+reference = "results/mixed_inverse.csv"
+x = "case"
+ours_y = "largest_distance"
+reference_y = "equal"
+y = "equal"
+ours_where = {kind = "ends at a sharp edge", compared = "yes"}
+at = "reference"
+reference_where = {kind = "ends at a sharp edge", compared = "yes"}
+measure = "max_abs"
+allowed = 0.00005
+
+[[result]]
+name = "Ordinary designs: what the design moved, worst case"
+unit = "chord"
+ours = "results/mixed_inverse.csv"
+reference = "results/mixed_inverse.csv"
+x = "case"
+ours_y = "largest_movement"
+reference_y = "equal"
+y = "equal"
+ours_where = {kind = "ordinary", compared = "yes"}
+at = "reference"
+reference_where = {kind = "ordinary", compared = "yes"}
+measure = "max_abs"
+
+[[result]]
+name = "Ordinary designs: free parameters of the speed"
+unit = "stream speeds"
+ours = "results/mixed_inverse.csv"
+reference = "results/mixed_inverse.csv"
+x = "case"
+ours_y = "largest_parameter_gap"
+reference_y = "equal"
+y = "equal"
+ours_where = {kind = "ordinary", parameters_compared = "yes"}
+at = "reference"
+reference_where = {kind = "ordinary", parameters_compared = "yes"}
+measure = "max_abs"
+
+[[figure]]
+file = "results/design.png"
+title = "NACA 4412 at 2 degrees: 3 % more speed asked between 32 and 86 % of the upper side"
+[[figure.panel]]
+xlabel = "along the chord"
+ylabel = "speed on the upper side, shares of the stream's"
+ylim = [0.9, 1.5]
+series = [{file = "results/example_mixed.csv", x = "x", y = "speed_before", label = "before", role = "other"}, {file = "results/example_mixed.csv", x = "x", y = "speed_asked", label = "asked", role = "ours2", marks_up_to = 0}, {file = "reference/example_mixed.csv", x = "x", y = "speed_delivered", label = "XFOIL's section", role = "reference"}, {file = "results/example_mixed.csv", x = "x", y = "speed_delivered", label = "our section", role = "ours", marks_up_to = 0}]
+[[figure.panel]]
+xlabel = "along the chord"
+ylabel = "upper side moved, thousandths of the chord"
+series = [{file = "reference/example_mixed.csv", x = "x", y = "moved", y_scale = 1e3, label = "XFOIL's section", role = "reference"}, {file = "results/example_mixed.csv", x = "x", y = "moved", y_scale = 1e3, label = "our section", role = "ours", marks_up_to = 0}]

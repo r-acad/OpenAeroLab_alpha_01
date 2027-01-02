@@ -1,0 +1,5 @@
+# Values that hold at every angle of the walls, written at 0 and 45 degrees so that the tables can be joined
+# bulk: mean speed over the whole height in friction speeds, integral of the complete published profile (256 points, trapezoid rule); friction: by the balance of forces; apart: by symmetry; steady: by definition
+angle,bulk,friction,apart,steady,lasted
+0,19.99,1,0,1,1
+45,19.99,1,0,1,1

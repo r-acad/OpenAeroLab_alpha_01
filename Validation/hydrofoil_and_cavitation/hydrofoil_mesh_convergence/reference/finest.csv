@@ -1,0 +1,3 @@
+# the finest of our three meshes, used as the reference
+mesh,h,lift,drag,pressure_drag,friction_drag,lowest_cp
+896 x 256,1,0.5051833,0.0092184,0.0018205,0.0073978,-0.8279366

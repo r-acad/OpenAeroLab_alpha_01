@@ -1,0 +1,222 @@
+# a shock tube along x, 3 m of 144 cells, split in the middle; the body is only a marker; shock_tube.jl puts in FLOOR, the lowest density the program lets through (its default is 0.42)
+basic:
+  stl_file: ["marker.stl"]
+  stl_scale: 1.0
+  alpha: 0.0
+  beta: 0.0
+  surface_resolution: 48
+  num_levels: 1
+  reference_area_of_full_model: 0.7854
+  reference_chord: 1.0
+  reference_length_for_meshing: 1.0
+  reference_dimension: "x"
+  minimum_facet_size: 0.0
+  subdivision: false
+  fluid:
+    density: 1.0
+    kinematic_viscosity: 1.0e-6
+    speed_of_sound: 1.0
+  flow:
+    velocity: 0.0
+  simulation:
+    steps: 40
+    ramp_steps: 0
+    output_freq: 1000
+    slice_output_freq: 10
+    output_startup_volume: false
+    output_dir: "RESULTS"
+    output_fields:
+      density: true
+      velocity: true
+      velocity_magnitude: true
+      pressure: true
+      temperature: true
+      mach: true
+      schlieren: false
+      wall_distance: false
+      obstacle: false
+      level: true
+      bouzidi: false
+advanced:
+  initial_condition:
+    type: "riemann_x"
+    uniform:
+      use_freestream_velocity: false
+      rho: 1.0
+      T: 1.0
+    riemann:
+      split_x: 2.5          # place in the box plus 1 m (the distance of the marker body from the inflow): the middle of the box
+      left:
+        rho: 1.0
+        ux: 0.0
+        T: 1.0
+      right:
+        rho: 0.125
+        ux: 0.0
+        T: 0.8
+  numerics:
+    lattice: "d3q39"
+    compressible_mode: true
+    shifted_lattice:
+      auto: false
+      shift_x: 0
+      shift_y: 0
+      shift_z: 0
+    recursive_regularization:
+      enabled: true
+      min_level: 4
+    svv_yz:
+      enabled: false
+      epsilon: 0.002
+      min_level: 4
+    eos_thermodynamic: true
+    collision_operator: "entropic"
+    c_wale: 0.5
+    tau_min: 0.5001
+    tau_safety_factor: 1.0
+    inlet_turbulence_intensity: 0.0
+    nu_sgs_background: 0.0
+    sponge_blend_distributions: false
+    sponge_xu_sagaut: true
+    temporal_interpolation: true
+    interface_macro_temporal_interpolation: true
+    restrict_fine_to_parent: true
+    interface_entropic_h_scale: 1.0
+    compressibility_correction: true
+    macro_density_floor: FLOOR
+    thermal_filter:
+      enabled: false
+      alpha: 0.12
+    variable_nu_sgs:
+      enabled: false
+      c_pi: 0.4
+      floor: 0.0005
+      mach_floor_boost: false
+      dynamic_germano: false
+    variable_sigma:
+      enabled: false
+      sigma_min: 0.97
+      sigma_max: 0.999
+      pi_ref: 0.005
+    knudsen_adaptive_tau: false
+    variable_sigma_thermal:
+      enabled: false
+    entropic:
+      alpha_solver: "bisection"
+      alpha_max_iter: 10
+      alpha_tolerance: 1.0e-5
+    hrr_hybridization: true
+    hrr_sigma: 0.98
+    hrr_sigma_per_level: [0.98, 0.98, 0.98, 0.92]
+  thermal:
+    enabled: true
+    feedback_to_flow: true
+    feedback_relaxation: 0.15
+    prandtl: 0.71
+    turbulent_prandtl: 0.85
+    cv: 2.5
+    gamma: 1.4
+    t_inlet: 1.0
+    t_wall: 1.0
+    t_initial: 1.0
+    wall_bc: "adiabatic"
+  high_re:
+    auto_levels: false
+    min_coarse_blocks: 4
+    wall_model:
+      enabled: false
+      type: "equilibrium"
+      y_plus_target: 100.0
+      compressible_correction: false
+  domain:
+    upstream: 1.0
+    downstream: 1.0
+    lateral: 0.0
+    height: 0.0
+    sponge_thickness: 0.0
+    sponge_transverse_strength: 0.0
+  refinement:
+    block_size: 8
+    margin: 2
+    margin_upstream: 2
+    margin_downstream: 2
+    margin_span: 2
+    margin_up: 2
+    margin_down: 2
+    feather_depth: 5
+    feather_nu_max: 5.0e-4
+    feather_x_only: false
+    coarse_side_feather_scale: 0.0
+    interface_regularization_depth: 0
+    interface_shell_sync: true
+    interface_shell_sync_include_x: false
+    interface_shell_vel_normal_only: true
+    interface_shell_flux_alpha_x: 0.0
+    interface_shell_flux_alpha_t: 0.0
+    interface_shell_momflux_alpha_x: 0.0
+    interface_shell_momflux_stress_alpha_x: 0.0
+    interface_shell_face_stress_shift: false
+    restriction_pi_neq_filter: false
+    partial_frontier_sync: false
+    thermal_noneq_transfer: false
+    post_restrict_sponge: false
+    restriction_conservative_feq: false
+    restriction_conservative_rhoe: false
+    restriction_conservative_13mom: false
+    prolongation_quartic_5pt: false
+    fp64_halo: false
+    interface_cubic_temporal: false
+    interface_quintic_temporal: false
+    strategy: "geometry_first"
+    symmetric_analysis: false
+    marker_only: true
+    wake_enabled: false
+    wake_length: 0.5
+    wake_width_factor: 1.5
+    wake_height_factor: 1.5
+  boundary:
+    method: "bouzidi"
+    bouzidi_levels: 1
+    use_float16_qmap: true
+    q_min_threshold: 0.001
+    symmetry_report: false
+    ff_audit: false
+    missed_link_audit: false
+    missed_link_fix: "blend"
+    missed_link_eq_blend: 0.45
+    ff_fallback: "halfway_bb"
+    q_geometry: "stl_ray"
+    bc_scheme: "bouzidi_linear"
+    outlet_mode: "extrapolate"
+    outlet_freestream_blend: 0.0
+    inlet_density: "freestream"
+    outlet_nscbc:
+      enabled: false
+      p_target: 1.0
+      sigma_relax: 0.27
+      neq_blend: 0.5
+  forces:
+    enabled: false
+    output_freq: 0
+    moment_center: [0.5, 0.0, 0.0]
+    net_force_export: false
+    method: "stress_tensor"
+  diagnostics:
+    freq: 100
+    stability_check: true
+    print_tau_warning: true
+    compute_pi_neq: false
+    amr_interface_diagnostics: true
+    amr_seam_all_steps: false
+    amr_validation_gates: false
+    vortex_metrics: false
+    sod_centerline: true
+    thermal_interface_diagnostics: false
+    mass_conservation_diagnostics: true
+    compressible_audit: false
+  slice:
+    cosmetic_filtering: false
+  gpu:
+    async_depth: 8
+    use_streams: true
+    prefetch_neighbors: true

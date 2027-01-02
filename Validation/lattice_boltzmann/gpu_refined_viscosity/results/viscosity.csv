@@ -1,0 +1,16 @@
+# when: January 2027 = the public version; October 2026 = the record of the day the option was added
+# sizes: cell sizes in the run; rule: setting advanced.refinement.level_viscosity; cells: in one wave length; where: cells read
+# ratio: viscosity read from the decay over the intended one; error: the same in percent
+# the fine cells sit in a block 1 m long: what is read there was partly formed in the coarse cells ahead of it
+when,sizes,rule,cells,where,ratio,error
+January 2027,one,-,32,all,1.00387,0.387
+January 2027,two,legacy,32,coarse,4.00407,300.4
+January 2027,two,legacy,64,fine,3.95505,295.5
+January 2027,two,physical,32,coarse,1.00264,0.264
+January 2027,two,physical,64,fine,1.01815,1.815
+October 2026,one,-,32,all,1.0023,0.23
+October 2026,one,-,64,all,1.0022,0.22
+October 2026,two,legacy,32,coarse,4.005,300.5
+October 2026,two,physical,32,coarse,1.0014,0.14
+October 2026,two,physical,64,fine,1.018,1.8
+October 2026,two,legacy,64,fine,3.956,295.6

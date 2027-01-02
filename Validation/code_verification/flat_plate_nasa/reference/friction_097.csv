@@ -1,0 +1,17 @@
+# Wall friction at x = 0.970084 by three incompressible programs with the SST model on NASA's grids (cf_incomp_results_sstv.dat)
+program,cells,h,cf
+FUN3D incompressible,208896,0.00218794,0.002717360621
+FUN3D incompressible,52224,0.00437588,0.002709812019
+FUN3D incompressible,13056,0.00875175,0.002691188129
+FUN3D incompressible,3264,0.0175035,0.002653050236
+FUN3D incompressible,816,0.035007,0.002579304855
+SC/Tetra incompressible,208896,0.00218794,0.0027211939
+SC/Tetra incompressible,52224,0.00437588,0.0027173136
+SC/Tetra incompressible,13056,0.00875175,0.0027014893
+SC/Tetra incompressible,3264,0.0175035,0.002676626
+SC/Tetra incompressible,816,0.035007,0.0026469855
+GHOST incompressible,208896,0.00218794,0.0027108542
+GHOST incompressible,52224,0.00437588,0.0027001589
+GHOST incompressible,13056,0.00875175,0.0026757238
+GHOST incompressible,3264,0.0175035,0.0026187797
+GHOST incompressible,816,0.035007,0.0025038836

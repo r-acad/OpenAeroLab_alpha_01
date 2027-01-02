@@ -1,0 +1,56 @@
+area = "code_verification"
+kind = "verification"
+title = "Zigzag pressures"
+solver = "Low-speed solver (solvers/pbcav_s1030), laminar"
+solver_version = "73f5227 (1 January 2027)"
+section = "none (unit squares)"
+conditions = "the flows of three other cases of this area"
+reference = "a smooth pressure: its zigzag measure falls with the square of the cell size"
+reference_kind = "theory"
+limits = "before the run"
+tuned = "The rule was changed after the first runs missed it; both are shown."
+mesh_check = "the case is a mesh family: 16 to 256 cells a side"
+reviewed = true
+shows = "inside the flow the pressure is as smooth as the exact one; near walls a small zigzag stays, and the test without the cure could not be completed"
+verdict = "PARTLY"
+
+[[result]]
+name = "First rule: order of the zigzag measure, closed box from the third cell on, 64 to 128 cells"
+reference_value = 2.0
+ours_value = -0.323491144
+from = "results/orders.csv, first line"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "First rule: the same, box with a sliding lid, 129 to 257 cells"
+reference_value = 2.0
+ours_value = -0.2279886104
+from = "results/orders.csv, second line"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Second rule: the same, closed box, inner square, 128 to 256 cells"
+reference_value = 2.0
+ours_value = 1.99381546
+from = "results/orders.csv, third line"
+measure = "difference"
+allowed = 0.2
+
+[[result]]
+name = "Zigzag measure on the inner square against the exact pressure's own, 256 cells"
+ours = "results/closed_box.csv"
+reference = "reference/exact_pressure.csv"
+x = "cells"
+y = "inner_square"
+range = [256, 256]
+measure = "percent"
+
+[[figure]]
+file = "results/zigzag.png"
+title = "Zigzag measure of the pressure, closed box"
+[[figure.panel]]
+xlabel = "cells a side, as a power of two (8 is 256)"
+ylabel = "zigzag measure, as a power of ten (-2 is 0.01)"
+series = [{file = "reference/for_the_figure.csv", x = "log2_cells", y = "log10_inner", label = "exact, inside", role = "reference"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_inner", label = "ours, inside", role = "ours"}, {file = "results/for_the_figure.csv", x = "log2_cells", y = "log10_third", label = "ours, all", role = "ours2"}]

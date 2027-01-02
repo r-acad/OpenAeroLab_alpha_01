@@ -1,0 +1,20 @@
+# Thicknesses read on the same lines with the same rule. default: turbulent from the nose; corrected: turbulent from the tunnel's strips (0.025 upper, 0.103 lower side), lift 1.364; CFL3D: turbulent everywhere
+model,x,displacement,momentum
+default,0.6753,9.97,4.88
+default,0.7308,14.41,6
+default,0.7863,21.2,7.13
+default,0.8418,30.19,7.85
+default,0.8973,41.52,8.43
+default,0.9528,54.83,8.98
+corrected,0.6753,33.58,4.49
+corrected,0.7308,46.27,4.84
+corrected,0.7863,60.49,5.21
+corrected,0.8418,75.95,5.64
+corrected,0.8973,92.68,6.04
+corrected,0.9528,109.94,6.06
+CFL3D,0.6753,11.15,5.04
+CFL3D,0.7308,15.99,6.15
+CFL3D,0.7863,23.09,7.2
+CFL3D,0.8418,32.3,7.9
+CFL3D,0.8973,43.73,8.45
+CFL3D,0.9528,57.16,9

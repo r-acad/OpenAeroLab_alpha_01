@@ -1,0 +1,4 @@
+# NACA 4412, 13.87 degrees, Re 1.52 million, SST, Standard mesh of 73728 cells. Two runs: turbulent from the nose as NASA's, and laminar over the first 1 % of the chord on both sides
+run,case,cl,cd,separation,steps
+turbulent from the nose,1,1.622992,0.030514,0.7883,174
+laminar over the first 1 %,1,1.648033,0.028577,0.8062,171

@@ -1,0 +1,20 @@
+# ours, run on 1 January 2027
+point,polar,equations,alpha,cm_quarter
+1,re2m_strips,rfoil,10.24,0.00796
+2,re4m_strips,rfoil,10.19,0.00486
+3,re6m_strips,rfoil,10.12,0.00341
+4,re6m_strips,rfoil,10.1,0.00337
+5,re6m_strips,rfoil,10.18,0.00353
+6,re2m_free,rfoil,10.15,0.0061
+7,re4m_free,rfoil,10.02,0.00138
+8,re6m_free,rfoil,10.18,0.0005
+9,re9m_free,rfoil,10.3,0.00225
+1,re2m_strips,xfoil,10.24,0.00646
+2,re4m_strips,xfoil,10.19,0.00376
+3,re6m_strips,xfoil,10.12,0.00248
+4,re6m_strips,xfoil,10.1,0.00245
+5,re6m_strips,xfoil,10.18,0.00258
+6,re2m_free,xfoil,10.15,0.00436
+7,re4m_free,xfoil,10.02,-8.0e-5
+8,re6m_free,xfoil,10.18,-0.00013
+9,re9m_free,xfoil,10.3,0.00165

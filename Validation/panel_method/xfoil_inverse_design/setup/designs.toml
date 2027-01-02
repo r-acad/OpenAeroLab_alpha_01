@@ -1,0 +1,10 @@
+# The designs of this case are listed in results/full_inverse.csv and results/mixed_inverse.csv by name; what each name means is in the repository's folder studies/jxfoil_parity_20261207 (battery_mdes.jl, battery_qdes.jl).
+# Our functions for XFOIL's two menus (package JXfoil):
+MDES = ["full_inverse", "set_inverse_speed!", "filter_inverse_speed!", "symmetric_inverse_speed!", "set_inverse_te!", "set_inverse_alpha!", "perturb_inverse_coefficient!", "inverse_airfoil!"]
+QDES = ["mixed_inverse", "set_mixed_segment!", "set_mixed_speed!", "smooth_mixed_speed!", "reset_mixed_speed!", "mixed_airfoil!", "restore_mixed_airfoil!"]
+[example]                                # the design of the picture, NACA 4412 with 161 points
+angle = 2.0
+first_node = 20
+last_node = 50
+speed = "the section's own, times 1 + 0.03 sin^2(pi t), t from 0 to 1 between the two nodes"
+steps = 10

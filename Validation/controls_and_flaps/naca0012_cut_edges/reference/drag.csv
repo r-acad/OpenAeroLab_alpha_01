@@ -1,0 +1,7 @@
+# NACA 0012 and the same section with its end cut off at 98.5, 96.0 and 87.5 % of the chord: drag at zero lift, Re 6 million, NACA TN 2074, Figure 6; read from the page image, 0.0001; for the remaining chord
+# edge: thickness of the trailing edge in per cent of the remaining chord; rough: grains over the first 8 % of the chord
+section,cut,edge,rough,smooth
+uncut,0,0.25,0.00983,0.00582
+cut_a,1,0.68,0.01003,0.0066
+cut_b,2,1.4,0.01129,0.00941
+cut_c,3,4.01,0.02546,0.01878

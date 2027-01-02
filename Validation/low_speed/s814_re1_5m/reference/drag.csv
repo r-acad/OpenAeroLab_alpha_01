@@ -1,0 +1,21 @@
+# Measured drag of the S814, Re 1.5 million. NREL/SR-440-6919, figure 12(c), smooth surface, read from the page image
+# alpha is empty where the mark of this Reynolds number is hidden on the lift curve
+alpha,cl,cd,surface,before_stall
+2.04,0.636,0.00974,smooth,yes
+3.09,0.754,0.00994,smooth,yes
+4.14,0.868,0.01021,smooth,yes
+5.15,0.981,0.01054,smooth,yes
+6.22,1.087,0.01085,smooth,yes
+6.48,1.112,0.01099,smooth,yes
+6.71,1.138,0.01109,smooth,yes
+6.97,1.16,0.0112,smooth,yes
+7.22,1.185,0.01141,smooth,yes
+7.47,1.204,0.01166,smooth,yes
+7.73,1.221,0.01191,smooth,yes
+8,1.232,0.01242,smooth,yes
+8.23,1.24,0.01318,smooth,yes
+8.5,1.245,0.01422,smooth,yes
+8.77,1.253,0.01534,smooth,yes
+9.25,1.275,0.01768,smooth,yes
+10.27,1.311,0.02253,smooth,yes
+10.79,1.319,0.02612,smooth,yes

@@ -1,0 +1,26 @@
+# Flat plate: Reynolds number of the distance at which the waves have grown by e^growth, the program's law of growth put along two layers: the exact one and the one that the program's relations give for a plate
+growth,layer,million
+1,exact,0.32845
+2,exact,0.51825
+3,exact,0.75115
+4,exact,1.0272
+5,exact,1.34635
+6,exact,1.70855
+7,exact,2.1139
+8,exact,2.56235
+9,exact,3.0539
+10,exact,3.5886
+11,exact,4.16635
+12,exact,4.7872
+1,program's relations,0.47575
+2,program's relations,0.7297
+3,program's relations,1.0378
+4,program's relations,1.40005
+5,program's relations,1.8164
+6,program's relations,2.28685
+7,program's relations,2.81145
+8,program's relations,3.39015
+9,program's relations,4.023
+10,program's relations,4.70995
+11,program's relations,5.451
+12,program's relations,6.2462

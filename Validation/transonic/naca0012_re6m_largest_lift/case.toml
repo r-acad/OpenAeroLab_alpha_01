@@ -1,0 +1,133 @@
+title = "NACA 0012 up to the largest lift, Mach 0.15, Re 6 million"
+area = "transonic"
+kind = "validation"
+solver = "Transonic solver (solvers/transonic, src/compressible), SST"
+solver_version = "branch of 31 December 2026, in the public version 73f5227 of 1 January 2027"
+section = "NACA 0012, closed trailing edge"
+conditions = "Mach 0.15, Re 6 million, 10 to 19.5 degrees, turbulent from the nose (tunnel: grit at 5 % of the chord)"
+reference = "Ladson, NASA TM 4074, 1988"
+reference_kind = "wind tunnel"
+limits = "common"
+tuned = "The constant 0.15 of the face flux was chosen in November 2026 on this section and at this Mach and Reynolds number, by comparing with the computed values of NASA's turbulence site at 0, 10 and 15 degrees. Ladson's measurements were not used, but agreement at 10 and 15 degrees is no independent proof."
+mesh_check = "at 10 degrees only, three meshes; none near the largest lift"
+reviewed = true
+verdict = "AGREES"
+shows = "largest lift within 1 % and 0.7 degrees, when the angle is raised slowly from attached flow; partly for a wrong reason, see the report"
+
+[[result]]
+name = "Largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "n"
+y = "cl"
+ours_where = {model = "SST"}
+reference_where = {grit = "mean"}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "n"
+y = "alpha"
+ours_where = {model = "SST"}
+reference_where = {grit = "mean"}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Lift at the same angle, 10 to 17.3 degrees, all three grits"
+ours = "results/ramp.csv"
+reference = "reference/polar.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "SST"}
+at = "reference"
+range = [10, 17.3]
+measure = "mean_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "The same, worst point"
+ours = "results/ramp.csv"
+reference = "reference/polar.csv"
+x = "alpha"
+y = "cl"
+ours_where = {model = "SST"}
+at = "reference"
+range = [10, 17.3]
+measure = "max_abs_percent"
+
+[[result]]
+name = "Drag at 10 degrees, settled flow"
+ours = "results/settled.csv"
+reference = "reference/ten_degrees.csv"
+x = "alpha"
+y = "cd"
+ours_where = {model = "SST"}
+reference_where = {grit = "mean"}
+measure = "percent"
+allowed = 10.0
+
+[[result]]
+name = "Pitching moment at 10 degrees, settled flow"
+ours = "results/settled.csv"
+reference = "reference/ten_degrees.csv"
+x = "alpha"
+y = "cm"
+ours_where = {model = "SST"}
+reference_where = {grit = "mean"}
+measure = "difference"
+allowed = 0.01
+
+[[result]]
+name = "Option, with the stall correction: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "n"
+y = "cl"
+ours_where = {model = "SST with stall correction"}
+reference_where = {grit = "mean"}
+measure = "percent"
+
+[[result]]
+name = "Option, with the stall correction: angle of the largest lift"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "n"
+y = "alpha"
+ours_where = {model = "SST with stall correction"}
+reference_where = {grit = "mean"}
+measure = "difference"
+
+[[result]]
+name = "Fresh start at 18 degrees, settled: lift against the tunnel's largest"
+reference_value = 1.6227
+ours_value = 1.538945
+from = "reference/largest.csv, mean of the grits; results/settled.csv, 18 degrees"
+measure = "percent"
+
+[[result]]
+name = "Mesh check at 10 degrees: drag on 196,608 cells against 49,152"
+reference_value = 0.0133576
+ours_value = 0.0127951
+from = "results/mesh_check.csv"
+measure = "percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "NACA 0012, Mach 0.15, Re 6 million: lift up to the stall"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+xlim = [-5, 20.5]
+series = [{file = "reference/polar.csv", x = "alpha", y = "cl", label = "Ladson, NASA TM 4074, three grits", role = "reference"}, {file = "results/ramp.csv", x = "alpha", y = "cl", where = {model = "SST"}, label = "ours", role = "ours"}, {file = "results/ramp.csv", x = "alpha", y = "cl", where = {model = "SST with stall correction"}, label = "ours, with the stall correction (option)", role = "ours2"}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+xlim = [13, 20]
+ylim = [0.9, 1.7]
+series = [{file = "reference/polar.csv", x = "alpha", y = "cl", label = "Ladson, NASA TM 4074, three grits", role = "reference"}, {file = "results/ramp.csv", x = "alpha", y = "cl", where = {model = "SST"}, label = "ours", role = "ours"}, {file = "results/ramp.csv", x = "alpha", y = "cl", where = {model = "SST with stall correction"}, label = "ours, with the stall correction (option)", role = "ours2"}]

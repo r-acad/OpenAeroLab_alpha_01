@@ -1,0 +1,4 @@
+# Largest settled lift of each sweep
+model,case,cl,alpha,remark
+default,1,1.747981,18,last angle run: the true value is higher or equal
+corrected,1,1.430962,14,the lift falls after it

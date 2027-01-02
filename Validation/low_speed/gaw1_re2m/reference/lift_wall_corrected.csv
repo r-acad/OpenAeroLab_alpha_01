@@ -1,0 +1,13 @@
+# GA(W)-1, NASA's tunnel: the values of lift.csv with the report's own wall correction (wall_correction.csv): lift times 0.978, angle plus -0.074 + 0.157 times the lift
+tunnel,alpha,cl,alpha_printed,cl_printed
+nasa,-0.008,0.4088,0,0.418
+nasa,1.01,0.5223,1,0.534
+nasa,2.028,0.6357,2,0.65
+nasa,4.064,0.8567,4,0.876
+nasa,6.094,1.0435,6,1.067
+nasa,8.12,1.2088,8,1.236
+nasa,10.142,1.3447,10,1.375
+nasa,12.159,1.4494,12,1.482
+nasa,14.173,1.5364,14,1.571
+nasa,16.176,1.558,16,1.593
+nasa,18.138,1.3203,18,1.35

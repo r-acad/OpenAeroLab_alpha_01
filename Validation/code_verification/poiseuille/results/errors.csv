@@ -1,0 +1,6 @@
+# 1 January 2027. Largest distance of u from the parabola; from the scheme's own exact answer (the parabola plus h^2); largest v; spread of the pressure
+cells,h_squared,u_largest,u_from_own_answer,v_largest,pressure_spread,steps,outcome
+8,0.015625,0.015625,9.766298881e-12,2.331304298e-15,5.691710772e-15,273,STEADY
+16,0.00390625,0.003906249999,9.275025192e-12,1.263318848e-15,4.612833974e-15,271,STEADY
+32,0.0009765625,0.0009765624995,9.638623233e-12,2.106687626e-15,1.229443493e-14,270,STEADY
+64,0.000244140625,0.0002441406248,8.686606989e-12,2.140669648e-15,1.606694242e-15,271,STEADY

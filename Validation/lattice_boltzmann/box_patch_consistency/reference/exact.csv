@@ -1,0 +1,13 @@
+# Zero: the exact flow, or the same flow on fine cells everywhere (vortex)
+row,quantity,value
+1,uniform,0
+1,ten_moments,0
+1,patch_in_patch,0
+1,shear_height,0
+1,shear_height_alone,0
+1,shear_profile,0
+1,vortex,0
+1,vortex_coarse,0
+1,vortex_ratio,0
+1,mass,0
+1,laminar,0

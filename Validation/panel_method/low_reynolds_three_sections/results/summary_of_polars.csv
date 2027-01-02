@@ -1,0 +1,21 @@
+# ours: JXfoil, 160 panels, free transition, Ncrit 9, Mach 0, angles in steps of 1 degree, run by the reviewer on 1 January 2027. equations: rfoil = the program's default, xfoil = XFOIL's own
+# largest_lift: the first maximum going up from 0 degrees (the curve must fall by half a per cent after it). false_answer: this top is a wrong answer that the program called converged
+case,section,re,equations,largest_lift,its_angle,still_rising,false_answer,not_settled,highest_anywhere,angle_of_highest
+1,E387,101800.0,rfoil,1.17368,8.0,no,no,1,1.38034,12.0
+1,E387,101800.0,xfoil,1.18207,8.0,no,no,0,1.31019,11.0
+2,E387,152700.0,rfoil,1.1633,8.0,no,no,0,1.37609,12.0
+2,E387,152700.0,xfoil,1.30414,12.0,no,no,2,1.30414,12.0
+3,E387,203800.0,rfoil,1.85997,13.0,yes,yes,2,1.85997,13.0
+3,E387,203800.0,xfoil,1.3139,12.0,no,no,1,1.3139,12.0
+4,E387,305200.0,rfoil,1.40075,12.0,yes,no,2,1.40075,12.0
+4,E387,305200.0,xfoil,1.32742,12.0,no,no,1,1.32742,12.0
+5,FX 63-137,204000.0,rfoil,1.63952,10.0,no,no,0,1.63952,10.0
+5,FX 63-137,204000.0,xfoil,1.67816,10.0,no,no,2,1.70616,18.0
+6,FX 63-137,306300.0,rfoil,1.62153,9.0,no,no,1,1.62153,9.0
+6,FX 63-137,306300.0,xfoil,1.73986,18.0,no,no,0,1.73986,18.0
+7,SD7037,101800.0,rfoil,1.38988,13.0,no,no,0,1.38988,13.0
+7,SD7037,101800.0,xfoil,1.30669,12.0,no,no,0,1.30669,12.0
+8,SD7037,203600.0,rfoil,1.26154,10.0,no,no,0,1.32942,14.0
+8,SD7037,203600.0,xfoil,1.32087,13.0,no,no,0,1.32087,13.0
+9,SD7037,304300.0,rfoil,1.34998,14.0,no,no,0,1.34998,14.0
+9,SD7037,304300.0,xfoil,1.34188,13.0,no,no,0,1.34188,13.0

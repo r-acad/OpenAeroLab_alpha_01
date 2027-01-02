@@ -1,0 +1,151 @@
+title = "NACA 0012: wall pressure in the NPL tunnel, Re 2.9 million"
+area = "low_speed"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST; turbulent from the nose, and with predicted transition"
+solver_version = "10 degrees turbulent: version of November 2026; the others: 26 December 2026; public since 27 December 2026 (165f034)"
+section = "NACA 0012, closed trailing edge"
+conditions = "Re 2.88 million, Mach 0.16 in the tunnel (ours is incompressible), 0, 10 and 15 degrees, upper side"
+reference = "Gregory and O'Reilly, ARC R&M 3726, 1970"
+reference_kind = "wind tunnel"
+limits = "mean distance: common; lowest pressure: before the run"
+tuned = "nothing in the run at 10 degrees; Ncrit 6 of the others was chosen from this tunnel's transition, not from its pressures"
+mesh_check = "none for this case yet"
+reviewed = true
+verdict = "PARTLY"
+shows = "the pressure along the upper side is right behind the first tenth of the chord; at the nose it is off by enough to miss the limit at 10 degrees"
+
+[[result]]
+name = "10 degrees, turbulent from the nose: pressure coefficient, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {transition = "turbulent", angle = 10}
+reference_where = {angle = 10}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "10 degrees, turbulent from the nose: lowest pressure coefficient"
+ours = "results/lowest.csv"
+reference = "reference/lowest.csv"
+x = "angle"
+y = "cp"
+ours_where = {transition = "turbulent", angle = 10}
+reference_where = {angle = 10}
+measure = "difference"
+allowed = 0.25
+
+[[result]]
+name = "0 degrees, predicted transition: pressure coefficient, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {transition = "predicted", angle = 0}
+reference_where = {angle = 0}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "10 degrees, predicted transition (ours at 10.2): pressure coefficient, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {transition = "predicted", angle = 10}
+reference_where = {angle = 10}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "10 degrees, predicted transition (ours at 10.2): lowest pressure coefficient"
+ours = "results/lowest.csv"
+reference = "reference/lowest.csv"
+x = "angle"
+y = "cp"
+ours_where = {transition = "predicted", angle = 10}
+reference_where = {angle = 10}
+measure = "difference"
+
+[[result]]
+name = "15 degrees, predicted transition (ours at 15.13): pressure coefficient, mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {transition = "predicted", angle = 15}
+reference_where = {angle = 15}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "15 degrees, predicted transition (ours at 15.13), behind 5 % of the chord: mean distance"
+ours = "results/pressure.csv"
+reference = "reference/pressure.csv"
+x = "x"
+y = "cp"
+ours_where = {transition = "predicted", angle = 15}
+reference_where = {angle = 15}
+at = "reference"
+range = [0.05, 1.0]
+measure = "mean_abs"
+
+[[result]]
+name = "15 degrees, predicted transition (ours at 15.13): lowest pressure coefficient"
+ours = "results/lowest.csv"
+reference = "reference/lowest.csv"
+x = "angle"
+y = "cp"
+ours_where = {transition = "predicted", angle = 15}
+reference_where = {angle = 15}
+measure = "difference"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 0012, Re 2.9 million: pressure on the upper side"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+title = "0 degrees"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 0}, label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 0, transition = "predicted"}, label = "ours, predicted transition", role = "ours"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+title = "10 degrees (predicted: ours at 10.2)"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 10}, label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 10, transition = "predicted"}, label = "ours, predicted transition", role = "ours"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 10, transition = "turbulent"}, label = "ours, turbulent from the nose", role = "ours2"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+title = "15 degrees (ours at 15.13)"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 15}, label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 15, transition = "predicted"}, label = "ours, predicted transition", role = "ours"}]
+
+[[figure]]
+file = "results/pressure_nose.png"
+title = "The first tenth of the chord"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+title = "10 degrees (predicted: ours at 10.2)"
+y_reversed = true
+xlim = [-0.003, 0.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 10}, label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 10, transition = "predicted"}, label = "ours, predicted transition", role = "ours"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 10, transition = "turbulent"}, label = "ours, turbulent from the nose", role = "ours2"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient"
+title = "15 degrees (ours at 15.13)"
+y_reversed = true
+xlim = [-0.003, 0.1]
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", where = {angle = 15}, label = "NPL tunnel, R&M 3726", role = "reference"},
+  {file = "results/pressure.csv", x = "x", y = "cp", where = {angle = 15, transition = "predicted"}, label = "ours, predicted transition", role = "ours"}]

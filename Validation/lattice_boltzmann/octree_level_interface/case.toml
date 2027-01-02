@@ -1,0 +1,180 @@
+title = "Waves, a vortex and mass across a change of cell size"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Processor octree solver (src/octree_q19), 19 directions, cells that halve from level to level, cubic passing of values"
+solver_version = "73f5227 (1 January 2027)"
+section = "no body; boxes with a region of cells of half the size"
+conditions = "uniform stream, shear wave, carried vortex, channel; 64-bit numbers; stabiliser off"
+reference = "exact solutions and the same flow with one cell size"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "only for the shear wave (8 to 64 coarse cells a wave)"
+reviewed = false
+verdict = "PARTLY"
+shows = "a vortex crosses a change of cell size almost untouched, but the solver does not keep the mass exactly there"
+
+[[result]]
+name = "Uniform stream through three cell sizes, largest error of the speed"
+unit = "cells a step"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "uniform_speed"}
+reference_where = {quantity = "uniform_speed"}
+measure = "difference"
+allowed = 1e-9
+
+[[result]]
+name = "Shear wave across the change, added viscosity"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "viscosity_across"}
+reference_where = {quantity = "viscosity_across"}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Shear wave along the change, added viscosity"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "viscosity_along"}
+reference_where = {quantity = "viscosity_along"}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Carried vortex, peak speed after one passage"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "vortex_peak"}
+reference_where = {quantity = "vortex_peak"}
+measure = "difference"
+allowed = 1
+
+[[result]]
+name = "Carried vortex, place of the centre"
+unit = "fine cells"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "vortex_place"}
+reference_where = {quantity = "vortex_place"}
+measure = "difference"
+allowed = 0.64
+
+[[result]]
+name = "Carried vortex, pressure noise, share of its depth"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "vortex_noise"}
+reference_where = {quantity = "vortex_noise"}
+measure = "difference"
+allowed = 1
+
+[[result]]
+name = "**Mass gained in one passage**, density waves of 1 %"
+unit = ""
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "mass_density_waves"}
+reference_where = {quantity = "mass_density_waves"}
+measure = "difference"
+allowed = 1e-6
+
+[[result]]
+name = "**Mass gained in one passage**, Taylor-Green vortices"
+unit = ""
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "mass_taylor_green"}
+reference_where = {quantity = "mass_taylor_green"}
+measure = "difference"
+allowed = 1e-6
+
+[[result]]
+name = "Channel with the change inside, place of the wall"
+unit = "cells"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "channel_wall"}
+reference_where = {quantity = "channel_wall"}
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Channel with the change inside, wall friction"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "channel_friction"}
+reference_where = {quantity = "channel_friction"}
+measure = "difference"
+allowed = 1
+
+[[result]]
+name = "Channel with one cell size, wall friction"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "channel_friction_one_size"}
+reference_where = {quantity = "channel_friction_one_size"}
+measure = "difference"
+
+[[result]]
+name = "Vortex on coarse cells everywhere, peak speed"
+unit = "%"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "vortex_peak_coarse_only"}
+reference_where = {quantity = "vortex_peak_coarse_only"}
+measure = "difference"
+
+[[result]]
+name = "Vortex on coarse cells everywhere, place of the centre"
+unit = "fine cells"
+ours = "results/checks.csv"
+reference = "reference/exact.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "vortex_place_coarse_only"}
+reference_where = {quantity = "vortex_place_coarse_only"}
+measure = "difference"
+
+[[figure]]
+file = "results/interface.png"
+title = "Across a change of cell size"
+[[figure.panel]]
+xlabel = "place along the stream, fine cells"
+ylabel = "swirling speed of the vortex / first greatest value"
+series = [{file = "reference/vortex_cut.csv", x = "x", y = "speed", label = "fine cells everywhere", role = "reference"}, {file = "results/vortex_cut.csv", x = "x", y = "speed", where = {mesh = "two_sizes"}, label = "two cell sizes", role = "ours"}, {file = "results/vortex_cut.csv", x = "x", y = "speed", where = {mesh = "coarse"}, label = "coarse cells everywhere", role = "other"}]
+[[figure.panel]]
+xlabel = "fine cells in a wave length, log10"
+ylabel = "size of the added viscosity in percent, log10"
+series = [{file = "results/added_viscosity.csv", x = "log10_cells", y = "log10_added", where = {passing = "cubic", wave = "normal"}, label = "cubic passing (the solver), wave across", role = "ours"}, {file = "results/added_viscosity.csv", x = "log10_cells", y = "log10_added", where = {passing = "linear", wave = "normal"}, label = "linear passing, wave across", role = "other"}]

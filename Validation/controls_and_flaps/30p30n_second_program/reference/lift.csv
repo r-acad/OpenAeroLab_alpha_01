@@ -1,0 +1,10 @@
+# 30P-30N, Re 5 million, Mach 0.2, CFL3D with the SST model, turbulent everywhere; read by eye from Figure 9(a) of arXiv 2402.17332, about 0.03
+alpha,cl
+0.0,2.38
+6.0,3.14
+10.0,3.56
+15.0,3.97
+18.0,4.11
+21.0,4.2
+23.0,4.21
+25.0,4.09

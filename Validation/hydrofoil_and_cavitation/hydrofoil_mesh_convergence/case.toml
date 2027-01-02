@@ -1,0 +1,119 @@
+title = "Hydrofoil solver on three meshes"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Hydrofoil solver (solvers/hydrofoil), no vapour, SA, turbulent from the nose"
+solver_version = "version before publication, 11 and 18 December 2026"
+section = "NACA 66(MOD) form, 10 % thick, 2 % camber, drawn as one smooth curve"
+conditions = "open water, lift 0.50 (2.58 degrees), Re 3.5 million, no vapour"
+reference = "the finest of three meshes (896 x 256 cells)"
+reference_kind = "own finer mesh"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "this is the mesh check: 448 x 128, 672 x 192, 896 x 256 cells"
+reviewed = true
+verdict = "PARTLY"
+shows = "the design mesh gives drag within 0.8 %, lift within 0.05 % and the lowest pressure within 0.001 of a mesh four times as large; the lift converges slowly"
+
+[[result]]
+name = "Drag, design mesh against the finest"
+ours = "results/design_mesh.csv"
+reference = "reference/finest.csv"
+x = "h"
+y = "drag"
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lift, design mesh against the finest"
+ours = "results/design_mesh.csv"
+reference = "reference/finest.csv"
+x = "h"
+y = "lift"
+measure = "percent"
+allowed = 0.5
+
+[[result]]
+name = "Lowest pressure coefficient, design mesh against the finest"
+ours = "results/design_mesh.csv"
+reference = "reference/finest.csv"
+x = "h"
+y = "lowest_cp"
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "Order of convergence of the drag (written before: 1 to 3)"
+reference_value = 2.0
+ours_value = 2.1
+from = "results/orders.csv"
+measure = "difference"
+allowed = 1.0
+
+[[result]]
+name = "Order of convergence of the lift (written before: 1 to 3)"
+reference_value = 2.0
+ours_value = 0.47
+from = "results/orders.csv"
+measure = "difference"
+allowed = 1.0
+
+[[result]]
+name = "Order of convergence of the lowest pressure"
+reference_value = 2.0
+ours_value = 3.27
+from = "results/orders.csv"
+measure = "difference"
+
+[[result]]
+name = "Pressure drag, design mesh against the finest"
+ours = "results/design_mesh.csv"
+reference = "reference/finest.csv"
+x = "h"
+y = "pressure_drag"
+measure = "percent"
+
+[[result]]
+name = "Friction drag, design mesh against the finest"
+ours = "results/design_mesh.csv"
+reference = "reference/finest.csv"
+x = "h"
+y = "friction_drag"
+measure = "percent"
+
+[[result]]
+name = "Six conditions of a later design, mesh bent with the shape against a new mesh: drag"
+ours = "results/carried_mesh.csv"
+reference = "reference/fresh_mesh.csv"
+x = "condition"
+y = "drag"
+measure = "max_abs_percent"
+
+[[result]]
+name = "The same: lowest pressure coefficient"
+ours = "results/carried_mesh.csv"
+reference = "reference/fresh_mesh.csv"
+x = "condition"
+y = "lowest_cp"
+measure = "max_abs"
+
+[[figure]]
+file = "results/convergence.png"
+title = "Hydrofoil section, lift 0.50, Re 3.5 million, on three meshes"
+[[figure.panel]]
+xlabel = "distance along the chord"
+ylabel = "pressure coefficient, upper side"
+y_reversed = true
+ylim = [-0.9, 1.1]
+series = [{file = "results/pressure.csv", x = "x", y = "cp", where = {run = "448 x 128", side = "upper"}, label = "448 x 128", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "672 x 192", side = "upper"}, label = "672 x 192", role = "other"}, {file = "results/pressure.csv", x = "x", y = "cp", where = {run = "896 x 256", side = "upper"}, label = "896 x 256", role = "ours2"}]
+[[figure.panel]]
+xlabel = "cell size against the finest mesh"
+ylabel = "drag coefficient"
+xlim = [0.0, 2.2]
+ylim = [0.0090, 0.0094]
+series = [{file = "results/meshes.csv", x = "h", y = "drag", label = "three meshes", role = "ours"}]
+[[figure.panel]]
+xlabel = "cell size against the finest mesh"
+ylabel = "lift coefficient"
+xlim = [0.0, 2.2]
+ylim = [0.503, 0.507]
+series = [{file = "results/meshes.csv", x = "h", y = "lift", label = "three meshes", role = "ours"}]

@@ -1,0 +1,107 @@
+title = "Stalled wing section NACA 4412, turbulence box over its rear"
+area = "lattice_boltzmann"
+kind = "validation"
+solver = "Turbulence box (solvers/turbulence_box) over the rear of the section, inside our steady flow (low-speed solver, SST)"
+solver_version = "1 January 2027, before 73f5227; the program for the section is in studies/lbm_section_20261231/code"
+section = "NACA 4412"
+conditions = "angle 13.87 degrees, Reynolds number 1.52 million, turbulent from the nose; box 0.2 chord wide from 0.45 to 1.63 chord, 250 cells a chord, 1000 in the layer"
+reference = "Coles and Wadcock, AIAA J. 17, 1979, from NASA's Turbulence Modeling Resource"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "No. The strength of the made-up eddies at the inflow would change the result; it was not fitted."
+mesh_check = "no: only short runs on coarser cells"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "a failure: the box keeps the flow on the surface where it leaves it in the tunnel; worse than the steady method around it"
+
+[[result]]
+name = "Momentum thickness where the layer comes in, 0.675 chord"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "momentum"
+range = [0.67, 0.68]
+measure = "percent"
+allowed = 7
+
+[[result]]
+name = "Momentum thickness at 0.84, 0.90 and 0.95 chord"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "momentum"
+range = [0.84, 0.96]
+measure = "mean_abs_percent"
+allowed = 9
+
+[[result]]
+name = "Displacement thickness at the same places"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "displacement"
+range = [0.84, 0.96]
+measure = "mean_abs_percent"
+allowed = 10
+
+[[result]]
+name = "Wall pressure from 0.5 chord to the tail, distance from the tunnel (root of the mean square)"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "pressure"}
+reference_where = {quantity = "pressure"}
+measure = "difference"
+allowed = 0.2365
+
+[[result]]
+name = "Two halves of the time, points apart (limit 5, met)"
+ours = "results/summary.csv"
+reference = "reference/summary.csv"
+x = "row"
+y = "value"
+ours_where = {quantity = "halves"}
+reference_where = {quantity = "halves"}
+measure = "difference"
+
+[[result]]
+name = "For comparison, our steady method alone: momentum thickness at 0.84, 0.90 and 0.95"
+ours = "results/layer_rans.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "momentum"
+range = [0.84, 0.96]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "The same, displacement thickness"
+ours = "results/layer_rans.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "displacement"
+range = [0.84, 0.96]
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Greatest shear stress at 0.675 chord, times 1000"
+ours = "results/layer.csv"
+reference = "reference/layer.csv"
+x = "station"
+y = "shear"
+range = [0.67, 0.68]
+measure = "percent"
+
+[[figure]]
+file = "results/wall_and_profile.png"
+title = "NACA 4412, 13.87 degrees: wall pressure and speed near the tail"
+[[figure.panel]]
+xlabel = "x / chord"
+ylabel = "pressure coefficient, upper side"
+y_reversed = true
+series = [{file = "reference/pressure.csv", x = "x", y = "cp", label = "tunnel", role = "reference"}, {file = "results/pressure.csv", x = "x", y = "cp", label = "turbulence box", role = "ours"}, {file = "results/pressure.csv", x = "x", y = "cp_rans", label = "our steady method (RANS)", role = "other"}]
+[[figure.panel]]
+xlabel = "speed along the chord at 0.95, over its largest value"
+ylabel = "distance from the surface / chord"
+ylim = [0, 0.15]
+series = [{file = "reference/speed_profiles.csv", x = "speed", y = "height", where = {station = 0.9528}, label = "tunnel", role = "reference"}, {file = "results/speed_profiles.csv", x = "speed", y = "height", where = {station = 0.9528}, label = "turbulence box", role = "ours"}]

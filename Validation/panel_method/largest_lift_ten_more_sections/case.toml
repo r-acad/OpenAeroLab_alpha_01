@@ -1,0 +1,368 @@
+title = "Largest lift and drag of twelve more sections, chosen by a reviewer"
+area = "panel_method"
+kind = "validation"
+solver = "Panel method JXfoil with its default equations; XFOIL's equations as further rows"
+solver_version = "73f5227 (1 January 2027)"
+section = "NACA 1408, 1410, 2424, 4424, 23024, 64(1)-212, 64(2)-415, 63(3)-418, 65(2)-415, GA(W)-1; and NACA 0006 and DU 91-W2-250, left out of some means"
+conditions = "Re 1.9 to 6 million, smooth surface, free transition, Ncrit 9, 160 panels, 24 polars, 21 of them in the means"
+reference = "Abbott, von Doenhoff and Stivers, NACA Report 824, 1945; McGhee and Beasley, NASA TN D-7428, 1973"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "no: the sections were chosen by a reviewer after the equations were fixed"
+mesh_check = "not in this set; 120 to 260 panels on three other sections move the largest lift by at most 0.015"
+reviewed = true
+verdict = "PARTLY"
+shows = "largest lift 9 % too high on average on ten of twelve sections, 11 % on all twelve; 15 to 23 % on sections 24 % thick and up to 51 % on one 6 % thick; drag at a given lift within 5 % on average"
+
+[[result]]
+name = "Ten sections, 21 cases: largest lift, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 1}
+reference_where = {row = 1}
+measure = "difference"
+allowed = 4
+
+[[result]]
+name = "Ten sections: largest lift, mean size of the error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 2}
+reference_where = {row = 2}
+measure = "difference"
+allowed = 10.43
+
+[[result]]
+name = "Largest lift, lowest case (limit: not below -8)"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 3}
+reference_where = {row = 3}
+measure = "difference"
+allowed = 8
+
+[[result]]
+name = "Smallest drag, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 7}
+reference_where = {row = 7}
+measure = "difference"
+allowed = 5
+
+[[result]]
+name = "Smallest drag, mean size of the error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 8}
+reference_where = {row = 8}
+measure = "difference"
+allowed = 13.21
+
+[[result]]
+name = "Lift 5 degrees and more below the stall, mean change against XFOIL's equations"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 9}
+reference_where = {row = 9}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Angle of the largest lift, mean error (common limit)"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 6}
+reference_where = {row = 6}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "All twelve sections, 24 polars: largest lift, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 21}
+reference_where = {row = 21}
+measure = "difference"
+allowed = 4
+
+[[result]]
+name = "All twelve sections: largest lift, mean size of the error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 22}
+reference_where = {row = 22}
+measure = "difference"
+allowed = 10.43
+
+[[result]]
+name = "All twelve sections: angle of the largest lift, mean error"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 23}
+reference_where = {row = 23}
+measure = "difference"
+allowed = 1.5
+
+[[result]]
+name = "Largest lift, worst case"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", in_means = "yes"}
+reference_where = {in_means = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Smallest drag, worst case"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "smallest_drag"
+at = "reference"
+ours_where = {equations = "rfoil", in_means = "yes"}
+reference_where = {in_means = "yes"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Largest lift, four laminar NACA 6-series sections"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", group = "6-series", in_means = "yes"}
+reference_where = {group = "6-series", in_means = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Largest lift, GA(W)-1"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", group = "GA(W)-1", in_means = "yes"}
+reference_where = {group = "GA(W)-1", in_means = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Largest lift, thin sections, NACA 1408 and 1410"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", group = "thin", in_means = "yes"}
+reference_where = {group = "thin", in_means = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Largest lift, sections 24 % thick, NACA 2424, 4424 and 23024"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", group = "thick", in_means = "yes"}
+reference_where = {group = "thick", in_means = "yes"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at 94 measured lifts"
+ours = "results/drag_at_lift.csv"
+reference = "reference/drag_at_lift.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Drag at 94 measured lifts, worst point"
+ours = "results/drag_at_lift.csv"
+reference = "reference/drag_at_lift.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "rfoil"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "XFOIL's equations: largest lift, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 11}
+reference_where = {row = 11}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations: angle of the largest lift, mean error"
+unit = "degrees"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 16}
+reference_where = {row = 16}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations: smallest drag, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 17}
+reference_where = {row = 17}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations: drag at the same lifts"
+ours = "results/drag_at_lift.csv"
+reference = "reference/drag_at_lift.csv"
+x = "point"
+y = "cd"
+at = "reference"
+ours_where = {equations = "xfoil"}
+measure = "mean_abs_percent"
+
+[[result]]
+name = "Left out of the ten: NACA 0006, largest lift"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+at = "reference"
+ours_where = {equations = "rfoil", section = "NACA 0006"}
+reference_where = {section = "NACA 0006"}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Left out of the ten: DU 91-W2-250, largest lift"
+ours = "results/summary_of_polars.csv"
+reference = "reference/measured.csv"
+x = "case"
+y = "largest_lift"
+ours_where = {equations = "rfoil", section = "DU 91-W2-250"}
+reference_where = {section = "DU 91-W2-250"}
+measure = "percent"
+
+[[result]]
+name = "GA(W)-1 with the report's wall correction: largest lift, mean size of the error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 25}
+reference_where = {row = 25}
+measure = "difference"
+
+[[result]]
+name = "Ten sections, with that correction: largest lift, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 26}
+reference_where = {row = 26}
+measure = "difference"
+
+[[result]]
+name = "XFOIL's equations, all twelve sections: largest lift, mean error"
+unit = "per cent"
+ours = "results/statistics.csv"
+reference = "results/statistics.csv"
+x = "row"
+y = "value"
+reference_y = "zero"
+ours_where = {row = 41}
+reference_where = {row = 41}
+measure = "difference"
+
+[[figure]]
+file = "results/largest_lift.png"
+title = "Largest lift and smallest drag of ten sections, computed and measured"
+[[figure.panel]]
+title = "21 cases, numbered as in the tables"
+xlabel = "case"
+ylabel = "largest lift coefficient"
+ylim = [1.0, 2.2]
+series = [{file = "reference/measured.csv", x = "case", y = "largest_lift", where = {in_means = "yes"}, label = "tunnel", role = "reference"}, {file = "results/summary_of_polars.csv", x = "case", y = "largest_lift", where = {equations = "rfoil", in_means = "yes"}, label = "ours, default", role = "ours"}, {file = "results/summary_of_polars.csv", x = "case", y = "largest_lift", where = {equations = "xfoil", in_means = "yes"}, label = "ours, XFOIL's equations", role = "other"}]
+[[figure.panel]]
+title = "Smallest drag of the same cases"
+xlabel = "case"
+ylabel = "smallest drag coefficient"
+ylim = [0.003, 0.010]
+series = [{file = "reference/measured.csv", x = "case", y = "smallest_drag", where = {in_means = "yes"}, label = "tunnel", role = "reference"}, {file = "results/summary_of_polars.csv", x = "case", y = "smallest_drag", where = {equations = "rfoil", in_means = "yes"}, label = "ours, default", role = "ours"}, {file = "results/summary_of_polars.csv", x = "case", y = "smallest_drag", where = {equations = "xfoil", in_means = "yes"}, label = "ours, XFOIL's equations", role = "other"}]
+
+[[figure]]
+file = "results/drag.png"
+title = "Drag against lift, a thick section and the GA(W)-1"
+[[figure.panel]]
+title = "NACA 4424, Re 6 million"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0.3, 2.1]
+ylim = [0.004, 0.035]
+series = [{file = "reference/drag_at_lift.csv", x = "cl", y = "cd", where = {section = "NACA 4424", re = 6.0e6}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "NACA 4424", re = 6.0e6, equations = "rfoil", settled = "yes"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "NACA 4424", re = 6.0e6, equations = "xfoil", settled = "yes"}, label = "ours, XFOIL's equations", role = "other", marks_up_to = 0}]
+[[figure.panel]]
+title = "GA(W)-1, Re 5.7 million"
+xlabel = "lift coefficient"
+ylabel = "drag coefficient"
+xlim = [0.3, 2.1]
+ylim = [0.004, 0.035]
+series = [{file = "reference/drag_at_lift.csv", x = "cl", y = "cd", where = {section = "GA(W)-1", re = 5.7e6}, label = "tunnel", role = "reference"}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "GA(W)-1", re = 5.7e6, equations = "rfoil", settled = "yes"}, label = "ours, default", role = "ours", marks_up_to = 0}, {file = "results/polars.csv", x = "cl", y = "cd", where = {section = "GA(W)-1", re = 5.7e6, equations = "xfoil", settled = "yes"}, label = "ours, XFOIL's equations", role = "other", marks_up_to = 0}]

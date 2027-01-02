@@ -1,0 +1,8 @@
+# Place of transition at the end of each run, share of the chord
+side,alpha,cl,x
+upper,-0.4,0.399651,0.437597
+upper,1.4,0.605861,0.416692
+upper,3.2,0.809443,0.385259
+lower,-0.4,0.399651,0.61661
+lower,1.4,0.605861,0.639564
+lower,3.2,0.809443,0.651604

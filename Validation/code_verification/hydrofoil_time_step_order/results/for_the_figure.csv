@@ -1,0 +1,14 @@
+# results/errors.csv as powers.
+scheme,log2_step,log10_drag,log10_vapour
+first order,0,-4.9872,-5.5622
+first order,-1,-5.2197,-5.8633
+first order,-2,-5.5243,-6.1669
+first order with one correction,0,-5.3893,-5.5702
+first order with one correction,-1,-5.5751,-5.8697
+first order with one correction,-2,-5.857,-6.172
+second order without correction,0,-5.0061,-5.983
+second order without correction,-1,-5.382,-6.567
+second order without correction,-2,-5.6198,-7.153
+second order with one correction,0,-5.7122,-6.0031
+second order with one correction,-1,-6.3969,-6.6073
+second order with one correction,-2,-6.9431,-7.2306

@@ -1,0 +1,249 @@
+title = "GA(W)-1 with a slotted flap at four angles, Re 2.2 million"
+area = "controls_and_flaps"
+kind = "validation"
+solver = "Low-speed solver (solvers/pbcav_s1030) on a mesh for several elements, SST, turbulent from the noses"
+solver_version = "several-element branch before its merge (29 December 2026); repeated at 40 degrees with 9327188: lift within 0.9 %"
+section = "GA(W)-1 with 29 % Fowler flap at 35, 40, 50 and 60 degrees"
+conditions = "Re 2.2 million, grit at 5 % of the chord in the tunnel, 0 to 13 degrees"
+reference = "Wentz and Seetharam, NASA CR-2443, 1974"
+reference_kind = "wind tunnel"
+limits = "before the run"
+tuned = "nothing"
+mesh_check = "flap at 40 degrees, five angles on a mesh 2.1 times larger: lift within 0.5 %"
+reviewed = true
+verdict = "PARTLY"
+shows = "largest lift with a slotted flap within 2.5 % at three of four flap angles; at low angles of attack up to 12 % too little lift, with the computed flow leaving the flap early; the sudden loss of lift after the top is missed"
+
+[[result]]
+name = "Flap 35 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 35}
+reference_where = {flap = 35}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 35 degrees: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 35}
+reference_where = {flap = 35}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Flap 35 degrees: its angle"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 35}
+reference_where = {flap = 35}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Flap 40 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 40 degrees: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Flap 40 degrees: its angle"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Flap 50 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 50}
+reference_where = {flap = 50}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 50 degrees: largest lift (still rising at the last angle: at least)"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 50}
+reference_where = {flap = 50}
+measure = "percent"
+
+[[result]]
+name = "Flap 50 degrees: its angle (at least)"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 50}
+reference_where = {flap = 50}
+measure = "difference"
+
+[[result]]
+name = "Flap 60 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {flap = 60}
+reference_where = {flap = 60}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Flap 60 degrees: largest lift"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 60}
+reference_where = {flap = 60}
+measure = "percent"
+allowed = 7.0
+
+[[result]]
+name = "Flap 60 degrees: its angle"
+unit = "degrees"
+ours = "results/largest.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "alpha"
+ours_where = {flap = 60}
+reference_where = {flap = 60}
+measure = "difference"
+allowed = 2.0
+
+[[result]]
+name = "Largest lift at 60 degrees less that at 40"
+ours = "results/change.csv"
+reference = "reference/change.csv"
+x = "case"
+y = "cl"
+measure = "difference"
+
+[[result]]
+name = "Flap 40 degrees, after the largest lift, 12 degrees"
+ours = "results/loads.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [11.9, 12.1]
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+
+[[result]]
+name = "Mesh check, flap 40 degrees: lift on 186,513 cells against 86,981, worst angle"
+ours = "results/mesh_check.csv"
+reference = "results/mesh_check.csv"
+y = "cl"
+ours_where = {mesh = "fine"}
+reference_where = {mesh = "standard"}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Spalart-Allmaras model, flap 40 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "sa", flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Spalart-Allmaras model, flap 40 degrees: largest lift"
+ours = "results/largest_sa.csv"
+reference = "reference/largest.csv"
+x = "flap"
+y = "cl"
+ours_where = {flap = 40}
+reference_where = {flap = 40}
+measure = "percent"
+
+[[result]]
+name = "Stall correction, flap 40 degrees: lift from 0 to 6 degrees, worst angle"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "corrected", flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+
+[[result]]
+name = "Laminar noses, flap 40 degrees: lift at 0 and 4 degrees, worst"
+ours = "results/options.csv"
+reference = "reference/lift.csv"
+y = "cl"
+range = [0, 6]
+ours_where = {model = "laminar_noses", flap = 40}
+reference_where = {flap = 40}
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/lift.png"
+title = "GA(W)-1 with 29 % slotted flap, Re 2.2 million"
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 35 degrees"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2443", role = "reference", where = {flap = 35}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 35}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 35, model = "sa"}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 40 degrees"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2443", role = "reference", where = {flap = 40}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 40}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 40, model = "sa"}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 50 degrees"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2443", role = "reference", where = {flap = 50}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 50}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 50, model = "sa"}}]
+[[figure.panel]]
+xlabel = "angle of attack, degrees"
+ylabel = "lift coefficient"
+title = "Flap at 60 degrees"
+xlim = [-3, 16]
+ylim = [1.9, 4.0]
+series = [{file = "reference/lift.csv", x = "alpha", y = "cl", label = "NASA CR-2443", role = "reference", where = {flap = 60}}, {file = "results/loads.csv", x = "alpha", y = "cl", label = "ours, SST", role = "ours", where = {flap = 60}}, {file = "results/options.csv", x = "alpha", y = "cl", label = "ours, Spalart-Allmaras", role = "other", where = {flap = 60, model = "sa"}}]

@@ -1,0 +1,5 @@
+# Largest settled lift of each sweep
+model,case,cl,alpha,remark
+turbulent from the nose,1,1.605275,18,the lift falls after it
+laminar up to the grit,1,1.808169,20,the lift falls after it
+laminar up to the grit with correction,1,1.699422,18,the lift falls after it

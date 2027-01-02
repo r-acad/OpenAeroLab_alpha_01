@@ -1,0 +1,11 @@
+# The runs of this case; julia Validation/tools/run_low_speed.jl low_speed/gaw1_re2m <output folder> repeats them
+section = "gaw1.dat"
+name = "GA(W)-1"
+alphas = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18]
+[flow]
+reynolds = 2.2e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_separation = "standard"
+lowspeed_resolution = "standard"
+lowspeed_gpu = true

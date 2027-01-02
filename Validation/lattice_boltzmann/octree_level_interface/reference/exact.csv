@@ -1,0 +1,18 @@
+# Zero difference: exact (uniform stream, mass, channel) or the same flow on fine cells everywhere (shear wave, vortex)
+row,quantity,value
+1,uniform_speed,0
+1,uniform_density,0
+1,viscosity_across,0
+1,viscosity_along,0
+1,vortex_peak,0
+1,vortex_place,0
+1,vortex_noise,0
+1,vortex_peak_coarse_only,0
+1,vortex_place_coarse_only,0
+1,mass_small_flow,0
+1,mass_density_waves,0
+1,mass_taylor_green,0
+1,channel_profile,0
+1,channel_wall,0
+1,channel_friction,0
+1,channel_friction_one_size,0

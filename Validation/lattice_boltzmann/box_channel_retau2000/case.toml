@@ -1,0 +1,106 @@
+title = "Turbulent channel, friction Reynolds number 2000, walls at four angles"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Turbulence box (solvers/turbulence_box), 19 directions, large eddies resolved, wall law, WALE eddy model"
+solver_version = "28 December 2026; the public solver at 73f5227 differs from it in remarks and one file path only"
+section = "two parallel walls"
+conditions = "friction Reynolds number 1991, walls at 0, 14, 27 and 45 degrees to the grid, 20 cells in half the channel's width (flat also 40), Mach number about 0.17 in the middle"
+reference = "Lee and Moser, J. Fluid Mech. 774, 2015"
+reference_kind = "direct simulation"
+limits = "before the run"
+tuned = "Yes. The height at which the wall law reads the speed (3.5 cells) and the extra mixing at the wall (2) were chosen in earlier trial runs of this same channel against this same bulk speed. What was not fitted is that one setting serves every angle."
+mesh_check = "20 and 40 cells in the half-width, flat walls; the finer run is further from the reference"
+reviewed = true
+verdict = "AGREES"
+shows = "mean speed of a turbulent channel with walls at any angle to the grid, with one setting of the wall; the setting was chosen on this case"
+
+[[result]]
+name = "Mean speed over the channel, 20 cells, four angles"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "bulk"
+ours_where = {cells_half = 20}
+measure = "max_abs_percent"
+allowed = 5.0
+
+[[result]]
+name = "Mean speed over the channel, 40 cells, flat walls"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "bulk"
+ours_where = {cells_half = 40}
+measure = "percent"
+allowed = 5.0
+
+[[result]]
+name = "Friction of the walls over the driving force"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "friction"
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Difference between the two walls, in friction speeds"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "apart"
+measure = "max_abs"
+allowed = 1.0
+
+[[result]]
+name = "Steadiness: last quarter of the reading time over the quarter before"
+ours = "results/runs.csv"
+reference = "reference/whole_channel.csv"
+x = "angle"
+y = "steady"
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Speed profile from 0.1 of the half-width on, flat walls, 20 cells, in friction speeds"
+ours = "results/profiles.csv"
+reference = "reference/profile.csv"
+x = "log10_yplus"
+y = "speed"
+ours_where = {angle = 0, cells_half = 20}
+range = [2.299, 3.3]
+measure = "mean_abs"
+
+[[result]]
+name = "The same, largest distance over all angles and both cell sizes"
+ours = "results/profiles.csv"
+reference = "reference/profile.csv"
+x = "log10_yplus"
+y = "speed"
+range = [2.299, 3.3]
+measure = "max_abs"
+
+[[result]]
+name = "First cell at the wall, all runs"
+ours = "results/profiles.csv"
+reference = "reference/profile.csv"
+x = "log10_yplus"
+y = "speed"
+range = [1.0, 1.9]
+measure = "max_abs_percent"
+
+[[figure]]
+file = "results/profiles.png"
+title = "Turbulent channel, friction Reynolds number 2000"
+[[figure.panel]]
+xlabel = "height in wall units, log10"
+ylabel = "mean speed, friction speeds"
+xlim = [0.9, 3.4]
+ylim = [5, 26]
+series = [{file = "reference/profile.csv", x = "log10_yplus", y = "speed", label = "direct simulation", role = "reference"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 0, cells_half = 20}, label = "flat walls", role = "ours"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 14, place = 1}, label = "14 degrees", role = "ours2"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 27, place = 1}, label = "27 degrees", role = "other"}, {file = "results/profiles.csv", x = "log10_yplus", y = "speed", where = {angle = 45, place = 1}, label = "45 degrees", role = "other2"}]
+[[figure.panel]]
+xlabel = "height over the half-width"
+ylabel = "fluctuation along the stream, friction speeds"
+xlim = [0, 1]
+ylim = [0, 3.5]
+series = [{file = "reference/profile.csv", x = "y_H", y = "urms", label = "direct simulation", role = "reference"}, {file = "results/profiles.csv", x = "y_H", y = "urms", where = {angle = 0, cells_half = 20}, label = "flat walls", role = "ours"}, {file = "results/profiles.csv", x = "y_H", y = "urms", where = {angle = 14, place = 1}, label = "14 degrees", role = "ours2"}, {file = "results/profiles.csv", x = "y_H", y = "urms", where = {angle = 27, place = 1}, label = "27 degrees", role = "other"}, {file = "results/profiles.csv", x = "y_H", y = "urms", where = {angle = 45, place = 1}, label = "45 degrees", role = "other2"}]

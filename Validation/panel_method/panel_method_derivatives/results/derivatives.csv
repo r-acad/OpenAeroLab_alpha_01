@@ -1,0 +1,17 @@
+# change of the lift coefficient with the shape or the angle, NACA 0012: our exact derivative (carried through the calculation) against the difference of two calculations; run on 11 December 2026
+# thickness: all ordinates scaled; camber: 0.01 chord times a half sine added; with friction Re 6 million, free transition, Ncrit 9
+# step: half the distance of the two calculations. resolved = no: the two steps tried differ from each other by more than 2 per cent, so the difference is no reference there
+row,flow,alpha,quantity,precision,step,ours,difference,resolved
+1,without friction,5,thickness,as used,1e-03,0.05634070,0.05352497,yes
+2,without friction,5,camber,as used,1e-03,0.12489551,0.12224913,yes
+3,without friction,5,angle per degree,as used,1e-03,0.12035795,0.12022257,yes
+4,with friction,4,camber,as used,0.1,0.116981,0.117345,yes
+5,with friction,4,thickness,as used,0.01,0.029111,0.024539,no
+6,with friction,4,angle per degree,as used,0.1,0.109898,0.111032,yes
+7,with friction,10,camber,as used,0.1,0.136218,0.136252,yes
+8,with friction,10,thickness,as used,0.01,-0.104847,-0.11642,no
+9,with friction,10,angle per degree,as used,0.1,0.119854,0.119804,yes
+10,without friction,5,thickness,double precision,1e-03,0.0563751,0.0563751,yes
+11,without friction,5,camber,double precision,1e-03,0.1248891,0.1248891,yes
+12,without friction,5,thickness,double precision; points as given,1e-03,0.0565100,0.0565100,yes
+13,without friction,5,camber,double precision; points as given,1e-03,0.1250020,0.1250020,yes

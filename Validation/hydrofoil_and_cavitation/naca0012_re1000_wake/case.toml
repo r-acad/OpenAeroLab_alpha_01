@@ -1,0 +1,108 @@
+title = "NACA 0012 at Reynolds number 1000: the swinging laminar wake"
+area = "hydrofoil_and_cavitation"
+kind = "verification"
+solver = "Older cavitation solver (src/cavitation), graphics card, laminar, without vapour"
+solver_version = "14 September 2026"
+section = "NACA 0012"
+conditions = "Re 1000, Mach 0.2, 10 and 20 degrees"
+reference = "published computations: Di Ilio et al. 2018, Kurtulus 2015 and 2016, Mittal and Tezduyar 1994, Cui et al. 2021"
+reference_kind = "published computations"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "no: one mesh for each angle"
+reviewed = true
+verdict = "PARTLY"
+shows = "mean lift and drag and the frequency of the wake are right at Re 1000; at 10 degrees the swing of the lift had not settled when the run ended"
+
+[[result]]
+name = "Lift at 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "cl"
+range = [9, 11]
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "Lift at 20 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "cl"
+range = [19, 21]
+measure = "difference"
+allowed = 0.08
+
+[[result]]
+name = "Drag at 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "cd"
+range = [9, 11]
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "Drag at 20 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "cd"
+range = [19, 21]
+measure = "difference"
+allowed = 0.04
+
+[[result]]
+name = "Swings in the time of one chord, 10 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "frequency"
+range = [9, 11]
+measure = "difference"
+allowed = 0.05
+
+[[result]]
+name = "Swing of the lift, 10 degrees (not settled)"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "lift_swing"
+range = [9, 11]
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "Swings in the time of one chord, 20 degrees (ours read to 0.1 only)"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "frequency"
+range = [19, 21]
+measure = "difference"
+
+[[result]]
+name = "Swing of the lift, 20 degrees"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+y = "lift_swing"
+range = [19, 21]
+measure = "difference"
+
+[[result]]
+name = "Swings at 10 degrees before the run was continued"
+ours = "results/before_continuation.csv"
+reference = "reference/loads.csv"
+y = "frequency"
+measure = "difference"
+
+[[figure]]
+file = "results/wake.png"
+title = "NACA 0012 at Reynolds number 1000"
+[[figure.panel]]
+title = "how often the wake swings"
+xlabel = "angle of attack, degrees"
+ylabel = "swings in the time of one chord"
+ylim = [0.0, 1.0]
+series = [{file = "reference/frequency.csv", x = "alpha", y = "frequency", label = "published computations", role = "reference"}, {file = "results/loads.csv", x = "alpha", y = "frequency", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "swing of the lift at 10 degrees: still dying down"
+xlabel = "passages of the stream since the start"
+ylabel = "largest minus smallest lift coefficient"
+ylim = [0.0, 0.2]
+series = [{file = "reference/swing.csv", x = "passages", y = "lift_swing", label = "published, regular wake", role = "other"}, {file = "results/swing_in_time.csv", x = "passages", y = "lift_swing", label = "ours", role = "ours"}]

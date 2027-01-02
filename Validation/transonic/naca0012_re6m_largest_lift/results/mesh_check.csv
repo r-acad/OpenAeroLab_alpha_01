@@ -1,0 +1,5 @@
+# 10 degrees, SST: the coarser meshes of the same run
+cells,cl,cd
+12288,1.013245,0.0171006
+49152,1.067511,0.0133576
+196608,1.075824,0.0127951

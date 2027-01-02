@@ -1,0 +1,78 @@
+area = "code_verification"
+kind = "verification"
+title = "Turbulent flat plate against NASA's programs"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST"
+solver_version = "73f5227 (1 January 2027)"
+section = "flat plate"
+conditions = "Re 5 million per unit length, plate of length 2, turbulent everywhere, no pressure gradient"
+reference = "FUN3D, SC/Tetra and GHOST, incompressible, 208,896 cells, NASA Turbulence Modeling Resource"
+reference_kind = "other programs"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "three of NASA's own grids, 816, 3264, 13056 cells"
+reviewed = true
+shows = "the turbulence model and the wall give the friction of a flat plate within 1.6 % of three other programs, on a grid of 13056 cells"
+verdict = "AGREES"
+
+[[result]]
+name = "Wall friction at x = 0.97, 13056 cells"
+ours = "results/friction.csv"
+reference = "reference/mean_finest.csv"
+x = "cells"
+y = "cf"
+range = [13056, 13056]
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Its distance on 13056 cells over that on the grid before (must be below 1)"
+reference_value = 0.0
+ours_value = 0.5096305422
+from = "results/friction.csv, column error_percent"
+measure = "difference"
+allowed = 0.999
+
+[[result]]
+name = "Friction along the plate from 0.1 to 1.9, worst point, against CFL3D"
+ours = "results/along_the_plate.csv"
+reference = "reference/along_the_plate.csv"
+reference_where = {program = "CFL3D"}
+x = "x"
+y = "cf"
+range = [0.1, 1.9]
+measure = "max_abs_percent"
+allowed = 3.0
+
+[[result]]
+name = "Drag of the plate, 13056 cells, against CFL3D on the same grid"
+ours = "results/friction.csv"
+reference = "reference/drag.csv"
+reference_where = {program = "CFL3D"}
+x = "cells"
+y = "cd"
+range = [13056, 13056]
+measure = "percent"
+
+[[result]]
+name = "Wall friction at x = 0.97 today against October's solver, 13056 cells"
+ours = "results/friction.csv"
+reference = "results/october.csv"
+x = "cells"
+y = "cf"
+range = [13056, 13056]
+measure = "percent"
+
+[[figure]]
+file = "results/friction.png"
+title = "Turbulent flat plate, Re 5 million per unit length"
+[[figure.panel]]
+title = "Along the plate, 13056 cells"
+xlabel = "distance from the front edge"
+ylabel = "wall friction coefficient"
+ylim = [0.002, 0.006]
+series = [{file = "reference/along_the_plate.csv", x = "x", y = "cf", where = {program = "CFL3D"}, label = "CFL3D, 209,000 cells", role = "reference"}, {file = "results/along_the_plate.csv", x = "x", y = "cf", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "At x = 0.97, against the cell size"
+xlabel = "one over the root of the number of cells"
+ylabel = "wall friction coefficient"
+series = [{file = "reference/friction_097.csv", x = "h", y = "cf", where = {program = "FUN3D incompressible"}, label = "FUN3D", role = "reference"}, {file = "reference/friction_097.csv", x = "h", y = "cf", where = {program = "SC/Tetra incompressible"}, label = "SC/Tetra", role = "reference2"}, {file = "reference/friction_097.csv", x = "h", y = "cf", where = {program = "GHOST incompressible"}, label = "GHOST", role = "other"}, {file = "results/friction.csv", x = "h", y = "cf", label = "ours", role = "ours"}]

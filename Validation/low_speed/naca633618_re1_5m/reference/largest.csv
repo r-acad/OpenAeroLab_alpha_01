@@ -1,0 +1,3 @@
+# Largest measured lift and its angle. Where the lift stops rising; it stays between 1.414 and 1.424 up to 18.6 degrees. The paper's table 6 (table 5 of the preprint) gives 1.42 at 10.5 degrees
+case,cl,alpha
+1,1.4228,10.4941

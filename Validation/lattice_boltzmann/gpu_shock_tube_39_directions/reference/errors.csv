@@ -1,0 +1,5 @@
+# zero: the exact solution
+step,density,speed,pressure,temperature,shock_error
+16,0,0,0,0,0
+24,0,0,0,0,0
+32,0,0,0,0,0

@@ -1,0 +1,101 @@
+# The runs of this case. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free. equations: "xfoil" = XFOIL's own; the program's default is "rfoil".
+equations = ["xfoil"]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips0.005_0.005"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.005, 0.005]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips0.681_0.836"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.681, 0.836]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips0.2248_0.92"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.2248, 0.92]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips0.3_1"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.3, 1.0]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips1_0.3"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 0.3]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod312_re3e6_strips0.05_0.6"
+section = "naca66mod312.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.05, 0.6]
+ncrit = 9.0
+alphas = [-2.0, 0.0, 2.0, 4.0, 6.0]
+
+[[polar]]
+name = "naca0012_sharp_re3e6_strips0.1498_0.8532"
+section = "naca0012_sharp.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.1498, 0.8532]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca0012_sharp_re6e6_strips0.05_0.05"
+section = "naca0012_sharp.dat"
+reynolds = 6.0e6
+mach = 0.0
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.0, 4.0, 8.0, 10.0]
+
+[[polar]]
+name = "naca0012_sharp_re5e5_strips0.1_0.1"
+section = "naca0012_sharp.dat"
+reynolds = 500000.0
+mach = 0.0
+strips = [0.1, 0.1]
+ncrit = 9.0
+alphas = [0.0, 3.0, 6.0]
+
+[[polar]]
+name = "naca66mod_9percent_re3e6_strips0.05_0.05"
+section = "naca66mod_9percent.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [0.05, 0.05]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]
+
+[[polar]]
+name = "naca66mod_9percent_re1e6_strips0.4_0.4"
+section = "naca66mod_9percent.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [0.4, 0.4]
+ncrit = 9.0
+alphas = [0.0, 2.0, 4.0]

@@ -1,0 +1,101 @@
+title = "ONERA OAT15A at 2.5 and 3.0 degrees: wall pressure below the onset of the swinging shock"
+area = "transonic"
+kind = "validation"
+solver = "Transonic solver through Airfoil Lab (implicit method), SST"
+solver_version = "2.5 degrees: 23 December 2026, 3.0 degrees: public version of 1 January 2027"
+section = "ONERA OAT15A, blunt trailing edge"
+conditions = "Mach 0.73, Re 3 million, transition fixed at 7 % of the chord, 2.5 and 3.0 degrees"
+reference = "ONERA, mean wall pressures of the OAT15A buffet test; Jacquin and others, AIAA Journal, 2009"
+reference_kind = "wind tunnel"
+limits = "common; for 3.0 degrees written down before the run"
+tuned = "Nothing was chosen with these data. The constant 0.15 of the face flux was chosen on the NACA 0012 at low speed."
+mesh_check = "none with this face flux; the explicit method on two much finer meshes puts the shock at nearly the same place"
+reviewed = true
+verdict = "PARTLY"
+shows = "the pressures lie within 0.05 of the measured ones on the mean, but the shock stands 3 to 4 % of the chord too far back"
+
+[[result]]
+name = "2.5 degrees: pressure coefficient, all taps"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "s"
+y = "cp"
+ours_where = {alpha = 2.5}
+reference_where = {alpha = 2.5}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "2.5 degrees: shock position, upper side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/shock.csv"
+x = "alpha"
+y = "shock"
+range = [2.5, 2.5]
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "2.5 degrees: pressure coefficient, taps of the lower side"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "x"
+y = "cp"
+ours_where = {alpha = 2.5, surface = "lower"}
+reference_where = {alpha = 2.5, surface = "lower"}
+at = "reference"
+measure = "mean_abs"
+
+[[result]]
+name = "3.0 degrees: pressure coefficient, all taps"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "s"
+y = "cp"
+ours_where = {alpha = 3.0}
+reference_where = {alpha = 3.0}
+at = "reference"
+measure = "mean_abs"
+allowed = 0.05
+
+[[result]]
+name = "3.0 degrees: shock position, upper side"
+unit = "chord"
+ours = "results/loads.csv"
+reference = "reference/shock.csv"
+x = "alpha"
+y = "shock"
+range = [3.0, 3.0]
+measure = "difference"
+allowed = 0.03
+
+[[result]]
+name = "3.0 degrees: pressure coefficient, taps of the lower side"
+ours = "results/pressures.csv"
+reference = "reference/pressures.csv"
+x = "x"
+y = "cp"
+ours_where = {alpha = 3.0, surface = "lower"}
+reference_where = {alpha = 3.0, surface = "lower"}
+at = "reference"
+measure = "mean_abs"
+
+[[figure]]
+file = "results/pressures.png"
+title = "ONERA OAT15A, Mach 0.73, Re 3 million: wall pressure"
+[[figure.panel]]
+title = "2.5 degrees"
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.5, 1.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", where = {alpha = 2.5}, label = "ONERA", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {alpha = 2.5, surface = "upper"}, label = "ours", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {alpha = 2.5, surface = "lower"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "3.0 degrees"
+xlabel = "x / chord"
+ylabel = "pressure coefficient"
+y_reversed = true
+ylim = [-1.5, 1.2]
+series = [{file = "reference/pressures.csv", x = "x", y = "cp", where = {alpha = 3.0}, label = "ONERA", role = "reference"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {alpha = 3.0, surface = "upper"}, label = "ours", role = "ours"}, {file = "results/pressures.csv", x = "x", y = "cp", where = {alpha = 3.0, surface = "lower"}, label = "ours", role = "ours"}]

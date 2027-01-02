@@ -1,0 +1,312 @@
+title = "Sections with a blunt trailing edge: the app's mesh against a mesh made in one piece"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, and Airfoil Lab's mesh for blunt trailing edges"
+solver_version = "26 December 2026; this mesh is in the public version since 27 December 2026"
+section = "NACA 2412, blunt trailing edge"
+conditions = "2 and 8 degrees, Re 3 million, turbulent from 1 % of the chord on, incompressible"
+reference = "the same solver on a mesh made without the two steps under test"
+reference_kind = "same program, other mesh"
+limits = "drag and the lowest pressure on Standard at 2 degrees: before the runs; the rest: common"
+tuned = "nothing"
+mesh_check = "two meshes, part of the case"
+reviewed = false
+verdict = "PARTLY"
+shows = "the mesh of blunt sections keeps the true nose; results on the mesh used before 26 December 2026 had up to 3 % too much drag"
+
+[[result]]
+name = "2 degrees, Fine mesh, 700,416 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+allowed = 0.5
+
+[[result]]
+name = "2 degrees, Fine mesh, 700,416 cells: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "2 degrees, Fine mesh, 700,416 cells: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "2 degrees, Fine mesh, 700,416 cells: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "Fine", alpha = 2, side = "upper"}
+reference_where = {alpha = 2, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "8 degrees, Fine mesh, 700,416 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+allowed = 0.5
+
+[[result]]
+name = "8 degrees, Fine mesh, 700,416 cells: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "8 degrees, Fine mesh, 700,416 cells: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "app", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "8 degrees, Fine mesh, 700,416 cells: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "Fine", alpha = 8, side = "upper"}
+reference_where = {alpha = 8, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "2 degrees, Standard mesh, 175,104 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+allowed = 2.5
+
+[[result]]
+name = "2 degrees, Standard mesh, 175,104 cells: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "2 degrees, Standard mesh, 175,104 cells: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "difference"
+allowed = 0.00083
+
+[[result]]
+name = "2 degrees, Standard mesh, 175,104 cells: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "Standard", alpha = 2, side = "upper"}
+reference_where = {alpha = 2, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "8 degrees, Standard mesh, 175,104 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+
+[[result]]
+name = "8 degrees, Standard mesh, 175,104 cells: lift"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cl"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "8 degrees, Standard mesh, 175,104 cells: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "difference"
+allowed = 0.02
+
+[[result]]
+name = "8 degrees, Standard mesh, 175,104 cells: pressure coefficient, upper side, mean distance"
+ours = "results/wall.csv"
+reference = "reference/wall.csv"
+x = "x"
+y = "cp"
+ours_where = {level = "Standard", alpha = 8, side = "upper"}
+reference_where = {alpha = 8, side = "upper"}
+measure = "mean_abs"
+allowed = 0.02
+
+[[result]]
+name = "2 degrees, Standard mesh against one piece with the same 175,104 cells: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "app", level = "Standard"}
+reference_where = {level = "Standard"}
+range = [2, 2]
+measure = "percent"
+
+[[result]]
+name = "2 degrees, Standard, mesh used until 26 December 2026: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "until 26 December", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+
+[[result]]
+name = "2 degrees, Standard, mesh used until 26 December 2026: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "until 26 December", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "difference"
+
+[[result]]
+name = "8 degrees, Standard, mesh used until 26 December 2026: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "until 26 December", level = "Standard"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+
+[[result]]
+name = "2 degrees, Fine, mesh used until 26 December 2026: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "until 26 December", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "percent"
+
+[[result]]
+name = "2 degrees, Fine, mesh used until 26 December 2026: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "until 26 December", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [2, 2]
+measure = "difference"
+
+[[result]]
+name = "8 degrees, Fine, mesh used until 26 December 2026: drag"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "cd"
+ours_where = {mesh = "until 26 December", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "percent"
+
+[[result]]
+name = "8 degrees, Fine, mesh used until 26 December 2026: lowest pressure coefficient"
+ours = "results/loads.csv"
+reference = "reference/loads.csv"
+x = "alpha"
+y = "lowest_cp"
+ours_where = {mesh = "until 26 December", level = "Fine"}
+reference_where = {level = "Fine"}
+range = [8, 8]
+measure = "difference"
+
+[[figure]]
+file = "results/pressure.png"
+title = "NACA 2412, Re 3 million: front of the upper side on three meshes"
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient, upper side"
+title = "2 degrees"
+y_reversed = true
+xlim = [0.0, 0.3]
+series = [{file = "reference/wall.csv", x = "x", y = "cp", where = {alpha = 2, side = "upper"}, label = "one piece, 700,416 cells", role = "other"},
+  {file = "results/wall.csv", x = "x", y = "cp", where = {level = "Standard", alpha = 2, side = "upper"}, label = "app, Standard mesh", role = "ours2"},
+  {file = "results/wall.csv", x = "x", y = "cp", where = {level = "Fine", alpha = 2, side = "upper"}, label = "app, Fine mesh", role = "ours"}]
+[[figure.panel]]
+xlabel = "share of the chord"
+ylabel = "pressure coefficient, upper side"
+title = "8 degrees"
+y_reversed = true
+xlim = [0.0, 0.3]
+series = [{file = "reference/wall.csv", x = "x", y = "cp", where = {alpha = 8, side = "upper"}, label = "one piece, 700,416 cells", role = "other"},
+  {file = "results/wall.csv", x = "x", y = "cp", where = {level = "Standard", alpha = 8, side = "upper"}, label = "app, Standard mesh", role = "ours2"},
+  {file = "results/wall.csv", x = "x", y = "cp", where = {level = "Fine", alpha = 8, side = "upper"}, label = "app, Fine mesh", role = "ours"}]

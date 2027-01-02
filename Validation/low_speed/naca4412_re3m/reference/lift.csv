@@ -1,0 +1,12 @@
+# Measured lift of the NACA 4412, Re 3.0 million. NACA Report 824, printed page 141, smooth surface, read from the page image
+alpha,cl
+1.8,0.604
+7.6,1.168
+9.6,1.32
+11.75,1.439
+13.15,1.52
+13.7,1.509
+15,1.45
+16.1,1.396
+18.1,1.325
+20.1,1.268

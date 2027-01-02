@@ -1,0 +1,3 @@
+# NACA 0012, Re 6 million, 14 degrees, turbulent, 73,728 cells, settled on the graphics card (RTX 3080), 23 December 2026
+alpha,cl,cd
+14,1.433307584,0.01828356888

@@ -1,0 +1,18 @@
+# NLF(1)-0416, Re 1.0 million, Mach 0.10. NASA TP-1861, figures 9 and 10, faired curves through microphone readings; reading error 0.02, microphones 0.05 of the chord apart
+side,cl,x
+upper,0,0.55
+upper,0.2,0.51
+upper,0.4,0.47
+upper,0.6,0.44
+upper,0.8,0.4
+upper,1,0.35
+upper,1.2,0.24
+upper,1.4,0.15
+lower,0,0.31
+lower,0.2,0.56
+lower,0.4,0.64
+lower,0.6,0.66
+lower,0.8,0.67
+lower,1,0.68
+lower,1.2,0.68
+lower,1.4,0.69

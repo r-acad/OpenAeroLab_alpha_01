@@ -1,0 +1,10 @@
+# Reynolds number 20, mean over the last tenth of the run. cells: a diameter; drag, lift: force over (density x mean speed^2 x diameter x length / 2); pressure: difference between front and rear of the cylinder over (density x mean speed^2)
+# moves_percent: largest less smallest drag in that time; drag_inflow: drag with the density at the inflow instead of that at the outlet; all_cells: in the box
+cells,setting,drag,pressure,lift,moves_percent,drag_inflow,density,all_cells
+15.61,default,5.8366,3.0068,0.0249,0.033,5.7828,1.00931,21854
+31.22,default,5.7118,2.986,0.00242,0.04,5.6625,1.0087,79872
+46.83,default,5.6667,2.9837,0.011,0.14,5.6187,1.00855,176952
+15.61,stabiliser off,5.8156,2.9987,0.0258,0.033,5.7627,1.00917,21854
+15.61,eddy model on,5.8401,3.0084,0.0248,0.033,5.7862,1.00931,21854
+15.61,half the speed,5.8482,3.0105,0.0337,0.0054,5.8345,1.00235,21854
+15.61,twice as wide,5.8366,3.0068,0.0249,0.033,5.7828,1.00931,43708

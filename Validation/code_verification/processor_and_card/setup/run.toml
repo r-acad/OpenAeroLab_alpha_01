@@ -1,0 +1,14 @@
+# NACA 0012 (sharp), Re 6 million, 14 degrees, turbulent from the nose, Airfoil Lab's Standard mesh (73,728 cells): once on the processor, once on the graphics card (lowspeed_gpu = true). From the repository's folder:
+# julia --project=third_party/JXfoil Validation/tools/run_low_speed.jl code_verification/processor_and_card <output folder>
+section = "naca0012_sharp.dat"
+name = "NACA 0012"
+alphas = [14.0]
+[flow]
+reynolds = 6.0e6
+lowspeed_march = "steady"
+lowspeed_transition = "turbulent"
+lowspeed_resolution = "standard"
+lowspeed_tu = 0.01
+lowspeed_mut_ratio = 10.0
+lowspeed_gpu = false
+lowspeed_wall_cap_s = 3600.0

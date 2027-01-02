@@ -1,0 +1,7 @@
+# order of convergence from the three meshes (differences between neighbouring meshes, unequal refinement ratios allowed for) and the value it leads to at cell size zero
+quantity,order,extrapolated,designed_order
+lift,0.47,0.5044554,2
+drag,2.1,0.0091973,2
+pressure drag,2.13,0.0018022,2
+friction drag,1.82,0.007395,2
+lowest pressure,3.27,-0.8280438,2

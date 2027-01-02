@@ -1,0 +1,4 @@
+# ours: the largest lift of each ramp and its angle
+n,model,cl,alpha
+1,SST,1.620104,17.86
+1,SST with stall correction,1.5832574,17.14

@@ -1,0 +1,72 @@
+title = "A single bubble: collapse and oscillation"
+area = "code_verification"
+kind = "verification"
+solver = "Bubble model of the older cavitation solver (src/cmesh/cmesh_rayleigh_plesset.jl), processor, 32 bit"
+solver_version = "1 January 2027"
+section = "none (one bubble in still liquid)"
+conditions = "an empty bubble under a steady overpressure; a gas bubble one per cent too large"
+reference = "Rayleigh's collapse time, and the natural frequency of a gas bubble"
+reference_kind = "exact solution"
+limits = "before the run; the one for the radius was set with the report"
+tuned = "Nothing."
+mesh_check = "yes: 10 to 640 time steps"
+reviewed = true
+verdict = "AGREES"
+shows = "the optional bubble model gives the exact collapse time and the exact frequency; no cavity flow in this folder uses it"
+
+[[result]]
+name = "Time of collapse"
+ours = "results/times.csv"
+reference = "reference/times.csv"
+x = "point"
+y = "value"
+range = [1, 1]
+measure = "percent"
+allowed = 1.5
+
+[[result]]
+name = "Period of the oscillation"
+ours = "results/times.csv"
+reference = "reference/times.csv"
+x = "point"
+y = "value"
+range = [2, 2]
+measure = "percent"
+allowed = 2.0
+
+[[result]]
+name = "Radius during the collapse, largest distance"
+ours = "results/collapse.csv"
+reference = "reference/collapse.csv"
+x = "time"
+y = "radius"
+measure = "max_abs"
+allowed = 0.01
+
+[[result]]
+name = "Radius during three swings, largest distance"
+ours = "results/oscillation.csv"
+reference = "reference/oscillation.csv"
+x = "time"
+y = "radius"
+measure = "max_abs"
+
+[[figure]]
+file = "results/bubble.png"
+title = "A single bubble in still liquid"
+[[figure.panel]]
+title = "empty bubble, steady overpressure"
+xlabel = "time / (first radius x square root of density / overpressure)"
+ylabel = "radius / first radius"
+ylim = [0.0, 1.05]
+series = [{file = "reference/collapse.csv", x = "time", y = "radius", label = "exact", role = "reference"}, {file = "results/collapse.csv", x = "time", y = "radius", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "gas bubble, started 1 % too large"
+xlabel = "time / (radius at rest x square root of density / pressure)"
+ylabel = "radius / radius at rest"
+series = [{file = "reference/oscillation.csv", x = "time", y = "radius", label = "exact", role = "reference"}, {file = "results/oscillation.csv", x = "time", y = "radius", label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "error of the radius at the time 0.9"
+xlabel = "time steps, as a power of two (7 is 128)"
+ylabel = "error, as a power of ten"
+series = [{file = "reference/slope.csv", x = "log2_steps", y = "log10_error", label = "falls as fourth order", role = "other"}, {file = "results/step_errors.csv", x = "log2_steps", y = "log10_error", label = "ours", role = "ours"}]

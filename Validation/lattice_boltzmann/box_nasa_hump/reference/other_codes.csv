@@ -1,0 +1,7 @@
+# Place where the flow leaves the wall and where it returns: Stich et al. 2019, Table 2. off_percent: length against 0.435.
+# speeds_off: root of the mean square difference of the speed from the tunnel's up to a height of 0.149, read by us from Figure 23 of the same paper; our own run read in the same way: 0.0841
+code,million_cells,leaves,returns,length,off_percent,speeds_off
+Uzun et al.: every eddy resolved at the wall,420,0.66,1.09,0.43,-1.15,0.0737
+NASA: wall layer modelled; large eddies outside (ZDES),11,0.658,1.115,0.457,5.06,0.038
+NASA: lattice-Boltzmann,105,0.662,1.128,0.466,7.13,0.0412
+PowerFLOW: lattice-Boltzmann,149,0.673,1.153,0.48,10.3,0.0819

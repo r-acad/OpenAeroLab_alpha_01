@@ -1,0 +1,3 @@
+# the transonic solver, settled flow at 10 degrees
+alpha,cells,cl,cd,cd_pressure,cd_friction,cm
+10,196608,1.075824,0.0127951,0.0065608,0.0062343,0.009120

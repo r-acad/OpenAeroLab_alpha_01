@@ -1,0 +1,73 @@
+title = "Exact derivatives of lift and drag"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030), SST, exact sensitivities"
+solver_version = "small meshes: 73f5227 (1 January 2027); app meshes: the same method while it was being added, 30 December 2026"
+section = "NACA 65(2)-415 and NACA 0012"
+conditions = "Re 2.2 million at 8 degrees with fixed transition points (73,728 cells); Re 6 million at 4 degrees (960 cells)"
+reference = "the solver's own flows, settled anew a small step to either side"
+reference_kind = "own repeated runs"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: both numbers belong to the same mesh; four meshes from 960 to 73,728 cells"
+reviewed = true
+verdict = "PARTLY"
+shows = "one extra solve gives the derivatives of lift, drag and moment by angle, transition points and shape"
+
+[[result]]
+name = "Lift by the angle, 73,728 cells"
+unit = "per degree"
+ours = "results/derivatives.csv"
+reference = "reference/settled_anew.csv"
+x = "row"
+y = "derivative"
+range = [1, 1]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag by the angle, 73,728 cells"
+unit = "per degree"
+ours = "results/derivatives.csv"
+reference = "reference/settled_anew.csv"
+x = "row"
+y = "derivative"
+range = [2, 2]
+measure = "percent"
+allowed = 1.0
+
+[[result]]
+name = "Lift and drag by the angle, 18,432 cells, the larger difference"
+ours = "results/derivatives.csv"
+reference = "reference/settled_anew.csv"
+x = "row"
+y = "derivative"
+range = [3, 4]
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "17 changes of angle, transition point or shape on small meshes, run again today: largest difference"
+ours = "results/derivatives.csv"
+reference = "reference/settled_anew.csv"
+x = "row"
+y = "derivative"
+range = [5, 55]
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Matrix against differences of the balances, 18,432 cells, the worst kind of balance"
+reference_value = 0.0
+ours_value = 1.2e-8
+from = "results/matrix_check.csv, largest entry of that mesh"
+measure = "difference"
+allowed = 1e-6
+
+[[result]]
+name = "Matrix against differences of the balances, 73,728 cells, the worst kind of balance"
+reference_value = 0.0
+ours_value = 0.021
+from = "results/matrix_check.csv, largest entry of that mesh"
+measure = "difference"
+allowed = 1e-6

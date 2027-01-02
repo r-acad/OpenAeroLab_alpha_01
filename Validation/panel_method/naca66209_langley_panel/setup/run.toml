@@ -1,0 +1,36 @@
+# The runs of this case. strips: where transition is forced on the upper and the lower side, share of the chord; 1 = free. ncrit: how far the waves in the laminar layer may grow (9: a quiet stream).
+# The Mach number is 0: the report gives its tests as of low speed and we found none for this curve.
+equations = ["rfoil", "xfoil"]
+
+[[polar]]
+name = "re3m_smooth"
+section = "naca66209.dat"
+reynolds = 3.0e6
+from = -4.5
+step = 0.5
+to = 9.0
+
+[[polar]]
+name = "re6m_smooth"
+section = "naca66209.dat"
+reynolds = 6.0e6
+from = -4.5
+step = 0.5
+to = 10.0
+
+[[polar]]
+name = "re9m_smooth"
+section = "naca66209.dat"
+reynolds = 9.0e6
+from = -4.5
+step = 0.5
+to = 10.0
+
+[[polar]]
+name = "re6m_rough"
+section = "naca66209.dat"
+reynolds = 6.0e6
+strips = [0.01, 0.01]
+from = -4.5
+step = 0.5
+to = 9.0

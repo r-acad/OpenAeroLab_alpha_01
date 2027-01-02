@@ -1,0 +1,360 @@
+# The runs of this case. ncrit: how far the waves in the laminar layer may grow before it turns turbulent (9: the usual value for a quiet stream).
+# The coordinates of the last two sections, S814 and S805, are in their own cases of the area low_speed.
+equations = ["rfoil"]
+
+[[polar]]
+name = "nlf0416_re1m_n9"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re2m_n9"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re3m_n9"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re4m_n9"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re1m_n5"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re2m_n5"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re3m_n5"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re4m_n5"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re1m_n6"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re2m_n6"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re3m_n6"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re4m_n6"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re1m_n7"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re2m_n7"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re3m_n7"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re4m_n7"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re1m_n8"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re2m_n8"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re3m_n8"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "nlf0416_re4m_n8"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+
+[[polar]]
+name = "naca0012_re2.88m_n9"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+
+[[polar]]
+name = "naca0012_re1.44m_n9"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+
+[[polar]]
+name = "naca0012_re2.88m_n5"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+
+[[polar]]
+name = "naca0012_re1.44m_n5"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 5.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+
+[[polar]]
+name = "naca0012_re2.88m_n6"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+
+[[polar]]
+name = "naca0012_re1.44m_n6"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 6.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+
+[[polar]]
+name = "naca0012_re2.88m_n7"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+
+[[polar]]
+name = "naca0012_re1.44m_n7"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 7.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+
+[[polar]]
+name = "naca0012_re2.88m_n8"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+
+[[polar]]
+name = "naca0012_re1.44m_n8"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 8.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+
+[[polar]]
+name = "nlf0416_re4m_n9_wide"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-14.00, -13.00, -12.00, -11.00, -10.00, -9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00]
+
+[[polar]]
+name = "nlf0416_re1m_n9_xfoil"
+section = "nlf0416.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "nlf0416_re2m_n9_xfoil"
+section = "nlf0416.dat"
+reynolds = 2.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "nlf0416_re3m_n9_xfoil"
+section = "nlf0416.dat"
+reynolds = 3.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "nlf0416_re4m_n9_xfoil"
+section = "nlf0416.dat"
+reynolds = 4.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "naca0012_re2.88m_n9_xfoil"
+section = "naca0012_sharp.dat"
+reynolds = 2.88e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00, 2.00, 3.00, 4.00, 5.00, 7.00, 8.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "naca0012_re1.44m_n9_xfoil"
+section = "naca0012_sharp.dat"
+reynolds = 1.44e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [0.00, 3.00, 6.00, 9.00]
+equations = ["xfoil"]
+
+[[polar]]
+name = "s814_re1.5m_n9"
+section = "../../../low_speed/s814_re1_5m/setup/s814.dat"
+reynolds = 1.5e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00]
+
+[[polar]]
+name = "s805_re1m_n9"
+section = "../../../low_speed/s805_re1m/setup/s805.dat"
+reynolds = 1.0e6
+mach = 0.0
+strips = [1.0, 1.0]
+ncrit = 9.0
+alphas = [-9.00, -8.00, -7.00, -6.00, -5.00, -4.00, -3.00, -2.00, -1.00, 0.00, 1.00, 2.00, 3.00, 4.00, 5.00, 6.00, 7.00, 8.00, 9.00, 10.00, 11.00, 12.00, 13.00, 14.00]

@@ -1,0 +1,61 @@
+# The runs of this case. Free transition, Mach 0, 160 panels (the default). ncrit: how far the waves in the laminar layer may grow before it turns turbulent (9: the usual value for a quiet stream).
+# naca: the section is made from its number by the package; file: coordinates beside this file. The DU 91-W2-250, left out of the means, is not here.
+ncrit = 9.0
+highest = 24.0
+lowest = -4.0
+equations = ["rfoil", "xfoil"]      # the default, and XFOIL's own
+
+[[section]]
+name = "NACA 1408"
+naca = "1408"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "NACA 1410"
+naca = "1410"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "NACA 2424"
+naca = "2424"
+reynolds = [2.9e6, 5.9e6]
+
+[[section]]
+name = "NACA 4424"
+naca = "4424"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "NACA 23024"
+naca = "23024"
+reynolds = [3.0e6, 5.9e6]
+
+[[section]]
+name = "NACA 64(1)-212"
+file = "naca641212.dat"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "NACA 64(2)-415"
+file = "naca642415.dat"
+reynolds = [3.1e6, 6.0e6]
+
+[[section]]
+name = "NACA 63(3)-418"
+file = "naca633418.dat"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "NACA 65(2)-415"
+file = "naca652415.dat"
+reynolds = [3.0e6, 6.0e6]
+
+[[section]]
+name = "GA(W)-1"
+file = "gaw1.dat"
+reynolds = [1.9e6, 3.9e6, 5.7e6]
+
+[[section]]                          # left out of the means
+name = "NACA 0006"
+naca = "0006"
+reynolds = [3.0e6, 6.0e6]

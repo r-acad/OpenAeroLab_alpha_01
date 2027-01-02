@@ -1,0 +1,11 @@
+# NACA 0012, Re 2.88 million, smooth. ARC R&M 3726, drag read from the printed chart, reading error 0.0002
+cl,cd
+0,0.0067
+0.24,0.007
+0.46,0.0078
+0.66,0.0089
+0.87,0.0106
+0.96,0.0118
+1.08,0.0138
+1.24,0.0165
+1.37,0.0219

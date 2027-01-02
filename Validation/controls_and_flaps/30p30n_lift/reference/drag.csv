@@ -1,0 +1,9 @@
+# 30P-30N, Re 5 million, Mach 0.2: drag against lift, the corners of the thick line in the drag plots of Figure 2 of NASA TM-112858, mean of parts (a) and (b); reading error 0.0005 in drag, 0.03 in lift
+# the report gives the tunnel's own uncertainty as 0.001. alpha_about: the angle at which the lift curve of the same figure has this lift, about 0.5 degree
+alpha_about,cl,cd
+0,2.15,0.0337
+4,2.64,0.0273
+8,3.06,0.0356
+10,3.35,0.0324
+12,3.55,0.0335
+15.5,3.87,0.0376

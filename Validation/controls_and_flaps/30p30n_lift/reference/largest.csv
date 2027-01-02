@@ -1,0 +1,4 @@
+# highest measured point of each test, from lift.csv
+test,case,cl,alpha
+first,1,4.17,21.3
+second,1,4.34,20.0

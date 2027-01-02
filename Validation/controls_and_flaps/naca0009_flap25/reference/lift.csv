@@ -1,0 +1,8 @@
+# NACA 0009 with 25 % plain flap, gap sealed, Re 1.34 million, NACA TN 1517, Figure 3; only the lift at 0 degrees and the largest lift were read, by eye, about 0.02 in lift and 1 degree; control: angle of the flap, trailing edge down positive
+control,alpha,cl
+0,0.0,0.0
+0,10.0,0.92
+20,0.0,0.8
+20,10.0,1.25
+30,0.0,0.84
+30,10.0,1.38

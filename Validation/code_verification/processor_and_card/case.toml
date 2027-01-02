@@ -1,0 +1,98 @@
+title = "The same answer on the processor and on the graphics card"
+area = "code_verification"
+kind = "verification"
+solver = "Low-speed solver (solvers/pbcav_s1030)"
+solver_version = "whole flow: 73f5227 on the processor (1 January 2027), development version of 23 December 2026 on the card; single steps: development versions of 22 October, 10 and 27 December 2026"
+section = "NACA 0012, and a box with a made-up flow"
+conditions = "whole flow: Re 6 million, 14 degrees, turbulent"
+reference = "the same program on the other device"
+reference_kind = "own program, other device"
+limits = "before the run"
+tuned = "Nothing."
+mesh_check = "not needed: both devices use the same mesh"
+reviewed = true
+verdict = "PARTLY"
+shows = "the processor and the graphics card settle on the same lift and drag; step by step they agree to the rounding of the numbers"
+
+[[result]]
+name = "Lift of a whole flow, processor against card"
+ours = "results/processor.csv"
+reference = "reference/card.csv"
+y = "cl"
+measure = "percent"
+
+[[result]]
+name = "Drag of a whole flow, processor against card"
+ours = "results/processor.csv"
+reference = "reference/card.csv"
+y = "cd"
+measure = "percent"
+
+[[result]]
+name = "Ten steps with fixed work, 1,024 cells: largest difference"
+reference_value = 0.0
+ours_value = 6.7068787692e-14
+from = "results/ten_steps.csv"
+measure = "difference"
+allowed = 1.0e-10
+
+[[result]]
+name = "Ten steps with fixed work, 59,200 cells: largest difference"
+reference_value = 0.0
+ours_value = 5.0621115082e-11
+from = "results/ten_steps.csv"
+measure = "difference"
+allowed = 1.0e-10
+
+[[result]]
+name = "Normal steps of the card that the processor would not accept, of 40"
+reference_value = 0.0
+ours_value = 0
+from = "results/normal_steps.csv"
+measure = "difference"
+allowed = 0
+
+[[result]]
+name = "Results of single operations outside their limit, of 302"
+reference_value = 0.0
+ours_value = 17
+from = "results/single_operations.csv"
+measure = "difference"
+allowed = 0
+
+[[result]]
+name = "Spalart-Allmaras: single terms, largest difference entry by entry"
+reference_value = 0.0
+ours_value = 2.03e-7
+from = "results/spalart_allmaras.csv"
+measure = "difference"
+allowed = 1.0e-12
+
+[[result]]
+name = "Spalart-Allmaras: the model's quantity after one solve"
+reference_value = 0.0
+ours_value = 2.38e-12
+from = "results/spalart_allmaras.csv"
+measure = "difference"
+allowed = 1.0e-10
+
+[[result]]
+name = "Stall correction: largest relative difference of its terms"
+reference_value = 0.0
+ours_value = 2.58e-12
+from = "results/stall_correction.csv"
+measure = "difference"
+
+[[figure]]
+file = "results/way_to_the_answer.png"
+title = "A whole flow on both devices: NACA 0012, 14 degrees"
+[[figure.panel]]
+title = "Lift"
+xlabel = "step"
+ylabel = "lift coefficient"
+series = [{file = "reference/card_steps.csv", x = "step", y = "cl", label = "graphics card, 23 December", role = "reference"}, {file = "results/processor_steps.csv", x = "step", y = "cl", label = "processor, 1 January", role = "ours"}]
+[[figure.panel]]
+title = "Drag"
+xlabel = "step"
+ylabel = "drag coefficient"
+series = [{file = "reference/card_steps.csv", x = "step", y = "cd", label = "graphics card, 23 December", role = "reference"}, {file = "results/processor_steps.csv", x = "step", y = "cd", label = "processor, 1 January", role = "ours"}]

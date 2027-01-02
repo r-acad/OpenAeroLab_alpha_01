@@ -1,0 +1,25 @@
+# The runs of this case; ../../30p30n_lift/setup/run_elements.jl repeats them (the mesh is made by the solver's mesh maker of today, not by the one of these runs)
+reynolds = 2.2e6
+turbulence = "sst"            # turbulent from the noses of all parts
+seconds_an_angle = 900
+[layout.gap2]
+outlines = "outlines_gap2.csv"
+elements = 2
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.1, 5.3, 10.4]
+[layout.gap3]
+outlines = "outlines_gap3.csv"
+elements = 2
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.1, 5.3, 10.4, 11.5, 12.7]
+[layout.gap5]
+outlines = "outlines_gap5.csv"
+elements = 2
+first_row = 7e-6             # height of the first row, in chords
+angles = [0.1, 5.3, 10.4]
+[layout.gap3_fine]
+outlines = "outlines_gap3.csv"
+elements = 2
+first_row = 7e-6             # height of the first row, in chords
+fine = 1.5                   # every spacing but the first row's height divided by this
+angles = [0.1, 5.3]

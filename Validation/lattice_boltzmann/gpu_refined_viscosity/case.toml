@@ -1,0 +1,103 @@
+title = "Viscosity of the coarse cells in a refined mesh (3D card solver)"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Three-dimensional card solver (src), 27 directions, cumulant collision"
+solver_version = "public version at 73f5227, 1 January 2027; first runs 28 October 2026"
+section = "no body, a wave of the speed in a channel that repeats sideways"
+conditions = "32 and 64 cells a wave, one and two cell sizes, eddy model off"
+reference = "exact solution"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "No."
+mesh_check = "one cell size at 32 and at 64 cells a wave"
+reviewed = true
+verdict = "PARTLY"
+shows = "with more than one cell size the default gives the coarse cells four times the viscosity asked for; an option cures it"
+
+[[result]]
+name = "One cell size"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "January 2027", sizes = "one"}
+measure = "max_abs"
+allowed = 5
+
+[[result]]
+name = "**Default**, two cell sizes, in the coarse cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "January 2027", rule = "legacy", where = "coarse"}
+measure = "max_abs"
+allowed = 5
+
+[[result]]
+name = "Option \"physical\", two cell sizes, in the coarse cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "January 2027", rule = "physical", where = "coarse"}
+measure = "max_abs"
+allowed = 5
+
+[[result]]
+name = "Option \"physical\", in the fine cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "January 2027", rule = "physical", where = "fine"}
+measure = "max_abs"
+allowed = 10
+
+[[result]]
+name = "Runs of October 2026: one cell size, 32 and 64 cells a wave"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "October 2026", sizes = "one"}
+measure = "max_abs"
+
+[[result]]
+name = "Runs of October 2026: default, in the coarse cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "October 2026", rule = "legacy", where = "coarse"}
+measure = "max_abs"
+
+[[result]]
+name = "Runs of October 2026: option \"physical\", in the coarse cells"
+unit = "%"
+ours = "results/viscosity.csv"
+reference = "reference/exact.csv"
+x = "cells"
+y = "error"
+ours_where = {when = "October 2026", rule = "physical", where = "coarse"}
+measure = "max_abs"
+
+[[figure]]
+file = "results/wave_along_the_channel.png"
+title = "Height of the wave along the channel, fine cells in the middle"
+[[figure.panel]]
+xlabel = "place along the channel, m"
+ylabel = "height of the wave over the exact height"
+ylim = [0, 1.1]
+series = [{file = "reference/height.csv", x = "x", y = "height", label = "exact", role = "reference"}, {file = "results/height.csv", x = "x", y = "height", where = {rule = "legacy", where = "coarse"}, label = "default", role = "ours2"}, {file = "results/height.csv", x = "x", y = "height", where = {rule = "physical", where = "coarse"}, label = "option physical", role = "ours"}]
+[[figure.panel]]
+xlabel = "place along the channel, m"
+ylabel = "the same, enlarged"
+ylim = [0.9, 1.05]
+series = [{file = "reference/height.csv", x = "x", y = "height", label = "exact", role = "reference"}, {file = "results/height.csv", x = "x", y = "height", where = {rule = "physical", where = "coarse"}, label = "option, coarse cells", role = "ours"}, {file = "results/height.csv", x = "x", y = "height", where = {rule = "physical", where = "fine"}, label = "option, fine cells", role = "ours2"}]

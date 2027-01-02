@@ -1,0 +1,104 @@
+title = "Shock tube on the 39-direction lattice (3D card solver)"
+area = "lattice_boltzmann"
+kind = "verification"
+solver = "Three-dimensional card solver (src), 39 directions, entropic collision, temperature equation with feedback, one cell size"
+solver_version = "public version at 8b8047f, 1 January 2027"
+section = "tube along x"
+conditions = "Sod's tube: pressure 10 to 1, density 8 to 1, at rest; 144 cells, read after 16, 24 and 32 steps"
+reference = "exact solution; test of Sod, J. Comput. Phys. 27, 1978"
+reference_kind = "exact solution"
+limits = "before the run"
+tuned = "The lowest allowed density was lowered from its default, which is above the density of the tube's thin side. Nothing else."
+mesh_check = "none"
+reviewed = true
+verdict = "DOES NOT AGREE"
+shows = "that this lattice, as set up here, does not carry the temperature of a strong shock: the gas behaves almost as if its temperature were constant"
+
+[[result]]
+name = "Density, mean error over the largest value, low floor, after 24 steps"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "density"
+ours_where = {floor = "low floor", step = 24}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Speed, the same"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "speed"
+ours_where = {floor = "low floor", step = 24}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Pressure, the same"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "pressure"
+ours_where = {floor = "low floor", step = 24}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Place of the shock, tube lengths"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "shock_error"
+ours_where = {floor = "low floor", step = 24}
+measure = "difference"
+allowed = 0.01
+
+[[result]]
+name = "**Default floor 0.42**: density"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "density"
+ours_where = {floor = "default", step = 24}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "**Default floor 0.42**: speed"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "speed"
+ours_where = {floor = "default", step = 24}
+measure = "difference"
+allowed = 2
+
+[[result]]
+name = "Temperature, low floor, after 24 steps"
+unit = "%"
+ours = "results/errors.csv"
+reference = "reference/errors.csv"
+x = "step"
+y = "temperature"
+ours_where = {floor = "low floor", step = 24}
+measure = "difference"
+
+[[figure]]
+file = "results/tube.png"
+title = "Sod's tube after 24 steps"
+[[figure.panel]]
+xlabel = "place from the middle of the tube"
+ylabel = "density"
+ylim = [0, 1.1]
+series = [{file = "reference/profiles.csv", x = "x", y = "density", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "density", where = {floor = "low floor"}, label = "lowest density set to 0.05", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "density", where = {floor = "default"}, label = "default, 0.42", role = "ours2"}]
+[[figure.panel]]
+xlabel = "place from the middle of the tube"
+ylabel = "temperature"
+ylim = [0.6, 1.3]
+series = [{file = "reference/profiles.csv", x = "x", y = "temperature", label = "exact", role = "reference"}, {file = "results/profiles.csv", x = "x", y = "temperature", where = {floor = "low floor"}, label = "lowest density set to 0.05", role = "ours"}, {file = "results/profiles.csv", x = "x", y = "temperature", where = {floor = "default"}, label = "default, 0.42", role = "ours2"}]

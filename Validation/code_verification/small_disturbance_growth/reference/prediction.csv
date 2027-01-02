@@ -1,0 +1,8 @@
+# The slowest mode of the matrix of the settled flow: decay rate 0.09297324425 per chord passage, Strouhal number 0.01597963657.
+# Here as the time scheme (second order, step 0.5) would show it. The same for every size of disturbance, because the theory is linear.
+id,decay_rate,strouhal
+0.002,0.09279436674,0.016000279
+0.02,0.09279436674,0.016000279
+0.2,0.09279436674,0.016000279
+1,0.09279436674,0.016000279
+1.5,0.09279436674,0.016000279

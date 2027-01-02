@@ -1,0 +1,138 @@
+title = "Calculations at a given lift, and the moment on a flap's hinge, against the program XFOIL"
+area = "panel_method"
+kind = "verification"
+solver = "Panel method JXfoil with XFOIL's own boundary-layer equations (not the program's default)"
+solver_version = "development version of 7 December 2026, in the repository since 5a48efd (10 December 2026)"
+section = "NACA 0012 without and with a flap of 10 degrees, NACA 66(mod)-312, and a 9 % thick NACA 66(mod) hydrofoil section"
+conditions = "lift 0.2 to 1.0, Re 1 to 7 million, Mach 0 to 0.73, with and without friction, Ncrit 9, 160 panels; hinge at 70 to 80 % of the chord"
+reference = "XFOIL 6.97, Drela and Youngren, Massachusetts Institute of Technology"
+reference_kind = "other program"
+limits = "common"
+tuned = "no"
+mesh_check = "not needed: both programs use the same 160 panels"
+reviewed = false
+verdict = "AGREES"
+shows = "the answer at a given lift is XFOIL's, also when Reynolds and Mach number change with the lift; the hinge moment equals XFOIL's to five or six decimals"
+
+[[result]]
+name = "Angle at which the given lift is reached, worst point"
+unit = "degrees"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "alpha"
+at = "reference"
+reference_where = {compared = "yes", given = "lift"}
+measure = "max_abs"
+
+[[result]]
+name = "Lift at a given angle when Re and Mach follow the lift, worst point"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "cl"
+at = "reference"
+reference_where = {compared = "yes", given = "angle"}
+measure = "max_abs_percent"
+allowed = 1.0
+
+[[result]]
+name = "Drag, worst point"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "cd"
+ours_where = {friction = "yes"}
+at = "reference"
+reference_where = {compared = "yes", friction = "yes"}
+measure = "max_abs_percent"
+allowed = 2.0
+
+[[result]]
+name = "Pitching moment, worst point"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "cm_quarter"
+at = "reference"
+reference_where = {compared = "yes"}
+measure = "max_abs"
+allowed = 0.002
+
+[[result]]
+name = "Transition, upper side"
+unit = "chord"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "x_upper"
+ours_where = {friction = "yes"}
+at = "reference"
+reference_where = {compared = "yes", friction = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Transition, lower side"
+unit = "chord"
+ours = "results/fixed_lift.csv"
+reference = "reference/xfoil_fixed_lift.csv"
+x = "point"
+y = "x_lower"
+ours_where = {friction = "yes"}
+at = "reference"
+reference_where = {compared = "yes", friction = "yes"}
+measure = "max_abs"
+allowed = 0.02
+
+[[result]]
+name = "Hinge moment coefficient, worst of 14 cases"
+ours = "results/hinge_moment.csv"
+reference = "reference/xfoil_hinge_moment.csv"
+x = "point"
+y = "moment"
+at = "reference"
+measure = "max_abs"
+allowed = 0.002
+
+[[result]]
+name = "The same in per cent"
+ours = "results/hinge_moment.csv"
+reference = "reference/xfoil_hinge_moment.csv"
+x = "point"
+y = "moment"
+at = "reference"
+measure = "max_abs_percent"
+
+[[result]]
+name = "Force on the flap along the chord"
+ours = "results/hinge_moment.csv"
+reference = "reference/xfoil_hinge_moment.csv"
+x = "point"
+y = "force_x"
+at = "reference"
+measure = "max_abs"
+
+[[result]]
+name = "Force on the flap across the chord"
+ours = "results/hinge_moment.csv"
+reference = "reference/xfoil_hinge_moment.csv"
+x = "point"
+y = "force_y"
+at = "reference"
+measure = "max_abs"
+
+[[figure]]
+file = "results/fixed_lift_and_hinge.png"
+title = "Given lift and hinge moment: JXfoil with XFOIL's equations against XFOIL"
+[[figure.panel]]
+title = "Drag found at a given lift, or at a given angle with Re following the lift"
+xlabel = "number of the calculation"
+ylabel = "drag coefficient"
+ylim = [0.0, 0.0135]
+series = [{file = "reference/xfoil_fixed_lift.csv", x = "point", y = "cd", where = {compared = "yes", friction = "yes"}, label = "XFOIL", role = "reference"}, {file = "results/fixed_lift.csv", x = "point", y = "cd", where = {settled = "yes", friction = "yes"}, label = "ours", role = "ours"}]
+[[figure.panel]]
+title = "Moment about the flap's hinge"
+xlabel = "number of the case"
+ylabel = "hinge moment coefficient"
+series = [{file = "reference/xfoil_hinge_moment.csv", x = "point", y = "moment", label = "XFOIL", role = "reference"}, {file = "results/hinge_moment.csv", x = "point", y = "moment", label = "ours", role = "ours"}, {file = "results/hinge_moment_surface.csv", x = "point", y = "moment", label = "ours, true integral over the flap's surface", role = "ours2"}]

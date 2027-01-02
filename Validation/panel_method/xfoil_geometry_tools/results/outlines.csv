@@ -1,0 +1,118 @@
+# largest distance between our outline and XFOIL's, in chords: between points of the same number, and from our points to the polygon through XFOIL's points
+# computed from the coordinates that both programs saved (XFOIL writes seven digits); equal: 0, what equal outlines would give
+# the tools at XFOIL's own tolerance for finding opposite points (1e-5), and at our default (1e-12)
+case,group,name,command,points,largest_point_distance,largest_distance_from_line,equal
+1,section changes,c9_high,c9 HIGH 0.30 0.60,301,1.36e-06,1.36e-06,0
+2,section changes,c9_lera,c9 LERA 3 0.1,301,2.05e-07,4.83e-08,0
+3,section changes,c9_read,c9 CANG;BEND,301,0.00e+00,0.00e+00,0
+4,section changes,c9_tfac,c9 TFAC 1.3 0.5,301,3.03e-07,6.72e-08,0
+5,section changes,c9_tgap,c9 TGAP 0.008 0.6,301,1.96e-06,1.93e-06,0
+6,section changes,c9_tset,c9 TSET 0.12 0.01,301,2.61e-07,6.32e-08,0
+7,section changes,flap_read,n12f10 CANG;BEND,175,7.00e-08,4.00e-08,0
+8,section changes,flap_tgap,n12f10 TGAP 0.01 0.4,175,1.07e-07,6.54e-08,0
+9,section changes,flap_tset,n12f10 TSET 0.10 0.02,175,1.48e-07,7.03e-08,0
+10,section changes,inte_a,blend of two sections,161,3.94e-07,1.81e-08,0
+11,section changes,inte_b,blend of two sections,301,3.16e-07,2.99e-08,0
+12,section changes,inte_c,blend of two sections,159,1.55e-07,4.56e-08,0
+13,section changes,n12_dero,n12jx ADEG -2.5;DERO,161,1.17e-07,1.59e-08,0
+14,section changes,n12_high,n12jx HIGH 0.35 0,161,8.42e-08,4.66e-08,0
+15,section changes,n12_lera05,n12jx LERA 0.5 0.1,161,7.53e-08,1.43e-08,0
+16,section changes,n12_lera2,n12jx LERA 2 0.2,161,7.51e-08,1.56e-08,0
+17,section changes,n12_read,n12jx CANG;BEND,161,7.51e-08,1.32e-08,0
+18,section changes,n12_rot,n12jx ADEG 3;TRAN 0.1 -0.05;SCAL 1.5,161,5.96e-07,3.90e-07,0
+19,section changes,n12_rotunit,n12jx ADEG 3;UNIT,161,1.27e-07,3.38e-08,0
+20,section changes,n12_tfac,n12jx TFAC 1.2 1.0,161,1.32e-07,1.78e-08,0
+21,section changes,n12_tgap,n12jx TGAP 0.01 0.5,161,7.51e-08,1.23e-08,0
+22,section changes,n12_tgap1,n12jx TGAP 0.005 1,161,7.52e-08,1.13e-08,0
+23,section changes,n12_tset,n12jx TSET 0.10 999,161,1.33e-07,1.47e-08,0
+24,section changes,n66_chain,n66 TSET 0.14 0.025;HIGH 0.40 0.50;LERA 1.5 0.15;TGAP 0.006 0.3,159,2.52e-06,2.50e-06,0
+25,section changes,n66_dero,n66 ADEG 4;DERO;UNIT,159,1.26e-07,4.82e-08,0
+26,section changes,n66_high,n66 HIGH 0.35 0.45,159,1.19e-06,1.18e-06,0
+27,section changes,n66_high_c,n66 HIGH 0 0.40,159,9.74e-07,9.71e-07,0
+28,section changes,n66_lera,n66 LERA 2 0.2,159,2.34e-07,5.37e-08,0
+29,section changes,n66_mirror,n66 SCAL 0 1.0 -1.0,159,0.00e+00,0.00e+00,0
+30,section changes,n66_read,n66 CANG;BEND,159,0.00e+00,0.00e+00,0
+31,section changes,n66_rot_tset,n66 ADEG 3;TSET 0.10 0.03,159,1.70e-07,6.31e-08,0
+32,section changes,n66_scalxy,n66 SCAL 0 1.0 1.2,159,1.00e-08,1.00e-08,0
+33,section changes,n66_tfac,n66 TFAC 0.8 1.5,159,5.74e-07,7.35e-08,0
+34,section changes,n66_tgap,n66 TGAP 0.01 0.5,159,2.55e-07,1.81e-07,0
+35,section changes,n66_tgap0,n66 TGAP 0.004 0,159,4.88e-07,4.82e-07,0
+36,section changes,n66_tset,n66 TSET 0.10 0.03,159,5.14e-07,1.47e-07,0
+37,section changes,n66_tset_t,n66 TSET 0.15 999,159,2.74e-07,7.63e-08,0
+38,section changes at our default tolerance,c9_high,c9 HIGH 0.30 0.60,301,2.10e-05,5.82e-06,0
+39,section changes at our default tolerance,c9_lera,c9 LERA 3 0.1,301,1.43e-05,4.58e-06,0
+40,section changes at our default tolerance,c9_read,c9 CANG;BEND,301,0.00e+00,0.00e+00,0
+41,section changes at our default tolerance,c9_tfac,c9 TFAC 1.3 0.5,301,1.57e-05,6.34e-06,0
+42,section changes at our default tolerance,c9_tgap,c9 TGAP 0.008 0.6,301,1.96e-06,1.93e-06,0
+43,section changes at our default tolerance,c9_tset,c9 TSET 0.12 0.01,301,1.60e-05,6.31e-06,0
+44,section changes at our default tolerance,flap_read,n12f10 CANG;BEND,175,7.00e-08,4.00e-08,0
+45,section changes at our default tolerance,flap_tgap,n12f10 TGAP 0.01 0.4,175,1.07e-07,6.54e-08,0
+46,section changes at our default tolerance,flap_tset,n12f10 TSET 0.10 0.02,175,1.59e-05,9.40e-06,0
+47,section changes at our default tolerance,inte_a,blend of two sections,161,3.94e-07,1.81e-08,0
+48,section changes at our default tolerance,inte_b,blend of two sections,301,3.16e-07,2.99e-08,0
+49,section changes at our default tolerance,inte_c,blend of two sections,159,1.55e-07,4.56e-08,0
+50,section changes at our default tolerance,n12_dero,n12jx ADEG -2.5;DERO,161,1.17e-07,1.59e-08,0
+51,section changes at our default tolerance,n12_high,n12jx HIGH 0.35 0,161,8.42e-08,4.66e-08,0
+52,section changes at our default tolerance,n12_lera05,n12jx LERA 0.5 0.1,161,7.53e-08,1.43e-08,0
+53,section changes at our default tolerance,n12_lera2,n12jx LERA 2 0.2,161,7.51e-08,1.56e-08,0
+54,section changes at our default tolerance,n12_read,n12jx CANG;BEND,161,7.51e-08,1.32e-08,0
+55,section changes at our default tolerance,n12_rot,n12jx ADEG 3;TRAN 0.1 -0.05;SCAL 1.5,161,5.96e-07,3.90e-07,0
+56,section changes at our default tolerance,n12_rotunit,n12jx ADEG 3;UNIT,161,1.27e-07,3.38e-08,0
+57,section changes at our default tolerance,n12_tfac,n12jx TFAC 1.2 1.0,161,1.32e-07,1.78e-08,0
+58,section changes at our default tolerance,n12_tgap,n12jx TGAP 0.01 0.5,161,7.51e-08,1.23e-08,0
+59,section changes at our default tolerance,n12_tgap1,n12jx TGAP 0.005 1,161,7.52e-08,1.13e-08,0
+60,section changes at our default tolerance,n12_tset,n12jx TSET 0.10 999,161,1.33e-07,1.47e-08,0
+61,section changes at our default tolerance,n66_chain,n66 TSET 0.14 0.025;HIGH 0.40 0.50;LERA 1.5 0.15;TGAP 0.006 0.3,159,3.36e-05,9.48e-06,0
+62,section changes at our default tolerance,n66_dero,n66 ADEG 4;DERO;UNIT,159,1.26e-07,4.82e-08,0
+63,section changes at our default tolerance,n66_high,n66 HIGH 0.35 0.45,159,3.96e-05,1.16e-05,0
+64,section changes at our default tolerance,n66_high_c,n66 HIGH 0 0.40,159,3.28e-05,1.07e-05,0
+65,section changes at our default tolerance,n66_lera,n66 LERA 2 0.2,159,1.10e-05,2.27e-06,0
+66,section changes at our default tolerance,n66_mirror,n66 SCAL 0 1.0 -1.0,159,0.00e+00,0.00e+00,0
+67,section changes at our default tolerance,n66_read,n66 CANG;BEND,159,0.00e+00,0.00e+00,0
+68,section changes at our default tolerance,n66_rot_tset,n66 ADEG 3;TSET 0.10 0.03,159,3.71e-05,9.20e-06,0
+69,section changes at our default tolerance,n66_scalxy,n66 SCAL 0 1.0 1.2,159,1.00e-08,1.00e-08,0
+70,section changes at our default tolerance,n66_tfac,n66 TFAC 0.8 1.5,159,1.85e-05,7.08e-06,0
+71,section changes at our default tolerance,n66_tgap,n66 TGAP 0.01 0.5,159,2.55e-07,1.81e-07,0
+72,section changes at our default tolerance,n66_tgap0,n66 TGAP 0.004 0,159,4.88e-07,4.82e-07,0
+73,section changes at our default tolerance,n66_tset,n66 TSET 0.10 0.03,159,1.95e-05,7.20e-06,0
+74,section changes at our default tolerance,n66_tset_t,n66 TSET 0.15 999,159,6.62e-06,1.50e-06,0
+75,panels and five-digit sections,n0012_ctl,NACA 0012,160,2.99e-06,3.43e-08,0
+76,panels and five-digit sections,n21012,NACA 21012,160,4.72e-06,5.07e-08,0
+77,panels and five-digit sections,n22012,NACA 22012,160,2.07e-06,2.66e-08,0
+78,panels and five-digit sections,n23009,NACA 23009,160,2.15e-06,2.79e-08,0
+79,panels and five-digit sections,n23012,NACA 23012,160,2.23e-06,5.26e-08,0
+80,panels and five-digit sections,n23015,NACA 23015,160,5.35e-06,4.80e-08,0
+81,panels and five-digit sections,n23018,NACA 23018,160,1.74e-06,5.35e-08,0
+82,panels and five-digit sections,n24012,NACA 24012,160,8.70e-07,1.41e-08,0
+83,panels and five-digit sections,n2415_ctl,NACA 2415,160,8.90e-07,1.61e-08,0
+84,panels and five-digit sections,n25012,NACA 25012,160,2.45e-06,3.46e-08,0
+85,panels and five-digit sections,n4412_ctl,NACA 4412,160,1.87e-06,3.19e-08,0
+86,panels and five-digit sections,p_c9,PANE c9,160,1.80e-06,4.91e-08,0
+87,panels and five-digit sections,p_c9_n120,PANE c9 N 120,120,1.76e-06,6.53e-08,0
+88,panels and five-digit sections,p_c9_refb,PANE c9 N 180;R 0.5;XB 0.2 0.5,180,1.32e-05,1.64e-07,0
+89,panels and five-digit sections,p_n12,PANE n12,160,1.07e-05,1.04e-07,0
+90,panels and five-digit sections,p_n12_p05,PANE n12 P 0.5,160,6.38e-06,6.88e-08,0
+91,panels and five-digit sections,p_n12_ref,PANE n12 R 0.4;XT 0.3 0.6,160,1.08e-05,1.41e-07,0
+92,panels and five-digit sections,p_n4412,PANE n4412jx,160,1.75e-06,1.33e-07,0
+93,panels and five-digit sections,p_n66,PANE n66,160,3.63e-06,5.41e-08,0
+94,panels and five-digit sections,p_n66_n200,PANE n66 N 200,200,3.69e-06,4.06e-08,0
+95,panels and five-digit sections,p_n66_t03,PANE n66 T 0.3,160,3.49e-06,5.26e-08,0
+96,adding points and stretching,cadd_4412_2u,CADD n4412c 2;1;-0.1;1.1,77,5.00e-07,1.30e-07,0
+97,adding points and stretching,cadd_4412_5a,CADD n4412c 5;2;-0.1;1.1,63,5.00e-07,1.30e-07,0
+98,adding points and stretching,cadd_4412_5u,CADD n4412c 5;1;-0.1;1.1,63,5.00e-07,1.30e-07,0
+99,adding points and stretching,cadd_4412_def,CADD n4412c DEFAULT,51,5.00e-07,1.30e-07,0
+100,adding points and stretching,cadd_4412_lim,CADD n4412c 3;1;0.0;0.3,70,5.00e-07,1.30e-07,0
+101,adding points and stretching,cadd_flap_4u,CADD n12f10 4;1;-0.1;1.1,211,7.00e-08,4.00e-08,0
+102,adding points and stretching,cadd_flap_def,CADD n12f10 DEFAULT,197,7.00e-08,4.00e-08,0
+103,adding points and stretching,cadd_n66_3a,CADD n66c 3;2;-0.1;1.1,98,6.71e-08,8.94e-09,0
+104,adding points and stretching,cadd_n66_3u,CADD n66c 3;1;-0.1;1.1,98,3.18e-08,4.72e-09,0
+105,adding points and stretching,cadd_n66_def,CADD n66c DEFAULT,88,1.09e-08,1.04e-09,0
+106,adding points and stretching,half_4412,HALF n4412jx,81,5.00e-07,1.33e-07,0
+107,adding points and stretching,half_4412c,HALF n4412c,21,5.00e-07,1.24e-07,0
+108,adding points and stretching,half_c9,HALF c9,151,0.00e+00,0.00e+00,0
+109,adding points and stretching,half_n12jx,HALF n12jx,81,6.00e-08,8.12e-09,0
+110,adding points and stretching,half_n66,HALF n66,80,0.00e+00,0.00e+00,0
+111,adding points and stretching,lins_4412,LINS n4412jx 0;0.8;1;1.3,161,5.00e-07,1.69e-07,0
+112,adding points and stretching,lins_c9,LINS c9 0.1;1.1;0.9;0.9,301,1.10e-08,1.10e-08,0
+113,adding points and stretching,lins_n66_mid,LINS n66 0.2;1.2;0.8;0.7,159,1.10e-08,1.05e-08,0
+114,adding points and stretching,lins_n66_taper,LINS n66 0;1;1;0.5,159,7.00e-09,7.00e-09,0
