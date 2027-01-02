@@ -189,6 +189,20 @@ Since 2 January 2027 they are counted here (`edge_wake`, on by default, off with
 - With `equations = :xfoil` the way out is an opening of 0.0002 to 0.0005 chord. This is our own advice.
 - **If the solver does not converge**, `solve_coupled_case` may return the values of an older iteration (`provenance.backend` begins with `legacy`). These do not contain `edge_wake` and are not to be used, whatever the edge.
 
+### How many panels
+
+Forty cases were counted with 120 to 480 panels and three panel lengths at the trailing edge (`npan` and `cterat` of `repanel_airfoil`): plain sections, sections with a flap, closed and open edges, transition free and fixed, angles well below the stall. Largest distance of the usual 160 panels, `cterat` 0.15, from the values at 480:
+
+| | lift | drag | lowest pressure coefficient | time |
+|---|---|---|---|---|
+| 160 panels, 17 plain sections | 0.3 % | 0.8 % | 0.005 | 1 |
+| 160 panels, 11 sections with a flap | 1.0 % | 2.7 % | 0.09, too weak at the hinge | 1 |
+| 240 panels, sections with a flap | below 1 % | 1.1 % | 0.06 | 2 |
+| 480 panels, `cterat` 0.6 | below 1 % | below 1 % | below 0.02 | 20 |
+
+- 160 panels are enough for plain sections. With a flap the suction at the hinge comes out too weak: take 480 panels with `cterat = 0.6` where that pressure decides, as for first vapour in water.
+- On a closed edge a last panel shorter than about 0.001 chord need not converge. That happened with 480 panels and `cterat` 1.2 on two of the three closed sections counted, while the other spacings converged and agreed. 160 panels are within 1 % in lift there as well.
+
 ## Fixed lift and the types
 
 XFOIL's `CL` command (find the incidence that gives a lift coefficient) and its `TYPE` command (how the Reynolds and Mach numbers follow the lift) are available as two functions and one keyword.
