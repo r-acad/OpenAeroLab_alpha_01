@@ -9,7 +9,7 @@ reference = "Cook, McDonald and Firmin, AGARD AR-138, 1979"
 reference_kind = "wind tunnel"
 limits = "common, written down for this case before the run"
 tuned = "Nothing was chosen with this tunnel's data. The constant 0.15 of the face flux was chosen on the NACA 0012 at low speed."
-mesh_check = "four meshes, 12,288 to 786,432 cells"
+mesh_check = "a family of three meshes alike everywhere, 49,152 to 786,432 cells"
 reviewed = true
 verdict = "PARTLY"
 shows = "at the usual free-air conditions of this standard case lift, drag, shock and pressures lie well inside their limits; the pitching moment misses its limit by a hair, against the measured value without wall correction"
@@ -118,62 +118,47 @@ ours_where = {model = "SST"}
 measure = "difference"
 
 [[result]]
-name = "Mesh check: lift on 196,608 cells against 49,152"
-reference_value = 0.784164
-ours_value = 0.789781
+name = "Mesh family: lift on 196,608 cells against 49,152"
+reference_value = 0.787012
+ours_value = 0.790616
 from = "results/mesh_check.csv"
 measure = "percent"
 
 [[result]]
-name = "Mesh check: drag on 196,608 cells against 49,152"
-reference_value = 0.0169621
-ours_value = 0.017191
+name = "Mesh family: drag on 196,608 cells against 49,152"
+reference_value = 0.0170493
+ours_value = 0.0172303
 from = "results/mesh_check.csv"
 measure = "percent"
 
 [[result]]
-name = "Mesh check: shock position on 196,608 cells against 49,152"
+name = "Mesh family: shock position on 196,608 cells against 49,152"
 unit = "chord"
-reference_value = 0.5772
-ours_value = 0.5806
+reference_value = 0.57815
+ours_value = 0.58065
 from = "results/mesh_check.csv"
 measure = "difference"
 
 [[result]]
-name = "Mesh of 786,432 cells: normal force"
-ours = "results/loads.csv"
-reference = "reference/loads.csv"
-x = "case"
-y = "cn"
-ours_where = {model = "SST finer mesh"}
+name = "Mesh family: lift on 786,432 cells against 196,608"
+reference_value = 0.790616
+ours_value = 0.790878
+from = "results/mesh_check.csv"
 measure = "percent"
 
 [[result]]
-name = "Mesh of 786,432 cells: drag"
-ours = "results/loads.csv"
-reference = "reference/loads.csv"
-x = "case"
-y = "cd"
-ours_where = {model = "SST finer mesh"}
+name = "Mesh family: drag on 786,432 cells against 196,608"
+reference_value = 0.0172303
+ours_value = 0.0173013
+from = "results/mesh_check.csv"
 measure = "percent"
 
 [[result]]
-name = "Mesh of 786,432 cells: pitching moment"
-ours = "results/loads.csv"
-reference = "reference/loads.csv"
-x = "case"
-y = "cm"
-ours_where = {model = "SST finer mesh"}
-measure = "difference"
-
-[[result]]
-name = "Mesh of 786,432 cells: shock position"
+name = "Mesh family: shock position on 786,432 cells against 196,608"
 unit = "chord"
-ours = "results/loads.csv"
-reference = "reference/loads.csv"
-x = "case"
-y = "shock"
-ours_where = {model = "SST finer mesh"}
+reference_value = 0.58065
+ours_value = 0.58105
+from = "results/mesh_check.csv"
 measure = "difference"
 
 [[figure]]

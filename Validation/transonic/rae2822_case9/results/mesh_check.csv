@@ -1,5 +1,6 @@
-# the coarser meshes of the same run (SST): each starts from the one before
-cells,cl,cd,shock
-12288,0.750585,0.0170512,0.5615
-49152,0.784164,0.0169621,0.5772
-196608,0.789781,0.0171910,0.5806
+# a family of three meshes: every second and every fourth line of the finest one in both directions, the same face flux on all three, SST, run of 2 January 2027
+# cl lift, cd drag and its parts from pressure and friction, cm moment about the quarter chord, shock as in reference/loads.csv
+cells,cl,cd,cd_pressure,cd_friction,cm,shock
+49152,0.787012,0.0170493,0.0116946,0.0053547,-0.087925,0.57815
+196608,0.790616,0.0172303,0.0118133,0.0054171,-0.088672,0.58065
+786432,0.790878,0.0173013,0.0118406,0.0054607,-0.088760,0.58105
