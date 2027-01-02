@@ -724,10 +724,28 @@ end
     @test !(q.provenance.converged && q.cd < 0.05)
 end
 
+# (2 Jan 2027) Closed trailing edge: XFOIL leaves the wake's sources out of the equation for the corner of the edge, and the lift with friction comes out too low. Counted (edge_wake, the default with RFOIL's equations)
+# the lift is the limit of small openings. The figures of XFOIL 6.97 are from its own program, the same outline, PANE, 4 degrees, strips at 0.05.
+@testset "Closed trailing edge with friction (edge_wake)" begin
+    f0 = xfoil_naca4_airfoil(15; npan = 400); nose = argmin(f0.x); own = f0.y[1] - f0.y[end]
+    edge(gap) = Airfoil("NACA 0015, gap $gap", f0.x, [y + (k < nose ? 0.5 : k > nose ? -0.5 : 0.0) * (gap - own) * x for (k, (x, y)) in enumerate(zip(f0.x, f0.y))])
+    kw = (reynolds = 3e6, ncrit = 9.0, xtr_top = 0.05, xtr_bot = 0.05); lift(gap; np = 160, model = BLModelParams()) = (r = solve_coupled_case_viscal(repanel_airfoil(edge(gap); npan = np), 4.0; model, repanel = false, kw...); r.provenance.converged ? r.cl : NaN)
+    c, d, o = lift(0.0), lift(0.0; np = 320), lift(2.0e-4); x = BLModelParams(equations = :xfoil); cx, ox = lift(0.0; model = x), lift(2.0e-4; model = x)
+    @printf("closed edge: lift %.5f (160 panels), %.5f (320), gap 0.0002 %.5f; XFOIL's equations %.5f and %.5f, XFOIL 0.4218 and 0.4419\n", c, d, o, cx, ox)
+    @test isapprox(c, o; rtol = 0.01) && isapprox(c, d; rtol = 0.005)
+    @test isapprox(cx, 0.4218; atol = 0.002) && isapprox(ox, 0.4419; atol = 0.002)                                   # XFOIL's own behaviour stays with its equations
+    @test lift(2.0e-4; model = BLModelParams(edge_wake = false)) == o && lift(0.0; model = BLModelParams(edge_wake = false)) < 0.98o      # an open edge does not see the setting
+    p = repanel_airfoil(edge(0.0); npan = 160); q = solve_coupled_case_viscal(p, 4.0; repanel = false, kw...); m = length(p.x)
+    half = [(k < argmin(p.x) ? 1 : -1) * 0.1 * sin(pi * clamp(p.x[k], 0, 1)) for k in 1:m]; move(t) = solve_coupled_case_viscal(Airfoil("moved", p.x, p.y .+ t .* half), 4.0; repanel = false, viscal_tol = 1e-6, kw...).cl
+    g = viscal_derivatives(dual_airfoil(p, zeros(m, 1), reshape(half, m, 1)), 4.0, q; reynolds = 3e6, ncrit = 9.0, xtr_top = 0.05, xtr_bot = 0.05); D = [(move(t) - move(-t)) / 2t for t in (0.02, 0.01)]
+    @printf("closed edge: dC_L by thickness dual %.5f, differences %.5f %.5f\n", jx_gradient(g.cl)[1], D...)
+    @test g.converged && isapprox(jx_gradient(g.cl)[1], D[2]; rtol = 0.02, atol = 2e-3)
+end
+
 # (28 Dec 2026) RFOIL's constants, its shear-lag law and the drag correction are the default; XFOIL's equations by name.
 @testset "The boundary-layer equations (the keyword equations of BLModelParams)" begin
     x = BLModelParams(equations = :xfoil); r = BLModelParams()
-    @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag
+    @test r == BLModelParams(equations = :rfoil) && !x.lag_with_shape && !x.wake_drag && r.lag_with_shape && r.wake_drag && !x.edge_wake && r.edge_wake
     @test_throws ArgumentError BLModelParams(equations = :other)
     for h in (1.3, 2.0, 3.5, 6.0); d = 1.0e-5; @test isapprox(JXfoil._lag_k_hk(h, r), (JXfoil._lag_k(h + d, r) - JXfoil._lag_k(h - d, r)) / 2d; atol = 1.0e-7); end
     @test Float32(x.gacon) == 6.7f0 && Float32(x.gbcon) == 0.75f0 && JXfoil._lag_k(2.0, x) == 5.6f0 && JXfoil._lag_k_hk(2.0, x) == 0.0

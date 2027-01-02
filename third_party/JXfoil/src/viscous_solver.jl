@@ -1360,7 +1360,7 @@ function _viscal_alpha_continuation_rescue(
                 model = model,
                 ncrit = float(ncrit),
             )
-            dij_step = _qdcalc_full(inv_step, wake_trace)
+            dij_step = _qdcalc_full(inv_step, wake_trace, model.edge_wake)
 
             if isnothing(prev_upper) || flow.xstrip_top < 1   # (7 Dec 2026) a tripped side: the older march below knows no strips
                 seed_upper = upper_init
@@ -3093,7 +3093,7 @@ function _surface_wake_source_influence(
 end
 
 """
-    _qdcalc_full(inv, wake_trace) -> Matrix{Float64}
+    _qdcalc_full(inv, wake_trace, edge_wake) -> Matrix{Float64}
 
 Build the full (N+NW)×(N+NW) DIJ influence matrix following XFoil's QDCALC.
 Returns `dij` where `dij[i,j]` = ∂Qtan(i)/∂σ(j), combining direct source
@@ -3103,8 +3103,14 @@ Rows 1:N    = airfoil surface nodes
 Rows N+1:N+NW = wake nodes
 Cols 1:N    = airfoil surface sources
 Cols N+1:N+NW = wake sources
+
+`edge_wake` (2 January 2027) matters only for a closed trailing edge. Its last equation asks for no velocity inside the corner of the edge, at
+a point on the bisector. The body's sources act on that point and are counted; the wake's sources begin right at the edge and act on it too.
+XFOIL sets their part to zero (QDCALC: "sharp TE gamma extrapolation also has no source influence", true for an older form of that
+equation), so that the lift with friction comes out too low, by 2 to 20 % with the usual panels, and climbs with their number. With
+`true` they are counted, and the lift of a closed edge is the limit of small openings.
 """
-function _qdcalc_full(inv::CaseResult, wake_trace)
+function _qdcalc_full(inv::CaseResult, wake_trace, edge_wake::Bool)
     T = _ptype(_XFOIL_GGCALC_PRECISION, _ntype(inv.xnode, wake_trace.xw))   # (2 Dec 2026)
     geom = _surface_gamma_factorization(inv)
     n = geom.n
@@ -3132,6 +3138,7 @@ function _qdcalc_full(inv::CaseResult, wake_trace)
             bij_surf[i, j] = -dzdm[j]
         end
     end
+    corner = nothing
     # Sharp TE: override row n using bisector point
     if geom.te.sharp
         bwt = T(0.1)
@@ -3153,6 +3160,7 @@ function _qdcalc_full(inv::CaseResult, wake_trace)
         for j in 1:n
             bij_surf[n, j] = -dqdm_bis[j]
         end
+        corner = (xbis, ybis, -sbis, cbis)
     end
     # Back-substitute to get dij(1:N, 1:N)
     rhs = zeros(T, n + 1)
@@ -3178,9 +3186,9 @@ function _qdcalc_full(inv::CaseResult, wake_trace)
     end
     # Kutta row: zero wake source influence
     bij_wake[n + 1, :] .= zero(T)
-    # Sharp TE: zero wake source influence on gamma-extrapolation row
+    # Sharp TE: the wake sources' part in row n, the velocity at the point inside the corner; XFOIL: none
     if geom.te.sharp
-        bij_wake[n, :] .= zero(T)
+        bij_wake[n, :] .= edge_wake ? -last(_pswlin_source_derivatives(0, corner..., xw, yw, wake_ap; eval_on_wake = false)) : zero(T)
     end
     # Back-substitute
     for j in 1:nw
@@ -14126,7 +14134,7 @@ function _solve_coupled_case_viscal_impl(
     te_gap_ante = _te_gap_geometry(inv).ante
 
     # Compute full (N+NW)x(N+NW) DIJ influence matrix
-    dij = _qdcalc_full(inv, wake_trace)
+    dij = _qdcalc_full(inv, wake_trace, model.edge_wake)
 
     # Run the primary exact Newton solve on the direct MRCHUE/MRCHDU branch.
     # Transition recheck remains available as a rescue path after a clean exact
@@ -15318,7 +15326,7 @@ function _solve_viscal_from_neighbour(near::CoupledCaseResult, airfoil::Airfoil,
         _stmove_surface_remap(from, to, length(to.ue) - length(from.ue); flow = flowp, model = model))
     upper = place(:upper, near.upper); lower = place(:lower, near.lower); trace = _wake_station_trace(inv)
     wake = _march_wake(inv, upper, lower; flow = flowp, model = model, seed = nothing, tol = 1.0e-6, max_iter = 20, ueps = 1.0e-7, mrchue_local = true)
-    r = _viscal_solve(inv, topo, _qdcalc_full(inv, trace), upper, lower; flow = flowp, model = model, ncrit = float(ncrit), max_iter = Int(max_iter),
+    r = _viscal_solve(inv, topo, _qdcalc_full(inv, trace, model.edge_wake), upper, lower; flow = flowp, model = model, ncrit = float(ncrit), max_iter = Int(max_iter),
         tol = Float64(viscal_tol), wake_trace = trace, wake_march = wake, transition_recheck = false)
     return CoupledCaseResult(float(alpha_deg), float(reynolds), float(ncrit), r.cl, r.cd, r.cm, r.top_xtr, r.bot_xtr, r.iterations, r.residual, r.upper, r.lower, inv,
         _solver_provenance(backend = :exact_viscal, selection = :from_neighbour, converged = r.converged, status = r.status, iterations = r.iterations,

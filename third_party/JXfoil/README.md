@@ -171,6 +171,22 @@ Against measurements that had no part in choosing the changes (twelve NACA secti
 
 The largest lift is still too high on most sections; it is closer than before, not right. Five degrees or more below the stall the lift changes by less than one per cent on average.
 
+### A closed trailing edge
+
+When the two sides meet at the trailing edge (opening below 0.0001 chord), XFOIL gives too little lift with friction, and the lift climbs with the number of panels. Its last equation then asks for no velocity at a point just inside the corner of the edge. The sources on the body act on that point and are counted. The sources of the wake, which begin at the edge, act on it too, but XFOIL leaves them out: its source code sets that part to zero, with a remark that belongs to an older form of the equation. Without friction there are no wake sources, and nothing is wrong.
+
+Since 2 January 2027 they are counted here (`edge_wake`, on by default, off with `equations = :xfoil`). Lift at 160 panels, 160 panels with a finer edge, and 320 panels; transition fixed at 0.05 chord:
+
+| | as in XFOIL | wake sources counted | edge opened by 0.0001 chord |
+|---|---|---|---|
+| NACA 0015, 4 degrees, Re 3 million | 0.417, 0.426, 0.430 | 0.440, 0.440, 0.439 | 0.438, 0.440, 0.440 |
+| NACA 0012, 4 degrees, Re 3 million | 0.432, 0.436, 0.438 | 0.444, 0.444, 0.444 | 0.443, 0.444, 0.444 |
+| Hydrofoil C97, first position, Re 8.2 million | 0.342, 0.387, 0.404 | 0.423, 0.425, 0.428 | 0.432, 0.430, 0.430 |
+
+- **Sections with an open edge are not touched**; neither is anything without friction.
+- **Results for closed sections change**: more lift at the same angle, by 1 to 8 % for the two NACA sections and by up to a quarter for the steep tail of C97, or a smaller angle for the same lift. With transition fixed, the drag at the same angle changes by less than 1 %. With free transition it can change much more, by 20 % at one setting of C97, because the pressure changes and the transition moves with it; the new value is then the one of a slightly open edge.
+- XFOIL's manual advises to open such an edge a little, by 0.0005 chord. With `equations = :xfoil` this is still the way.
+
 ## Fixed lift and the types
 
 XFOIL's `CL` command (find the incidence that gives a lift coefficient) and its `TYPE` command (how the Reynolds and Mach numbers follow the lift) are available as two functions and one keyword.

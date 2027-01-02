@@ -6,7 +6,8 @@ The constants of the boundary-layer equations.
 - `equations = :rfoil`, the default: XFOIL's with three published changes, made for thick sections and for the approach to the stall: the
   equilibrium locus with A = 6.75, B = 0.83 (XFOIL: 6.7, 0.75) and the shear-lag constant K = 4.625 - 0.975 tanh(0.8 Hk - 4.48)
   (XFOIL: 5.6), both of RFOIL (van Rooij, IW-96087R, TU Delft, 1996), and the drag at the wake's end referred to the
-  free stream (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016).
+  free stream (Ramanujam, Ozdemir and Hoeijmakers, J. Aircraft 53(6), 2016). And one correction of our own, `edge_wake`, for sections
+  with a closed trailing edge: see `_qdcalc_full`.
 - `equations = :xfoil`: XFOIL's own (6.97), to reproduce that program.
 
 The other keywords set single constants on top of the chosen set.
@@ -26,6 +27,7 @@ struct BLModelParams
     gamma::Float32
     lag_with_shape::Bool   # K of the shear-lag equation from the shape parameter (RFOIL) instead of the constant sccon
     wake_drag::Bool        # Ramanujam's correction of the drag at the wake's end
+    edge_wake::Bool        # closed trailing edge: the wake's sources act on the point inside the edge's corner (XFOIL leaves them out)
 end
 
 function BLModelParams(;
@@ -43,6 +45,7 @@ function BLModelParams(;
     gamma::Real = 1.4f0,
     lag_with_shape::Bool = equations === :rfoil,
     wake_drag::Bool = equations === :rfoil,
+    edge_wake::Bool = equations === :rfoil,
 )
     equations in (:xfoil, :rfoil) || throw(ArgumentError("equations: :xfoil or :rfoil, not :$(equations)"))
     ctcon = 0.5f0 / (Float32(gacon)^2 * Float32(gbcon))
@@ -61,6 +64,7 @@ function BLModelParams(;
         Float32(gamma),
         lag_with_shape,
         wake_drag,
+        edge_wake,
     )
 end
 
