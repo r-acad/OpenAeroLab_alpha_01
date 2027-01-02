@@ -54,9 +54,9 @@ want("G1.1") && @testset "G1.1 shear-wave viscosity" begin
     # and 0.505); the 32^3 run shows the second-order discretisation error of the measured viscosity.
     # The decay rate is fitted between two later times, which excludes the initial layer (the start is an
     # equilibrium state whose non-equilibrium part settles over a few steps).
-    function measured_nu(n, nu, precision; steps)
+    function measured_nu(n, nu, precision; steps, sigma=1.0)
         U0 = 0.01
-        mesh, cfg, st = periodic_box(n; nu=nu, precision=precision)
+        mesh, cfg, st = periodic_box(n; nu=nu, precision=precision, sigma=sigma)
         G.initialise!(st, p -> (1.0, U0 * sin(2π * p[3] / n), 0.0, 0.0))
         s1 = steps ÷ 5
         for _ in 1:s1; G.advance!(st); end
@@ -75,6 +75,16 @@ want("G1.1") && @testset "G1.1 shear-wave viscosity" begin
             @test e64 < tol
             precision == Float64 && @test e32 / e64 > 3.0          # second order in the resolution
         end
+    end
+    # With the stabiliser on (0.98, the default of every case; 0.8 shows it more) the viscosity must still be the given one, and
+    # the error that the stabiliser adds must fall fourfold when the cells double: its velocity gradients have to come in with the right sign and size.
+    nu = 0.02 / 3
+    e = Dict((n, sigma) => measured_nu(n, nu, Float64; steps=1500 * n^2 ÷ 64^2, sigma=sigma) / nu - 1 for n in (16, 32), sigma in (1.0, 0.98, 0.8))
+    for sigma in (0.98, 0.8)
+        added = [e[(n, sigma)] - e[(n, 1.0)] for n in (16, 32)]
+        @printf("shear wave tau 0.520, stabiliser %.2f: error %.3f %% at 16^3, %.3f %% at 32^3, of which the stabiliser adds %.3f and %.3f %%\n", sigma, 100e[(16, sigma)], 100e[(32, sigma)], 100added[1], 100added[2])
+        @test abs(e[(32, sigma)]) < 0.05
+        @test 3.0 < added[1] / added[2] < 5.5
     end
 end
 

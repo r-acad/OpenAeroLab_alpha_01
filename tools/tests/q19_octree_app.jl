@@ -154,7 +154,7 @@ end
     r = A.start_run(job_id, HTTP.Request("POST", "/api/aero/jobs/$job_id/run", ["Content-Type" => "application/json"], JSON3.write(updates)))
     job = body(r)
     @test job["status"] in ("starting", "running")
-    @test !haskey(job, "gpu") || true
+    @test !haskey(job, "gpu")                       # a processor run shows no graphics card
     status = ""; t0 = time()
     while time() - t0 < 900
         job = body(A.job_response(job_id)); status = String(job["status"])

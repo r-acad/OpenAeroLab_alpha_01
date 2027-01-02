@@ -178,6 +178,7 @@ mutable struct State{T<:AbstractFloat}
     tri_force::Matrix{Float64}      # (3, ntriangles) per-triangle force, last collection
     thread_tri::Vector{Matrix{Float64}}  # per-thread accumulators, (3, ntriangles + 2): the triangles, the cuts without a triangle, the moment
     mass0::Float64
+    own_loads::Vector{Array{Float64}}    # force, moment and triangle forces of the last step alone, kept only on meshes whose loads flip (`mean_of_two_steps!`); else empty
 end
 
 function chunk_ranges_min(n::Int, nt::Int, minsize::Int)
@@ -266,7 +267,7 @@ function State(mesh::OctMesh, cfg::CaseConfig, ::Type{T}) where {T<:AbstractFloa
                                     vmask, scratch, wm_on, wm_n, wm_y, wm_ref, wm_yref, wm_d, zeros(T, 5, wm_on ? length(Lv.cut_slot) : 0)))
     end
     ntri = max(length(mesh.triangles), 1)
-    State{T}(mesh, cfg, sc, levels, 0, T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3), zeros(3, ntri), [zeros(3, ntri + 2) for _ in 1:nt], 0.0)
+    State{T}(mesh, cfg, sc, levels, 0, T(sc.u_lattice), (one(T), zero(T), zero(T)), zeros(3), zeros(3), zeros(3, ntri), [zeros(3, ntri + 2) for _ in 1:nt], 0.0, Array{Float64}[])
 end
 
 """

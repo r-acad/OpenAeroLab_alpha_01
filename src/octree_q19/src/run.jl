@@ -36,6 +36,24 @@ function mass_control!(st::State{T}) where T
     st
 end
 
+"""
+Whether the loads of one step alone can change sign at every step: a body in cells of level 1 makes one small step per
+coarse step, and a part of the lattice's momentum flips from each small step to the next. On finer levels the loads
+of an even number of small steps are added up, which takes the flip away.
+"""
+loads_flip(mesh::OctMesh) = !isempty(mesh.levels[1].cut_slot)
+
+"""
+On a mesh whose loads flip, replace the loads just collected by their mean with those of the step before, and keep the
+step's own loads for the next one. `st.own_loads` is empty when the step before was not collected (the first step).
+"""
+function mean_of_two_steps!(st::State)
+    now = (st.forces, st.moment, st.tri_force); own = Array{Float64}[copy(x) for x in now]
+    for (x, before) in zip(now, st.own_loads); x .= 0.5 .* (x .+ before); end
+    st.own_loads = own
+    st
+end
+
 "Newtons per unit of coarse-lattice momentum per coarse step: rho_0 dx_1^3 (dx_1 / dt_1) / dt_1."
 function force_factor(st::State)
     sc = st.scaling; L = nlevels(st.mesh)
@@ -136,12 +154,17 @@ function run_case(cfg::CaseConfig; resume::Bool=false, from_case::Union{Nothing,
         export_planes(mesh,cfg,sc,0,joinpath(out,"SLICES");with_fields=true,sampler=sampler)
         flush(stdout)
     end
+    recorded(step) = step==1 || step % o.forces_every == 0 || step == steps
+    pictured(step) = step % o.slice_every == 0 || step == steps
+    loaded(step) = recorded(step) || (pictured(step) && (o.surface_lbmp || o.surface_vtk))        # the surface pictures need the loads of their own step
+    flips = loads_flip(mesh)
+    flips && println("[Run] the body stands in the coarsest cells: the loads of a step are the mean of that step and the one before it")
     while st.step < steps
         step = st.step + 1
-        record = step==1 || step % o.forces_every == 0 || step == steps
-        picture = step % o.slice_every == 0 || step == steps
-        collect = record || (picture && (o.surface_lbmp || o.surface_vtk))        # the surface pictures need the loads of their own step
+        record = recorded(step); picture = pictured(step)
+        collect = loaded(step) || (flips && loaded(step + 1))
         advance!(st; collect=collect)
+        flips && (collect ? mean_of_two_steps!(st) : empty!(st.own_loads))
         rmin, rmax, umax = state_extrema(st)
         (isfinite(rmin) && isfinite(rmax) && isfinite(umax) && rmin > 0.2 && umax < 0.5) ||
             error("the state is leaving the stable range at step $step (rho_min $rmin, rho_max $rmax, |u|max $umax); stopping")

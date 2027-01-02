@@ -281,7 +281,7 @@ end
 
 # ---------------------------------------------------------------- checkpoint
 const CHECKPOINT_MAGIC = "OCTQ19C\0"
-const CHECKPOINT_VERSION = 2            # 2: the last loads and the running averages of the wall function
+const CHECKPOINT_VERSION = 2            # 2: the last loads, the last step's own loads where loads flip, and the running averages of the wall function
 
 "Write a checkpoint (the current buffers of every level, the step, the averages) atomically; keeps the last `keep`."
 function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep::Int=2) where T
@@ -291,6 +291,7 @@ function write_checkpoint!(st::State{T}, out::AbstractString, h::Histories; keep
         write(io, codeunits(CHECKPOINT_MAGIC)); write(io, Int64(CHECKPOINT_VERSION)); write(io, Int64(sizeof(T)))
         write(io, codeunits(rpad(st.mesh.config_sha, 64)[1:64])); write(io, codeunits(rpad(st.mesh.stl_sha, 64)[1:64]))
         write(io, Int64(st.step)); write(io, Float64(st.u_inlet)); write(io, Float64(st.mass0)); write(io, Int64(h.n_avg)); write(io, h.sums); write(io, h.last)
+        write(io, Int64(sum(length, st.own_loads; init=0))); foreach(x -> write(io, x), st.own_loads)
         write(io, Int64(nlevels(st.mesh)))
         for S in st.levels
             write(io, Int64(size(S.f, 3))); write(io, S.f); write(io, S.g); write(io, S.u); write(io, S.v); write(io, S.rho); write(io, S.rhob); write(io, Int64(length(S.tau_w))); write(io, S.tau_w)
@@ -314,6 +315,8 @@ function read_checkpoint!(st::State{T}, path::AbstractString, h::Union{Histories
         st.step = Int(read(io, Int64)); st.u_inlet = T(read(io, Float64)); st.mass0 = read(io, Float64)
         navg=Int(read(io,Int64));sums=Vector{Float64}(undef,9);read!(io,sums);last=Vector{Float64}(undef,12);read!(io,last)
         if h !== nothing; h.n_avg=navg;h.sums .= sums;h.last .= last; end
+        loads = (st.forces, st.moment, st.tri_force); n = read(io, Int64); n in (0, sum(length, loads)) || error("checkpoint triangle count differs")
+        st.own_loads = Array{Float64}[read!(io, similar(x)) for x in loads if n > 0]
         Int(read(io, Int64)) == nlevels(st.mesh) || error("checkpoint level count differs")
         for S in st.levels
             Int(read(io, Int64)) == size(S.f, 3) || error("checkpoint oct count differs")

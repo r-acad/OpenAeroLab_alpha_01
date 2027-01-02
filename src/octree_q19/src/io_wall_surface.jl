@@ -231,6 +231,7 @@ function checkpoint_wall_densities(path::AbstractString, mesh::OctMesh, cfg::Cas
         strip(ssha)==mesh.stl_sha==cfg.stl_sha || error("Checkpoint/config/mesh STL identity differs")
         step=Int(read(io,Int64));read(io,Float64);read(io,Float64);read(io,Int64)
         skip(io,(9+12)*sizeof(Float64)) # running force coefficient sums and last coefficients
+        skip(io,read(io,Int64)*sizeof(Float64)) # the last step's own loads
         read(io,Int64)==nlevels(mesh) || error("Checkpoint level count differs from mesh")
         densities=Vector{Vector{T}}(undef,nlevels(mesh))
         for (l,Lv) in enumerate(mesh.levels)
